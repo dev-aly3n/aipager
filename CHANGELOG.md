@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-11-28
+
 ### Added
 - When a plan limit is at 90% or more, the busy card in the owner's or an admin's private chat says so, with when it resets; group cards never show it.
 
