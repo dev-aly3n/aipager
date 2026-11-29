@@ -509,3 +509,28 @@ def test_no_unconfirmed_escape_after_another_write_since_ours(rig, run_async, h)
             await client.close()
     result = run_async(go())
     assert (result, rig.escapes()) == ((200, "unconfirmed"), []), rig.keys
+
+
+def test_dialog_closed_just_before_the_escape_gets_no_key(rig, run_async, h, monkeypatch):
+    """tester-iter1-004: the dialog is seen once, then closes (answered in the
+    terminal) before the key would go out: no key reaches the session. The
+    record read is the seam: the read right before the key sees it closed."""
+    from aipager import term_dialog
+
+    rig.real_typing = True
+    rig.session("x1", model_id=_fresh_model())
+    rig.behaviour["claude-x1"] = h.Behaviour(kind="dialog")
+    real_read = term_dialog.fresh_record
+    seen = {"waiting": 0}
+
+    async def read(sess):
+        entry = await real_read(sess)
+        if term_dialog.record_waiting(entry):
+            seen["waiting"] += 1
+            if seen["waiting"] == 1:
+                # Answered in the terminal right after this look.
+                rig.dialog_closed(sess.name)
+        return entry
+    monkeypatch.setattr(term_dialog, "fresh_record", read)
+    status, body = _post(rig, run_async, h, "x1", {"level": "low"})
+    assert (status, body["status"], rig.escapes()) == (200, "unconfirmed", [])

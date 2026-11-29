@@ -644,3 +644,44 @@ def test_effort_run_report_marks_a_skipped_session(rig, run_async, h):
     rig.tap(run_async, "_:set:ns:effort:low", user_id=h.ALICE, chat_id=h.GROUP)
     rig.tap(run_async, _token(rig, h, "run"), user_id=h.ALICE, chat_id=h.GROUP)
     assert "⏭" in _edits(rig)[-1][0]
+
+
+# ===== the parked and other-sender skips (tester-iter1-002) ===================================
+
+def test_apply_skips_a_parked_session(rig, run_async, h):
+    rig.session("a-ok")
+    parked = rig.session("b-parked")
+    parked.parked_job = "job-1"       # parked on a Claude Code background job
+    preferences.set_new_session_default(h.GROUP, "effort", "low")
+    status, body = _apply(rig, run_async, h, {"field": "effort", "value": "low"})
+    got = _results(body)
+    assert (status, got["a-ok"][0], got["b-parked"]) == (200, "switched",
+                                                          ("skipped", "parked"))
+    assert rig.effort_typed("claude-b-parked") == []
+
+
+def test_apply_skips_a_session_with_another_members_message_waiting(rig, run_async, h):
+    from aipager.policy_snapshot import write_note
+
+    rig.session("a-ok")
+    rig.session("b-other")
+    # Bob's message to b-other is typed and not taken yet.
+    write_note("claude-b-other", None, None, None, msg_id=1, chat_id=h.GROUP,
+               sender_key=(h.GROUP, h.BOB), body="hello", raw_text="hello")
+    preferences.set_new_session_default(h.GROUP, "effort", "low")
+    status, body = _apply(rig, run_async, h, {"field": "effort", "value": "low"})
+    got = _results(body)
+    assert (status, got["a-ok"][0], got["b-other"]) == (200, "switched",
+                                                         ("skipped", "other_sender"))
+    assert rig.effort_typed("claude-b-other") == []
+
+
+def test_apply_reports_an_offered_session_that_ended(rig, run_async, h):
+    """rev-iter1-009: the page sends the sessions its offer named; one that
+    ended since is in the report as ended, not left out."""
+    rig.session("a-ok")
+    preferences.set_new_session_default(h.GROUP, "effort", "low")
+    status, body = _apply(rig, run_async, h, {"field": "effort", "value": "low",
+                                              "sessions": ["a-ok", "b-gone"]})
+    got = _results(body)
+    assert (status, got["b-gone"]) == (200, ("skipped", "not_live"))
