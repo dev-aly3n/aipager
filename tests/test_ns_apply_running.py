@@ -496,14 +496,12 @@ def test_a_second_offer_confirmed_at_once_is_refused_untouched(abot, mk_cb, run_
     async def both():
         first = asyncio.ensure_future(new_flow.handle_callback(
             abot, u1, q1, "_", f"set:ns:run:{tok1}"))
-        await asyncio.sleep(0)
-        second = asyncio.ensure_future(new_flow.handle_callback(
-            abot, u2, q2, "_", f"set:ns:run:{tok2}"))
-        for _ in range(5):
-            await asyncio.sleep(0)
-        gate.set()
-        # Bounded: a broken claim lets both taps into the apply, never a hang.
-        await asyncio.wait_for(asyncio.gather(first, second), 5)
+        await asyncio.sleep(0)          # the first tap is inside its answer now
+        # The gate opens by itself: with a broken claim the second tap waits
+        # in the apply too, and must not hang the test.
+        asyncio.get_running_loop().call_later(0.05, gate.set)
+        await new_flow.handle_callback(abot, u2, q2, "_", f"set:ns:run:{tok2}")
+        await first
     run_async(both())
     edited = [c.kwargs.get("message_id") for c in
               abot._app.bot.edit_message_text.await_args_list]
