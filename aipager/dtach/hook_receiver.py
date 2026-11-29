@@ -3177,8 +3177,23 @@ class HookReceiver:
             sess.statusline_ctx_pct = ctx_pct
             sess.statusline_at = time.time()
             model = msg.get("model_name", "")
-            if model and model != sess.model_name:
+            changed = bool(model and model != sess.model_name)
+            if changed:
                 sess.model_name = model
+            model_id = msg.get("model_id")
+            if isinstance(model_id, str) and model_id:
+                sess.model_id = model_id
+            # Effort (Claude Code's ``effort.level``): only a datagram that
+            # carries the key says anything; an older hook binary's leaves
+            # the stored value as it is. "" = the model has no effort.
+            if "effort_level" in msg:
+                level = msg.get("effort_level")
+                level = level if isinstance(level, str) else ""
+                if level != sess.effort_level:
+                    changed = True
+                sess.effort_level = level
+                sess.effort_reported_at = time.monotonic()
+            if changed:
                 await self.notify_fn(sess, "pinned_update", {})
             # Lazy baseline: set on first statusline event this BUSY cycle
             if sess.output_baseline is None:

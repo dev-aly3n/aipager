@@ -130,6 +130,9 @@ MIRRORS = [
     # A seventeenth, with Clear conversation (2026-11-13): the line a
     # conversation cleared from the Mini App posts in the chat.
     ("_mirror_session_conversation_cleared", (SCOPE_CHAT, "dev")),
+    # An eighteenth, with model and effort (2026-11-28): one line for an
+    # effort change, a new-session default and the running sessions' report.
+    ("_mirror_line", (SCOPE_CHAT, "⚡ [dev] → effort high from the Mini App")),
 ]
 
 _KWARGS = {"_mirror_session_preference_change": {"reset": False}}
@@ -163,12 +166,12 @@ def test_no_mirror_sends_anything_into_a_muted_chat(
     assert gated_bot.calls == []
 
 
-def test_the_seventeen_names_are_all_present(server):
-    """If a mirror is renamed or an eighteenth appears, the rows above stop
+def test_the_eighteen_names_are_all_present(server):
+    """If a mirror is renamed or a nineteenth appears, the rows above stop
     covering the surface they claim to cover."""
     found = {n for n in dir(server) if n.startswith("_mirror_")}
     assert found == {name for name, _args in MIRRORS}
-    assert len(MIRRORS) == len(found) == 17
+    assert len(MIRRORS) == len(found) == 18
 
 
 # ===== the same four, end to end through the Mini App's HTTP routes ======

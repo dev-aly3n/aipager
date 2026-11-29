@@ -103,8 +103,10 @@ def _menu_has_clear_row(query):
 
 def test_live_session_menu_lists_clear_after_restart_and_end(run_async, dm):
     query, _ = _tap(run_async, dm.bot, "menu")
+    # "🧠 Model and effort" joined after Clear (2026-11-28).
     assert _texts(query) == ["🔄 Restart", "⏹ End session", "🧹 Clear conversation",
-                             "✏️ Rename", "👤 Preferences", "📝 Diff", "✖️ Close"]
+                             "🧠 Model and effort", "✏️ Rename", "👤 Preferences", "📝 Diff",
+                             "✖️ Close"]
 
 
 def test_live_session_menu_clear_row_carries_the_clear_verb(run_async, dm):

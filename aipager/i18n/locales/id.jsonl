@@ -55,6 +55,7 @@
 {"k": "app.err.bg_no_conversation", "src": "b995e81a", "v": "Claude Code tidak punya percakapan tersimpan untuk mengembalikan {session}."}
 {"k": "app.err.bg_stop_failed", "src": "ae1048bb", "v": "Tidak bisa mengembalikan {session} dari latar belakang Claude Code: {error}"}
 {"k": "app.err.delete_running", "src": "71f25b50", "v": "Sesi masih berjalan. Ketuk “Akhiri” dulu untuk menghentikannya."}
+{"k": "app.err.effort_invalid", "src": "11239a40", "v": "Pilih salah satu tingkat effort: low, medium, high, xhigh, atau max."}
 {"k": "app.err.full_needs_admin", "src": "1a9bee51", "v": "Mode Akses penuh khusus admin."}
 {"k": "app.err.kill_still_running", "src": "b36a0a5c", "v": "Tidak bisa diakhiri - programnya masih berjalan. Coba lagi."}
 {"k": "app.err.mode_send_failed", "src": "887b8615", "v": "Tidak sampai ke terminal sesi - mode tidak berubah."}
@@ -116,10 +117,13 @@
 {"k": "app.mirror.created", "src": "9d79881f", "v": "🚀 {session} dibuat dari Mini App · {mode}"}
 {"k": "app.mirror.created_in", "src": "78c65389", "v": "🚀 {session} dibuat dari Mini App · {mode}\n📁 {folder}"}
 {"k": "app.mirror.deleted", "src": "94f25a78", "v": "🗑️ [{session}] dihapus dari Mini App"}
+{"k": "app.mirror.effort", "src": "ef1409db", "v": "⚡ [{session}] → effort {level} dari Mini App"}
 {"k": "app.mirror.folder", "src": "603d7ae2", "v": "📁 Folder baru dibuat dari Mini App:\n{path}"}
 {"k": "app.mirror.killed", "src": "63565832", "v": "💀 [{session}] diakhiri dari Mini App"}
 {"k": "app.mirror.mode_sent", "src": "c1718968", "v": "⚙️ {session} dialihkan ke {mode} dari Mini App tanpa dimulai ulang."}
 {"k": "app.mirror.model", "src": "6df57f60", "v": "🔄 [{session}] → {model} dari Mini App"}
+{"k": "app.mirror.ns_effort", "src": "95743d66", "v": "🆕 Sesi baru: effort → {value} (diubah dari Mini App)"}
+{"k": "app.mirror.ns_model", "src": "6e372837", "v": "🆕 Sesi baru: model → {value} (diubah dari Mini App)"}
 {"k": "app.mirror.renamed", "src": "22ad8a4c", "v": "✏️ [{old}] sekarang bernama [{new}] (dari Mini App)"}
 {"k": "app.mirror.restarted", "src": "9aa8323d", "v": "🔁 [{session}] dimulai ulang dari Mini App"}
 {"k": "app.mirror.resumed", "src": "fafeafa6", "v": "♻️ [{session}] dilanjutkan dari Mini App"}
@@ -135,6 +139,13 @@
 {"k": "app.reason.clear_busy", "src": "f8bfbb36", "v": "Claude sedang bekerja - hapus percakapan setelah tugas ini selesai."}
 {"k": "app.reason.clear_prompt_open", "src": "17ddae72", "v": "Jawab dulu permintaan yang terbuka, lalu hapus percakapan."}
 {"k": "app.reason.clear_waiting", "src": "0f4beab7", "v": "Claude masih menyelesaikan pekerjaannya - hapus percakapan setelah selesai."}
+{"k": "app.reason.effort_already", "src": "9a9aae9d", "v": "Effort-nya sudah di tingkat itu."}
+{"k": "app.reason.effort_busy", "src": "c8d11615", "v": "Claude sedang bekerja - ganti effort setelah tugas ini selesai."}
+{"k": "app.reason.effort_none", "src": "2b04450d", "v": "Model sesi ini tidak punya pengaturan effort."}
+{"k": "app.reason.effort_pending", "src": "e898941b", "v": "Pergantian model atau effort terakhir belum dikonfirmasi - coba lagi sebentar lagi."}
+{"k": "app.reason.effort_prompt_open", "src": "40c3cb5e", "v": "Ada permintaan yang terbuka di terminal - jawab dulu sebelum mengganti effort."}
+{"k": "app.reason.effort_reread", "src": "ce2e5bcb", "v": "Untuk mengganti effort di model ini, Claude Code akan membaca ulang seluruh percakapan. Ganti di terminal, atau mulai sesi baru dengan effort itu."}
+{"k": "app.reason.effort_unknown", "src": "2e294f34", "v": "aipager belum tahu effort sesi ini - coba lagi setelah jawaban berikutnya."}
 {"k": "app.reason.mode_prompt_open", "src": "e70f1bb3", "v": "Jawab dulu permintaan yang terbuka, lalu ganti mode."}
 {"k": "app.reason.model_busy", "src": "9dd1a5eb", "v": "Claude sedang bekerja - ganti model setelah tugas ini selesai."}
 {"k": "app.reason.model_not_live", "src": "af9ca5bc", "v": "Sesi ini sedang tidak berjalan."}
@@ -283,9 +294,11 @@
 {"k": "cli.session.continued", "src": "ae69418c", "v": "Percakapan pindah ke {session_id}, jadi sesi ini berlanjut di sana."}
 {"k": "cli.session.stopped_bg", "src": "a1bda078", "v": "Tugas latar belakang Claude Code {job}, yang memegang percakapan ini, dihentikan supaya bisa melanjutkannya di sini."}
 {"k": "cmd.app", "src": "486dfc4e", "v": "Buka dasbor Mini App"}
+{"k": "cmd.effort", "src": "4e55c7ca", "v": "Effort sebuah sesi atau sesi baru"}
 {"k": "cmd.help", "src": "fb2dbad1", "v": "Apa yang bisa kamu lakukan"}
 {"k": "cmd.language", "src": "9dc3a234", "v": "Bahasa pesan aipager"}
 {"k": "cmd.mode", "src": "908f74fc", "v": "Mode Tanya, Auto, atau Akses penuh"}
+{"k": "cmd.model", "src": "3ea2ccdb", "v": "Model sebuah sesi atau sesi baru"}
 {"k": "cmd.new", "src": "959b093b", "v": "Mulai sesi"}
 {"k": "cmd.now", "src": "3673f6f7", "v": "Kirim pesan antrean ke Claude sekarang"}
 {"k": "cmd.resume", "src": "88f33259", "v": "Lanjutkan sesi yang sudah berakhir"}
@@ -295,6 +308,22 @@
 {"k": "cmd.talk", "src": "a0173425", "v": "Bicara dengan {session}"}
 {"k": "cmd.usage", "src": "0311ee6e", "v": "Batas paket dan token"}
 {"k": "diff.more_lines", "src": "816da678", "v": {"other": "<i>…dan {n} baris lagi</i>"}}
+{"k": "effort.btn.model", "src": "217d1275", "v": "‹ 🧠 Model"}
+{"k": "effort.btn.refresh", "src": "9a108a00", "v": "🔄 Muat ulang"}
+{"k": "effort.card", "src": "6c7b456f", "v": "⚡ <b>{session}</b> memakai effort {level} ({model})."}
+{"k": "effort.card_no_model", "src": "28036323", "v": "⚡ <b>{session}</b> memakai effort {level}."}
+{"k": "effort.card_unheard", "src": "47dd73a5", "v": "⚡ <b>{session}</b> belum melaporkan effort-nya."}
+{"k": "effort.default_label", "src": "91664585", "v": "Bawaan Claude Code"}
+{"k": "effort.result_already", "src": "b9fd800c", "v": "{session} sudah memakai effort {level}."}
+{"k": "effort.result_cancelled", "src": "931d3227", "v": "{session}: Claude Code meminta membaca ulang seluruh percakapan untuk perubahan ini; aipager membatalkannya dan tidak ada yang berubah."}
+{"k": "effort.result_downgraded", "src": "e1acf25d", "v": "✅ {session} sekarang memakai effort {level}, yang paling dekat dengan {target} di model ini."}
+{"k": "effort.result_kept", "src": "965a80f0", "v": "{session}: Claude Code tetap memakai effort {level}; mungkin model ini tidak punya {target}."}
+{"k": "effort.result_switched", "src": "c0111725", "v": "✅ {session} sekarang memakai effort {level}."}
+{"k": "effort.result_unconfirmed", "src": "5cc031ea", "v": "{session}: pergantian ke effort {level} belum dikonfirmasi - periksa sesinya."}
+{"k": "effort.scale", "src": "f63732d6", "v": "low paling cepat, max paling pintar."}
+{"k": "effort.switching", "src": "b1ae02cd", "v": "⚡ <b>{session}</b> → effort {level}"}
+{"k": "effort.usage", "src": "e8c43569", "v": "⚠️ /effort menerima nama sesi dan tingkat (low, medium, high, xhigh, max, atau default), misalnya {example}, atau {example_new} untuk sesi baru."}
+{"k": "effort.which_to", "src": "8652d9da", "v": "Sesi mana yang dialihkan ke effort {level}?"}
 {"k": "fin.agent_lost", "src": "5c7b76b6", "v": "⚠️ <b>{session}</b> · Selesai (agen latar belakang hilang)"}
 {"k": "fin.agent_lost_after", "src": "3cb77bc5", "v": "⚠️ <b>{session}</b> · Selesai ({clock}, agen latar belakang hilang)"}
 {"k": "fin.finished", "src": "6f65069e", "v": "{lead} · Selesai ({stats})"}
@@ -367,6 +396,7 @@
 {"k": "lang.offer.keep", "src": "c383d509", "v": "Tetap bahasa Inggris"}
 {"k": "lang.offer.text", "src": "788b2767", "v": "🌐 aipager sekarang juga bisa memakai {language}. Ini hanya mengubah pesan dan tombol aipager sendiri di sini dan di Mini App, bukan sesi Claude-mu: Claude tetap menjawab dalam bahasa yang kamu pakai saat menulis."}
 {"k": "lang.row", "src": "69fc399f", "v": "🌐 Bahasa: {language}"}
+{"k": "launch.invalid_effort", "src": "c2d67240", "v": "Tingkat effort tidak valid"}
 {"k": "life.daemon_restarted", "src": "7253e5d2", "v": "🔄 <b>{session}</b> · aipager dimulai ulang"}
 {"k": "life.session_ended", "src": "84bf802a", "v": "🔴 <b>{session}</b> · Sesi berakhir"}
 {"k": "log.agent", "src": "ff163576", "v": {"other": "- 🤖 {agent} ({clock}, {n} alat)"}}
@@ -469,6 +499,13 @@
 {"k": "modecard.usage", "src": "b9b6e4b8", "v": "⚠️ /mode menerima nama sesi dan ask, auto, atau full, misalnya {example} atau {example_ask}."}
 {"k": "modecard.which", "src": "107abca0", "v": "Sesi yang mana?"}
 {"k": "modecard.which_to", "src": "4694464a", "v": "Sesi mana yang dialihkan ke {mode}?"}
+{"k": "modelcard.btn.effort", "src": "1a799b48", "v": "⚡ Effort ›"}
+{"k": "modelcard.effort", "src": "a7b9f719", "v": "Effort: {level}"}
+{"k": "modelcard.not_listed", "src": "d281ebe2", "v": "⚠️ {model} tidak ada di daftar model, jadi tidak bisa menjadi bawaan untuk sesi baru."}
+{"k": "modelcard.title", "src": "c5ac8943", "v": "🧠 <b>{session}</b> memakai {model}."}
+{"k": "modelcard.unheard", "src": "41889751", "v": "🧠 <b>{session}</b> belum melaporkan model-nya."}
+{"k": "modelcard.usage", "src": "fc464109", "v": "⚠️ /model menerima nama sesi dan model, misalnya {example}, atau {example_new} untuk sesi baru."}
+{"k": "modelcard.which_to", "src": "1336a57f", "v": "Sesi mana yang dialihkan ke {model}?"}
 {"k": "newflow.btn.cancel", "src": "196a9f45", "v": "✖️ Batal"}
 {"k": "newflow.btn.folder", "src": "2fb30e02", "v": "📁 Folder"}
 {"k": "newflow.btn.model", "src": "e252b8c8", "v": "🧠 Model"}
@@ -486,6 +523,7 @@
 {"k": "newflow.conflict_used", "src": "5d97ff8c", "v": "♻️ Nama <b>{session}</b> sudah pernah dipakai.\nMau melakukan apa?"}
 {"k": "newflow.conflict_used_preview", "src": "b46e358d", "v": "♻️ Nama <b>{session}</b> sudah pernah dipakai.\n<i>Jawaban terakhir:</i>\n<blockquote>{preview}</blockquote>\nMau melakukan apa?"}
 {"k": "newflow.create_failed", "src": "3beecd9f", "v": "❌ {error}"}
+{"k": "newflow.effort_line", "src": "4500ef62", "v": "⚡ Effort: {effort}"}
 {"k": "newflow.example_line", "src": "ab8b1839", "v": "<code>{session} perbaiki tes yang gagal</code>"}
 {"k": "newflow.expired", "src": "6f9c9ea0", "v": "⏱ Kartu sesi baru ini sudah kedaluwarsa. Kirim /new lagi."}
 {"k": "newflow.folder_page", "src": "f6e221a1", "v": "📁 <b>Folder</b>\n\nSesi ini bekerja di folder mana?"}
@@ -699,6 +737,8 @@
 {"k": "route.clear_no_active", "src": "1ada2799", "v": "Belum ada sesi yang dipilih - pilih satu dengan {command} dulu."}
 {"k": "route.clear_nothing", "src": "75578929", "v": "Tidak ada yang bisa dihapus di [{session}]."}
 {"k": "route.cleared", "src": "fd716ebc", "v": {"other": "🗑️ {n} pesan antrean untuk [<b>{session}</b>] dihapus."}}
+{"k": "route.effort_default_saved", "src": "bfa3308b", "v": "📌 Claude Code juga menjadikan {level} effort bawaan untuk {model} di sesi baru."}
+{"k": "route.effort_other_sender", "src": "a836af7e", "v": "pesan anggota lain belum dibaca Claude - ganti effort setelah itu."}
 {"k": "route.ended_which", "src": "eb950d37", "v": "{session} sudah berakhir. Sesi yang mana?"}
 {"k": "route.file_no_session", "src": "c75d4fbf", "v": "⚠️ Aku tidak tahu file ini untuk sesi yang mana. Pilih satu dengan {command} atau dari papan ketik."}
 {"k": "route.held_permission", "src": "bf26d315", "v": "❓ Claude masih menunggu jawabanmu untuk permintaan izin ini. Jawab dulu, lalu pesan barumu langsung dikirim ke Claude."}
@@ -778,6 +818,7 @@
 {"k": "sess.btn.diff", "src": "d2cd6424", "v": "📝 Perubahan (diff)"}
 {"k": "sess.btn.end", "src": "58096fa3", "v": "⏹ Akhiri"}
 {"k": "sess.btn.end_session", "src": "cad78af6", "v": "⏹ Akhiri sesi"}
+{"k": "sess.btn.model_effort", "src": "bec4d701", "v": "🧠 Model dan effort"}
 {"k": "sess.btn.prefs", "src": "28784f50", "v": "👤 Preferensi"}
 {"k": "sess.btn.rename", "src": "7decc377", "v": "✏️ Ganti nama"}
 {"k": "sess.btn.restart", "src": "06188389", "v": "🔄 Mulai ulang"}
@@ -865,8 +906,12 @@
 {"k": "set.btn.appearance", "src": "be0e75bb", "v": "🎨 Tampilan"}
 {"k": "set.btn.close", "src": "d7bfbcc3", "v": "✖️ Tutup"}
 {"k": "set.btn.new_sessions", "src": "0b5194d8", "v": "🆕 Sesi baru"}
+{"k": "set.btn.ns_effort", "src": "1a43747e", "v": "⚡ Effort: {effort} ›"}
 {"k": "set.btn.ns_folder", "src": "ac85a8cc", "v": "📁 Folder: {folder} ›"}
 {"k": "set.btn.ns_model", "src": "6fb2e9a4", "v": "🧠 Model: {model} ›"}
+{"k": "set.btn.ns_only", "src": "a8f98a68", "v": "🆕 Hanya sesi baru"}
+{"k": "set.btn.ns_run", "src": "b11a8d27", "v": "🔁 Ganti juga sesi yang berjalan"}
+{"k": "set.btn.ns_warn_go", "src": "d23b8c57", "v": {"other": "⚠️ Ganti {n} sesi"}}
 {"k": "set.btn.per_session", "src": "9748363d", "v": "👤 Preferensi per sesi"}
 {"k": "set.btn.problem_reports", "src": "2478212a", "v": "🐞 Laporan masalah: {value}"}
 {"k": "set.btn.reports_turn_on", "src": "8b383496", "v": "Tawarkan lagi"}
@@ -928,9 +973,30 @@
 {"k": "set.text.intro.layout", "src": "891af1fd", "v": "Bagaimana tugas yang selesai tampil di chat."}
 {"k": "set.text.intro.length", "src": "e64e4857", "v": "Seberapa panjang jawaban Claude."}
 {"k": "set.text.intro.level", "src": "5ca0f466", "v": "Seberapa sederhana bahasa jawaban Claude."}
+{"k": "set.text.ns_applying", "src": "d19c3e4c", "v": {"other": "🔁 Mengganti {n} sesi yang berjalan…"}}
+{"k": "set.text.ns_effort", "src": "081964bf", "v": "Effort: {effort}"}
+{"k": "set.text.ns_effort_title", "src": "45a9808b", "v": "⚡ <b>Effort untuk sesi baru</b>"}
 {"k": "set.text.ns_folder_title", "src": "f4eab7d6", "v": "📁 <b>Folder untuk sesi baru</b>"}
+{"k": "set.text.ns_line_already", "src": "c1be88e9", "v": "✅ {session}: sudah begitu"}
+{"k": "set.text.ns_line_kept", "src": "df6581f4", "v": "❔ {session}: Claude Code tetap memakai effort {now}"}
+{"k": "set.text.ns_line_skipped", "src": "956727c6", "v": "⏭ {session}: {reason}"}
+{"k": "set.text.ns_line_switched", "src": "bca3f892", "v": "✅ {session}: sekarang {now}"}
+{"k": "set.text.ns_line_unconfirmed", "src": "29719f8a", "v": "❔ {session}: belum dikonfirmasi - periksa sesinya"}
 {"k": "set.text.ns_model_title", "src": "386d1055", "v": "🧠 <b>Model untuk sesi baru</b>"}
+{"k": "set.text.ns_none_running", "src": "3c4e4bed", "v": "Tidak ada sesi berjalan yang bisa diganti."}
+{"k": "set.text.ns_offer_effort", "src": "30335cd8", "v": {"other": "Tersimpan: sesi baru mulai dengan effort {value}. Ganti juga {n} sesi yang berjalan?"}}
+{"k": "set.text.ns_offer_model", "src": "927a4476", "v": {"other": "Tersimpan: sesi baru mulai dengan {value}. Ganti juga {n} sesi yang berjalan?"}}
+{"k": "set.text.ns_only_done", "src": "b8d47c89", "v": "🆕 Hanya sesi baru yang mendapatkannya."}
+{"k": "set.text.ns_reason_cancelled", "src": "5513332d", "v": "Claude Code meminta membaca ulang seluruh percakapan, jadi aipager membatalkannya."}
+{"k": "set.text.ns_reason_parked", "src": "b7e65374", "v": "Sesi ini ada di tugas latar belakang Claude Code."}
+{"k": "set.text.ns_reason_send_failed", "src": "c26b9648", "v": "Tidak bisa diketik ke sesi."}
+{"k": "set.text.ns_report_effort", "src": "5bf15e03", "v": "🔁 Sesi yang berjalan, effort {value}:"}
+{"k": "set.text.ns_report_effort_next", "src": "adf1dd4e", "v": "Setiap sesi memakai effort baru mulai pesan berikutnya."}
+{"k": "set.text.ns_report_model", "src": "8d9df233", "v": "🔁 Sesi yang berjalan, diganti ke {value}:"}
 {"k": "set.text.ns_root", "src": "af342243", "v": "🆕 <b>Sesi baru</b>\n\nPengaturan yang dipakai /new untuk memulai sesi. Kamu tetap bisa mengubahnya di kartu untuk satu sesi.\n\nIzin: {mode}\nModel: {model}\nFolder: {folder}"}
+{"k": "set.text.ns_warn_body", "src": "6a4babc2", "v": "Mengganti model percakapan yang sedang berjalan membuat Claude membaca ulang seluruh percakapan tanpa cache prompt, sekali untuk setiap sesi. Itu menghabiskan banyak token dan kuota paketmu."}
+{"k": "set.text.ns_warn_cheaper", "src": "939ed798", "v": "Cara yang lebih hemat: di setiap sesi kirim /compact dulu, lalu ganti model-nya dari ⋮ → 🧠 Model dan effort."}
+{"k": "set.text.ns_warn_title", "src": "2a512925", "v": "⚠️ <b>Ini menghabiskan banyak token</b>"}
 {"k": "set.text.reports_auto_off", "src": "52adfc5a", "v": "Tawaran otomatis: mati (kamu menolak dua tawaran berturut-turut)."}
 {"k": "set.text.reports_env_off", "src": "408411eb", "v": "Tawaran juga dimatikan di komputer ini lewat AIPAGER_REPORT_PROMPTS=0."}
 {"k": "set.text.reports_intro", "src": "4fe65258", "v": "Kalau aipager mengalami error internal yang sama lebih dari sekali, aipager bisa menawarkan untuk mengirim laporan. Kamu selalu melihat laporannya dulu, dan tidak ada yang dikirim kecuali kamu mengetuk “Kirim”.\n\nTanya aku: sesekali menawarkan (paling sering sekali dalam 3 hari).\nMati: tidak pernah menawarkan. “Laporkan masalah” di /help selalu bisa dipakai."}
@@ -1004,6 +1070,8 @@
 {"k": "toast.new_switching_to", "src": "09c7272f", "v": "Mengganti ke {model}"}
 {"k": "toast.new_working_use_mode", "src": "2c2886f1", "v": "{session} sedang bekerja. Ganti setelah selesai, atau pakai /mode."}
 {"k": "toast.not_working", "src": "1ec204d3", "v": "{session} sedang tidak mengerjakan apa pun"}
+{"k": "toast.ns_apply_running", "src": "54814540", "v": "Sesi yang berjalan di chat ini sedang diganti."}
+{"k": "toast.ns_offer_stale", "src": "4be0a78a", "v": "Pilihan ini sudah usang. Tidak ada yang diganti."}
 {"k": "toast.open_chat", "src": "202c3e06", "v": "Buka chat untuk menjawab"}
 {"k": "toast.outside_reads_typed_allow", "src": "2f2abf44", "v": "Kalau diketik sekarang, “Izinkan” akan terus mengizinkan setiap pembacaan di luar proyek, jadi jawab yang ini di terminal."}
 {"k": "toast.owner_card", "src": "80b06bcd", "v": "Ini kartu milik {owner}."}
@@ -1138,6 +1206,7 @@
 {"k": "ui.btn.cancel", "src": "77dfd213", "v": "Batal"}
 {"k": "ui.btn.check_updates", "src": "736b9062", "v": "Cek pembaruan"}
 {"k": "ui.btn.checking", "src": "820d6004", "v": "Memeriksa…"}
+{"k": "ui.btn.close", "src": "bbfa773e", "v": "Tutup"}
 {"k": "ui.btn.close_app", "src": "73743dc4", "v": "Tutup aplikasi"}
 {"k": "ui.btn.copied", "src": "8e3df45a", "v": "Disalin"}
 {"k": "ui.btn.copy", "src": "af74f7c5", "v": "Salin"}
@@ -1228,6 +1297,14 @@
 {"k": "ui.done.restart", "src": "519ed942", "v": "Dimulai ulang."}
 {"k": "ui.done.resume", "src": "ac66e08b", "v": "Dilanjutkan."}
 {"k": "ui.done.stop", "src": "8fcc7be3", "v": "Dihentikan."}
+{"k": "ui.effort.default", "src": "808d7dca", "v": "Bawaan"}
+{"k": "ui.effort.failed", "src": "66e737fe", "v": "Tidak bisa mengganti effort."}
+{"k": "ui.effort.faster", "src": "adc7ac2a", "v": "Lebih cepat"}
+{"k": "ui.effort.now_default", "src": "b5014a7f", "v": "Effort sekarang {level}, dan Claude Code juga menjadikannya bawaan untuk model ini di sesi baru."}
+{"k": "ui.effort.smarter", "src": "6d73d553", "v": "Lebih pintar"}
+{"k": "ui.effort.switching", "src": "4a9961a0", "v": "mengganti…"}
+{"k": "ui.effort.title", "src": "8c974bc6", "v": "Effort"}
+{"k": "ui.effort.unreachable", "src": "a81329ef", "v": "Tidak bisa terhubung ke server. Periksa effort sesinya."}
 {"k": "ui.empty.text", "src": "8ff2cab6", "v": "Mulai satu di sini atau kirim {command} di chat."}
 {"k": "ui.empty.title", "src": "a44ee05c", "v": "Belum ada sesi."}
 {"k": "ui.grid.finished_n", "src": "8e06a605", "v": {"other": "Sudah berakhir ({n})"}}
@@ -1296,6 +1373,21 @@
 {"k": "ui.new.summary_named_full", "src": "91a24e52", "v": "Memulai Claude sebagai {name} di {where}, dalam Mode Akses penuh, memakai {model}."}
 {"k": "ui.new.title", "src": "5c881d23", "v": "Sesi baru"}
 {"k": "ui.new.where", "src": "525f61b6", "v": "Lokasi"}
+{"k": "ui.ns.also", "src": "8c9839d4", "v": "Ganti juga sesi yang berjalan"}
+{"k": "ui.ns.apply_failed", "src": "37b72998", "v": "Tidak bisa mengganti sesi yang berjalan."}
+{"k": "ui.ns.applying", "src": "58fdf248", "v": "Mengganti sesi yang berjalan…"}
+{"k": "ui.ns.default_model", "src": "5fbae11e", "v": "Model bawaan"}
+{"k": "ui.ns.effort_next", "src": "adf1dd4e", "v": "Setiap sesi memakai effort baru mulai pesan berikutnya."}
+{"k": "ui.ns.intro", "src": "a329a5e2", "v": "Pengaturan awal sesi baru di chat ini."}
+{"k": "ui.ns.offer_effort", "src": "3473a754", "v": {"other": "Tersimpan. Ganti juga {n} sesi yang berjalan ke effort {value}?"}}
+{"k": "ui.ns.offer_model", "src": "4330a5f7", "v": {"other": "Tersimpan. Ganti juga {n} sesi yang berjalan ke {value}?"}}
+{"k": "ui.ns.only", "src": "d0841309", "v": "Hanya sesi baru"}
+{"k": "ui.ns.report_title", "src": "de8454c3", "v": "Sesi yang berjalan"}
+{"k": "ui.ns.result_already", "src": "8c0009c5", "v": "sudah begitu"}
+{"k": "ui.ns.result_kept", "src": "d12eae17", "v": "Claude Code tetap memakai {now}"}
+{"k": "ui.ns.result_switched", "src": "62cf1cf9", "v": "sekarang {now}"}
+{"k": "ui.ns.result_unconfirmed", "src": "ea52fe20", "v": "belum dikonfirmasi (periksa sesinya)"}
+{"k": "ui.ns.title", "src": "b950b6a7", "v": "Sesi baru"}
 {"k": "ui.preview.nothing_gone", "src": "a9283598", "v": "Belum ada yang tercatat sampai sesi ini berakhir."}
 {"k": "ui.preview.nothing_yet", "src": "b44c6629", "v": "Belum ada apa-apa. Nanti muncul di sini setelah Claude menjawab."}
 {"k": "ui.pulse.all_quiet", "src": "889fd4f7", "v": "Semua siap"}
@@ -1483,6 +1575,10 @@
 {"k": "ui.waiting.permission", "src": "c1992204", "v": "Claude butuh izinmu"}
 {"k": "ui.waiting.permission_open", "src": "1f475be8", "v": "Ada permintaan izin yang terbuka di chat."}
 {"k": "ui.waiting.question_open", "src": "3165c4fc", "v": "Ada pertanyaan yang terbuka di chat."}
+{"k": "ui.warn.body", "src": "6a4babc2", "v": "Mengganti model percakapan yang sedang berjalan membuat Claude membaca ulang seluruh percakapan tanpa cache prompt, sekali untuk setiap sesi. Itu menghabiskan banyak token dan kuota paketmu."}
+{"k": "ui.warn.cheaper", "src": "b7f0db06", "v": "Cara yang lebih hemat: di setiap sesi kirim /compact dulu, lalu ganti model-nya di halaman sesi itu."}
+{"k": "ui.warn.go", "src": "211b16bd", "v": {"other": "Ganti {n} sesi"}}
+{"k": "ui.warn.title", "src": "eb52c8ec", "v": "Ini menghabiskan banyak token"}
 {"k": "upd.ap.blocked", "src": "2b9633f6", "v": "🚫 <b>aipager</b> tidak bisa diperbarui dari sini: {reason}"}
 {"k": "upd.ap.blocked_here", "src": "cefc4c9b", "v": "🚫 aipager tidak bisa diperbarui dari sini: {reason}"}
 {"k": "upd.ap.cancelled", "src": "6eb974a3", "v": "↩️ Pembaruan <b>aipager</b> dibatalkan - tidak ada yang dipasang."}

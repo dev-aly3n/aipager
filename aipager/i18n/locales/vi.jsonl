@@ -55,6 +55,7 @@
 {"k": "app.err.bg_no_conversation", "src": "b995e81a", "v": "Claude Code không có cuộc trò chuyện nào được lưu để đưa {session} về lại."}
 {"k": "app.err.bg_stop_failed", "src": "ae1048bb", "v": "Không thể đưa {session} về lại từ chế độ chạy nền của Claude Code: {error}"}
 {"k": "app.err.delete_running", "src": "71f25b50", "v": "Phiên vẫn đang chạy. Hãy chạm “Kết thúc” để dừng nó trước."}
+{"k": "app.err.effort_invalid", "src": "11239a40", "v": "Hãy chọn một mức nỗ lực: low, medium, high, xhigh hoặc max."}
 {"k": "app.err.full_needs_admin", "src": "1a9bee51", "v": "Chế độ Toàn quyền chỉ dành cho quản trị viên."}
 {"k": "app.err.kill_still_running", "src": "b36a0a5c", "v": "Không kết thúc được - chương trình vẫn đang chạy. Hãy thử lại."}
 {"k": "app.err.mode_send_failed", "src": "887b8615", "v": "Không tới được terminal của phiên - chế độ không đổi."}
@@ -116,10 +117,13 @@
 {"k": "app.mirror.created", "src": "9d79881f", "v": "🚀 Đã tạo {session} từ Mini App · {mode}"}
 {"k": "app.mirror.created_in", "src": "78c65389", "v": "🚀 Đã tạo {session} từ Mini App · {mode}\n📁 {folder}"}
 {"k": "app.mirror.deleted", "src": "94f25a78", "v": "🗑️ Đã xóa [{session}] từ Mini App"}
+{"k": "app.mirror.effort", "src": "ef1409db", "v": "⚡ [{session}] → mức nỗ lực {level} từ Mini App"}
 {"k": "app.mirror.folder", "src": "603d7ae2", "v": "📁 Đã tạo thư mục mới từ Mini App:\n{path}"}
 {"k": "app.mirror.killed", "src": "63565832", "v": "💀 Đã kết thúc [{session}] từ Mini App"}
 {"k": "app.mirror.mode_sent", "src": "c1718968", "v": "⚙️ Đang chuyển {session} sang {mode} từ Mini App mà không khởi động lại."}
 {"k": "app.mirror.model", "src": "6df57f60", "v": "🔄 [{session}] → {model} từ Mini App"}
+{"k": "app.mirror.ns_effort", "src": "95743d66", "v": "🆕 Phiên mới: mức nỗ lực → {value} (đổi từ Mini App)"}
+{"k": "app.mirror.ns_model", "src": "6e372837", "v": "🆕 Phiên mới: mô hình → {value} (đổi từ Mini App)"}
 {"k": "app.mirror.renamed", "src": "22ad8a4c", "v": "✏️ [{old}] giờ có tên [{new}] (từ Mini App)"}
 {"k": "app.mirror.restarted", "src": "9aa8323d", "v": "🔁 Đã khởi động lại [{session}] từ Mini App"}
 {"k": "app.mirror.resumed", "src": "fafeafa6", "v": "♻️ Đã mở lại [{session}] từ Mini App"}
@@ -135,6 +139,13 @@
 {"k": "app.reason.clear_busy", "src": "f8bfbb36", "v": "Claude đang làm việc - hãy xóa cuộc trò chuyện khi việc này xong."}
 {"k": "app.reason.clear_prompt_open", "src": "17ddae72", "v": "Hãy trả lời yêu cầu đang mở trước, rồi xóa cuộc trò chuyện."}
 {"k": "app.reason.clear_waiting", "src": "0f4beab7", "v": "Claude vẫn đang hoàn tất công việc - hãy xóa cuộc trò chuyện khi xong."}
+{"k": "app.reason.effort_already", "src": "9a9aae9d", "v": "Mức nỗ lực đã là mức đó rồi."}
+{"k": "app.reason.effort_busy", "src": "c8d11615", "v": "Claude đang làm việc - hãy đổi mức nỗ lực khi việc này xong."}
+{"k": "app.reason.effort_none", "src": "2b04450d", "v": "Mô hình của phiên này không có mức nỗ lực."}
+{"k": "app.reason.effort_pending", "src": "e898941b", "v": "Lần đổi mô hình hoặc mức nỗ lực trước chưa được xác nhận - hãy thử lại sau chút nữa."}
+{"k": "app.reason.effort_prompt_open", "src": "40c3cb5e", "v": "Có một yêu cầu đang mở trong terminal - hãy trả lời trước khi đổi mức nỗ lực."}
+{"k": "app.reason.effort_reread", "src": "ce2e5bcb", "v": "Để đổi mức nỗ lực trên mô hình này, Claude Code sẽ đọc lại toàn bộ cuộc trò chuyện. Hãy đổi trong terminal, hoặc bắt đầu một phiên mới với mức đó."}
+{"k": "app.reason.effort_unknown", "src": "2e294f34", "v": "aipager chưa biết mức nỗ lực của phiên này - hãy thử lại sau câu trả lời tiếp theo của nó."}
 {"k": "app.reason.mode_prompt_open", "src": "e70f1bb3", "v": "Hãy trả lời yêu cầu đang mở trước, rồi đổi chế độ."}
 {"k": "app.reason.model_busy", "src": "9dd1a5eb", "v": "Claude đang làm việc - hãy đổi mô hình khi việc này xong."}
 {"k": "app.reason.model_not_live", "src": "af9ca5bc", "v": "Phiên này hiện không chạy."}
@@ -283,9 +294,11 @@
 {"k": "cli.session.continued", "src": "ae69418c", "v": "Cuộc trò chuyện đã chuyển sang {session_id}, nên phiên này sẽ tiếp tục ở đó."}
 {"k": "cli.session.stopped_bg", "src": "a1bda078", "v": "Đã dừng tác vụ chạy nền {job} của Claude Code đang giữ cuộc trò chuyện, để tiếp tục nó ở đây."}
 {"k": "cmd.app", "src": "486dfc4e", "v": "Mở bảng điều khiển Mini App"}
+{"k": "cmd.effort", "src": "4e55c7ca", "v": "Mức nỗ lực của một phiên hoặc phiên mới"}
 {"k": "cmd.help", "src": "fb2dbad1", "v": "Bạn có thể làm gì"}
 {"k": "cmd.language", "src": "9dc3a234", "v": "Ngôn ngữ tin nhắn của aipager"}
 {"k": "cmd.mode", "src": "908f74fc", "v": "Chế độ Hỏi, Auto hoặc Toàn quyền"}
+{"k": "cmd.model", "src": "3ea2ccdb", "v": "Mô hình của một phiên hoặc phiên mới"}
 {"k": "cmd.new", "src": "959b093b", "v": "Bắt đầu một phiên"}
 {"k": "cmd.now", "src": "3673f6f7", "v": "Gửi ngay tin nhắn đang chờ cho Claude"}
 {"k": "cmd.resume", "src": "88f33259", "v": "Tiếp tục một phiên đã kết thúc"}
@@ -295,6 +308,22 @@
 {"k": "cmd.talk", "src": "a0173425", "v": "Trò chuyện với {session}"}
 {"k": "cmd.usage", "src": "0311ee6e", "v": "Giới hạn gói và token"}
 {"k": "diff.more_lines", "src": "816da678", "v": {"one": "<i>…và {n} dòng nữa</i>", "other": "<i>…và {n} dòng nữa</i>"}}
+{"k": "effort.btn.model", "src": "217d1275", "v": "‹ 🧠 Mô hình"}
+{"k": "effort.btn.refresh", "src": "9a108a00", "v": "🔄 Làm mới"}
+{"k": "effort.card", "src": "6c7b456f", "v": "⚡ <b>{session}</b> đang ở mức nỗ lực {level} ({model})."}
+{"k": "effort.card_no_model", "src": "28036323", "v": "⚡ <b>{session}</b> đang ở mức nỗ lực {level}."}
+{"k": "effort.card_unheard", "src": "47dd73a5", "v": "⚡ <b>{session}</b> chưa báo mức nỗ lực của nó."}
+{"k": "effort.default_label", "src": "91664585", "v": "Mặc định của Claude Code"}
+{"k": "effort.result_already", "src": "b9fd800c", "v": "{session} đã ở mức nỗ lực {level} rồi."}
+{"k": "effort.result_cancelled", "src": "931d3227", "v": "{session}: Claude Code muốn đọc lại toàn bộ cuộc trò chuyện cho thay đổi này; aipager đã hủy và không có gì thay đổi."}
+{"k": "effort.result_downgraded", "src": "e1acf25d", "v": "✅ {session} giờ ở mức nỗ lực {level}, mức gần {target} nhất mà mô hình này có."}
+{"k": "effort.result_kept", "src": "965a80f0", "v": "{session}: Claude Code giữ mức nỗ lực {level}; có thể mô hình này không có {target}."}
+{"k": "effort.result_switched", "src": "c0111725", "v": "✅ {session} giờ ở mức nỗ lực {level}."}
+{"k": "effort.result_unconfirmed", "src": "5cc031ea", "v": "{session}: việc đổi sang mức nỗ lực {level} chưa được xác nhận - hãy kiểm tra phiên."}
+{"k": "effort.scale", "src": "f63732d6", "v": "low nhanh nhất, max thông minh nhất."}
+{"k": "effort.switching", "src": "b1ae02cd", "v": "⚡ <b>{session}</b> → mức nỗ lực {level}"}
+{"k": "effort.usage", "src": "e8c43569", "v": "⚠️ /effort nhận tên phiên và một mức (low, medium, high, xhigh, max hoặc default), ví dụ {example}, hoặc {example_new} cho các phiên mới."}
+{"k": "effort.which_to", "src": "8652d9da", "v": "Chuyển phiên nào sang mức nỗ lực {level}?"}
 {"k": "fin.agent_lost", "src": "5c7b76b6", "v": "⚠️ <b>{session}</b> · Xong (agent chạy nền đã biến mất)"}
 {"k": "fin.agent_lost_after", "src": "3cb77bc5", "v": "⚠️ <b>{session}</b> · Xong ({clock}, agent chạy nền đã biến mất)"}
 {"k": "fin.finished", "src": "6f65069e", "v": "{lead} · Xong ({stats})"}
@@ -367,6 +396,7 @@
 {"k": "lang.offer.keep", "src": "c383d509", "v": "Giữ tiếng Anh"}
 {"k": "lang.offer.text", "src": "788b2767", "v": "🌐 Giờ aipager đã có {language}. Việc này chỉ đổi tin nhắn và nút của aipager ở đây và trong Mini App, không đổi các phiên Claude của bạn: Claude vẫn trả lời bằng ngôn ngữ bạn viết cho nó."}
 {"k": "lang.row", "src": "69fc399f", "v": "🌐 Ngôn ngữ: {language}"}
+{"k": "launch.invalid_effort", "src": "c2d67240", "v": "Mức nỗ lực không hợp lệ"}
 {"k": "life.daemon_restarted", "src": "7253e5d2", "v": "🔄 <b>{session}</b> · aipager đã khởi động lại"}
 {"k": "life.session_ended", "src": "84bf802a", "v": "🔴 <b>{session}</b> · Phiên đã kết thúc"}
 {"k": "log.agent", "src": "ff163576", "v": {"one": "- 🤖 {agent} ({clock}, {n} công cụ đã chạy)", "other": "- 🤖 {agent} ({clock}, {n} công cụ đã chạy)"}}
@@ -469,6 +499,13 @@
 {"k": "modecard.usage", "src": "b9b6e4b8", "v": "⚠️ /mode nhận tên phiên và ask, auto hoặc full, ví dụ {example} hoặc {example_ask}."}
 {"k": "modecard.which", "src": "107abca0", "v": "Phiên nào?"}
 {"k": "modecard.which_to", "src": "4694464a", "v": "Chuyển phiên nào sang {mode}?"}
+{"k": "modelcard.btn.effort", "src": "1a799b48", "v": "⚡ Mức nỗ lực ›"}
+{"k": "modelcard.effort", "src": "a7b9f719", "v": "Mức nỗ lực: {level}"}
+{"k": "modelcard.not_listed", "src": "d281ebe2", "v": "⚠️ {model} không có trong danh sách mô hình, nên không thể làm mặc định cho phiên mới."}
+{"k": "modelcard.title", "src": "c5ac8943", "v": "🧠 <b>{session}</b> đang dùng {model}."}
+{"k": "modelcard.unheard", "src": "41889751", "v": "🧠 <b>{session}</b> chưa báo mô hình của nó."}
+{"k": "modelcard.usage", "src": "fc464109", "v": "⚠️ /model nhận tên phiên và một mô hình, ví dụ {example}, hoặc {example_new} cho các phiên mới."}
+{"k": "modelcard.which_to", "src": "1336a57f", "v": "Chuyển phiên nào sang {model}?"}
 {"k": "newflow.btn.cancel", "src": "196a9f45", "v": "✖️ Hủy"}
 {"k": "newflow.btn.folder", "src": "2fb30e02", "v": "📁 Thư mục"}
 {"k": "newflow.btn.model", "src": "e252b8c8", "v": "🧠 Mô hình"}
@@ -486,6 +523,7 @@
 {"k": "newflow.conflict_used", "src": "5d97ff8c", "v": "♻️ Tên <b>{session}</b> đã từng được dùng.\nBạn muốn làm gì?"}
 {"k": "newflow.conflict_used_preview", "src": "b46e358d", "v": "♻️ Tên <b>{session}</b> đã từng được dùng.\n<i>Câu trả lời cuối:</i>\n<blockquote>{preview}</blockquote>\nBạn muốn làm gì?"}
 {"k": "newflow.create_failed", "src": "3beecd9f", "v": "❌ {error}"}
+{"k": "newflow.effort_line", "src": "4500ef62", "v": "⚡ Mức nỗ lực: {effort}"}
 {"k": "newflow.example_line", "src": "ab8b1839", "v": "<code>{session} sửa các test đang lỗi</code>"}
 {"k": "newflow.expired", "src": "6f9c9ea0", "v": "⏱ Thẻ phiên mới này đã hết hạn. Gửi lại /new."}
 {"k": "newflow.folder_page", "src": "f6e221a1", "v": "📁 <b>Thư mục</b>\n\nPhiên này làm việc trong thư mục nào?"}
@@ -699,6 +737,8 @@
 {"k": "route.clear_no_active", "src": "1ada2799", "v": "Chưa chọn phiên nào - hãy chọn một phiên bằng {command} trước."}
 {"k": "route.clear_nothing", "src": "75578929", "v": "Không có gì để xóa trong [{session}]."}
 {"k": "route.cleared", "src": "fd716ebc", "v": {"one": "🗑️ Đã xóa {n} tin nhắn trong hàng đợi của [<b>{session}</b>].", "other": "🗑️ Đã xóa {n} tin nhắn trong hàng đợi của [<b>{session}</b>]."}}
+{"k": "route.effort_default_saved", "src": "bfa3308b", "v": "📌 Claude Code cũng đặt {level} làm mức nỗ lực mặc định của {model} cho các phiên mới."}
+{"k": "route.effort_other_sender", "src": "a836af7e", "v": "tin nhắn của một thành viên khác vẫn chưa được Claude nhận - hãy đổi mức nỗ lực sau đó."}
 {"k": "route.ended_which", "src": "eb950d37", "v": "{session} đã kết thúc. Phiên nào?"}
 {"k": "route.file_no_session", "src": "c75d4fbf", "v": "⚠️ Không rõ file này dành cho phiên nào. Hãy chọn một phiên bằng {command} hoặc từ bàn phím."}
 {"k": "route.held_permission", "src": "bf26d315", "v": "❓ Claude vẫn đang chờ bạn trả lời yêu cầu cấp quyền này. Hãy trả lời trước, rồi tin nhắn mới của bạn sẽ được gửi đến Claude ngay sau đó."}
@@ -778,6 +818,7 @@
 {"k": "sess.btn.diff", "src": "d2cd6424", "v": "📝 Thay đổi (diff)"}
 {"k": "sess.btn.end", "src": "58096fa3", "v": "⏹ Kết thúc"}
 {"k": "sess.btn.end_session", "src": "cad78af6", "v": "⏹ Kết thúc phiên"}
+{"k": "sess.btn.model_effort", "src": "bec4d701", "v": "🧠 Mô hình và mức nỗ lực"}
 {"k": "sess.btn.prefs", "src": "28784f50", "v": "👤 Tùy chọn"}
 {"k": "sess.btn.rename", "src": "7decc377", "v": "✏️ Đổi tên"}
 {"k": "sess.btn.restart", "src": "06188389", "v": "🔄 Khởi động lại"}
@@ -865,8 +906,12 @@
 {"k": "set.btn.appearance", "src": "be0e75bb", "v": "🎨 Giao diện"}
 {"k": "set.btn.close", "src": "d7bfbcc3", "v": "✖️ Đóng"}
 {"k": "set.btn.new_sessions", "src": "0b5194d8", "v": "🆕 Phiên mới"}
+{"k": "set.btn.ns_effort", "src": "1a43747e", "v": "⚡ Mức nỗ lực: {effort} ›"}
 {"k": "set.btn.ns_folder", "src": "ac85a8cc", "v": "📁 Thư mục: {folder} ›"}
 {"k": "set.btn.ns_model", "src": "6fb2e9a4", "v": "🧠 Mô hình: {model} ›"}
+{"k": "set.btn.ns_only", "src": "a8f98a68", "v": "🆕 Chỉ phiên mới"}
+{"k": "set.btn.ns_run", "src": "b11a8d27", "v": "🔁 Đổi cả các phiên đang chạy"}
+{"k": "set.btn.ns_warn_go", "src": "d23b8c57", "v": {"one": "⚠️ Đổi {n} phiên", "other": "⚠️ Đổi {n} phiên"}}
 {"k": "set.btn.per_session", "src": "9748363d", "v": "👤 Tùy chọn theo phiên"}
 {"k": "set.btn.problem_reports", "src": "2478212a", "v": "🐞 Báo cáo sự cố: {value}"}
 {"k": "set.btn.reports_turn_on", "src": "8b383496", "v": "Bật lại đề nghị"}
@@ -928,9 +973,30 @@
 {"k": "set.text.intro.layout", "src": "891af1fd", "v": "Một việc đã xong hiện ra thế nào trong chat."}
 {"k": "set.text.intro.length", "src": "e64e4857", "v": "Câu trả lời của Claude nên dài bao nhiêu."}
 {"k": "set.text.intro.level", "src": "5ca0f466", "v": "Câu trả lời của Claude dùng từ ngữ đơn giản đến mức nào."}
+{"k": "set.text.ns_applying", "src": "d19c3e4c", "v": {"one": "🔁 Đang đổi {n} phiên đang chạy…", "other": "🔁 Đang đổi {n} phiên đang chạy…"}}
+{"k": "set.text.ns_effort", "src": "081964bf", "v": "Mức nỗ lực: {effort}"}
+{"k": "set.text.ns_effort_title", "src": "45a9808b", "v": "⚡ <b>Mức nỗ lực cho phiên mới</b>"}
 {"k": "set.text.ns_folder_title", "src": "f4eab7d6", "v": "📁 <b>Thư mục cho phiên mới</b>"}
+{"k": "set.text.ns_line_already", "src": "c1be88e9", "v": "✅ {session}: vốn đã vậy"}
+{"k": "set.text.ns_line_kept", "src": "df6581f4", "v": "❔ {session}: Claude Code giữ mức nỗ lực {now}"}
+{"k": "set.text.ns_line_skipped", "src": "956727c6", "v": "⏭ {session}: {reason}"}
+{"k": "set.text.ns_line_switched", "src": "bca3f892", "v": "✅ {session}: giờ là {now}"}
+{"k": "set.text.ns_line_unconfirmed", "src": "29719f8a", "v": "❔ {session}: chưa được xác nhận - hãy kiểm tra phiên"}
 {"k": "set.text.ns_model_title", "src": "386d1055", "v": "🧠 <b>Mô hình cho phiên mới</b>"}
+{"k": "set.text.ns_none_running", "src": "3c4e4bed", "v": "Không có phiên đang chạy nào để đổi."}
+{"k": "set.text.ns_offer_effort", "src": "30335cd8", "v": {"one": "Đã lưu: phiên mới bắt đầu với mức nỗ lực {value}. Đổi cả {n} phiên đang chạy?", "other": "Đã lưu: phiên mới bắt đầu với mức nỗ lực {value}. Đổi cả {n} phiên đang chạy?"}}
+{"k": "set.text.ns_offer_model", "src": "927a4476", "v": {"one": "Đã lưu: phiên mới bắt đầu với {value}. Đổi cả {n} phiên đang chạy?", "other": "Đã lưu: phiên mới bắt đầu với {value}. Đổi cả {n} phiên đang chạy?"}}
+{"k": "set.text.ns_only_done", "src": "b8d47c89", "v": "🆕 Chỉ các phiên mới nhận thay đổi này."}
+{"k": "set.text.ns_reason_cancelled", "src": "5513332d", "v": "Claude Code muốn đọc lại toàn bộ cuộc trò chuyện, nên aipager đã hủy."}
+{"k": "set.text.ns_reason_parked", "src": "b7e65374", "v": "Phiên này đang ở một tác vụ nền của Claude Code."}
+{"k": "set.text.ns_reason_send_failed", "src": "c26b9648", "v": "Không gõ được vào phiên."}
+{"k": "set.text.ns_report_effort", "src": "5bf15e03", "v": "🔁 Các phiên đang chạy, mức nỗ lực {value}:"}
+{"k": "set.text.ns_report_effort_next", "src": "adf1dd4e", "v": "Mỗi phiên dùng mức nỗ lực mới từ tin nhắn tiếp theo."}
+{"k": "set.text.ns_report_model", "src": "8d9df233", "v": "🔁 Các phiên đang chạy, đã đổi sang {value}:"}
 {"k": "set.text.ns_root", "src": "af342243", "v": "🆕 <b>Phiên mới</b>\n\nCài đặt mà /new dùng để bắt đầu một phiên. Bạn vẫn có thể đổi trên thẻ cho từng phiên.\n\nQuyền: {mode}\nMô hình: {model}\nThư mục: {folder}"}
+{"k": "set.text.ns_warn_body", "src": "6a4babc2", "v": "Đổi mô hình của một cuộc trò chuyện đang chạy khiến Claude đọc lại toàn bộ cuộc trò chuyện mà không có bộ nhớ đệm yêu cầu, mỗi phiên một lần. Việc đó tốn rất nhiều token và hạn mức của gói."}
+{"k": "set.text.ns_warn_cheaper", "src": "939ed798", "v": "Cách rẻ hơn: trong mỗi phiên, gửi /compact trước, rồi đổi mô hình của nó ở ⋮ → 🧠 Mô hình và mức nỗ lực."}
+{"k": "set.text.ns_warn_title", "src": "2a512925", "v": "⚠️ <b>Việc này tốn nhiều token</b>"}
 {"k": "set.text.reports_auto_off", "src": "52adfc5a", "v": "Đề nghị tự động: tắt (bạn đã từ chối hai lần liên tiếp)."}
 {"k": "set.text.reports_env_off", "src": "408411eb", "v": "Đề nghị cũng đã bị tắt trên máy tính này qua AIPAGER_REPORT_PROMPTS=0."}
 {"k": "set.text.reports_intro", "src": "4fe65258", "v": "Khi aipager gặp cùng một lỗi nội bộ nhiều lần, nó có thể đề nghị gửi báo cáo. Bạn luôn xem báo cáo trước, và không có gì được gửi nếu bạn không chạm “Gửi”.\n\nHỏi tôi: thỉnh thoảng đề nghị (tối đa một lần mỗi 3 ngày).\nTắt: không bao giờ đề nghị. “Báo cáo sự cố” trong /help luôn dùng được."}
@@ -1004,6 +1070,8 @@
 {"k": "toast.new_switching_to", "src": "09c7272f", "v": "Đang đổi sang {model}"}
 {"k": "toast.new_working_use_mode", "src": "2c2886f1", "v": "{session} đang làm việc. Hãy đổi sau khi nó xong, hoặc dùng /mode."}
 {"k": "toast.not_working", "src": "1ec204d3", "v": "{session} hiện không làm gì"}
+{"k": "toast.ns_apply_running", "src": "54814540", "v": "Các phiên đang chạy trong cuộc trò chuyện này đang được đổi rồi."}
+{"k": "toast.ns_offer_stale", "src": "4be0a78a", "v": "Lựa chọn này đã cũ. Không có gì được đổi."}
 {"k": "toast.open_chat", "src": "202c3e06", "v": "Mở chat để trả lời"}
 {"k": "toast.outside_reads_typed_allow", "src": "2f2abf44", "v": "Nếu gõ “Cho phép” lúc này, mọi lần đọc ngoài dự án sẽ được cho phép luôn, nên hãy trả lời yêu cầu này trong terminal."}
 {"k": "toast.owner_card", "src": "80b06bcd", "v": "Đây là thẻ của {owner}."}
@@ -1138,6 +1206,7 @@
 {"k": "ui.btn.cancel", "src": "77dfd213", "v": "Hủy"}
 {"k": "ui.btn.check_updates", "src": "736b9062", "v": "Kiểm tra cập nhật"}
 {"k": "ui.btn.checking", "src": "820d6004", "v": "Đang kiểm tra…"}
+{"k": "ui.btn.close", "src": "bbfa773e", "v": "Đóng"}
 {"k": "ui.btn.close_app", "src": "73743dc4", "v": "Đóng ứng dụng"}
 {"k": "ui.btn.copied", "src": "8e3df45a", "v": "Đã sao chép"}
 {"k": "ui.btn.copy", "src": "af74f7c5", "v": "Sao chép"}
@@ -1228,6 +1297,14 @@
 {"k": "ui.done.restart", "src": "519ed942", "v": "Đã khởi động lại."}
 {"k": "ui.done.resume", "src": "ac66e08b", "v": "Đã mở lại."}
 {"k": "ui.done.stop", "src": "8fcc7be3", "v": "Đã dừng."}
+{"k": "ui.effort.default", "src": "808d7dca", "v": "Mặc định"}
+{"k": "ui.effort.failed", "src": "66e737fe", "v": "Không đổi được mức nỗ lực."}
+{"k": "ui.effort.faster", "src": "adc7ac2a", "v": "Nhanh hơn"}
+{"k": "ui.effort.now_default", "src": "b5014a7f", "v": "Mức nỗ lực giờ là {level}, và Claude Code cũng đặt nó làm mặc định của mô hình này cho các phiên mới."}
+{"k": "ui.effort.smarter", "src": "6d73d553", "v": "Thông minh hơn"}
+{"k": "ui.effort.switching", "src": "4a9961a0", "v": "đang đổi…"}
+{"k": "ui.effort.title", "src": "8c974bc6", "v": "Mức nỗ lực"}
+{"k": "ui.effort.unreachable", "src": "a81329ef", "v": "Không kết nối được máy chủ. Hãy kiểm tra mức nỗ lực của phiên."}
 {"k": "ui.empty.text", "src": "8ff2cab6", "v": "Bắt đầu một phiên ở đây hoặc gửi {command} trong chat."}
 {"k": "ui.empty.title", "src": "a44ee05c", "v": "Chưa có phiên nào."}
 {"k": "ui.grid.finished_n", "src": "8e06a605", "v": {"one": "Đã kết thúc ({n})", "other": "Đã kết thúc ({n})"}}
@@ -1296,6 +1373,21 @@
 {"k": "ui.new.summary_named_full", "src": "91a24e52", "v": "Khởi động Claude với tên {name} trong {where}, ở Chế độ Toàn quyền, dùng {model}."}
 {"k": "ui.new.title", "src": "5c881d23", "v": "Phiên mới"}
 {"k": "ui.new.where", "src": "525f61b6", "v": "Ở đâu"}
+{"k": "ui.ns.also", "src": "8c9839d4", "v": "Đổi cả các phiên đang chạy"}
+{"k": "ui.ns.apply_failed", "src": "37b72998", "v": "Không đổi được các phiên đang chạy."}
+{"k": "ui.ns.applying", "src": "58fdf248", "v": "Đang đổi các phiên đang chạy…"}
+{"k": "ui.ns.default_model", "src": "5fbae11e", "v": "Mô hình mặc định"}
+{"k": "ui.ns.effort_next", "src": "adf1dd4e", "v": "Mỗi phiên dùng mức nỗ lực mới từ tin nhắn tiếp theo."}
+{"k": "ui.ns.intro", "src": "a329a5e2", "v": "Một phiên mới trong cuộc trò chuyện này bắt đầu với những gì."}
+{"k": "ui.ns.offer_effort", "src": "3473a754", "v": {"one": "Đã lưu. Đổi cả {n} phiên đang chạy sang mức nỗ lực {value}?", "other": "Đã lưu. Đổi cả {n} phiên đang chạy sang mức nỗ lực {value}?"}}
+{"k": "ui.ns.offer_model", "src": "4330a5f7", "v": {"one": "Đã lưu. Đổi cả {n} phiên đang chạy sang {value}?", "other": "Đã lưu. Đổi cả {n} phiên đang chạy sang {value}?"}}
+{"k": "ui.ns.only", "src": "d0841309", "v": "Chỉ phiên mới"}
+{"k": "ui.ns.report_title", "src": "de8454c3", "v": "Các phiên đang chạy"}
+{"k": "ui.ns.result_already", "src": "8c0009c5", "v": "vốn đã vậy"}
+{"k": "ui.ns.result_kept", "src": "d12eae17", "v": "Claude Code giữ {now}"}
+{"k": "ui.ns.result_switched", "src": "62cf1cf9", "v": "giờ là {now}"}
+{"k": "ui.ns.result_unconfirmed", "src": "ea52fe20", "v": "chưa được xác nhận (hãy kiểm tra phiên)"}
+{"k": "ui.ns.title", "src": "b950b6a7", "v": "Phiên mới"}
 {"k": "ui.preview.nothing_gone", "src": "a9283598", "v": "Chưa ghi lại được gì cho đến khi phiên này kết thúc."}
 {"k": "ui.preview.nothing_yet", "src": "b44c6629", "v": "Chưa có gì. Nội dung sẽ hiện ở đây khi Claude trả lời."}
 {"k": "ui.pulse.all_quiet", "src": "889fd4f7", "v": "Tất cả sẵn sàng"}
@@ -1483,6 +1575,10 @@
 {"k": "ui.waiting.permission", "src": "c1992204", "v": "Claude cần bạn cấp quyền"}
 {"k": "ui.waiting.permission_open", "src": "1f475be8", "v": "Có một yêu cầu cấp quyền đang mở trong chat."}
 {"k": "ui.waiting.question_open", "src": "3165c4fc", "v": "Có một câu hỏi đang mở trong chat."}
+{"k": "ui.warn.body", "src": "6a4babc2", "v": "Đổi mô hình của một cuộc trò chuyện đang chạy khiến Claude đọc lại toàn bộ cuộc trò chuyện mà không có bộ nhớ đệm yêu cầu, mỗi phiên một lần. Việc đó tốn rất nhiều token và hạn mức của gói."}
+{"k": "ui.warn.cheaper", "src": "b7f0db06", "v": "Cách rẻ hơn: trong mỗi phiên, gửi /compact trước, rồi đổi mô hình của nó trên trang của phiên đó."}
+{"k": "ui.warn.go", "src": "211b16bd", "v": {"one": "Đổi {n} phiên", "other": "Đổi {n} phiên"}}
+{"k": "ui.warn.title", "src": "eb52c8ec", "v": "Việc này tốn nhiều token"}
 {"k": "upd.ap.blocked", "src": "2b9633f6", "v": "🚫 Không thể cập nhật <b>aipager</b> từ đây: {reason}"}
 {"k": "upd.ap.blocked_here", "src": "cefc4c9b", "v": "🚫 Không thể cập nhật aipager từ đây: {reason}"}
 {"k": "upd.ap.cancelled", "src": "6eb974a3", "v": "↩️ Đã hủy cập nhật <b>aipager</b> - không có gì được cài."}

@@ -258,6 +258,75 @@ MODEL_FAILED = Msg("ui.model.failed", "Couldn't switch the model.")
 MODEL_UNREACHABLE = Msg("ui.model.unreachable",
                         "Couldn't reach the server. Check the session's model.")
 
+# The effort control (a session's page, the new-session form, Settings).
+EFFORT_TITLE = Msg("ui.effort.title", "Effort",
+                   note="Mini App: a heading over the effort levels (Claude Code's /effort)")
+EFFORT_FASTER = Msg("ui.effort.faster", "Faster",
+                    note="Mini App: the low end of the effort scale (short)")
+EFFORT_SMARTER = Msg("ui.effort.smarter", "Smarter",
+                     note="Mini App: the high end of the effort scale (short)")
+EFFORT_DEFAULT = Msg("ui.effort.default", "Default",
+                     note="Mini App: the effort choice that leaves it to Claude Code (short, fits "
+                          "a narrow button)")
+EFFORT_SWITCHING = Msg("ui.effort.switching", "switching…",
+                       note="Mini App: the effort is being changed (short, lower case)")
+EFFORT_NOW_DEFAULT = Msg(
+    "ui.effort.now_default",
+    "Effort is now {level}, and Claude Code made it the default for this model in new "
+    "sessions too.", eg={"level": "high"},
+    note="after an effort change: Claude Code itself saves it as the model's default. {level} "
+         "is Claude Code's level word")
+EFFORT_FAILED = Msg("ui.effort.failed", "Couldn't change the effort.")
+EFFORT_UNREACHABLE = Msg("ui.effort.unreachable",
+                         "Couldn't reach the server. Check the session's effort.")
+
+# Settings: the chat's defaults for new sessions, and the step after a change.
+NS_TITLE = Msg("ui.ns.title", "New sessions",
+               note="Mini App Settings: the section with the chat's defaults for new sessions")
+NS_INTRO = Msg("ui.ns.intro", "What a new session in this chat starts with.")
+NS_DEFAULT_MODEL = Msg("ui.ns.default_model", "Default model",
+                       note="The model Claude Code picks itself")
+NS_OFFER_MODEL = Plural(
+    "ui.ns.offer_model",
+    one="Saved. Switch the running session to {value} too?",
+    other="Saved. Switch the {n} running sessions to {value} too?",
+    eg={"value": "Opus"}, note="Mini App: after the model for new sessions changed")
+NS_OFFER_EFFORT = Plural(
+    "ui.ns.offer_effort",
+    one="Saved. Change the running session to effort {value} too?",
+    other="Saved. Change the {n} running sessions to effort {value} too?",
+    eg={"value": "high"}, note="Mini App: after the effort for new sessions changed")
+NS_ONLY = Msg("ui.ns.only", "New sessions only", note="Mini App button")
+NS_ALSO = Msg("ui.ns.also", "Also switch running sessions", note="Mini App button")
+WARN_TITLE = Msg("ui.warn.title", "This uses a lot of tokens",
+                 note="Mini App: the heading of the warning before switching the model of the "
+                      "chat's running sessions")
+WARN_BODY = Msg(
+    "ui.warn.body",
+    "Switching the model of a running conversation makes Claude read the whole conversation "
+    "again without the prompt cache, once for each session. That costs a lot of tokens and "
+    "plan usage.")
+WARN_CHEAPER = Msg(
+    "ui.warn.cheaper",
+    "The cheaper way: in each session send /compact first, then switch its model on that "
+    "session's page.", note="/compact is a command, kept as it is")
+WARN_GO = Plural("ui.warn.go", one="Switch {n} session", other="Switch {n} sessions",
+                 note="Mini App button under the warning: switch the running sessions anyway")
+NS_APPLYING = Msg("ui.ns.applying", "Switching the running sessions…")
+NS_REPORT_TITLE = Msg("ui.ns.report_title", "Running sessions",
+                      note="Mini App: above the per-session report")
+NS_RESULT_SWITCHED = Msg("ui.ns.result_switched", "now {now}", eg={"now": "Opus 5.5"},
+                         note="Mini App report: the session switched (short, lower case)")
+NS_RESULT_ALREADY = Msg("ui.ns.result_already", "already on it",
+                        note="Mini App report (short, lower case)")
+NS_RESULT_KEPT = Msg("ui.ns.result_kept", "Claude Code kept {now}", eg={"now": "medium"},
+                     note="Mini App report: the model may not offer that level")
+NS_RESULT_UNCONFIRMED = Msg("ui.ns.result_unconfirmed", "not confirmed (check the session)",
+                            note="Mini App report (short, lower case)")
+NS_EFFORT_NEXT = Msg("ui.ns.effort_next",
+                     "Each session uses the new effort from its next message.")
+NS_APPLY_FAILED = Msg("ui.ns.apply_failed", "Couldn't switch the running sessions.")
+
 # Changed files.
 DIFF_TITLE = Msg("ui.diff.title", "Changed files",
                  note="Mini App session page: the section of uncommitted changes")
@@ -385,6 +454,7 @@ BTN_STOP_AND_SWITCH = Msg("ui.btn.stop_and_switch", "Stop task & switch",
 BTN_SWITCH = Msg("ui.btn.switch", "Switch", note="Mini App button")
 BTN_NOT_NOW = Msg("ui.btn.not_now", "Not now", note="Mini App button")
 BTN_CANCEL = Msg("ui.btn.cancel", "Cancel", note="Mini App button")
+BTN_CLOSE = Msg("ui.btn.close", "Close", note="Mini App button: close a report")
 BTN_SAVE = Msg("ui.btn.save", "Save", note="Mini App button")
 BTN_RESET = Msg("ui.btn.reset", "Reset", note="Mini App button: back to the defaults")
 CONFIRM_RESTART = Msg("ui.confirm.restart", "Restart {session}?", eg={"session": "x1"})

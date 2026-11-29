@@ -55,6 +55,7 @@
 {"k": "app.err.bg_no_conversation", "src": "b995e81a", "v": "Claude Code'da {session} oturumunu geri getirecek kayıtlı bir sohbet yok."}
 {"k": "app.err.bg_stop_failed", "src": "ae1048bb", "v": "{session} Claude Code arka planından geri getirilemedi: {error}"}
 {"k": "app.err.delete_running", "src": "71f25b50", "v": "Oturum hâlâ çalışıyor. Önce “Sonlandır” ile durdur."}
+{"k": "app.err.effort_invalid", "src": "11239a40", "v": "Efor seviyelerinden birini seç: low, medium, high, xhigh ya da max."}
 {"k": "app.err.full_needs_admin", "src": "1a9bee51", "v": "Tam erişim modu yalnızca yöneticiler için."}
 {"k": "app.err.kill_still_running", "src": "b36a0a5c", "v": "Sonlandırılamadı: program hâlâ çalışıyor. Tekrar dene."}
 {"k": "app.err.mode_send_failed", "src": "887b8615", "v": "Oturumun terminaline ulaşılamadı: mod değişmedi."}
@@ -116,10 +117,13 @@
 {"k": "app.mirror.created", "src": "9d79881f", "v": "🚀 {session} Mini App'ten oluşturuldu · {mode}"}
 {"k": "app.mirror.created_in", "src": "78c65389", "v": "🚀 {session} Mini App'ten oluşturuldu · {mode}\n📁 {folder}"}
 {"k": "app.mirror.deleted", "src": "94f25a78", "v": "🗑️ [{session}] Mini App'ten silindi"}
+{"k": "app.mirror.effort", "src": "ef1409db", "v": "⚡ [{session}] → efor {level} (Mini App'ten)"}
 {"k": "app.mirror.folder", "src": "603d7ae2", "v": "📁 Mini App'ten yeni klasör oluşturuldu:\n{path}"}
 {"k": "app.mirror.killed", "src": "63565832", "v": "💀 [{session}] Mini App'ten sonlandırıldı"}
 {"k": "app.mirror.mode_sent", "src": "c1718968", "v": "⚙️ {session} Mini App'ten, yeniden başlatılmadan geçiyor: {mode}."}
 {"k": "app.mirror.model", "src": "6df57f60", "v": "🔄 [{session}] → {model} (Mini App'ten)"}
+{"k": "app.mirror.ns_effort", "src": "95743d66", "v": "🆕 Yeni oturumlar: efor → {value} (Mini App'ten)"}
+{"k": "app.mirror.ns_model", "src": "6e372837", "v": "🆕 Yeni oturumlar: model → {value} (Mini App'ten)"}
 {"k": "app.mirror.renamed", "src": "22ad8a4c", "v": "✏️ [{old}] artık [{new}] adını taşıyor (Mini App'ten)"}
 {"k": "app.mirror.restarted", "src": "9aa8323d", "v": "🔁 [{session}] Mini App'ten yeniden başlatıldı"}
 {"k": "app.mirror.resumed", "src": "fafeafa6", "v": "♻️ [{session}] yeniden çalışıyor (Mini App'ten)"}
@@ -135,6 +139,13 @@
 {"k": "app.reason.clear_busy", "src": "f8bfbb36", "v": "Claude çalışıyor: bu görev bitince konuşmayı temizle."}
 {"k": "app.reason.clear_prompt_open", "src": "17ddae72", "v": "Önce açık isteği yanıtla, sonra konuşmayı temizle."}
 {"k": "app.reason.clear_waiting", "src": "0f4beab7", "v": "Claude işini hâlâ bitiriyor: bitince konuşmayı temizle."}
+{"k": "app.reason.effort_already", "src": "9a9aae9d", "v": "Efor zaten bu seviyede."}
+{"k": "app.reason.effort_busy", "src": "c8d11615", "v": "Claude çalışıyor: bu görev bitince eforu değiştir."}
+{"k": "app.reason.effort_none", "src": "2b04450d", "v": "Bu oturumun modelinde efor ayarı yok."}
+{"k": "app.reason.effort_pending", "src": "e898941b", "v": "Son model ya da efor değişikliği henüz onaylanmadı: biraz sonra tekrar dene."}
+{"k": "app.reason.effort_prompt_open", "src": "40c3cb5e", "v": "Terminalde açık bir istek var: eforu değiştirmeden önce onu yanıtla."}
+{"k": "app.reason.effort_reread", "src": "ce2e5bcb", "v": "Bu modelde eforu değiştirmek için Claude Code tüm konuşmayı baştan okur. Eforu terminalde değiştir ya da bu eforla yeni bir oturum başlat."}
+{"k": "app.reason.effort_unknown", "src": "2e294f34", "v": "aipager bu oturumun eforunu henüz bilmiyor: bir sonraki yanıtından sonra tekrar dene."}
 {"k": "app.reason.mode_prompt_open", "src": "e70f1bb3", "v": "Önce açık isteği yanıtla, sonra modu değiştir."}
 {"k": "app.reason.model_busy", "src": "9dd1a5eb", "v": "Claude çalışıyor: bu görev bitince modeli değiştir."}
 {"k": "app.reason.model_not_live", "src": "af9ca5bc", "v": "Oturum çalışmıyor."}
@@ -283,9 +294,11 @@
 {"k": "cli.session.continued", "src": "ae69418c", "v": "Sohbet {session_id} kimliğine taşındı, bu yüzden bu oturum orada devam ediyor."}
 {"k": "cli.session.stopped_bg", "src": "a1bda078", "v": "Sohbeti tutan Claude Code arka plan işi {job}, sohbete burada devam etmek için durduruldu."}
 {"k": "cmd.app", "src": "486dfc4e", "v": "Mini App panelini aç"}
+{"k": "cmd.effort", "src": "4e55c7ca", "v": "Oturumun ya da yeni oturumların eforu"}
 {"k": "cmd.help", "src": "fb2dbad1", "v": "Neler yapabilirsin"}
 {"k": "cmd.language", "src": "9dc3a234", "v": "aipager mesajlarının dili"}
 {"k": "cmd.mode", "src": "908f74fc", "v": "Sor, Otomatik ya da Tam erişim modu"}
+{"k": "cmd.model", "src": "3ea2ccdb", "v": "Oturumun ya da yeni oturumların modeli"}
 {"k": "cmd.new", "src": "959b093b", "v": "Bir oturum başlat"}
 {"k": "cmd.now", "src": "3673f6f7", "v": "Kuyruktakileri hemen Claude'a gönder"}
 {"k": "cmd.resume", "src": "88f33259", "v": "Bitmiş bir oturuma devam et"}
@@ -295,6 +308,22 @@
 {"k": "cmd.talk", "src": "a0173425", "v": "{session} ile konuş"}
 {"k": "cmd.usage", "src": "0311ee6e", "v": "Plan sınırları ve token"}
 {"k": "diff.more_lines", "src": "816da678", "v": {"one": "<i>…ve {n} satır daha</i>", "other": "<i>…ve {n} satır daha</i>"}}
+{"k": "effort.btn.model", "src": "217d1275", "v": "‹ 🧠 Model"}
+{"k": "effort.btn.refresh", "src": "9a108a00", "v": "🔄 Yenile"}
+{"k": "effort.card", "src": "6c7b456f", "v": "⚡ <b>{session}</b> efor {level} seviyesinde ({model})."}
+{"k": "effort.card_no_model", "src": "28036323", "v": "⚡ <b>{session}</b> efor {level} seviyesinde."}
+{"k": "effort.card_unheard", "src": "47dd73a5", "v": "⚡ <b>{session}</b> eforunu henüz bildirmedi."}
+{"k": "effort.default_label", "src": "91664585", "v": "Claude Code varsayılanı"}
+{"k": "effort.result_already", "src": "b9fd800c", "v": "{session} zaten efor {level} seviyesinde."}
+{"k": "effort.result_cancelled", "src": "931d3227", "v": "{session}: Claude Code bu değişiklik için tüm konuşmayı baştan okumak istedi; aipager bunu iptal etti, hiçbir şey değişmedi."}
+{"k": "effort.result_downgraded", "src": "e1acf25d", "v": "✅ {session} artık efor {level} seviyesinde; bu modelin {target} için sunduğu en yakın seviye bu."}
+{"k": "effort.result_kept", "src": "965a80f0", "v": "{session}: Claude Code efor {level} seviyesini korudu; bu model {target} sunmuyor olabilir."}
+{"k": "effort.result_switched", "src": "c0111725", "v": "✅ {session} artık efor {level} seviyesinde."}
+{"k": "effort.result_unconfirmed", "src": "5cc031ea", "v": "{session}: efor {level} seviyesine geçiş onaylanmadı. Oturumu kontrol et."}
+{"k": "effort.scale", "src": "f63732d6", "v": "low en hızlısı, max en akıllısı."}
+{"k": "effort.switching", "src": "b1ae02cd", "v": "⚡ <b>{session}</b> → efor {level}"}
+{"k": "effort.usage", "src": "e8c43569", "v": "⚠️ /effort bir oturum adı ve bir seviye (low, medium, high, xhigh, max ya da default) alır, örneğin {example}; yeni oturumlar için {example_new}."}
+{"k": "effort.which_to", "src": "8652d9da", "v": "Hangi oturum efor {level} seviyesine geçsin?"}
 {"k": "fin.agent_lost", "src": "5c7b76b6", "v": "⚠️ <b>{session}</b> · Bitti (arka plan ajanı kayboldu)"}
 {"k": "fin.agent_lost_after", "src": "3cb77bc5", "v": "⚠️ <b>{session}</b> · Bitti ({clock}, arka plan ajanı kayboldu)"}
 {"k": "fin.finished", "src": "6f65069e", "v": "{lead} · Bitti ({stats})"}
@@ -367,6 +396,7 @@
 {"k": "lang.offer.keep", "src": "c383d509", "v": "İngilizce kalsın"}
 {"k": "lang.offer.text", "src": "788b2767", "v": "🌐 aipager artık {language} konuşuyor. Bu yalnızca aipager'ın burada ve Mini App'teki kendi mesajlarını ve düğmelerini değiştirir, Claude oturumlarını değil: Claude yine ona yazdığın dilde yanıt verir."}
 {"k": "lang.row", "src": "69fc399f", "v": "🌐 Dil: {language}"}
+{"k": "launch.invalid_effort", "src": "c2d67240", "v": "Geçersiz efor seviyesi"}
 {"k": "life.daemon_restarted", "src": "7253e5d2", "v": "🔄 <b>{session}</b> · aipager yeniden başlatıldı"}
 {"k": "life.session_ended", "src": "84bf802a", "v": "🔴 <b>{session}</b> · Oturum sona erdi"}
 {"k": "log.agent", "src": "ff163576", "v": {"one": "- 🤖 {agent} ({clock}, {n} araç)", "other": "- 🤖 {agent} ({clock}, {n} araç)"}}
@@ -469,6 +499,13 @@
 {"k": "modecard.usage", "src": "b9b6e4b8", "v": "⚠️ /mode bir oturum adı ve ask, auto ya da full alır, örneğin {example} ya da {example_ask}."}
 {"k": "modecard.which", "src": "107abca0", "v": "Hangi oturum?"}
 {"k": "modecard.which_to", "src": "4694464a", "v": "Hangi oturum şuna geçsin: {mode}?"}
+{"k": "modelcard.btn.effort", "src": "1a799b48", "v": "⚡ Efor ›"}
+{"k": "modelcard.effort", "src": "a7b9f719", "v": "Efor: {level}"}
+{"k": "modelcard.not_listed", "src": "d281ebe2", "v": "⚠️ {model} model listesinde yok, bu yüzden yeni oturumlar için varsayılan olamaz."}
+{"k": "modelcard.title", "src": "c5ac8943", "v": "🧠 <b>{session}</b> şu anda {model} modelinde."}
+{"k": "modelcard.unheard", "src": "41889751", "v": "🧠 <b>{session}</b> modelini henüz bildirmedi."}
+{"k": "modelcard.usage", "src": "fc464109", "v": "⚠️ /model bir oturum adı ve bir model alır, örneğin {example}; yeni oturumlar için {example_new}."}
+{"k": "modelcard.which_to", "src": "1336a57f", "v": "Hangi oturum {model} modeline geçsin?"}
 {"k": "newflow.btn.cancel", "src": "196a9f45", "v": "✖️ İptal"}
 {"k": "newflow.btn.folder", "src": "2fb30e02", "v": "📁 Klasör"}
 {"k": "newflow.btn.model", "src": "e252b8c8", "v": "🧠 Model"}
@@ -486,6 +523,7 @@
 {"k": "newflow.conflict_used", "src": "5d97ff8c", "v": "♻️ <b>{session}</b> adı daha önce kullanıldı.\nNe yapmak istersin?"}
 {"k": "newflow.conflict_used_preview", "src": "b46e358d", "v": "♻️ <b>{session}</b> adı daha önce kullanıldı.\n<i>Son yanıt:</i>\n<blockquote>{preview}</blockquote>\nNe yapmak istersin?"}
 {"k": "newflow.create_failed", "src": "3beecd9f", "v": "❌ {error}"}
+{"k": "newflow.effort_line", "src": "4500ef62", "v": "⚡ Efor: {effort}"}
 {"k": "newflow.example_line", "src": "ab8b1839", "v": "<code>{session} hata veren testleri düzelt</code>"}
 {"k": "newflow.expired", "src": "6f9c9ea0", "v": "⏱ Bu yeni oturum kartının süresi doldu. /new komutunu tekrar gönder."}
 {"k": "newflow.folder_page", "src": "f6e221a1", "v": "📁 <b>Klasör</b>\n\nBu oturum hangi klasörde çalışsın?"}
@@ -699,6 +737,8 @@
 {"k": "route.clear_no_active", "src": "1ada2799", "v": "Etkin oturum yok. Önce {command} ile bir oturum seç."}
 {"k": "route.clear_nothing", "src": "75578929", "v": "[{session}] kuyruğunda bir şey yok."}
 {"k": "route.cleared", "src": "fd716ebc", "v": {"one": "🗑️ [<b>{session}</b>] kuyruğundan {n} mesaj silindi.", "other": "🗑️ [<b>{session}</b>] kuyruğundan {n} mesaj silindi."}}
+{"k": "route.effort_default_saved", "src": "bfa3308b", "v": "📌 Claude Code {level} seviyesini yeni oturumlarda {model} için varsayılan efor da yaptı."}
+{"k": "route.effort_other_sender", "src": "a836af7e", "v": "başka bir üyenin Claude'un henüz almadığı bir mesajı var; eforu ondan sonra değiştir."}
 {"k": "route.ended_which", "src": "eb950d37", "v": "{session} sona erdi. Hangi oturum?"}
 {"k": "route.file_no_session", "src": "c75d4fbf", "v": "⚠️ Bu dosyanın hangi oturum için olduğunu bilmiyorum. {command} ile ya da klavyeden bir tane seç."}
 {"k": "route.held_permission", "src": "bf26d315", "v": "❓ Claude hâlâ bu izin isteğine yanıtını bekliyor. Önce yanıtla, yeni mesajın hemen ardından Claude'a gider."}
@@ -778,6 +818,7 @@
 {"k": "sess.btn.diff", "src": "d2cd6424", "v": "📝 Değişiklikler (diff)"}
 {"k": "sess.btn.end", "src": "58096fa3", "v": "⏹ Sonlandır"}
 {"k": "sess.btn.end_session", "src": "cad78af6", "v": "⏹ Oturumu sonlandır"}
+{"k": "sess.btn.model_effort", "src": "bec4d701", "v": "🧠 Model ve efor"}
 {"k": "sess.btn.prefs", "src": "28784f50", "v": "👤 Ayarlar"}
 {"k": "sess.btn.rename", "src": "7decc377", "v": "✏️ Yeniden adlandır"}
 {"k": "sess.btn.restart", "src": "06188389", "v": "🔄 Yeniden başlat"}
@@ -865,8 +906,12 @@
 {"k": "set.btn.appearance", "src": "be0e75bb", "v": "🎨 Görünüm"}
 {"k": "set.btn.close", "src": "d7bfbcc3", "v": "✖️ Kapat"}
 {"k": "set.btn.new_sessions", "src": "0b5194d8", "v": "🆕 Yeni oturumlar"}
+{"k": "set.btn.ns_effort", "src": "1a43747e", "v": "⚡ Efor: {effort} ›"}
 {"k": "set.btn.ns_folder", "src": "ac85a8cc", "v": "📁 Klasör: {folder} ›"}
 {"k": "set.btn.ns_model", "src": "6fb2e9a4", "v": "🧠 Model: {model} ›"}
+{"k": "set.btn.ns_only", "src": "a8f98a68", "v": "🆕 Yalnızca yeni oturumlar"}
+{"k": "set.btn.ns_run", "src": "b11a8d27", "v": "🔁 Açık oturumları da değiştir"}
+{"k": "set.btn.ns_warn_go", "src": "d23b8c57", "v": {"one": "⚠️ {n} oturumu değiştir", "other": "⚠️ {n} oturumu değiştir"}}
 {"k": "set.btn.per_session", "src": "9748363d", "v": "👤 Her oturumun kendi ayarları"}
 {"k": "set.btn.problem_reports", "src": "2478212a", "v": "🐞 Sorun raporları: {value}"}
 {"k": "set.btn.reports_turn_on", "src": "8b383496", "v": "Teklifleri yeniden aç"}
@@ -928,9 +973,30 @@
 {"k": "set.text.intro.layout", "src": "891af1fd", "v": "Biten bir görevin sohbette nasıl göründüğü."}
 {"k": "set.text.intro.length", "src": "e64e4857", "v": "Claude'un yanıtlarının ne kadar uzun olacağı."}
 {"k": "set.text.intro.level", "src": "5ca0f466", "v": "Claude'un yanıtlarındaki dilin ne kadar sade olacağı."}
+{"k": "set.text.ns_applying", "src": "d19c3e4c", "v": {"one": "🔁 {n} açık oturum değiştiriliyor…", "other": "🔁 {n} açık oturum değiştiriliyor…"}}
+{"k": "set.text.ns_effort", "src": "081964bf", "v": "Efor: {effort}"}
+{"k": "set.text.ns_effort_title", "src": "45a9808b", "v": "⚡ <b>Yeni oturumlar için efor</b>"}
 {"k": "set.text.ns_folder_title", "src": "f4eab7d6", "v": "📁 <b>Yeni oturumlar için klasör</b>"}
+{"k": "set.text.ns_line_already", "src": "c1be88e9", "v": "✅ {session}: zaten böyleydi"}
+{"k": "set.text.ns_line_kept", "src": "df6581f4", "v": "❔ {session}: Claude Code efor {now} seviyesini korudu"}
+{"k": "set.text.ns_line_skipped", "src": "956727c6", "v": "⏭ {session}: {reason}"}
+{"k": "set.text.ns_line_switched", "src": "bca3f892", "v": "✅ {session}: artık {now}"}
+{"k": "set.text.ns_line_unconfirmed", "src": "29719f8a", "v": "❔ {session}: onaylanmadı, oturumu kontrol et"}
 {"k": "set.text.ns_model_title", "src": "386d1055", "v": "🧠 <b>Yeni oturumlar için model</b>"}
+{"k": "set.text.ns_none_running", "src": "3c4e4bed", "v": "Değiştirilecek açık oturum yok."}
+{"k": "set.text.ns_offer_effort", "src": "30335cd8", "v": {"one": "Kaydedildi: yeni oturumlar efor {value} ile başlar. Açık oturum da değişsin mi?", "other": "Kaydedildi: yeni oturumlar efor {value} ile başlar. {n} açık oturum da değişsin mi?"}}
+{"k": "set.text.ns_offer_model", "src": "927a4476", "v": {"one": "Kaydedildi: yeni oturumlar {value} ile başlar. Açık oturum da değişsin mi?", "other": "Kaydedildi: yeni oturumlar {value} ile başlar. {n} açık oturum da değişsin mi?"}}
+{"k": "set.text.ns_only_done", "src": "b8d47c89", "v": "🆕 Bunu yalnızca yeni oturumlar alır."}
+{"k": "set.text.ns_reason_cancelled", "src": "5513332d", "v": "Claude Code tüm konuşmayı baştan okumak istedi, bu yüzden aipager iptal etti."}
+{"k": "set.text.ns_reason_parked", "src": "b7e65374", "v": "Bir Claude Code arka plan işinde."}
+{"k": "set.text.ns_reason_send_failed", "src": "c26b9648", "v": "Oturuma yazılamadı."}
+{"k": "set.text.ns_report_effort", "src": "5bf15e03", "v": "🔁 Açık oturumlar, efor {value}:"}
+{"k": "set.text.ns_report_effort_next", "src": "adf1dd4e", "v": "Her oturum yeni eforu bir sonraki mesajından itibaren kullanır."}
+{"k": "set.text.ns_report_model", "src": "8d9df233", "v": "🔁 Açık oturumlar, {value} modeline geçildi:"}
 {"k": "set.text.ns_root", "src": "af342243", "v": "🆕 <b>Yeni oturumlar</b>\n\n/new komutunun bir oturumu neyle başlattığı. Tek bir oturum için bunu kartında yine değiştirebilirsin.\n\nİzinler: {mode}\nModel: {model}\nKlasör: {folder}"}
+{"k": "set.text.ns_warn_body", "src": "6a4babc2", "v": "Açık bir konuşmanın modelini değiştirmek, Claude'un tüm konuşmayı istek önbelleği olmadan, her oturum için bir kez baştan okumasına yol açar. Bu çok token ve planının kullanımından çok şey harcar."}
+{"k": "set.text.ns_warn_cheaper", "src": "939ed798", "v": "Daha ucuz yol: her oturumda önce /compact gönder, sonra modelini ⋮ → 🧠 Model ve efor üzerinden değiştir."}
+{"k": "set.text.ns_warn_title", "src": "2a512925", "v": "⚠️ <b>Bu çok token harcar</b>"}
 {"k": "set.text.reports_auto_off", "src": "52adfc5a", "v": "Otomatik teklifler: kapalı (art arda iki teklife hayır dedin)."}
 {"k": "set.text.reports_env_off", "src": "408411eb", "v": "Bu bilgisayarda teklifler ayrıca AIPAGER_REPORT_PROMPTS=0 ile kapalı."}
 {"k": "set.text.reports_intro", "src": "4fe65258", "v": "aipager aynı iç hatayla birden fazla kez karşılaşırsa rapor göndermeyi teklif edebilir. Raporu her zaman önce sen görürsün ve “Gönder” düğmesine dokunmadıkça hiçbir şey gönderilmez.\n\nBana sor: arada bir teklif et (en fazla 3 günde bir).\nKapalı: asla teklif etme. /help içindeki “Sorun bildir” her zaman çalışır."}
@@ -1004,6 +1070,8 @@
 {"k": "toast.new_switching_to", "src": "09c7272f", "v": "Geçiliyor: {model}"}
 {"k": "toast.new_working_use_mode", "src": "2c2886f1", "v": "{session} çalışıyor. Bitince değiştir ya da /mode kullan."}
 {"k": "toast.not_working", "src": "1ec204d3", "v": "{session} şu an bir şey yapmıyor"}
+{"k": "toast.ns_apply_running", "src": "54814540", "v": "Bu sohbetteki açık oturumlar zaten değiştiriliyor."}
+{"k": "toast.ns_offer_stale", "src": "4be0a78a", "v": "Bu seçim artık geçerli değil. Hiçbir şey değiştirilmedi."}
 {"k": "toast.open_chat", "src": "202c3e06", "v": "Yanıtlamak için sohbeti aç"}
 {"k": "toast.outside_reads_typed_allow", "src": "2f2abf44", "v": "Şimdi yazılan bir “İzin ver”, proje dışındaki her okumaya izin vermeyi sürdürür; bu yüzden bunu terminalde yanıtla."}
 {"k": "toast.owner_card", "src": "80b06bcd", "v": "Bu kart {owner} adlı kişiye ait."}
@@ -1138,6 +1206,7 @@
 {"k": "ui.btn.cancel", "src": "77dfd213", "v": "İptal"}
 {"k": "ui.btn.check_updates", "src": "736b9062", "v": "Güncellemeleri kontrol et"}
 {"k": "ui.btn.checking", "src": "820d6004", "v": "Kontrol ediliyor…"}
+{"k": "ui.btn.close", "src": "bbfa773e", "v": "Kapat"}
 {"k": "ui.btn.close_app", "src": "73743dc4", "v": "Uygulamayı kapat"}
 {"k": "ui.btn.copied", "src": "8e3df45a", "v": "Kopyalandı"}
 {"k": "ui.btn.copy", "src": "af74f7c5", "v": "Kopyala"}
@@ -1228,6 +1297,14 @@
 {"k": "ui.done.restart", "src": "519ed942", "v": "Yeniden başlatıldı."}
 {"k": "ui.done.resume", "src": "ac66e08b", "v": "Yeniden çalışıyor."}
 {"k": "ui.done.stop", "src": "8fcc7be3", "v": "Durduruldu."}
+{"k": "ui.effort.default", "src": "808d7dca", "v": "Varsayılan"}
+{"k": "ui.effort.failed", "src": "66e737fe", "v": "Efor değiştirilemedi."}
+{"k": "ui.effort.faster", "src": "adc7ac2a", "v": "Daha hızlı"}
+{"k": "ui.effort.now_default", "src": "b5014a7f", "v": "Efor artık {level}; Claude Code bunu yeni oturumlarda bu model için varsayılan da yaptı."}
+{"k": "ui.effort.smarter", "src": "6d73d553", "v": "Daha akıllı"}
+{"k": "ui.effort.switching", "src": "4a9961a0", "v": "değiştiriliyor…"}
+{"k": "ui.effort.title", "src": "8c974bc6", "v": "Efor"}
+{"k": "ui.effort.unreachable", "src": "a81329ef", "v": "Sunucuya ulaşılamadı. Oturumun eforunu kontrol et."}
 {"k": "ui.empty.text", "src": "8ff2cab6", "v": "Burada bir tane başlat ya da sohbette {command} gönder."}
 {"k": "ui.empty.title", "src": "a44ee05c", "v": "Henüz oturum yok."}
 {"k": "ui.grid.finished_n", "src": "8e06a605", "v": {"one": "Bitenler ({n})", "other": "Bitenler ({n})"}}
@@ -1296,6 +1373,21 @@
 {"k": "ui.new.summary_named_full", "src": "91a24e52", "v": "Claude'u {name} adıyla {where} içinde, Tam erişim modunda, {model} ile başlatır."}
 {"k": "ui.new.title", "src": "5c881d23", "v": "Yeni oturum"}
 {"k": "ui.new.where", "src": "525f61b6", "v": "Nerede"}
+{"k": "ui.ns.also", "src": "8c9839d4", "v": "Açık oturumları da değiştir"}
+{"k": "ui.ns.apply_failed", "src": "37b72998", "v": "Açık oturumlar değiştirilemedi."}
+{"k": "ui.ns.applying", "src": "58fdf248", "v": "Açık oturumlar değiştiriliyor…"}
+{"k": "ui.ns.default_model", "src": "5fbae11e", "v": "Varsayılan model"}
+{"k": "ui.ns.effort_next", "src": "adf1dd4e", "v": "Her oturum yeni eforu bir sonraki mesajından itibaren kullanır."}
+{"k": "ui.ns.intro", "src": "a329a5e2", "v": "Bu sohbette yeni bir oturumun neyle başlayacağı."}
+{"k": "ui.ns.offer_effort", "src": "3473a754", "v": {"one": "Kaydedildi. Açık oturum da efor {value} seviyesine geçsin mi?", "other": "Kaydedildi. {n} açık oturum da efor {value} seviyesine geçsin mi?"}}
+{"k": "ui.ns.offer_model", "src": "4330a5f7", "v": {"one": "Kaydedildi. Açık oturum da {value} modeline geçsin mi?", "other": "Kaydedildi. {n} açık oturum da {value} modeline geçsin mi?"}}
+{"k": "ui.ns.only", "src": "d0841309", "v": "Yalnızca yeni oturumlar"}
+{"k": "ui.ns.report_title", "src": "de8454c3", "v": "Açık oturumlar"}
+{"k": "ui.ns.result_already", "src": "8c0009c5", "v": "zaten böyleydi"}
+{"k": "ui.ns.result_kept", "src": "d12eae17", "v": "Claude Code {now} seviyesini korudu"}
+{"k": "ui.ns.result_switched", "src": "62cf1cf9", "v": "artık {now}"}
+{"k": "ui.ns.result_unconfirmed", "src": "ea52fe20", "v": "onaylanmadı (oturumu kontrol et)"}
+{"k": "ui.ns.title", "src": "b950b6a7", "v": "Yeni oturumlar"}
 {"k": "ui.preview.nothing_gone", "src": "a9283598", "v": "Bu oturum bitmeden önce hiçbir şey gelmedi."}
 {"k": "ui.preview.nothing_yet", "src": "b44c6629", "v": "Henüz bir şey yok. Claude yanıt verince gelir."}
 {"k": "ui.pulse.all_quiet", "src": "889fd4f7", "v": "Her şey sakin"}
@@ -1483,6 +1575,10 @@
 {"k": "ui.waiting.permission", "src": "c1992204", "v": "Claude'un senin iznine ihtiyacı var"}
 {"k": "ui.waiting.permission_open", "src": "1f475be8", "v": "Sohbette açık bir izin isteği var."}
 {"k": "ui.waiting.question_open", "src": "3165c4fc", "v": "Sohbette açık bir soru var."}
+{"k": "ui.warn.body", "src": "6a4babc2", "v": "Açık bir konuşmanın modelini değiştirmek, Claude'un tüm konuşmayı istek önbelleği olmadan, her oturum için bir kez baştan okumasına yol açar. Bu çok token ve planının kullanımından çok şey harcar."}
+{"k": "ui.warn.cheaper", "src": "b7f0db06", "v": "Daha ucuz yol: her oturumda önce /compact gönder, sonra modelini o oturumun sayfasında değiştir."}
+{"k": "ui.warn.go", "src": "211b16bd", "v": {"one": "{n} oturumu değiştir", "other": "{n} oturumu değiştir"}}
+{"k": "ui.warn.title", "src": "eb52c8ec", "v": "Bu çok token harcar"}
 {"k": "upd.ap.blocked", "src": "2b9633f6", "v": "🚫 <b>aipager</b> buradan güncellenemez: {reason}"}
 {"k": "upd.ap.blocked_here", "src": "cefc4c9b", "v": "🚫 aipager buradan güncellenemez: {reason}"}
 {"k": "upd.ap.cancelled", "src": "6eb974a3", "v": "↩️ <b>aipager</b> güncellemesi iptal edildi: hiçbir şey kurulmadı."}

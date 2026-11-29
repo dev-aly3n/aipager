@@ -25,6 +25,8 @@ THREE_MODES = json.loads(Path(__file__).with_name("three_modes_scenarios.json")
 #: conversation" row (2026-11-13), above Rename, and nothing else.
 CLEAR_ROW_SCENARIOS = {"session_commands"}
 CLEAR_ROW = "[btn] 🧹 Clear conversation"
+#: ...and one "🧠 Model and effort" row right after it (2026-11-28).
+MODEL_EFFORT_ROW = "[btn] 🧠 Model and effort"
 #: /help's admin line names /usage too since 2026-11-16 (roadmap 8.131),
 #: and nothing else in /help changed.
 ADMIN_OLD = "<b>Admin:</b> /update (aipager and Claude Code)\n"
@@ -52,14 +54,15 @@ def test_an_english_chat_reads_what_it_read_before(golden, scenario_out, name):
     the live session's ⋮ menu in ``session_commands`` has since
     2026-11-13."""
     got, want = scenario_out(name, "en"), golden["scenarios"][name]
-    assert CLEAR_ROW not in want
+    assert CLEAR_ROW not in want and MODEL_EFFORT_ROW not in want
     if name in CLEAR_ROW_SCENARIOS:
-        assert got.count(CLEAR_ROW) == 1
+        assert got.count(CLEAR_ROW) == 1 and got.count(MODEL_EFFORT_ROW) == 1
         at = got.index(CLEAR_ROW)
-        assert got[at + 1] == "[btn] ✏️ Rename"
-        got = got[:at] + got[at + 1:]
+        assert got[at + 1] == MODEL_EFFORT_ROW
+        assert got[at + 2] == "[btn] ✏️ Rename"
+        got = got[:at] + got[at + 2:]
     else:
-        assert CLEAR_ROW not in got
+        assert CLEAR_ROW not in got and MODEL_EFFORT_ROW not in got
     if name in HELP_SCENARIOS:
         assert sum(ADMIN_NEW in line for line in got) == 1
         got = [_without_usage_line(line) if ADMIN_NEW in line else line for line in got]

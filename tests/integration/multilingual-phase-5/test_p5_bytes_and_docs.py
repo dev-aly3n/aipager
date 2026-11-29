@@ -44,6 +44,8 @@ from tests.i18n_surfaces import (
     with_keyboard_app_removed,
     without_appearance_row,
     without_clear_rows,
+    without_model_effort_rows,
+    without_model_effort_page,
     without_card_divider,
     with_agent_calls_folded,
     CARD_FOLD_TAIL_SURFACES,
@@ -137,7 +139,10 @@ def test_the_english_page_changed_only_where_three_modes_did():
     rel = "tests/golden/miniapp_page_english.json"
     base, cur = json.loads(at_base(rel)), json.loads(now(rel))
     old = {s[0]: s for s in base["screens"]}
-    new = {s[0]: [s[0], without_appearance_section(s[1])] for s in cur["screens"]}
+    # Model and effort (2026-11-28) added an Effort control to the new
+    # session form and a New sessions section to Settings, and only those.
+    new = {s[0]: [s[0], without_appearance_section(without_model_effort_page(s[1]))]
+           for s in cur["screens"]}
     changed = {k for k in set(old) | set(new) if old.get(k) != new.get(k)}
     allowed = (THREE_MODES_PAGE_SCREENS | CREATE_FOLDER_PAGE_SCREENS
                | UPDATES_CARD_PAGE_SCREENS | BG_JOBS_PAGE_SCREENS)
@@ -167,7 +172,9 @@ def test_every_english_surface_of_the_base_is_unchanged():
     base = without_model_rows(_surfaces(at_base(rel)))
     # A live session's ⋮ menu gained a Clear conversation row
     # (2026-11-13), and only that.
-    cur = without_clear_rows(without_model_rows(_surfaces(now(rel))))
+    # Model and effort (2026-11-28) added its menu rows, `/` entries and
+    # New sessions effort line, and only those.
+    cur = without_model_effort_rows(without_clear_rows(without_model_rows(_surfaces(now(rel)))))
     kept = {k: v for k, v in base.items()
             if k not in CHANGED_SINCE | MODE_LABEL_SURFACES | THREE_MODES_SURFACES
             | NO_KEYBOARD_APP_SURFACES | AGENTS_TREE_CARD_SURFACES | APPEARANCE_SURFACES

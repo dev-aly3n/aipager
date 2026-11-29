@@ -122,6 +122,15 @@ ALLOWED_JOINEDSTR_SIGNATURES = frozenset({
     # an index into MODEL_CHOICES / launch.allowed_roots, never a name.
     "_:set:ns:model:{idx}",
     "_:set:ns:cwd:{idx}",
+    # The effort row of the same screen: a level from
+    # model_effort.EFFORT_BUTTON_LEVELS ("_:set:ns:effort:medium", 22 bytes).
+    "_:set:ns:effort:{lvl}",
+    # Its "also switch the running sessions" offer and warning
+    # (model_effort.offer_running / render_warning): an 8-hex offer token
+    # from secrets.token_hex(4), never a name ("_:set:ns:runok:" + 8 = 23 bytes).
+    "_:set:ns:only:{token}",
+    "_:set:ns:run:{token}",
+    "_:set:ns:runok:{token}",
     # settings_menu.py — chat-level /settings, never session-scoped.
     "_:set:{section}",
     "_:set:{section}:{token}",
@@ -208,6 +217,13 @@ ALLOWED_VERB_JOINEDSTR_SIGNATURES = frozenset({
     "rdcont{epoch}",
     "rdresume{epoch}",
     "rdnew{epoch}",
+    # model_effort.py's effort card: a level from EFFORT_BUTTON_LEVELS (at
+    # most "xhigh") and the turn key; "_:sx:<idx>:effxhigh" + 16 digits is
+    # ~36 bytes. Its model card: an index into MODEL_CHOICES (a short,
+    # fixed list) and the turn key; "_:sx:<idx>:mdl12k" + 16 digits ~35.
+    "eff{lvl}{sess.turn_key}",
+    "effauto{sess.turn_key}",
+    "mdl{idx}k{sess.turn_key}",
 })
 
 

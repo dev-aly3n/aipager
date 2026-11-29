@@ -125,6 +125,15 @@ def main() -> None:
         sys.exit(1)
 
 
+def _effort_level(data: dict) -> str:
+    """The statusline payload's ``effort.level`` (Claude Code 2.1.328), or
+    ``""`` when it has no effort object or level: the model has no effort
+    setting."""
+    effort = data.get("effort")
+    level = effort.get("level") if isinstance(effort, dict) else None
+    return level if isinstance(level, str) else ""
+
+
 def _run(session: str, *, bg_job: str = "", foreign: bool = False) -> None:
     """Statusline hook body — separated so ``main()`` can wrap it in a
     single ``try/except MemoryError``. A foreign background worker only
@@ -152,6 +161,11 @@ def _run(session: str, *, bg_job: str = "", foreign: bool = False) -> None:
                 "current_output": cur.get("output_tokens", 0),
                 "cost_usd": cost.get("total_cost_usd", 0),
                 "model_name": (data.get("model") or {}).get("display_name", ""),
+                # Claude Code's canonical model id (the key of its per-model
+                # effort default) and the effort level in force: "" when the
+                # model has no effort setting (no ``effort`` object at all).
+                "model_id": (data.get("model") or {}).get("id", "") or "",
+                "effort_level": _effort_level(data),
                 "lines_added": cost.get("total_lines_added", 0),
                 "lines_removed": cost.get("total_lines_removed", 0),
                 # Claude Code's conversation id: compaction keeps it, /clear

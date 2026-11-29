@@ -86,6 +86,18 @@ _CONVERSATION_CLEARED = Msg(
 _MODEL = Msg("app.mirror.model", "🔄 [{session}] → {model} from the Mini App",
              eg={"session": "x1", "model": "claude-opus-5"},
              note="Posted in the chat after a Mini App action: the session's model was switched")
+_EFFORT = Msg("app.mirror.effort", "⚡ [{session}] → effort {level} from the Mini App",
+              eg={"session": "x1", "level": "high"},
+              note="Posted in the chat after a Mini App action: the session's effort level was "
+                   "changed. {level} is Claude Code's level word or Claude Code's default")
+_NS_MODEL = Msg("app.mirror.ns_model",
+                "🆕 New sessions: model → {value} (changed from the Mini App)",
+                eg={"value": "Opus"},
+                note="Posted in the chat after a Mini App action: the model for new sessions")
+_NS_EFFORT = Msg("app.mirror.ns_effort",
+                 "🆕 New sessions: effort → {value} (changed from the Mini App)",
+                 eg={"value": "high"},
+                 note="Posted in the chat after a Mini App action: the effort for new sessions")
 _RESTARTED = Msg("app.mirror.restarted", "🔁 Restarted [{session}] from the Mini App",
                  eg={"session": "x1"}, note="Posted in the chat after a Mini App action")
 _RENAMED = Msg("app.mirror.renamed", "✏️ [{old}] renamed to [{new}] from the Mini App",
@@ -179,6 +191,20 @@ def conversation_cleared(tr, label: str) -> str:
 
 def model_switched(tr, label: str, model: str) -> str:
     return tr.text(_MODEL, session=label, model=str(model))
+
+
+def effort_switched(tr, label: str, level: str) -> str:
+    from aipager.bot.session_ops import effort_word  # local: import cycle
+    return tr.text(_EFFORT, session=label, level=effort_word(tr, level))
+
+
+def new_session_default(tr, field: str, value: str) -> str:
+    """The chat's default for new sessions changed (model or effort)."""
+    if field == "effort":
+        from aipager.bot.session_ops import effort_word  # local: import cycle
+        return tr.text(_NS_EFFORT, value=effort_word(tr, value))
+    from aipager.bot.new_flow import NS_DEFAULT_MODEL  # local: import cycle
+    return tr.text(_NS_MODEL, value=value or tr.text(NS_DEFAULT_MODEL))
 
 
 def restarted(tr, label: str) -> str:

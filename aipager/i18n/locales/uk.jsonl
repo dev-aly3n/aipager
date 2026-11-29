@@ -55,6 +55,7 @@
 {"k": "app.err.bg_no_conversation", "src": "b995e81a", "v": "У Claude Code немає збереженої розмови, щоб повернути {session}."}
 {"k": "app.err.bg_stop_failed", "src": "ae1048bb", "v": "Не вдалося повернути {session} з фонового режиму Claude Code: {error}"}
 {"k": "app.err.delete_running", "src": "71f25b50", "v": "Сесія ще працює. Спершу зупини її кнопкою «Завершити»."}
+{"k": "app.err.effort_invalid", "src": "11239a40", "v": "Вибери один із рівнів зусиль: low, medium, high, xhigh або max."}
 {"k": "app.err.full_needs_admin", "src": "1a9bee51", "v": "Режим «Повний доступ» лише для адмінів."}
 {"k": "app.err.kill_still_running", "src": "b36a0a5c", "v": "Не вдалося завершити: програма ще працює. Спробуй ще раз."}
 {"k": "app.err.mode_send_failed", "src": "887b8615", "v": "Немає зв'язку з терміналом сесії: режим не змінився."}
@@ -116,10 +117,13 @@
 {"k": "app.mirror.created", "src": "9d79881f", "v": "🚀 Сесію {session} створено через Mini App · {mode}"}
 {"k": "app.mirror.created_in", "src": "78c65389", "v": "🚀 Сесію {session} створено через Mini App · {mode}\n📁 {folder}"}
 {"k": "app.mirror.deleted", "src": "94f25a78", "v": "🗑️ [{session}] видалено через Mini App"}
+{"k": "app.mirror.effort", "src": "ef1409db", "v": "⚡ [{session}] → рівень зусиль {level} через Mini App"}
 {"k": "app.mirror.folder", "src": "603d7ae2", "v": "📁 Через Mini App створено нову папку:\n{path}"}
 {"k": "app.mirror.killed", "src": "63565832", "v": "💀 [{session}] завершено через Mini App"}
 {"k": "app.mirror.mode_sent", "src": "c1718968", "v": "⚙️ {session} переходить на {mode} через Mini App, без перезапуску."}
 {"k": "app.mirror.model", "src": "6df57f60", "v": "🔄 [{session}] → {model} через Mini App"}
+{"k": "app.mirror.ns_effort", "src": "95743d66", "v": "🆕 Нові сесії: рівень зусиль → {value} (через Mini App)"}
+{"k": "app.mirror.ns_model", "src": "6e372837", "v": "🆕 Нові сесії: модель → {value} (через Mini App)"}
 {"k": "app.mirror.renamed", "src": "22ad8a4c", "v": "✏️ [{old}] тепер називається [{new}] (через Mini App)"}
 {"k": "app.mirror.restarted", "src": "9aa8323d", "v": "🔁 [{session}] перезапущено через Mini App"}
 {"k": "app.mirror.resumed", "src": "fafeafa6", "v": "♻️ [{session}] знову працює (через Mini App)"}
@@ -135,6 +139,13 @@
 {"k": "app.reason.clear_busy", "src": "f8bfbb36", "v": "Claude працює: очисти розмову, коли це завдання закінчиться."}
 {"k": "app.reason.clear_prompt_open", "src": "17ddae72", "v": "Спершу дай відповідь на відкритий запит, потім очищай розмову."}
 {"k": "app.reason.clear_waiting", "src": "0f4beab7", "v": "Claude ще завершує роботу: очисти розмову, коли він закінчить."}
+{"k": "app.reason.effort_already", "src": "9a9aae9d", "v": "Рівень зусиль уже такий."}
+{"k": "app.reason.effort_busy", "src": "c8d11615", "v": "Claude працює: зміни рівень зусиль, коли це завдання закінчиться."}
+{"k": "app.reason.effort_none", "src": "2b04450d", "v": "Модель цієї сесії не має рівня зусиль."}
+{"k": "app.reason.effort_pending", "src": "e898941b", "v": "Попередню зміну моделі чи рівня зусиль ще не підтверджено: спробуй ще раз трохи згодом."}
+{"k": "app.reason.effort_prompt_open", "src": "40c3cb5e", "v": "У терміналі відкрито запит: дай на нього відповідь, перш ніж змінювати рівень зусиль."}
+{"k": "app.reason.effort_reread", "src": "ce2e5bcb", "v": "Щоб змінити рівень зусиль на цій моделі, Claude Code перечитав би всю розмову. Зміни його в терміналі або почни з ним нову сесію."}
+{"k": "app.reason.effort_unknown", "src": "2e294f34", "v": "aipager ще не знає рівня зусиль цієї сесії: спробуй знову після її наступної відповіді."}
 {"k": "app.reason.mode_prompt_open", "src": "e70f1bb3", "v": "Спершу дай відповідь на відкритий запит, потім змінюй режим."}
 {"k": "app.reason.model_busy", "src": "9dd1a5eb", "v": "Claude працює: зміни модель, коли це завдання закінчиться."}
 {"k": "app.reason.model_not_live", "src": "af9ca5bc", "v": "Сесія не запущена."}
@@ -283,9 +294,11 @@
 {"k": "cli.session.continued", "src": "ae69418c", "v": "Розмова перейшла в {session_id}, тож ця сесія продовжиться там."}
 {"k": "cli.session.stopped_bg", "src": "a1bda078", "v": "Фонове завдання Claude Code {job}, у якому була розмова, зупинено, щоб продовжити її тут."}
 {"k": "cmd.app", "src": "486dfc4e", "v": "Відкрити панель Mini App"}
+{"k": "cmd.effort", "src": "4e55c7ca", "v": "Рівень зусиль сесії або нових сесій"}
 {"k": "cmd.help", "src": "fb2dbad1", "v": "Що ти можеш зробити"}
 {"k": "cmd.language", "src": "9dc3a234", "v": "Мова повідомлень aipager"}
 {"k": "cmd.mode", "src": "908f74fc", "v": "Режим Питати, Авто або Повний доступ"}
+{"k": "cmd.model", "src": "3ea2ccdb", "v": "Модель сесії або нових сесій"}
 {"k": "cmd.new", "src": "959b093b", "v": "Запустити сесію"}
 {"k": "cmd.now", "src": "3673f6f7", "v": "Надіслати чергу Claude зараз"}
 {"k": "cmd.resume", "src": "88f33259", "v": "Продовжити завершену сесію"}
@@ -295,6 +308,22 @@
 {"k": "cmd.talk", "src": "a0173425", "v": "Спілкуватися з {session}"}
 {"k": "cmd.usage", "src": "0311ee6e", "v": "Ліміти плану й токени"}
 {"k": "diff.more_lines", "src": "816da678", "v": {"few": "<i>…і ще {n} рядки</i>", "many": "<i>…і ще {n} рядків</i>", "one": "<i>…і ще {n} рядок</i>", "other": "<i>…і ще {n} рядка</i>"}}
+{"k": "effort.btn.model", "src": "217d1275", "v": "‹ 🧠 Модель"}
+{"k": "effort.btn.refresh", "src": "9a108a00", "v": "🔄 Оновити"}
+{"k": "effort.card", "src": "6c7b456f", "v": "⚡ <b>{session}</b> працює на рівні зусиль {level} ({model})."}
+{"k": "effort.card_no_model", "src": "28036323", "v": "⚡ <b>{session}</b> працює на рівні зусиль {level}."}
+{"k": "effort.card_unheard", "src": "47dd73a5", "v": "⚡ <b>{session}</b> ще не повідомила свій рівень зусиль."}
+{"k": "effort.default_label", "src": "91664585", "v": "За замовчуванням Claude Code"}
+{"k": "effort.result_already", "src": "b9fd800c", "v": "{session} уже на рівні зусиль {level}."}
+{"k": "effort.result_cancelled", "src": "931d3227", "v": "{session}: Claude Code хотів перечитати всю розмову заради цієї зміни; aipager скасував це, нічого не змінилося."}
+{"k": "effort.result_downgraded", "src": "e1acf25d", "v": "✅ {session} тепер на рівні зусиль {level}, найближчому до {target}, який має ця модель."}
+{"k": "effort.result_kept", "src": "965a80f0", "v": "{session}: Claude Code залишив рівень зусиль {level}; можливо, ця модель не має {target}."}
+{"k": "effort.result_switched", "src": "c0111725", "v": "✅ {session} тепер на рівні зусиль {level}."}
+{"k": "effort.result_unconfirmed", "src": "5cc031ea", "v": "{session}: зміну рівня зусиль на {level} не підтверджено. Перевір сесію."}
+{"k": "effort.scale", "src": "f63732d6", "v": "low найшвидший, max найрозумніший."}
+{"k": "effort.switching", "src": "b1ae02cd", "v": "⚡ <b>{session}</b> → рівень зусиль {level}"}
+{"k": "effort.usage", "src": "e8c43569", "v": "⚠️ /effort приймає назву сесії та рівень (low, medium, high, xhigh, max або default), наприклад {example}, або {example_new} для нових сесій."}
+{"k": "effort.which_to", "src": "8652d9da", "v": "Яку сесію перемкнути на рівень зусиль {level}?"}
 {"k": "fin.agent_lost", "src": "5c7b76b6", "v": "⚠️ <b>{session}</b> · Завершено (фоновий агент зник)"}
 {"k": "fin.agent_lost_after", "src": "3cb77bc5", "v": "⚠️ <b>{session}</b> · Завершено ({clock}, фоновий агент зник)"}
 {"k": "fin.finished", "src": "6f65069e", "v": "{lead} · Завершено ({stats})"}
@@ -367,6 +396,7 @@
 {"k": "lang.offer.keep", "src": "c383d509", "v": "Залишити англійську"}
 {"k": "lang.offer.text", "src": "788b2767", "v": "🌐 Мова aipager тепер: {language}. Це змінює лише повідомлення й кнопки самого aipager тут і в Mini App, а не твої сесії Claude: Claude і далі відповідає мовою, якою ти йому пишеш."}
 {"k": "lang.row", "src": "69fc399f", "v": "🌐 Мова: {language}"}
+{"k": "launch.invalid_effort", "src": "c2d67240", "v": "Неправильний рівень зусиль"}
 {"k": "life.daemon_restarted", "src": "7253e5d2", "v": "🔄 <b>{session}</b> · aipager перезапущено"}
 {"k": "life.session_ended", "src": "84bf802a", "v": "🔴 <b>{session}</b> · Сесію завершено"}
 {"k": "log.agent", "src": "ff163576", "v": {"few": "- 🤖 {agent} ({clock}, {n} інструменти)", "many": "- 🤖 {agent} ({clock}, {n} інструментів)", "one": "- 🤖 {agent} ({clock}, {n} інструмент)", "other": "- 🤖 {agent} ({clock}, {n} інструменти)"}}
@@ -469,6 +499,13 @@
 {"k": "modecard.usage", "src": "b9b6e4b8", "v": "⚠️ /mode приймає назву сесії та ask, auto або full, наприклад {example} або {example_ask}."}
 {"k": "modecard.which", "src": "107abca0", "v": "Яка сесія?"}
 {"k": "modecard.which_to", "src": "4694464a", "v": "Яку сесію перемкнути на {mode}?"}
+{"k": "modelcard.btn.effort", "src": "1a799b48", "v": "⚡ Рівень зусиль ›"}
+{"k": "modelcard.effort", "src": "a7b9f719", "v": "Рівень зусиль: {level}"}
+{"k": "modelcard.not_listed", "src": "d281ebe2", "v": "⚠️ {model} немає в списку моделей, тож вона не може бути моделлю за замовчуванням для нових сесій."}
+{"k": "modelcard.title", "src": "c5ac8943", "v": "🧠 <b>{session}</b> працює на моделі {model}."}
+{"k": "modelcard.unheard", "src": "41889751", "v": "🧠 <b>{session}</b> ще не повідомила свою модель."}
+{"k": "modelcard.usage", "src": "fc464109", "v": "⚠️ /model приймає назву сесії та модель, наприклад {example}, або {example_new} для нових сесій."}
+{"k": "modelcard.which_to", "src": "1336a57f", "v": "Яку сесію перемкнути на {model}?"}
 {"k": "newflow.btn.cancel", "src": "196a9f45", "v": "✖️ Скасувати"}
 {"k": "newflow.btn.folder", "src": "2fb30e02", "v": "📁 Папка"}
 {"k": "newflow.btn.model", "src": "e252b8c8", "v": "🧠 Модель"}
@@ -486,6 +523,7 @@
 {"k": "newflow.conflict_used", "src": "5d97ff8c", "v": "♻️ Назва <b>{session}</b> вже використовувалася.\nЩо зробити?"}
 {"k": "newflow.conflict_used_preview", "src": "b46e358d", "v": "♻️ Назва <b>{session}</b> вже використовувалася.\n<i>Остання відповідь:</i>\n<blockquote>{preview}</blockquote>\nЩо зробити?"}
 {"k": "newflow.create_failed", "src": "3beecd9f", "v": "❌ {error}"}
+{"k": "newflow.effort_line", "src": "4500ef62", "v": "⚡ Рівень зусиль: {effort}"}
 {"k": "newflow.example_line", "src": "ab8b1839", "v": "<code>{session} виправ тести, що падають</code>"}
 {"k": "newflow.expired", "src": "6f9c9ea0", "v": "⏱ Картка нової сесії застаріла. Надішли /new знову."}
 {"k": "newflow.folder_page", "src": "f6e221a1", "v": "📁 <b>Папка</b>\n\nУ якій папці працюватиме ця сесія?"}
@@ -699,6 +737,8 @@
 {"k": "route.clear_no_active", "src": "1ada2799", "v": "Немає активної сесії. Спершу вибери її через {command}."}
 {"k": "route.clear_nothing", "src": "75578929", "v": "У черзі [{session}] нічого немає."}
 {"k": "route.cleared", "src": "fd716ebc", "v": {"few": "🗑️ Видалено {n} повідомлення з черги [<b>{session}</b>].", "many": "🗑️ Видалено {n} повідомлень із черги [<b>{session}</b>].", "one": "🗑️ Видалено {n} повідомлення з черги [<b>{session}</b>].", "other": "🗑️ Видалено {n} повідомлення з черги [<b>{session}</b>]."}}
+{"k": "route.effort_default_saved", "src": "bfa3308b", "v": "📌 Claude Code зробив {level} рівнем зусиль за замовчуванням для {model} і в нових сесіях."}
+{"k": "route.effort_other_sender", "src": "a836af7e", "v": "в іншого учасника є повідомлення, яке Claude ще не забрав; зміни рівень зусиль після нього."}
 {"k": "route.ended_which", "src": "eb950d37", "v": "{session} завершена. Яка сесія?"}
 {"k": "route.file_no_session", "src": "c75d4fbf", "v": "⚠️ Не знаю, для якої сесії цей файл. Вибери її через {command} або на клавіатурі."}
 {"k": "route.held_permission", "src": "bf26d315", "v": "❓ Claude досі чекає на твою відповідь на цей запит на дозвіл. Спершу дай відповідь, і твоє нове повідомлення одразу піде до Claude."}
@@ -778,6 +818,7 @@
 {"k": "sess.btn.diff", "src": "d2cd6424", "v": "📝 Зміни (diff)"}
 {"k": "sess.btn.end", "src": "58096fa3", "v": "⏹ Завершити"}
 {"k": "sess.btn.end_session", "src": "cad78af6", "v": "⏹ Завершити сесію"}
+{"k": "sess.btn.model_effort", "src": "bec4d701", "v": "🧠 Модель і рівень зусиль"}
 {"k": "sess.btn.prefs", "src": "28784f50", "v": "👤 Налаштування"}
 {"k": "sess.btn.rename", "src": "7decc377", "v": "✏️ Перейменувати"}
 {"k": "sess.btn.restart", "src": "06188389", "v": "🔄 Перезапустити"}
@@ -865,8 +906,12 @@
 {"k": "set.btn.appearance", "src": "be0e75bb", "v": "🎨 Оформлення"}
 {"k": "set.btn.close", "src": "d7bfbcc3", "v": "✖️ Закрити"}
 {"k": "set.btn.new_sessions", "src": "0b5194d8", "v": "🆕 Нові сесії"}
+{"k": "set.btn.ns_effort", "src": "1a43747e", "v": "⚡ Рівень зусиль: {effort} ›"}
 {"k": "set.btn.ns_folder", "src": "ac85a8cc", "v": "📁 Папка: {folder} ›"}
 {"k": "set.btn.ns_model", "src": "6fb2e9a4", "v": "🧠 Модель: {model} ›"}
+{"k": "set.btn.ns_only", "src": "a8f98a68", "v": "🆕 Лише нові сесії"}
+{"k": "set.btn.ns_run", "src": "b11a8d27", "v": "🔁 Перемкнути й відкриті сесії"}
+{"k": "set.btn.ns_warn_go", "src": "d23b8c57", "v": {"few": "⚠️ Перемкнути {n} сесії", "many": "⚠️ Перемкнути {n} сесій", "one": "⚠️ Перемкнути {n} сесію", "other": "⚠️ Перемкнути {n} сесії"}}
 {"k": "set.btn.per_session", "src": "9748363d", "v": "👤 Налаштування кожної сесії"}
 {"k": "set.btn.problem_reports", "src": "2478212a", "v": "🐞 Звіти про проблеми: {value}"}
 {"k": "set.btn.reports_turn_on", "src": "8b383496", "v": "Знову ввімкнути пропозиції"}
@@ -928,9 +973,30 @@
 {"k": "set.text.intro.layout", "src": "891af1fd", "v": "Як у чаті виглядає завершене завдання."}
 {"k": "set.text.intro.length", "src": "e64e4857", "v": "Якої довжини мають бути відповіді Claude."}
 {"k": "set.text.intro.level", "src": "5ca0f466", "v": "Наскільки проста мова у відповідях Claude."}
+{"k": "set.text.ns_applying", "src": "d19c3e4c", "v": {"few": "🔁 Перемикаю {n} відкриті сесії…", "many": "🔁 Перемикаю {n} відкритих сесій…", "one": "🔁 Перемикаю {n} відкриту сесію…", "other": "🔁 Перемикаю {n} відкритої сесії…"}}
+{"k": "set.text.ns_effort", "src": "081964bf", "v": "Рівень зусиль: {effort}"}
+{"k": "set.text.ns_effort_title", "src": "45a9808b", "v": "⚡ <b>Рівень зусиль для нових сесій</b>"}
 {"k": "set.text.ns_folder_title", "src": "f4eab7d6", "v": "📁 <b>Папка для нових сесій</b>"}
+{"k": "set.text.ns_line_already", "src": "c1be88e9", "v": "✅ {session}: уже так"}
+{"k": "set.text.ns_line_kept", "src": "df6581f4", "v": "❔ {session}: Claude Code залишив рівень зусиль {now}"}
+{"k": "set.text.ns_line_skipped", "src": "956727c6", "v": "⏭ {session}: {reason}"}
+{"k": "set.text.ns_line_switched", "src": "bca3f892", "v": "✅ {session}: тепер {now}"}
+{"k": "set.text.ns_line_unconfirmed", "src": "29719f8a", "v": "❔ {session}: не підтверджено, перевір сесію"}
 {"k": "set.text.ns_model_title", "src": "386d1055", "v": "🧠 <b>Модель для нових сесій</b>"}
+{"k": "set.text.ns_none_running", "src": "3c4e4bed", "v": "Немає відкритих сесій, які можна перемкнути."}
+{"k": "set.text.ns_offer_effort", "src": "30335cd8", "v": {"few": "Збережено: нові сесії стартують із рівнем зусиль {value}. Змінити й {n} відкриті сесії?", "many": "Збережено: нові сесії стартують із рівнем зусиль {value}. Змінити й {n} відкритих сесій?", "one": "Збережено: нові сесії стартують із рівнем зусиль {value}. Змінити й {n} відкриту сесію?", "other": "Збережено: нові сесії стартують із рівнем зусиль {value}. Змінити й {n} відкритої сесії?"}}
+{"k": "set.text.ns_offer_model", "src": "927a4476", "v": {"few": "Збережено: нові сесії стартують на {value}. Перемкнути й {n} відкриті сесії?", "many": "Збережено: нові сесії стартують на {value}. Перемкнути й {n} відкритих сесій?", "one": "Збережено: нові сесії стартують на {value}. Перемкнути й {n} відкриту сесію?", "other": "Збережено: нові сесії стартують на {value}. Перемкнути й {n} відкритої сесії?"}}
+{"k": "set.text.ns_only_done", "src": "b8d47c89", "v": "🆕 Це отримають лише нові сесії."}
+{"k": "set.text.ns_reason_cancelled", "src": "5513332d", "v": "Claude Code хотів перечитати всю розмову, тож aipager це скасував."}
+{"k": "set.text.ns_reason_parked", "src": "b7e65374", "v": "Вона у фоновому завданні Claude Code."}
+{"k": "set.text.ns_reason_send_failed", "src": "c26b9648", "v": "Не вдалося ввести це в сесію."}
+{"k": "set.text.ns_report_effort", "src": "5bf15e03", "v": "🔁 Відкриті сесії, рівень зусиль {value}:"}
+{"k": "set.text.ns_report_effort_next", "src": "adf1dd4e", "v": "Кожна сесія використовує новий рівень зусиль із наступного повідомлення."}
+{"k": "set.text.ns_report_model", "src": "8d9df233", "v": "🔁 Відкриті сесії, перемкнуто на {value}:"}
 {"k": "set.text.ns_root", "src": "af342243", "v": "🆕 <b>Нові сесії</b>\n\nЗ чим /new запускає сесію. Для однієї сесії це можна змінити на її картці.\n\nДозволи: {mode}\nМодель: {model}\nПапка: {folder}"}
+{"k": "set.text.ns_warn_body", "src": "6a4babc2", "v": "Зміна моделі відкритої розмови змушує Claude перечитати всю розмову без кешу запитів, по разу на кожну сесію. Це коштує багато токенів і помітну частину ліміту твого плану."}
+{"k": "set.text.ns_warn_cheaper", "src": "939ed798", "v": "Дешевше так: у кожній сесії спершу надішли /compact, потім зміни її модель через ⋮ → 🧠 Модель і рівень зусиль."}
+{"k": "set.text.ns_warn_title", "src": "2a512925", "v": "⚠️ <b>Це витрачає багато токенів</b>"}
 {"k": "set.text.reports_auto_off", "src": "52adfc5a", "v": "Автоматичні пропозиції: вимк (дві пропозиції поспіль відхилено)."}
 {"k": "set.text.reports_env_off", "src": "408411eb", "v": "На цьому комп'ютері пропозиції також вимкнено через AIPAGER_REPORT_PROMPTS=0."}
 {"k": "set.text.reports_intro", "src": "4fe65258", "v": "Якщо aipager більше одного разу натрапляє на ту саму внутрішню помилку, він може запропонувати надіслати звіт. Ти завжди спершу бачиш звіт, і нічого не надсилається, поки ти не натиснеш «Надіслати».\n\nПитати мене: пропонувати іноді (не частіше ніж раз на 3 дні).\nВимк: ніколи не пропонувати. «Повідомити про проблему» в /help працює завжди."}
@@ -1004,6 +1070,8 @@
 {"k": "toast.new_switching_to", "src": "09c7272f", "v": "Змінюю на {model}"}
 {"k": "toast.new_working_use_mode", "src": "2c2886f1", "v": "{session} працює. Зміни, коли вона закінчить, або скористайся /mode."}
 {"k": "toast.not_working", "src": "1ec204d3", "v": "{session} зараз нічого не робить"}
+{"k": "toast.ns_apply_running", "src": "54814540", "v": "Відкриті сесії в цьому чаті вже перемикаються."}
+{"k": "toast.ns_offer_stale", "src": "4be0a78a", "v": "Цей вибір застарів. Нічого не перемкнуто."}
 {"k": "toast.open_chat", "src": "202c3e06", "v": "Відкрий чат, щоб відповісти"}
 {"k": "toast.outside_reads_typed_allow", "src": "2f2abf44", "v": "Якщо зараз ввести «Дозволити», буде дозволено всі читання поза проєктом, тож дай відповідь на цей запит у терміналі."}
 {"k": "toast.owner_card", "src": "80b06bcd", "v": "Це картка {owner}."}
@@ -1138,6 +1206,7 @@
 {"k": "ui.btn.cancel", "src": "77dfd213", "v": "Скасувати"}
 {"k": "ui.btn.check_updates", "src": "736b9062", "v": "Перевірити оновлення"}
 {"k": "ui.btn.checking", "src": "820d6004", "v": "Перевіряю…"}
+{"k": "ui.btn.close", "src": "bbfa773e", "v": "Закрити"}
 {"k": "ui.btn.close_app", "src": "73743dc4", "v": "Закрити застосунок"}
 {"k": "ui.btn.copied", "src": "8e3df45a", "v": "Скопійовано"}
 {"k": "ui.btn.copy", "src": "af74f7c5", "v": "Копіювати"}
@@ -1228,6 +1297,14 @@
 {"k": "ui.done.restart", "src": "519ed942", "v": "Перезапущено."}
 {"k": "ui.done.resume", "src": "ac66e08b", "v": "Знову працює."}
 {"k": "ui.done.stop", "src": "8fcc7be3", "v": "Зупинено."}
+{"k": "ui.effort.default", "src": "808d7dca", "v": "За замовчуванням"}
+{"k": "ui.effort.failed", "src": "66e737fe", "v": "Не вдалося змінити рівень зусиль."}
+{"k": "ui.effort.faster", "src": "adc7ac2a", "v": "Швидше"}
+{"k": "ui.effort.now_default", "src": "b5014a7f", "v": "Тепер рівень зусиль {level}, і Claude Code зробив його рівнем за замовчуванням для цієї моделі в нових сесіях."}
+{"k": "ui.effort.smarter", "src": "6d73d553", "v": "Розумніше"}
+{"k": "ui.effort.switching", "src": "4a9961a0", "v": "змінюю…"}
+{"k": "ui.effort.title", "src": "8c974bc6", "v": "Рівень зусиль"}
+{"k": "ui.effort.unreachable", "src": "a81329ef", "v": "Немає зв'язку із сервером. Перевір рівень зусиль сесії."}
 {"k": "ui.empty.text", "src": "8ff2cab6", "v": "Запусти її тут або надішли {command} у чат."}
 {"k": "ui.empty.title", "src": "a44ee05c", "v": "Сесій поки немає."}
 {"k": "ui.grid.finished_n", "src": "8e06a605", "v": {"few": "Завершені ({n})", "many": "Завершені ({n})", "one": "Завершені ({n})", "other": "Завершені ({n})"}}
@@ -1296,6 +1373,21 @@
 {"k": "ui.new.summary_named_full", "src": "91a24e52", "v": "Запустить Claude з назвою {name} у {where}, режим «Повний доступ», модель {model}."}
 {"k": "ui.new.title", "src": "5c881d23", "v": "Нова сесія"}
 {"k": "ui.new.where", "src": "525f61b6", "v": "Де"}
+{"k": "ui.ns.also", "src": "8c9839d4", "v": "Перемкнути й відкриті сесії"}
+{"k": "ui.ns.apply_failed", "src": "37b72998", "v": "Не вдалося перемкнути відкриті сесії."}
+{"k": "ui.ns.applying", "src": "58fdf248", "v": "Перемикаю відкриті сесії…"}
+{"k": "ui.ns.default_model", "src": "5fbae11e", "v": "Модель за замовчуванням"}
+{"k": "ui.ns.effort_next", "src": "adf1dd4e", "v": "Кожна сесія використовує новий рівень зусиль із наступного повідомлення."}
+{"k": "ui.ns.intro", "src": "a329a5e2", "v": "З чим стартує нова сесія в цьому чаті."}
+{"k": "ui.ns.offer_effort", "src": "3473a754", "v": {"few": "Збережено. Змінити й {n} відкриті сесії на рівень зусиль {value}?", "many": "Збережено. Змінити й {n} відкритих сесій на рівень зусиль {value}?", "one": "Збережено. Змінити й {n} відкриту сесію на рівень зусиль {value}?", "other": "Збережено. Змінити й {n} відкритої сесії на рівень зусиль {value}?"}}
+{"k": "ui.ns.offer_model", "src": "4330a5f7", "v": {"few": "Збережено. Перемкнути й {n} відкриті сесії на {value}?", "many": "Збережено. Перемкнути й {n} відкритих сесій на {value}?", "one": "Збережено. Перемкнути й {n} відкриту сесію на {value}?", "other": "Збережено. Перемкнути й {n} відкритої сесії на {value}?"}}
+{"k": "ui.ns.only", "src": "d0841309", "v": "Лише нові сесії"}
+{"k": "ui.ns.report_title", "src": "de8454c3", "v": "Відкриті сесії"}
+{"k": "ui.ns.result_already", "src": "8c0009c5", "v": "уже так"}
+{"k": "ui.ns.result_kept", "src": "d12eae17", "v": "Claude Code залишив {now}"}
+{"k": "ui.ns.result_switched", "src": "62cf1cf9", "v": "тепер {now}"}
+{"k": "ui.ns.result_unconfirmed", "src": "ea52fe20", "v": "не підтверджено (перевір сесію)"}
+{"k": "ui.ns.title", "src": "b950b6a7", "v": "Нові сесії"}
 {"k": "ui.preview.nothing_gone", "src": "a9283598", "v": "До завершення цієї сесії нічого не надійшло."}
 {"k": "ui.preview.nothing_yet", "src": "b44c6629", "v": "Поки нічого немає. З'явиться, коли Claude відповість."}
 {"k": "ui.pulse.all_quiet", "src": "889fd4f7", "v": "Усе спокійно"}
@@ -1483,6 +1575,10 @@
 {"k": "ui.waiting.permission", "src": "c1992204", "v": "Claude потрібен твій дозвіл"}
 {"k": "ui.waiting.permission_open", "src": "1f475be8", "v": "У чаті відкрито запит на дозвіл."}
 {"k": "ui.waiting.question_open", "src": "3165c4fc", "v": "У чаті відкрито питання."}
+{"k": "ui.warn.body", "src": "6a4babc2", "v": "Зміна моделі відкритої розмови змушує Claude перечитати всю розмову без кешу запитів, по разу на кожну сесію. Це коштує багато токенів і помітну частину ліміту твого плану."}
+{"k": "ui.warn.cheaper", "src": "b7f0db06", "v": "Дешевше так: у кожній сесії спершу надішли /compact, потім зміни її модель на сторінці цієї сесії."}
+{"k": "ui.warn.go", "src": "211b16bd", "v": {"few": "Перемкнути {n} сесії", "many": "Перемкнути {n} сесій", "one": "Перемкнути {n} сесію", "other": "Перемкнути {n} сесії"}}
+{"k": "ui.warn.title", "src": "eb52c8ec", "v": "Це витрачає багато токенів"}
 {"k": "upd.ap.blocked", "src": "2b9633f6", "v": "🚫 <b>aipager</b> не можна оновити звідси: {reason}"}
 {"k": "upd.ap.blocked_here", "src": "cefc4c9b", "v": "🚫 aipager не можна оновити звідси: {reason}"}
 {"k": "upd.ap.cancelled", "src": "6eb974a3", "v": "↩️ Оновлення <b>aipager</b> скасовано: нічого не встановлено."}

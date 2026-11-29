@@ -35,6 +35,9 @@ OWNED = {
     # The three permission modes (2026-10-11): the mode card's own keys
     # that live with the labels and with the in-place switch.
     "aipager/bot/mode_labels.py", "aipager/bot/mode_switch.py",
+    # A session's model and effort and the chat's new-session default
+    # (2026-11-28): the cards, /model and /effort, the offer and report.
+    "aipager/bot/model_effort.py",
 }
 
 

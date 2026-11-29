@@ -492,7 +492,25 @@ def validate_model(value: object, choices) -> tuple[str, str]:
     return resolved, ""
 
 
+_EFFORT_INVALID = Msg("app.err.effort_invalid",
+                      "Pick one of the effort levels: low, medium, high, xhigh or max.",
+                      note="A new session's effort is not one of Claude Code's levels; the level "
+                           "words are kept as they are")
+
+
+def validate_effort(value: object) -> tuple[str, object]:
+    """``(level, "")`` for one of Claude Code's ``--effort`` levels, ``("",
+    "")`` for none (its own default; ``auto`` counts), else ``("", reason)``."""
+    from aipager import preferences
+    if value is None or value == "" or value == "auto":
+        return "", ""
+    if isinstance(value, str) and value in preferences.NEW_SESSION_EFFORTS:
+        return value, ""
+    return "", _EFFORT_INVALID
+
+
 __all__ = [
+    "validate_effort",
     "MAX_DIR_NAME_LENGTH",
     "MAX_MODEL_LENGTH",
     "MAX_NAME_LENGTH",

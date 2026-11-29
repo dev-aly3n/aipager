@@ -75,6 +75,12 @@ EXACT_CAPS: dict[str, Cap] = {
     "menu": VIEW,
     "menu-close": VIEW,          # closing a menu counts as looking
     "mode_show": VIEW,
+    # ⋮ → 🧠 Model and effort, /model and /effort (bot/model_effort.py):
+    # the cards are looks; a switch (eff<level><turn>, mdl<i>k<turn>) is
+    # PROMPT and the handler re-checks the tapper.
+    "effcard": VIEW,
+    "mdlcard": VIEW,
+    "mecard-close": VIEW,
     "diff": VIEW,
     "talk": PROMPT,
     "end": PROMPT,
@@ -177,6 +183,8 @@ PREFIX_CAPS: tuple[tuple[str, Cap], ...] = (
     ("bgmodeask", PROMPT),
     ("bgmodeauto", PROMPT),
     ("bgmode", PROMPT),         # no other mode: refused inside (not a verb)
+    ("eff", PROMPT),            # an effort switch from its card or picker
+    ("mdl", PROMPT),            # a model switch from its card or picker
 )
 
 

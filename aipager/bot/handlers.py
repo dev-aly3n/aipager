@@ -47,6 +47,7 @@ from aipager.bot import (
     miniapp_link,
     mode_labels,
     mode_switch,
+    model_effort,
     new_flow,
     reactions,
     report_flow,
@@ -1830,7 +1831,8 @@ class CommandHandlersMixin:
                                           mode: str,
                                           model: str | None = None,
                                           cwd: str | None = None,
-                                          edit_msg_id: int | None = None) -> None:
+                                          edit_msg_id: int | None = None,
+                                          effort: str | None = None) -> None:
         """Render the Resume / Replace / Cancel buttons when /new hits a known name.
 
         ``edit_msg_id``: the Name card the name answered, which becomes
@@ -1854,6 +1856,7 @@ class CommandHandlersMixin:
             # What a Replace starts the fresh session with: the same
             # choices the Name card or the chat's defaults gave /new.
             "model": model,
+            "effort": effort,
             "cwd": cwd,
             # Replace refuses to kill work the card never showed: a turn
             # that starts after it, on a session idle when it was shown.
@@ -2043,6 +2046,22 @@ class CommandHandlersMixin:
 
     # The old name: the same command since 2026-09-30.
     _handle_perms_cmd = _handle_mode_cmd
+
+    async def _handle_model_cmd(self, update: Update,
+                                ctx: ContextTypes.DEFAULT_TYPE) -> None:
+        """/model [name] [model] and /model new [model|default]
+        (:mod:`aipager.bot.model_effort`)."""
+        if not await self._authorize(update):
+            return
+        await model_effort.handle_model_cmd(self, update)
+
+    async def _handle_effort_cmd(self, update: Update,
+                                 ctx: ContextTypes.DEFAULT_TYPE) -> None:
+        """/effort [name] [level] and /effort new [level|default]
+        (:mod:`aipager.bot.model_effort`)."""
+        if not await self._authorize(update):
+            return
+        await model_effort.handle_effort_cmd(self, update)
 
     def _render_mode_card(self, chat_id, sess: TrackedSession, tr=None):
         """`x1 is in 🤖 Auto mode.` and a switch to each other mode. ✍️ marks
@@ -2528,6 +2547,15 @@ class CommandHandlersMixin:
             if target_label and prompt_text:
                 if prompt_text.lower() == "stop":
                     await self._stop_by_label(update, target_label)
+                    return
+                # `/x1 /effort high`: the same as `/effort x1 high` (its
+                # refusals, dialog guard and default restore). Any other
+                # `/x1 /effort ...` and `/x1 /model ...` go to Claude Code
+                # as typed.
+                effort = model_effort.LABEL_EFFORT_RE.fullmatch(prompt_text)
+                if effort is not None:
+                    await model_effort.effort_for_label(
+                        self, update, target_label, effort.group(1))
                     return
                 await self._direct_send(update, target_label, prompt_text)
                 return

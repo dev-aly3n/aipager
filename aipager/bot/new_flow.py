@@ -216,6 +216,10 @@ READY = Msg("newflow.ready", "✅ <b>{session}</b> is ready", note="The Ready ca
 READY_SETTINGS = Msg("newflow.ready_settings", "{mode} · 🧠 {model} · 📁 <code>{folder}</code>",
                      note="The Ready card: the session's mode, model and folder",
                      eg={"mode": "Auto mode", "model": "Opus", "folder": "/work/app"})
+NEW_EFFORT_LINE = Msg("newflow.effort_line", "⚡ Effort: {effort}",
+                      note="The /new card and the Ready card: the effort level the session "
+                           "starts with (Claude Code's level word), shown only when one is set",
+                      eg={"effort": "high"})
 READY_CHANGED = Msg("newflow.ready_changed", "🔁 {changed}",
                     note="The Ready card: what a tap changed and who", eg={"changed": "x"})
 READY_WORKING_FIRST = Msg("newflow.working_first", "▶️ Working on your first message.",
@@ -532,12 +536,14 @@ def resolve_new_session_settings(
         cwd = stored.cwd
     if cwd is None and root is not None and root != member_root.NOWHERE:
         cwd = root
+    effort = stored.effort if stored.effort in preferences.NEW_SESSION_EFFORTS else None
     return {
         "mode": perm_modes.narrowest_allowed(stored.mode, can_full),
         "full_refused": stored.mode == perm_modes.FULL and not can_full,
         "can_full": can_full,
         "model": model,
         "model_label": model_label,
+        "effort": effort,
         "cwd": cwd,
         "confined": confined,
         "root": root,
@@ -570,10 +576,13 @@ def _settings_line(settings: dict, tr=None) -> str:
     mode = Safe(tr.bare(tr.html(mode_label(settings.get("mode") or perm_modes.AUTO))))
     model = (settings.get("model_label")
              or Safe(tr.bare(tr.html(NS_DEFAULT_MODEL))))
+    effort = settings.get("effort")
+    tail = f"\n{tr.html(NEW_EFFORT_LINE, effort=effort)}" if effort else ""
     if _needs_folder(settings):
-        return tr.html(NEW_SETTINGS_NO_FOLDER, mode=mode, model=model)
+        return Safe(f"{tr.html(NEW_SETTINGS_NO_FOLDER, mode=mode, model=model)}{tail}")
     folder = settings.get("cwd") or _project_dir()
-    return tr.html(NEW_SETTINGS_LINE, mode=mode, model=model, folder=_short_path(folder))
+    return Safe(f"{tr.html(NEW_SETTINGS_LINE, mode=mode, model=model, folder=_short_path(folder))}"
+                f"{tail}")
 
 
 # ---- the Name card ------------------------------------------------------
@@ -954,6 +963,7 @@ async def create_from_text(
             update=update, existing=existing, prompt=first,
             mode=mode, model=settings.get("model"),
             cwd=settings.get("cwd"),
+            **({"effort": settings["effort"]} if settings.get("effort") else {}),
             edit_msg_id=pending.get("msg_id") if pending is not None else None)
         return
 
@@ -975,10 +985,12 @@ async def create_from_text(
         else:
             await _edit_at(bot, chat_id, msg_id, body, kb)
 
+    # The chat's effort default, only when one is set (``--effort``).
+    extra = {"effort": settings["effort"]} if settings.get("effort") else {}
     session_name, err = await bot.create_session(
         name, scope_chat_id=chat_id, mode=mode,
         cwd=settings.get("cwd") or None, driver_user_id=actor,
-        model=settings.get("model") or None,
+        model=settings.get("model") or None, **extra,
     )
     if not session_name:
         if pending is not None and store.get(key) is None:
@@ -1035,6 +1047,8 @@ def render_ready(
         tr.html(READY, session=sess.label),
         tr.html(READY_SETTINGS, mode=mode, model=model, folder=_short_path(folder)),
     ]
+    if sess.launch_effort:
+        lines.append(tr.html(NEW_EFFORT_LINE, effort=sess.effort_level or sess.launch_effort))
     if changed:
         lines.append(tr.html(READY_CHANGED, changed=changed))
     if default_saved:
@@ -1345,8 +1359,8 @@ def render_new_session_defaults(
     bot: TelegramBot, chat_id: int, *, view: str = "", viewer: int | None = None,
     tr=None,
 ) -> tuple[str, InlineKeyboardMarkup]:
-    """The chat's defaults for new sessions; ``view`` "model" / "cwd"
-    lists that field's choices. ``viewer`` (the person looking) is told
+    """The chat's defaults for new sessions; ``view`` "model" / "cwd" /
+    "effort" lists that field's choices. ``viewer`` (the person looking) is told
     when Full access does not apply to them. In *tr*'s language (the chat's when
     None); model names and paths are shown as they are."""
     if tr is None:
@@ -1385,6 +1399,20 @@ def render_new_session_defaults(
             callback_data="_:set:ns:model:default", style=_hl(not stored.model))])
         rows.append([InlineKeyboardButton(back, callback_data="_:set:ns")])
         return (tr.html(NS_MODEL_TITLE), InlineKeyboardMarkup(rows))
+    if view == "effort":
+        from aipager.bot import model_effort  # local: import cycle
+        from aipager.bot.session_ops import EFFORT_DEFAULT_LABEL  # local: import cycle
+        # One row of the five levels (the "slider"), then Claude Code's own.
+        rows = [[InlineKeyboardButton(
+            f"✅ {lvl}" if stored.effort == lvl else lvl,
+            callback_data=f"_:set:ns:effort:{lvl}", style=_hl(stored.effort == lvl))
+            for lvl in model_effort.EFFORT_BUTTON_LEVELS]]
+        rows.append([InlineKeyboardButton(
+            f"{tr.text(EFFORT_DEFAULT_LABEL)}{' ✅' if not stored.effort else ''}",
+            callback_data="_:set:ns:effort:default", style=_hl(not stored.effort))])
+        rows.append([InlineKeyboardButton(back, callback_data="_:set:ns")])
+        return (f"{tr.html(model_effort.NS_EFFORT_TITLE)}\n{tr.html(model_effort.EFFORT_SCALE)}",
+                InlineKeyboardMarkup(rows))
     if view == "cwd":
         _defaults_folders_shown(bot)[chat_id] = list(roots)
         rows = [[InlineKeyboardButton(
@@ -1410,6 +1438,10 @@ def render_new_session_defaults(
         mode = MODE_AUTO_FOR_YOU
     text = tr.html(NS_TITLE, mode=Safe(tr.html(mode)), model=model_html,
                    folder=_short_path(folder))
+    from aipager.bot import model_effort  # local: import cycle
+    from aipager.bot.session_ops import effort_word  # local: import cycle
+    effort_shown = effort_word(tr, stored.effort)
+    text = f"{text}\n{tr.html(model_effort.NS_EFFORT_LINE, effort=effort_shown)}"
     # One mode per row (a label is too wide for a third of a row); Auto,
     # the default, first.
     def _mark(choice: str) -> str:
@@ -1436,6 +1468,8 @@ def render_new_session_defaults(
     rows += [
         [InlineKeyboardButton(tr.text(NS_MODEL_BUTTON, model=model_text),
                               callback_data="_:set:ns:model")],
+        [InlineKeyboardButton(tr.text(model_effort.NS_EFFORT_BUTTON, effort=effort_shown),
+                              callback_data="_:set:ns:effort")],
         [InlineKeyboardButton(tr.text(NS_FOLDER_BUTTON, folder=_short_path(folder, 24)),
                               callback_data="_:set:ns:cwd")],
         [InlineKeyboardButton(back, callback_data="_:set:back")],
@@ -1467,7 +1501,12 @@ async def handle_defaults_callback(
     if not parts:
         await _show()
         return
-    if len(parts) == 1 and parts[0] in ("model", "cwd"):
+    if parts[0] in ("only", "run", "runok"):
+        # The "also switch the running sessions" offer and its warning.
+        from aipager.bot import model_effort  # local: import cycle
+        await model_effort.handle_offer_tap(bot, update, query, parts)
+        return
+    if len(parts) == 1 and parts[0] in ("model", "cwd", "effort"):
         await _show(parts[0])
         return
     if len(parts) != 2:
@@ -1491,6 +1530,11 @@ async def handle_defaults_callback(
             value = ""
         elif token.isdigit() and int(token) < len(MODEL_CHOICES):
             value = MODEL_CHOICES[int(token)][0]
+    elif field == "effort":
+        if token == "default":
+            value = ""
+        elif token in preferences.NEW_SESSION_EFFORTS:
+            value = token
     elif field == "cwd":
         shown = _defaults_folders_shown(bot).get(scope, [])
         if token == "default":
@@ -1505,11 +1549,22 @@ async def handle_defaults_callback(
         await bot._safe_answer(query, person.text(CHOICE_GONE))
         await _show("cwd" if field == "cwd" else "")
         return
+    before = getattr(preferences.get_new_session_defaults(scope), field, None)
     try:
         preferences.set_new_session_default(scope, field, value)
     except ValueError:
         await bot._safe_answer(query, person.text(language_menu.INVALID_VALUE))
         return
+    if field in ("model", "effort") and value != before:
+        # Stored first; then, with running sessions, the offer to switch
+        # them too (never switched from here).
+        from aipager.bot import model_effort  # local: import cycle
+        offer = model_effort.offer_running(bot, scope, viewer, field, value, tr)
+        if offer is not None:
+            text, kb = offer
+            await _edit_at(bot, scope, getattr(getattr(query, "message", None),
+                                               "message_id", None), text, kb)
+            return
     # In a group, who changed it (roadmap 8.91c); a DM is as before.
     await _show(by=bot._actor_label(viewer, chat_id, getattr(query, "from_user", None)))
 

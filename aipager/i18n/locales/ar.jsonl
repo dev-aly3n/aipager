@@ -55,6 +55,7 @@
 {"k": "app.err.bg_no_conversation", "src": "b995e81a", "v": "لا يملك Claude Code محادثة محفوظة لإعادة {session} بها."}
 {"k": "app.err.bg_stop_failed", "src": "ae1048bb", "v": "تعذّرت إعادة {session} من خلفية Claude Code: {error}"}
 {"k": "app.err.delete_running", "src": "71f25b50", "v": "الجلسة لا تزال تعمل. يمكنك إيقافها أولًا عبر «إنهاء»."}
+{"k": "app.err.effort_invalid", "src": "11239a40", "v": "اختر أحد مستويات التفكير: low أو medium أو high أو xhigh أو max."}
 {"k": "app.err.full_needs_admin", "src": "1a9bee51", "v": "وضع الوصول الكامل للمشرفين فقط."}
 {"k": "app.err.kill_still_running", "src": "b36a0a5c", "v": "تعذّر الإنهاء - البرنامج لا يزال يعمل. يمكنك المحاولة مرة أخرى."}
 {"k": "app.err.mode_send_failed", "src": "887b8615", "v": "تعذر الوصول إلى طرفية الجلسة - لم يتغير الوضع."}
@@ -116,10 +117,13 @@
 {"k": "app.mirror.created", "src": "9d79881f", "v": "🚀 أُنشئت {session} عبر Mini App · {mode}"}
 {"k": "app.mirror.created_in", "src": "78c65389", "v": "🚀 أُنشئت {session} عبر Mini App · {mode}\n📁 {folder}"}
 {"k": "app.mirror.deleted", "src": "94f25a78", "v": "🗑️ حُذفت [{session}] عبر Mini App"}
+{"k": "app.mirror.effort", "src": "ef1409db", "v": "⚡ [{session}] ← مستوى التفكير {level} عبر Mini App"}
 {"k": "app.mirror.folder", "src": "603d7ae2", "v": "📁 أُنشئ مجلد جديد عبر Mini App:\n{path}"}
 {"k": "app.mirror.killed", "src": "63565832", "v": "💀 أُنهيت [{session}] عبر Mini App"}
 {"k": "app.mirror.mode_sent", "src": "c1718968", "v": "⚙️ يجري تبديل {session} إلى {mode} عبر Mini App دون إعادة تشغيل."}
 {"k": "app.mirror.model", "src": "6df57f60", "v": "🔄 [{session}] ← {model} عبر Mini App"}
+{"k": "app.mirror.ns_effort", "src": "95743d66", "v": "🆕 الجلسات الجديدة: مستوى التفكير ← {value} (تغيّر عبر Mini App)"}
+{"k": "app.mirror.ns_model", "src": "6e372837", "v": "🆕 الجلسات الجديدة: النموذج ← {value} (تغيّر عبر Mini App)"}
 {"k": "app.mirror.renamed", "src": "22ad8a4c", "v": "✏️ أصبح اسم [{old}] الآن [{new}] (عبر Mini App)"}
 {"k": "app.mirror.restarted", "src": "9aa8323d", "v": "🔁 أُعيد تشغيل [{session}] عبر Mini App"}
 {"k": "app.mirror.resumed", "src": "fafeafa6", "v": "♻️ أُعيد فتح [{session}] عبر Mini App"}
@@ -135,6 +139,13 @@
 {"k": "app.reason.clear_busy", "src": "f8bfbb36", "v": "Claude يعمل - يمكنك مسح المحادثة حين تنتهي هذه المهمة."}
 {"k": "app.reason.clear_prompt_open", "src": "17ddae72", "v": "يمكنك الرد على الطلب المفتوح أولًا، ثم مسح المحادثة."}
 {"k": "app.reason.clear_waiting", "src": "0f4beab7", "v": "لا يزال Claude ينهي عمله - يمكنك مسح المحادثة حين ينتهي."}
+{"k": "app.reason.effort_already", "src": "9a9aae9d", "v": "مستوى التفكير هو نفسه بالفعل."}
+{"k": "app.reason.effort_busy", "src": "c8d11615", "v": "Claude يعمل - يمكنك تغيير مستوى التفكير حين تنتهي هذه المهمة."}
+{"k": "app.reason.effort_none", "src": "2b04450d", "v": "نموذج هذه الجلسة ليس له مستوى تفكير."}
+{"k": "app.reason.effort_pending", "src": "e898941b", "v": "التغيير السابق للنموذج أو لمستوى التفكير لم يُؤكَّد بعد - حاول مرة أخرى بعد قليل."}
+{"k": "app.reason.effort_prompt_open", "src": "40c3cb5e", "v": "يوجد طلب مفتوح في الطرفية - يمكنك الرد عليه قبل تغيير مستوى التفكير."}
+{"k": "app.reason.effort_reread", "src": "ce2e5bcb", "v": "لتغيير مستوى التفكير في هذا النموذج سيعيد Claude Code قراءة المحادثة كلها. غيّره في الطرفية، أو ابدأ جلسة جديدة به."}
+{"k": "app.reason.effort_unknown", "src": "2e294f34", "v": "لا يعرف aipager مستوى تفكير هذه الجلسة بعد - حاول مرة أخرى بعد ردّها التالي."}
 {"k": "app.reason.mode_prompt_open", "src": "e70f1bb3", "v": "يمكنك الرد على الطلب المفتوح أولًا، ثم تغيير الوضع."}
 {"k": "app.reason.model_busy", "src": "9dd1a5eb", "v": "Claude يعمل - يمكنك تغيير النموذج حين تنتهي هذه المهمة."}
 {"k": "app.reason.model_not_live", "src": "af9ca5bc", "v": "هذه الجلسة لا تعمل الآن."}
@@ -283,9 +294,11 @@
 {"k": "cli.session.continued", "src": "ae69418c", "v": "انتقلت المحادثة إلى {session_id}، لذا تستمر هذه الجلسة هناك."}
 {"k": "cli.session.stopped_bg", "src": "a1bda078", "v": "تم إيقاف مهمة الخلفية {job} في Claude Code، التي كانت تحمل المحادثة، لاستئنافها هنا."}
 {"k": "cmd.app", "src": "486dfc4e", "v": "فتح لوحة Mini App"}
+{"k": "cmd.effort", "src": "4e55c7ca", "v": "مستوى تفكير جلسة أو الجلسات الجديدة"}
 {"k": "cmd.help", "src": "fb2dbad1", "v": "ما يمكنك فعله"}
 {"k": "cmd.language", "src": "9dc3a234", "v": "لغة رسائل aipager"}
 {"k": "cmd.mode", "src": "908f74fc", "v": "وضع «اسأل» أو التلقائي أو الوصول الكامل"}
+{"k": "cmd.model", "src": "3ea2ccdb", "v": "نموذج جلسة أو الجلسات الجديدة"}
 {"k": "cmd.new", "src": "959b093b", "v": "بدء جلسة"}
 {"k": "cmd.now", "src": "3673f6f7", "v": "إرسال الرسائل المنتظرة إلى Claude الآن"}
 {"k": "cmd.resume", "src": "88f33259", "v": "استئناف جلسة منتهية"}
@@ -295,6 +308,22 @@
 {"k": "cmd.talk", "src": "a0173425", "v": "التحدث مع {session}"}
 {"k": "cmd.usage", "src": "0311ee6e", "v": "حدود الاشتراك والـ tokens"}
 {"k": "diff.more_lines", "src": "816da678", "v": {"few": "<i>…و{n} أسطر أخرى</i>", "many": "<i>…و{n} سطرًا آخر</i>", "one": "<i>…وسطر آخر</i>", "other": "<i>…و{n} سطر آخر</i>", "two": "<i>…وسطران آخران</i>", "zero": "<i>…ولا أسطر أخرى</i>"}}
+{"k": "effort.btn.model", "src": "217d1275", "v": "‹ 🧠 النموذج"}
+{"k": "effort.btn.refresh", "src": "9a108a00", "v": "🔄 تحديث"}
+{"k": "effort.card", "src": "6c7b456f", "v": "⚡ <b>{session}</b> على مستوى التفكير {level} ({model})."}
+{"k": "effort.card_no_model", "src": "28036323", "v": "⚡ <b>{session}</b> على مستوى التفكير {level}."}
+{"k": "effort.card_unheard", "src": "47dd73a5", "v": "⚡ <b>{session}</b> لم تُبلغ عن مستوى تفكيرها بعد."}
+{"k": "effort.default_label", "src": "91664585", "v": "الافتراضي في Claude Code"}
+{"k": "effort.result_already", "src": "b9fd800c", "v": "{session} على مستوى التفكير {level} بالفعل."}
+{"k": "effort.result_cancelled", "src": "931d3227", "v": "{session}: طلب Claude Code إعادة قراءة المحادثة كلها لهذا التغيير؛ ألغاه aipager ولم يتغيّر شيء."}
+{"k": "effort.result_downgraded", "src": "e1acf25d", "v": "✅ {session} الآن على مستوى التفكير {level}، وهو أقرب ما يقدّمه هذا النموذج إلى {target}."}
+{"k": "effort.result_kept", "src": "965a80f0", "v": "{session}: أبقى Claude Code مستوى التفكير {level}؛ ربما لا يقدّم هذا النموذج {target}."}
+{"k": "effort.result_switched", "src": "c0111725", "v": "✅ {session} الآن على مستوى التفكير {level}."}
+{"k": "effort.result_unconfirmed", "src": "5cc031ea", "v": "{session}: لم يُؤكَّد التغيير إلى مستوى التفكير {level} - يمكنك التحقق من الجلسة."}
+{"k": "effort.scale", "src": "f63732d6", "v": "low هو الأسرع، وmax هو الأذكى."}
+{"k": "effort.switching", "src": "b1ae02cd", "v": "⚡ <b>{session}</b> ← مستوى التفكير {level}"}
+{"k": "effort.usage", "src": "e8c43569", "v": "⚠️ يأخذ /effort اسم جلسة ومستوى (low أو medium أو high أو xhigh أو max أو default)، مثل {example}، أو {example_new} للجلسات الجديدة."}
+{"k": "effort.which_to", "src": "8652d9da", "v": "أي جلسة تُبدَّل إلى مستوى التفكير {level}؟"}
 {"k": "fin.agent_lost", "src": "5c7b76b6", "v": "⚠️ <b>{session}</b> · انتهت (اختفى الوكيل في الخلفية)"}
 {"k": "fin.agent_lost_after", "src": "3cb77bc5", "v": "⚠️ <b>{session}</b> · انتهت ({clock}، اختفى الوكيل في الخلفية)"}
 {"k": "fin.finished", "src": "6f65069e", "v": "{lead} · انتهت ({stats})"}
@@ -367,6 +396,7 @@
 {"k": "lang.offer.keep", "src": "c383d509", "v": "إبقاء الإنجليزية"}
 {"k": "lang.offer.text", "src": "788b2767", "v": "🌐 أصبح aipager متاحًا الآن بـ{language}. هذا يغيّر رسائل aipager وأزراره فقط هنا وفي Mini App، لا جلسات Claude لديك: يواصل Claude الإجابة بلغة رسالتك."}
 {"k": "lang.row", "src": "69fc399f", "v": "🌐 اللغة: {language}"}
+{"k": "launch.invalid_effort", "src": "c2d67240", "v": "مستوى تفكير غير صالح"}
 {"k": "life.daemon_restarted", "src": "7253e5d2", "v": "🔄 <b>{session}</b> · أُعيد تشغيل aipager"}
 {"k": "life.session_ended", "src": "84bf802a", "v": "🔴 <b>{session}</b> · انتهت الجلسة"}
 {"k": "log.agent", "src": "ff163576", "v": {"few": "- 🤖 {agent} ({clock}، استخدم {n} أدوات)", "many": "- 🤖 {agent} ({clock}، استخدم {n} أداة)", "one": "- 🤖 {agent} ({clock}، استخدم أداة واحدة)", "other": "- 🤖 {agent} ({clock}، استخدم {n} أداة)", "two": "- 🤖 {agent} ({clock}، استخدم أداتين)", "zero": "- 🤖 {agent} ({clock}، لم يستخدم أي أداة)"}}
@@ -469,6 +499,13 @@
 {"k": "modecard.usage", "src": "b9b6e4b8", "v": "⚠️ يأخذ /mode اسم جلسة وask أو auto أو full، مثل {example} أو {example_ask}."}
 {"k": "modecard.which", "src": "107abca0", "v": "أي جلسة؟"}
 {"k": "modecard.which_to", "src": "4694464a", "v": "أي جلسة تُبدَّل إلى {mode}؟"}
+{"k": "modelcard.btn.effort", "src": "1a799b48", "v": "⚡ مستوى التفكير ›"}
+{"k": "modelcard.effort", "src": "a7b9f719", "v": "مستوى التفكير: {level}"}
+{"k": "modelcard.not_listed", "src": "d281ebe2", "v": "⚠️ {model} ليس في قائمة النماذج، لذا لا يمكن أن يكون الافتراضي للجلسات الجديدة."}
+{"k": "modelcard.title", "src": "c5ac8943", "v": "🧠 <b>{session}</b> على النموذج {model}."}
+{"k": "modelcard.unheard", "src": "41889751", "v": "🧠 <b>{session}</b> لم تُبلغ عن نموذجها بعد."}
+{"k": "modelcard.usage", "src": "fc464109", "v": "⚠️ يأخذ /model اسم جلسة ونموذجًا، مثل {example}، أو {example_new} للجلسات الجديدة."}
+{"k": "modelcard.which_to", "src": "1336a57f", "v": "أي جلسة تُبدَّل إلى {model}؟"}
 {"k": "newflow.btn.cancel", "src": "196a9f45", "v": "✖️ إلغاء"}
 {"k": "newflow.btn.folder", "src": "2fb30e02", "v": "📁 المجلد"}
 {"k": "newflow.btn.model", "src": "e252b8c8", "v": "🧠 النموذج"}
@@ -486,6 +523,7 @@
 {"k": "newflow.conflict_used", "src": "5d97ff8c", "v": "♻️ الاسم <b>{session}</b> استُخدم من قبل.\nما الإجراء التالي؟"}
 {"k": "newflow.conflict_used_preview", "src": "b46e358d", "v": "♻️ الاسم <b>{session}</b> استُخدم من قبل.\n<i>آخر إجابة:</i>\n<blockquote>{preview}</blockquote>\nما الإجراء التالي؟"}
 {"k": "newflow.create_failed", "src": "3beecd9f", "v": "❌ {error}"}
+{"k": "newflow.effort_line", "src": "4500ef62", "v": "⚡ مستوى التفكير: {effort}"}
 {"k": "newflow.example_line", "src": "ab8b1839", "v": "<code>{session} أصلح الاختبارات الفاشلة</code>"}
 {"k": "newflow.expired", "src": "6f9c9ea0", "v": "⏱ انتهت صلاحية بطاقة الجلسة الجديدة هذه. يمكنك إرسال /new مرة أخرى."}
 {"k": "newflow.folder_page", "src": "f6e221a1", "v": "📁 <b>المجلد</b>\n\nفي أي مجلد تعمل هذه الجلسة؟"}
@@ -699,6 +737,8 @@
 {"k": "route.clear_no_active", "src": "1ada2799", "v": "لم تُختر أي جلسة - يمكنك اختيار واحدة عبر {command} أولًا."}
 {"k": "route.clear_nothing", "src": "75578929", "v": "لا شيء لمسحه في [{session}]."}
 {"k": "route.cleared", "src": "fd716ebc", "v": {"few": "🗑️ حُذفت {n} رسائل من قائمة انتظار [<b>{session}</b>].", "many": "🗑️ حُذفت {n} رسالة من قائمة انتظار [<b>{session}</b>].", "one": "🗑️ حُذفت رسالة واحدة من قائمة انتظار [<b>{session}</b>].", "other": "🗑️ حُذفت {n} رسالة من قائمة انتظار [<b>{session}</b>].", "two": "🗑️ حُذفت رسالتان من قائمة انتظار [<b>{session}</b>].", "zero": "🗑️ لم تُحذف أي رسالة من قائمة انتظار [<b>{session}</b>]."}}
+{"k": "route.effort_default_saved", "src": "bfa3308b", "v": "📌 جعل Claude Code المستوى {level} أيضًا مستوى التفكير الافتراضي لـ {model} في الجلسات الجديدة."}
+{"k": "route.effort_other_sender", "src": "a836af7e", "v": "رسالة عضو آخر لم يأخذها Claude بعد - يمكنك تغيير مستوى التفكير بعدها."}
 {"k": "route.ended_which", "src": "eb950d37", "v": "انتهت {session}. أي جلسة؟"}
 {"k": "route.file_no_session", "src": "c75d4fbf", "v": "⚠️ لا أعرف لأي جلسة هذا الملف. يمكنك اختيار واحدة عبر {command} أو من لوحة المفاتيح."}
 {"k": "route.held_permission", "src": "bf26d315", "v": "❓ لا يزال Claude بانتظار إجابتك على طلب الإذن هذا. يمكنك الإجابة عنه أولًا، وبعدها مباشرة تصل رسالتك الجديدة إلى Claude."}
@@ -778,6 +818,7 @@
 {"k": "sess.btn.diff", "src": "d2cd6424", "v": "📝 التغييرات (diff)"}
 {"k": "sess.btn.end", "src": "58096fa3", "v": "⏹ إنهاء"}
 {"k": "sess.btn.end_session", "src": "cad78af6", "v": "⏹ إنهاء الجلسة"}
+{"k": "sess.btn.model_effort", "src": "bec4d701", "v": "🧠 النموذج ومستوى التفكير"}
 {"k": "sess.btn.prefs", "src": "28784f50", "v": "👤 إعدادات الجلسة"}
 {"k": "sess.btn.rename", "src": "7decc377", "v": "✏️ إعادة التسمية"}
 {"k": "sess.btn.restart", "src": "06188389", "v": "🔄 إعادة التشغيل"}
@@ -865,8 +906,12 @@
 {"k": "set.btn.appearance", "src": "be0e75bb", "v": "🎨 المظهر"}
 {"k": "set.btn.close", "src": "d7bfbcc3", "v": "✖️ إغلاق"}
 {"k": "set.btn.new_sessions", "src": "0b5194d8", "v": "🆕 الجلسات الجديدة"}
+{"k": "set.btn.ns_effort", "src": "1a43747e", "v": "⚡ مستوى التفكير: {effort} ›"}
 {"k": "set.btn.ns_folder", "src": "ac85a8cc", "v": "📁 المجلد: {folder} ›"}
 {"k": "set.btn.ns_model", "src": "6fb2e9a4", "v": "🧠 النموذج: {model} ›"}
+{"k": "set.btn.ns_only", "src": "a8f98a68", "v": "🆕 الجلسات الجديدة فقط"}
+{"k": "set.btn.ns_run", "src": "b11a8d27", "v": "🔁 تبديل الجلسات العاملة أيضًا"}
+{"k": "set.btn.ns_warn_go", "src": "d23b8c57", "v": {"few": "⚠️ تبديل {n} جلسات", "many": "⚠️ تبديل {n} جلسة", "one": "⚠️ تبديل جلسة واحدة ({n})", "other": "⚠️ تبديل {n} جلسة", "two": "⚠️ تبديل جلستين ({n})", "zero": "⚠️ تبديل {n} جلسة"}}
 {"k": "set.btn.per_session", "src": "9748363d", "v": "👤 إعدادات كل جلسة"}
 {"k": "set.btn.problem_reports", "src": "2478212a", "v": "🐞 الإبلاغ عن المشكلات: {value}"}
 {"k": "set.btn.reports_turn_on", "src": "8b383496", "v": "تفعيل العروض مجددًا"}
@@ -928,9 +973,30 @@
 {"k": "set.text.intro.layout", "src": "891af1fd", "v": "كيف تظهر المهمة المنتهية في الدردشة."}
 {"k": "set.text.intro.length", "src": "e64e4857", "v": "ما طول إجابات Claude."}
 {"k": "set.text.intro.level", "src": "5ca0f466", "v": "ما مدى بساطة لغة إجابات Claude."}
+{"k": "set.text.ns_applying", "src": "d19c3e4c", "v": {"few": "🔁 يجري تبديل {n} جلسات عاملة…", "many": "🔁 يجري تبديل {n} جلسة عاملة…", "one": "🔁 يجري تبديل جلسة عاملة واحدة ({n})…", "other": "🔁 يجري تبديل {n} جلسة عاملة…", "two": "🔁 يجري تبديل جلستين عاملتين ({n})…", "zero": "🔁 يجري تبديل {n} جلسة عاملة…"}}
+{"k": "set.text.ns_effort", "src": "081964bf", "v": "مستوى التفكير: {effort}"}
+{"k": "set.text.ns_effort_title", "src": "45a9808b", "v": "⚡ <b>مستوى تفكير الجلسات الجديدة</b>"}
 {"k": "set.text.ns_folder_title", "src": "f4eab7d6", "v": "📁 <b>مجلد الجلسات الجديدة</b>"}
+{"k": "set.text.ns_line_already", "src": "c1be88e9", "v": "✅ {session}: كانت عليه بالفعل"}
+{"k": "set.text.ns_line_kept", "src": "df6581f4", "v": "❔ {session}: أبقى Claude Code مستوى التفكير {now}"}
+{"k": "set.text.ns_line_skipped", "src": "956727c6", "v": "⏭ {session}: {reason}"}
+{"k": "set.text.ns_line_switched", "src": "bca3f892", "v": "✅ {session}: الآن {now}"}
+{"k": "set.text.ns_line_unconfirmed", "src": "29719f8a", "v": "❔ {session}: لم يُؤكَّد - يمكنك التحقق من الجلسة"}
 {"k": "set.text.ns_model_title", "src": "386d1055", "v": "🧠 <b>نموذج الجلسات الجديدة</b>"}
+{"k": "set.text.ns_none_running", "src": "3c4e4bed", "v": "لا توجد جلسات عاملة لتبديلها."}
+{"k": "set.text.ns_offer_effort", "src": "30335cd8", "v": {"few": "تم الحفظ: تبدأ الجلسات الجديدة بمستوى التفكير {value}. هل تُغيَّر {n} جلسات عاملة أيضًا؟", "many": "تم الحفظ: تبدأ الجلسات الجديدة بمستوى التفكير {value}. هل تُغيَّر {n} جلسة عاملة أيضًا؟", "one": "تم الحفظ: تبدأ الجلسات الجديدة بمستوى التفكير {value}. هل تُغيَّر الجلسة العاملة ({n}) أيضًا؟", "other": "تم الحفظ: تبدأ الجلسات الجديدة بمستوى التفكير {value}. هل تُغيَّر {n} جلسة عاملة أيضًا؟", "two": "تم الحفظ: تبدأ الجلسات الجديدة بمستوى التفكير {value}. هل تُغيَّر الجلستان العاملتان ({n}) أيضًا؟", "zero": "تم الحفظ: تبدأ الجلسات الجديدة بمستوى التفكير {value}. هل تُغيَّر الجلسات العاملة ({n}) أيضًا؟"}}
+{"k": "set.text.ns_offer_model", "src": "927a4476", "v": {"few": "تم الحفظ: تبدأ الجلسات الجديدة على {value}. هل تُبدَّل {n} جلسات عاملة أيضًا؟", "many": "تم الحفظ: تبدأ الجلسات الجديدة على {value}. هل تُبدَّل {n} جلسة عاملة أيضًا؟", "one": "تم الحفظ: تبدأ الجلسات الجديدة على {value}. هل تُبدَّل الجلسة العاملة ({n}) أيضًا؟", "other": "تم الحفظ: تبدأ الجلسات الجديدة على {value}. هل تُبدَّل {n} جلسة عاملة أيضًا؟", "two": "تم الحفظ: تبدأ الجلسات الجديدة على {value}. هل تُبدَّل الجلستان العاملتان ({n}) أيضًا؟", "zero": "تم الحفظ: تبدأ الجلسات الجديدة على {value}. هل تُبدَّل الجلسات العاملة ({n}) أيضًا؟"}}
+{"k": "set.text.ns_only_done", "src": "b8d47c89", "v": "🆕 الجلسات الجديدة فقط ستأخذه."}
+{"k": "set.text.ns_reason_cancelled", "src": "5513332d", "v": "طلب Claude Code إعادة قراءة المحادثة كلها، فألغاه aipager."}
+{"k": "set.text.ns_reason_parked", "src": "b7e65374", "v": "هذه الجلسة في مهمة خلفية لـ Claude Code."}
+{"k": "set.text.ns_reason_send_failed", "src": "c26b9648", "v": "تعذّرت كتابته في الجلسة."}
+{"k": "set.text.ns_report_effort", "src": "5bf15e03", "v": "🔁 الجلسات العاملة، مستوى التفكير {value}:"}
+{"k": "set.text.ns_report_effort_next", "src": "adf1dd4e", "v": "كل جلسة تستخدم مستوى التفكير الجديد من رسالتها التالية."}
+{"k": "set.text.ns_report_model", "src": "8d9df233", "v": "🔁 الجلسات العاملة، التبديل إلى {value}:"}
 {"k": "set.text.ns_root", "src": "af342243", "v": "🆕 <b>الجلسات الجديدة</b>\n\nالإعدادات التي يبدأ بها /new الجلسة. يمكنك تغييرها على البطاقة لجلسة واحدة.\n\nالأذونات: {mode}\nالنموذج: {model}\nالمجلد: {folder}"}
+{"k": "set.text.ns_warn_body", "src": "6a4babc2", "v": "تبديل نموذج محادثة عاملة يجعل Claude يعيد قراءة المحادثة كلها دون ذاكرة التخزين المؤقت للطلبات، مرة لكل جلسة. هذا يكلّف الكثير من التوكنات ومن حصة الخطة."}
+{"k": "set.text.ns_warn_cheaper", "src": "939ed798", "v": "الطريقة الأوفر: أرسل /compact أولًا في كل جلسة، ثم بدّل نموذجها من ⋮ ← 🧠 النموذج ومستوى التفكير."}
+{"k": "set.text.ns_warn_title", "src": "2a512925", "v": "⚠️ <b>هذا يستهلك الكثير من التوكنات</b>"}
 {"k": "set.text.reports_auto_off", "src": "52adfc5a", "v": "العروض التلقائية: متوقفة (رفضت عرضين متتاليين)."}
 {"k": "set.text.reports_env_off", "src": "408411eb", "v": "العروض متوقفة أيضًا على هذا الكمبيوتر عبر AIPAGER_REPORT_PROMPTS=0."}
 {"k": "set.text.reports_intro", "src": "4fe65258", "v": "حين يواجه aipager الخطأ الداخلي نفسه أكثر من مرة، يمكنه أن يعرض إرسال تقرير. يظهر لك التقرير دائمًا أولًا، ولا يُرسل شيء ما لم يُضغط «إرسال».\n\nاسألني: يعرض ذلك أحيانًا (مرة كل ٣ أيام على الأكثر).\nإيقاف: لا يعرض أبدًا. «الإبلاغ عن مشكلة» في /help يعمل دائمًا."}
@@ -1004,6 +1070,8 @@
 {"k": "toast.new_switching_to", "src": "09c7272f", "v": "يجري التغيير إلى {model}"}
 {"k": "toast.new_working_use_mode", "src": "2c2886f1", "v": "{session} تعمل الآن. يمكنك التغيير بعد أن تنتهي، أو استخدام /mode."}
 {"k": "toast.not_working", "src": "1ec204d3", "v": "{session} لا تعمل على شيء الآن"}
+{"k": "toast.ns_apply_running", "src": "54814540", "v": "يجري الآن تبديل الجلسات العاملة في هذه الدردشة."}
+{"k": "toast.ns_offer_stale", "src": "4be0a78a", "v": "هذا الاختيار قديم. لم يُبدَّل شيء."}
 {"k": "toast.open_chat", "src": "202c3e06", "v": "للرد: فتح الدردشة"}
 {"k": "toast.outside_reads_typed_allow", "src": "2f2abf44", "v": "لو كُتب «السماح» الآن لظل يسمح بكل قراءة خارج المشروع، فأجب عن هذا الطلب في الطرفية."}
 {"k": "toast.owner_card", "src": "80b06bcd", "v": "هذه بطاقة {owner}."}
@@ -1138,6 +1206,7 @@
 {"k": "ui.btn.cancel", "src": "77dfd213", "v": "إلغاء"}
 {"k": "ui.btn.check_updates", "src": "736b9062", "v": "التحقق من التحديثات"}
 {"k": "ui.btn.checking", "src": "820d6004", "v": "يجري التحقق…"}
+{"k": "ui.btn.close", "src": "bbfa773e", "v": "إغلاق"}
 {"k": "ui.btn.close_app", "src": "73743dc4", "v": "إغلاق التطبيق"}
 {"k": "ui.btn.copied", "src": "8e3df45a", "v": "تم النسخ"}
 {"k": "ui.btn.copy", "src": "af74f7c5", "v": "نسخ"}
@@ -1228,6 +1297,14 @@
 {"k": "ui.done.restart", "src": "519ed942", "v": "تمت إعادة التشغيل."}
 {"k": "ui.done.resume", "src": "ac66e08b", "v": "أُعيد الفتح."}
 {"k": "ui.done.stop", "src": "8fcc7be3", "v": "تم الإيقاف."}
+{"k": "ui.effort.default", "src": "808d7dca", "v": "الافتراضي"}
+{"k": "ui.effort.failed", "src": "66e737fe", "v": "تعذّر تغيير مستوى التفكير."}
+{"k": "ui.effort.faster", "src": "adc7ac2a", "v": "أسرع"}
+{"k": "ui.effort.now_default", "src": "b5014a7f", "v": "مستوى التفكير الآن {level}، وجعله Claude Code أيضًا الافتراضي لهذا النموذج في الجلسات الجديدة."}
+{"k": "ui.effort.smarter", "src": "6d73d553", "v": "أذكى"}
+{"k": "ui.effort.switching", "src": "4a9961a0", "v": "يجري التغيير…"}
+{"k": "ui.effort.title", "src": "8c974bc6", "v": "مستوى التفكير"}
+{"k": "ui.effort.unreachable", "src": "a81329ef", "v": "تعذّر الاتصال بالخادم. يمكنك التحقق من مستوى تفكير الجلسة."}
 {"k": "ui.empty.text", "src": "8ff2cab6", "v": "يمكنك بدء جلسة هنا أو إرسال {command} في الدردشة."}
 {"k": "ui.empty.title", "src": "a44ee05c", "v": "لا توجد جلسات بعد."}
 {"k": "ui.grid.finished_n", "src": "8e06a605", "v": {"few": "المنتهية ({n})", "many": "المنتهية ({n})", "one": "المنتهية ({n})", "other": "المنتهية ({n})", "two": "المنتهية ({n})", "zero": "المنتهية ({n})"}}
@@ -1296,6 +1373,21 @@
 {"k": "ui.new.summary_named_full", "src": "91a24e52", "v": "يبدأ Claude باسم {name} في {where}، في وضع الوصول الكامل، باستخدام {model}."}
 {"k": "ui.new.title", "src": "5c881d23", "v": "جلسة جديدة"}
 {"k": "ui.new.where", "src": "525f61b6", "v": "أين"}
+{"k": "ui.ns.also", "src": "8c9839d4", "v": "تبديل الجلسات العاملة أيضًا"}
+{"k": "ui.ns.apply_failed", "src": "37b72998", "v": "تعذّر تبديل الجلسات العاملة."}
+{"k": "ui.ns.applying", "src": "58fdf248", "v": "يجري تبديل الجلسات العاملة…"}
+{"k": "ui.ns.default_model", "src": "5fbae11e", "v": "النموذج الافتراضي"}
+{"k": "ui.ns.effort_next", "src": "adf1dd4e", "v": "كل جلسة تستخدم مستوى التفكير الجديد من رسالتها التالية."}
+{"k": "ui.ns.intro", "src": "a329a5e2", "v": "ما تبدأ به أي جلسة جديدة في هذه الدردشة."}
+{"k": "ui.ns.offer_effort", "src": "3473a754", "v": {"few": "تم الحفظ. هل تُغيَّر {n} جلسات عاملة إلى مستوى التفكير {value} أيضًا؟", "many": "تم الحفظ. هل تُغيَّر {n} جلسة عاملة إلى مستوى التفكير {value} أيضًا؟", "one": "تم الحفظ. هل تُغيَّر الجلسة العاملة ({n}) إلى مستوى التفكير {value} أيضًا؟", "other": "تم الحفظ. هل تُغيَّر {n} جلسة عاملة إلى مستوى التفكير {value} أيضًا؟", "two": "تم الحفظ. هل تُغيَّر الجلستان العاملتان ({n}) إلى مستوى التفكير {value} أيضًا؟", "zero": "تم الحفظ. هل تُغيَّر الجلسات العاملة ({n}) إلى مستوى التفكير {value} أيضًا؟"}}
+{"k": "ui.ns.offer_model", "src": "4330a5f7", "v": {"few": "تم الحفظ. هل تُبدَّل {n} جلسات عاملة إلى {value} أيضًا؟", "many": "تم الحفظ. هل تُبدَّل {n} جلسة عاملة إلى {value} أيضًا؟", "one": "تم الحفظ. هل تُبدَّل الجلسة العاملة ({n}) إلى {value} أيضًا؟", "other": "تم الحفظ. هل تُبدَّل {n} جلسة عاملة إلى {value} أيضًا؟", "two": "تم الحفظ. هل تُبدَّل الجلستان العاملتان ({n}) إلى {value} أيضًا؟", "zero": "تم الحفظ. هل تُبدَّل الجلسات العاملة ({n}) إلى {value} أيضًا؟"}}
+{"k": "ui.ns.only", "src": "d0841309", "v": "الجلسات الجديدة فقط"}
+{"k": "ui.ns.report_title", "src": "de8454c3", "v": "الجلسات العاملة"}
+{"k": "ui.ns.result_already", "src": "8c0009c5", "v": "كانت عليه بالفعل"}
+{"k": "ui.ns.result_kept", "src": "d12eae17", "v": "أبقى Claude Code المستوى {now}"}
+{"k": "ui.ns.result_switched", "src": "62cf1cf9", "v": "الآن {now}"}
+{"k": "ui.ns.result_unconfirmed", "src": "ea52fe20", "v": "لم يُؤكَّد (تحقق من الجلسة)"}
+{"k": "ui.ns.title", "src": "b950b6a7", "v": "الجلسات الجديدة"}
 {"k": "ui.preview.nothing_gone", "src": "a9283598", "v": "لم يُسجَّل شيء حتى انتهت هذه الجلسة."}
 {"k": "ui.preview.nothing_yet", "src": "b44c6629", "v": "لا شيء بعد. يظهر هنا حين يرد Claude."}
 {"k": "ui.pulse.all_quiet", "src": "889fd4f7", "v": "الكل جاهز"}
@@ -1483,6 +1575,10 @@
 {"k": "ui.waiting.permission", "src": "c1992204", "v": "Claude بحاجة إلى إذنك"}
 {"k": "ui.waiting.permission_open", "src": "1f475be8", "v": "يوجد طلب إذن مفتوح في الدردشة."}
 {"k": "ui.waiting.question_open", "src": "3165c4fc", "v": "يوجد سؤال مفتوح في الدردشة."}
+{"k": "ui.warn.body", "src": "6a4babc2", "v": "تبديل نموذج محادثة عاملة يجعل Claude يعيد قراءة المحادثة كلها دون ذاكرة التخزين المؤقت للطلبات، مرة لكل جلسة. هذا يكلّف الكثير من التوكنات ومن حصة الخطة."}
+{"k": "ui.warn.cheaper", "src": "b7f0db06", "v": "الطريقة الأوفر: أرسل /compact أولًا في كل جلسة، ثم بدّل نموذجها من صفحة تلك الجلسة."}
+{"k": "ui.warn.go", "src": "211b16bd", "v": {"few": "تبديل {n} جلسات", "many": "تبديل {n} جلسة", "one": "تبديل جلسة واحدة ({n})", "other": "تبديل {n} جلسة", "two": "تبديل جلستين ({n})", "zero": "تبديل {n} جلسة"}}
+{"k": "ui.warn.title", "src": "eb52c8ec", "v": "هذا يستهلك الكثير من التوكنات"}
 {"k": "upd.ap.blocked", "src": "2b9633f6", "v": "🚫 لا يمكن تحديث <b>aipager</b> من هنا: {reason}"}
 {"k": "upd.ap.blocked_here", "src": "cefc4c9b", "v": "🚫 لا يمكن تحديث aipager من هنا: {reason}"}
 {"k": "upd.ap.cancelled", "src": "6eb974a3", "v": "↩️ أُلغي تحديث <b>aipager</b> - لم يُثبَّت شيء."}

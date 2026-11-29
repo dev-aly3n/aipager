@@ -190,6 +190,8 @@ BTN_PREFS = Msg("sess.btn.prefs", "👤 Preferences",
 BTN_DIFF = Msg("sess.btn.diff", "📝 Diff", note="Menu button: show what changed in its folder")
 BTN_DELETE = Msg("sess.btn.delete", "🗑️ Delete", note="Button: remove the ended session")
 BTN_CLOSE = Msg("sess.btn.close", "✖️ Close", note="Menu button: close the menu")
+BTN_MODEL_EFFORT = Msg("sess.btn.model_effort", "🧠 Model and effort",
+                       note="Session menu button: the session's model and effort")
 MENU_TITLE = Msg("sess.menu_title", "⋮ <b>{session}</b> - choose an action:",
                  note="Above a session's menu", eg={"session": "x1"})
 MENU_NO_TRANSCRIPT = Msg("sess.menu_no_transcript", "<i>No saved transcript to resume from.</i>",
@@ -696,7 +698,8 @@ def render_end_confirm(
 def _render_session_menu(
     bot: "TelegramBot", chat_id: int, sess: TrackedSession, tr=None,
 ) -> tuple[str, InlineKeyboardMarkup]:
-    """Restart, End session, Clear conversation (live only), Rename,
+    """Restart, End session, Clear conversation, Model and effort (live
+    only), Rename,
     Preferences, Diff, and — only when GONE — Delete, in that order
     (entrypoints.md's "⋮ session menu" section). Every row reuses the
     exact same callback the standalone command's own picker/confirm flow
@@ -725,6 +728,9 @@ def _render_session_menu(
         # Behind a confirm: Claude starts a new conversation (/clear).
         rows.append([InlineKeyboardButton(
             tr.text(BTN_CLEAR), callback_data=session_cb(bot, chat_id, sess, "clear"))])
+        # The session's model and effort (bot/model_effort.py).
+        rows.append([InlineKeyboardButton(
+            tr.text(BTN_MODEL_EFFORT), callback_data=session_cb(bot, chat_id, sess, "mdlcard"))])
     elif sess.claude_session_id:
         rows.append([InlineKeyboardButton(
             tr.text(BTN_RESUME), callback_data=session_cb(bot, chat_id, sess, "resume"))])

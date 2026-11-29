@@ -55,6 +55,7 @@
 {"k": "app.err.bg_no_conversation", "src": "b995e81a", "v": "Claude Code n'a aucune conversation enregistrée pour ramener {session}."}
 {"k": "app.err.bg_stop_failed", "src": "ae1048bb", "v": "Impossible de ramener {session} de l'arrière-plan de Claude Code : {error}"}
 {"k": "app.err.delete_running", "src": "71f25b50", "v": "La session tourne encore. Utilisez Terminer pour l'arrêter d'abord."}
+{"k": "app.err.effort_invalid", "src": "11239a40", "v": "Choisissez un des niveaux d'effort : low, medium, high, xhigh ou max."}
 {"k": "app.err.full_needs_admin", "src": "1a9bee51", "v": "Le Mode Accès complet est réservé aux admins."}
 {"k": "app.err.kill_still_running", "src": "b36a0a5c", "v": "Impossible de terminer : le programme tourne encore. Réessayez."}
 {"k": "app.err.mode_send_failed", "src": "887b8615", "v": "Impossible de joindre le terminal de la session : le mode n'a pas changé."}
@@ -116,10 +117,13 @@
 {"k": "app.mirror.created", "src": "9d79881f", "v": "🚀 {session} créée depuis la Mini App · {mode}"}
 {"k": "app.mirror.created_in", "src": "78c65389", "v": "🚀 {session} créée depuis la Mini App · {mode}\n📁 {folder}"}
 {"k": "app.mirror.deleted", "src": "94f25a78", "v": "🗑️ [{session}] supprimée depuis la Mini App"}
+{"k": "app.mirror.effort", "src": "ef1409db", "v": "⚡ [{session}] → effort {level} depuis la Mini App"}
 {"k": "app.mirror.folder", "src": "603d7ae2", "v": "📁 Nouveau dossier créé depuis la Mini App :\n{path}"}
 {"k": "app.mirror.killed", "src": "63565832", "v": "💀 [{session}] terminée depuis la Mini App"}
 {"k": "app.mirror.mode_sent", "src": "c1718968", "v": "⚙️ {session} passe en {mode} depuis la Mini App, sans redémarrage."}
 {"k": "app.mirror.model", "src": "6df57f60", "v": "🔄 [{session}] → {model} depuis la Mini App"}
+{"k": "app.mirror.ns_effort", "src": "95743d66", "v": "🆕 Nouvelles sessions : effort → {value} (depuis la Mini App)"}
+{"k": "app.mirror.ns_model", "src": "6e372837", "v": "🆕 Nouvelles sessions : modèle → {value} (depuis la Mini App)"}
 {"k": "app.mirror.renamed", "src": "22ad8a4c", "v": "✏️ [{old}] s'appelle maintenant [{new}] (depuis la Mini App)"}
 {"k": "app.mirror.restarted", "src": "9aa8323d", "v": "🔁 [{session}] redémarrée depuis la Mini App"}
 {"k": "app.mirror.resumed", "src": "fafeafa6", "v": "♻️ [{session}] reprise depuis la Mini App"}
@@ -135,6 +139,13 @@
 {"k": "app.reason.clear_busy", "src": "f8bfbb36", "v": "Claude travaille : effacez la conversation quand cette tâche sera finie."}
 {"k": "app.reason.clear_prompt_open", "src": "17ddae72", "v": "Répondez d'abord à la demande ouverte, puis effacez la conversation."}
 {"k": "app.reason.clear_waiting", "src": "0f4beab7", "v": "Claude termine encore son travail : effacez la conversation quand il aura fini."}
+{"k": "app.reason.effort_already", "src": "9a9aae9d", "v": "Le niveau d'effort est déjà celui-là."}
+{"k": "app.reason.effort_busy", "src": "c8d11615", "v": "Claude travaille : changez l'effort quand cette tâche sera finie."}
+{"k": "app.reason.effort_none", "src": "2b04450d", "v": "Le modèle de cette session n'a pas de niveau d'effort."}
+{"k": "app.reason.effort_pending", "src": "e898941b", "v": "Le dernier changement de modèle ou d'effort n'est pas encore confirmé : réessayez dans un instant."}
+{"k": "app.reason.effort_prompt_open", "src": "40c3cb5e", "v": "Une demande est ouverte dans le terminal : répondez-y avant de changer l'effort."}
+{"k": "app.reason.effort_reread", "src": "ce2e5bcb", "v": "Pour changer l'effort sur ce modèle, Claude Code relirait toute la conversation. Changez-le dans le terminal, ou lancez une nouvelle session avec."}
+{"k": "app.reason.effort_unknown", "src": "2e294f34", "v": "aipager ne connaît pas encore l'effort de cette session : réessayez après sa prochaine réponse."}
 {"k": "app.reason.mode_prompt_open", "src": "e70f1bb3", "v": "Répondez d'abord à la demande ouverte, puis changez de mode."}
 {"k": "app.reason.model_busy", "src": "9dd1a5eb", "v": "Claude travaille : changez de modèle quand cette tâche sera finie."}
 {"k": "app.reason.model_not_live", "src": "af9ca5bc", "v": "La session ne tourne pas."}
@@ -283,9 +294,11 @@
 {"k": "cli.session.continued", "src": "ae69418c", "v": "La conversation est passée à {session_id}, donc cette session continue là-bas."}
 {"k": "cli.session.stopped_bg", "src": "a1bda078", "v": "La tâche d'arrière-plan {job} de Claude Code, qui détenait la conversation, a été arrêtée pour la reprendre ici."}
 {"k": "cmd.app", "src": "486dfc4e", "v": "Ouvrir le tableau de bord Mini App"}
+{"k": "cmd.effort", "src": "4e55c7ca", "v": "Effort d'une session ou des nouvelles"}
 {"k": "cmd.help", "src": "fb2dbad1", "v": "Ce que vous pouvez faire"}
 {"k": "cmd.language", "src": "9dc3a234", "v": "Langue des messages d'aipager"}
 {"k": "cmd.mode", "src": "908f74fc", "v": "Mode Demander, Automatique ou Complet"}
+{"k": "cmd.model", "src": "3ea2ccdb", "v": "Modèle d'une session ou des nouvelles"}
 {"k": "cmd.new", "src": "959b093b", "v": "Lancer une session"}
 {"k": "cmd.now", "src": "3673f6f7", "v": "Envoyer la file à Claude maintenant"}
 {"k": "cmd.resume", "src": "88f33259", "v": "Reprendre une session terminée"}
@@ -295,6 +308,22 @@
 {"k": "cmd.talk", "src": "a0173425", "v": "Parler à {session}"}
 {"k": "cmd.usage", "src": "0311ee6e", "v": "Limites du forfait et tokens"}
 {"k": "diff.more_lines", "src": "816da678", "v": {"many": "<i>…et {n} lignes de plus</i>", "one": "<i>…et {n} ligne de plus</i>", "other": "<i>…et {n} lignes de plus</i>"}}
+{"k": "effort.btn.model", "src": "217d1275", "v": "‹ 🧠 Modèle"}
+{"k": "effort.btn.refresh", "src": "9a108a00", "v": "🔄 Actualiser"}
+{"k": "effort.card", "src": "6c7b456f", "v": "⚡ <b>{session}</b> est en effort {level} ({model})."}
+{"k": "effort.card_no_model", "src": "28036323", "v": "⚡ <b>{session}</b> est en effort {level}."}
+{"k": "effort.card_unheard", "src": "47dd73a5", "v": "⚡ <b>{session}</b> n'a pas encore indiqué son effort."}
+{"k": "effort.default_label", "src": "91664585", "v": "Par défaut de Claude Code"}
+{"k": "effort.result_already", "src": "b9fd800c", "v": "{session} est déjà en effort {level}."}
+{"k": "effort.result_cancelled", "src": "931d3227", "v": "{session} : Claude Code demandait de relire toute la conversation pour ce changement ; aipager l'a annulé et rien n'a changé."}
+{"k": "effort.result_downgraded", "src": "e1acf25d", "v": "✅ {session} est maintenant en effort {level}, le plus proche de {target} que ce modèle propose."}
+{"k": "effort.result_kept", "src": "965a80f0", "v": "{session} : Claude Code a gardé l'effort {level} ; ce modèle ne propose peut-être pas {target}."}
+{"k": "effort.result_switched", "src": "c0111725", "v": "✅ {session} est maintenant en effort {level}."}
+{"k": "effort.result_unconfirmed", "src": "5cc031ea", "v": "{session} : le passage à l'effort {level} n'est pas confirmé. Vérifiez la session."}
+{"k": "effort.scale", "src": "f63732d6", "v": "low est le plus rapide, max le plus intelligent."}
+{"k": "effort.switching", "src": "b1ae02cd", "v": "⚡ <b>{session}</b> → effort {level}"}
+{"k": "effort.usage", "src": "e8c43569", "v": "⚠️ /effort prend un nom de session et un niveau (low, medium, high, xhigh, max ou default), par exemple {example}, ou {example_new} pour les nouvelles sessions."}
+{"k": "effort.which_to", "src": "8652d9da", "v": "Quelle session passer en effort {level} ?"}
 {"k": "fin.agent_lost", "src": "5c7b76b6", "v": "⚠️ <b>{session}</b> · Terminé (l'agent en arrière-plan a disparu)"}
 {"k": "fin.agent_lost_after", "src": "3cb77bc5", "v": "⚠️ <b>{session}</b> · Terminé ({clock}, l'agent en arrière-plan a disparu)"}
 {"k": "fin.finished", "src": "6f65069e", "v": "{lead} · Terminé ({stats})"}
@@ -367,6 +396,7 @@
 {"k": "lang.offer.keep", "src": "c383d509", "v": "Rester en anglais"}
 {"k": "lang.offer.text", "src": "788b2767", "v": "🌐 aipager parle désormais {language}. Seuls les messages et boutons d'aipager changent, ici et dans la Mini App, pas vos sessions Claude : Claude répond toujours dans la langue où vous lui écrivez."}
 {"k": "lang.row", "src": "69fc399f", "v": "🌐 Langue : {language}"}
+{"k": "launch.invalid_effort", "src": "c2d67240", "v": "Niveau d'effort non valide"}
 {"k": "life.daemon_restarted", "src": "7253e5d2", "v": "🔄 <b>{session}</b> · aipager a redémarré"}
 {"k": "life.session_ended", "src": "84bf802a", "v": "🔴 <b>{session}</b> · Session terminée"}
 {"k": "log.agent", "src": "ff163576", "v": {"many": "- 🤖 {agent} ({clock}, {n} outils utilisés)", "one": "- 🤖 {agent} ({clock}, {n} outil utilisé)", "other": "- 🤖 {agent} ({clock}, {n} outils utilisés)"}}
@@ -469,6 +499,13 @@
 {"k": "modecard.usage", "src": "b9b6e4b8", "v": "⚠️ /mode prend un nom de session et ask, auto ou full, par exemple {example} ou {example_ask}."}
 {"k": "modecard.which", "src": "107abca0", "v": "Quelle session ?"}
 {"k": "modecard.which_to", "src": "4694464a", "v": "Quelle session passer en {mode} ?"}
+{"k": "modelcard.btn.effort", "src": "1a799b48", "v": "⚡ Effort ›"}
+{"k": "modelcard.effort", "src": "a7b9f719", "v": "Effort : {level}"}
+{"k": "modelcard.not_listed", "src": "d281ebe2", "v": "⚠️ {model} n'est pas dans la liste des modèles, il ne peut donc pas être le défaut des nouvelles sessions."}
+{"k": "modelcard.title", "src": "c5ac8943", "v": "🧠 <b>{session}</b> est sur {model}."}
+{"k": "modelcard.unheard", "src": "41889751", "v": "🧠 <b>{session}</b> n'a pas encore indiqué son modèle."}
+{"k": "modelcard.usage", "src": "fc464109", "v": "⚠️ /model prend un nom de session et un modèle, par exemple {example}, ou {example_new} pour les nouvelles sessions."}
+{"k": "modelcard.which_to", "src": "1336a57f", "v": "Quelle session passer sur {model} ?"}
 {"k": "newflow.btn.cancel", "src": "196a9f45", "v": "✖️ Annuler"}
 {"k": "newflow.btn.folder", "src": "2fb30e02", "v": "📁 Dossier"}
 {"k": "newflow.btn.model", "src": "e252b8c8", "v": "🧠 Modèle"}
@@ -486,6 +523,7 @@
 {"k": "newflow.conflict_used", "src": "5d97ff8c", "v": "♻️ Le nom <b>{session}</b> a déjà été utilisé.\nQue voulez-vous faire ?"}
 {"k": "newflow.conflict_used_preview", "src": "b46e358d", "v": "♻️ Le nom <b>{session}</b> a déjà été utilisé.\n<i>Dernière réponse :</i>\n<blockquote>{preview}</blockquote>\nQue voulez-vous faire ?"}
 {"k": "newflow.create_failed", "src": "3beecd9f", "v": "❌ {error}"}
+{"k": "newflow.effort_line", "src": "4500ef62", "v": "⚡ Effort : {effort}"}
 {"k": "newflow.example_line", "src": "ab8b1839", "v": "<code>{session} corrige les tests en échec</code>"}
 {"k": "newflow.expired", "src": "6f9c9ea0", "v": "⏱ Cette carte de nouvelle session a expiré. Envoyez /new à nouveau."}
 {"k": "newflow.folder_page", "src": "f6e221a1", "v": "📁 <b>Dossier</b>\n\nDans quel dossier cette session travaille-t-elle ?"}
@@ -699,6 +737,8 @@
 {"k": "route.clear_no_active", "src": "1ada2799", "v": "Aucune session active. Choisissez-en d'abord une avec {command}."}
 {"k": "route.clear_nothing", "src": "75578929", "v": "La file d'attente de [{session}] est vide."}
 {"k": "route.cleared", "src": "fd716ebc", "v": {"many": "🗑️ {n} messages en attente supprimés pour [<b>{session}</b>].", "one": "🗑️ {n} message en attente supprimé pour [<b>{session}</b>].", "other": "🗑️ {n} messages en attente supprimés pour [<b>{session}</b>]."}}
+{"k": "route.effort_default_saved", "src": "bfa3308b", "v": "📌 Claude Code a aussi fait de {level} l'effort par défaut de {model} dans les nouvelles sessions."}
+{"k": "route.effort_other_sender", "src": "a836af7e", "v": "un autre membre a un message que Claude n'a pas encore pris ; changez l'effort après."}
 {"k": "route.ended_which", "src": "eb950d37", "v": "{session} est terminée. Quelle session ?"}
 {"k": "route.file_no_session", "src": "c75d4fbf", "v": "⚠️ Je ne sais pas à quelle session ce fichier est destiné. Choisissez-en une avec {command} ou le clavier."}
 {"k": "route.held_permission", "src": "bf26d315", "v": "❓ Claude attend toujours votre réponse à cette demande d'autorisation. Répondez-y d'abord, et votre nouveau message sera envoyé à Claude juste après."}
@@ -778,6 +818,7 @@
 {"k": "sess.btn.diff", "src": "d2cd6424", "v": "📝 Modifications (diff)"}
 {"k": "sess.btn.end", "src": "58096fa3", "v": "⏹ Terminer"}
 {"k": "sess.btn.end_session", "src": "cad78af6", "v": "⏹ Terminer la session"}
+{"k": "sess.btn.model_effort", "src": "bec4d701", "v": "🧠 Modèle et effort"}
 {"k": "sess.btn.prefs", "src": "28784f50", "v": "👤 Paramètres de la session"}
 {"k": "sess.btn.rename", "src": "7decc377", "v": "✏️ Renommer"}
 {"k": "sess.btn.restart", "src": "06188389", "v": "🔄 Redémarrer"}
@@ -865,8 +906,12 @@
 {"k": "set.btn.appearance", "src": "be0e75bb", "v": "🎨 Apparence"}
 {"k": "set.btn.close", "src": "d7bfbcc3", "v": "✖️ Fermer"}
 {"k": "set.btn.new_sessions", "src": "0b5194d8", "v": "🆕 Nouvelles sessions"}
+{"k": "set.btn.ns_effort", "src": "1a43747e", "v": "⚡ Effort : {effort} ›"}
 {"k": "set.btn.ns_folder", "src": "ac85a8cc", "v": "📁 Dossier : {folder} ›"}
 {"k": "set.btn.ns_model", "src": "6fb2e9a4", "v": "🧠 Modèle : {model} ›"}
+{"k": "set.btn.ns_only", "src": "a8f98a68", "v": "🆕 Nouvelles sessions seulement"}
+{"k": "set.btn.ns_run", "src": "b11a8d27", "v": "🔁 Changer aussi les sessions ouvertes"}
+{"k": "set.btn.ns_warn_go", "src": "d23b8c57", "v": {"many": "⚠️ Changer {n} de sessions", "one": "⚠️ Changer {n} session", "other": "⚠️ Changer {n} sessions"}}
 {"k": "set.btn.per_session", "src": "9748363d", "v": "👤 Paramètres de chaque session"}
 {"k": "set.btn.problem_reports", "src": "2478212a", "v": "🐞 Rapports de problèmes : {value}"}
 {"k": "set.btn.reports_turn_on", "src": "8b383496", "v": "Réactiver les propositions"}
@@ -928,9 +973,30 @@
 {"k": "set.text.intro.layout", "src": "891af1fd", "v": "Comment une tâche terminée s'affiche dans la discussion."}
 {"k": "set.text.intro.length", "src": "e64e4857", "v": "Quelle longueur doivent avoir les réponses de Claude."}
 {"k": "set.text.intro.level", "src": "5ca0f466", "v": "À quel point le langage des réponses de Claude est simple."}
+{"k": "set.text.ns_applying", "src": "d19c3e4c", "v": {"many": "🔁 Changement de {n} de sessions ouvertes…", "one": "🔁 Changement de {n} session ouverte…", "other": "🔁 Changement de {n} sessions ouvertes…"}}
+{"k": "set.text.ns_effort", "src": "081964bf", "v": "Effort : {effort}"}
+{"k": "set.text.ns_effort_title", "src": "45a9808b", "v": "⚡ <b>Effort des nouvelles sessions</b>"}
 {"k": "set.text.ns_folder_title", "src": "f4eab7d6", "v": "📁 <b>Dossier des nouvelles sessions</b>"}
+{"k": "set.text.ns_line_already", "src": "c1be88e9", "v": "✅ {session} : c'était déjà le cas"}
+{"k": "set.text.ns_line_kept", "src": "df6581f4", "v": "❔ {session} : Claude Code a gardé l'effort {now}"}
+{"k": "set.text.ns_line_skipped", "src": "956727c6", "v": "⏭ {session} : {reason}"}
+{"k": "set.text.ns_line_switched", "src": "bca3f892", "v": "✅ {session} : maintenant {now}"}
+{"k": "set.text.ns_line_unconfirmed", "src": "29719f8a", "v": "❔ {session} : pas confirmé, vérifiez la session"}
 {"k": "set.text.ns_model_title", "src": "386d1055", "v": "🧠 <b>Modèle des nouvelles sessions</b>"}
+{"k": "set.text.ns_none_running", "src": "3c4e4bed", "v": "Aucune session ouverte à changer."}
+{"k": "set.text.ns_offer_effort", "src": "30335cd8", "v": {"many": "Enregistré : les nouvelles sessions démarrent en effort {value}. Changer aussi les {n} de sessions ouvertes ?", "one": "Enregistré : les nouvelles sessions démarrent en effort {value}. Changer aussi {n} session ouverte ?", "other": "Enregistré : les nouvelles sessions démarrent en effort {value}. Changer aussi les {n} sessions ouvertes ?"}}
+{"k": "set.text.ns_offer_model", "src": "927a4476", "v": {"many": "Enregistré : les nouvelles sessions démarrent sur {value}. Changer aussi les {n} de sessions ouvertes ?", "one": "Enregistré : les nouvelles sessions démarrent sur {value}. Changer aussi {n} session ouverte ?", "other": "Enregistré : les nouvelles sessions démarrent sur {value}. Changer aussi les {n} sessions ouvertes ?"}}
+{"k": "set.text.ns_only_done", "src": "b8d47c89", "v": "🆕 Seules les nouvelles sessions l'auront."}
+{"k": "set.text.ns_reason_cancelled", "src": "5513332d", "v": "Claude Code demandait de relire toute la conversation, donc aipager l'a annulé."}
+{"k": "set.text.ns_reason_parked", "src": "b7e65374", "v": "Elle est dans une tâche d'arrière-plan de Claude Code."}
+{"k": "set.text.ns_reason_send_failed", "src": "c26b9648", "v": "Impossible de le taper dans la session."}
+{"k": "set.text.ns_report_effort", "src": "5bf15e03", "v": "🔁 Sessions ouvertes, effort {value} :"}
+{"k": "set.text.ns_report_effort_next", "src": "adf1dd4e", "v": "Chaque session utilise le nouvel effort à partir de son prochain message."}
+{"k": "set.text.ns_report_model", "src": "8d9df233", "v": "🔁 Sessions ouvertes, passées sur {value} :"}
 {"k": "set.text.ns_root", "src": "af342243", "v": "🆕 <b>Nouvelles sessions</b>\n\nAvec quoi /new lance une session. Vous pouvez toujours le changer sur la carte, pour cette session seulement.\n\nAutorisations : {mode}\nModèle : {model}\nDossier : {folder}"}
+{"k": "set.text.ns_warn_body", "src": "6a4babc2", "v": "Changer le modèle d'une conversation ouverte oblige Claude à relire toute la conversation sans le cache des prompts, une fois par session. Cela coûte beaucoup de tokens et une bonne part de votre forfait."}
+{"k": "set.text.ns_warn_cheaper", "src": "939ed798", "v": "Moins cher : dans chaque session, envoyez d'abord /compact, puis changez son modèle via ⋮ → 🧠 Modèle et effort."}
+{"k": "set.text.ns_warn_title", "src": "2a512925", "v": "⚠️ <b>Cela consomme beaucoup de tokens</b>"}
 {"k": "set.text.reports_auto_off", "src": "52adfc5a", "v": "Propositions automatiques : désactivées (vous en avez refusé deux de suite)."}
 {"k": "set.text.reports_env_off", "src": "408411eb", "v": "Les propositions sont aussi désactivées sur cet ordinateur avec AIPAGER_REPORT_PROMPTS=0."}
 {"k": "set.text.reports_intro", "src": "4fe65258", "v": "Quand aipager rencontre la même erreur interne plus d'une fois, il peut vous proposer d'envoyer un rapport. Vous voyez toujours le rapport d'abord, et rien n'est envoyé tant que vous ne touchez pas « Envoyer ».\n\nMe demander : il le propose de temps en temps (au plus une fois tous les 3 jours).\nDésactivé : il ne le propose jamais. « Signaler un problème » dans /help marche toujours."}
@@ -1004,6 +1070,8 @@
 {"k": "toast.new_switching_to", "src": "09c7272f", "v": "Passage à {model}"}
 {"k": "toast.new_working_use_mode", "src": "2c2886f1", "v": "{session} travaille. Changez quand elle a fini, ou utilisez /mode."}
 {"k": "toast.not_working", "src": "1ec204d3", "v": "{session} ne fait rien en ce moment"}
+{"k": "toast.ns_apply_running", "src": "54814540", "v": "Les sessions ouvertes de cette discussion sont déjà en train d'être changées."}
+{"k": "toast.ns_offer_stale", "src": "4be0a78a", "v": "Ce choix n'est plus à jour. Rien n'a été changé."}
 {"k": "toast.open_chat", "src": "202c3e06", "v": "Ouvrez la discussion pour répondre"}
 {"k": "toast.outside_reads_typed_allow", "src": "2f2abf44", "v": "Tapé maintenant, « Autoriser » continuerait d'autoriser toute lecture hors du projet : répondez à celle-ci dans le terminal."}
 {"k": "toast.owner_card", "src": "80b06bcd", "v": "Cette carte appartient à {owner}."}
@@ -1138,6 +1206,7 @@
 {"k": "ui.btn.cancel", "src": "77dfd213", "v": "Annuler"}
 {"k": "ui.btn.check_updates", "src": "736b9062", "v": "Rechercher des mises à jour"}
 {"k": "ui.btn.checking", "src": "820d6004", "v": "Vérification…"}
+{"k": "ui.btn.close", "src": "bbfa773e", "v": "Fermer"}
 {"k": "ui.btn.close_app", "src": "73743dc4", "v": "Fermer l'app"}
 {"k": "ui.btn.copied", "src": "8e3df45a", "v": "Copié"}
 {"k": "ui.btn.copy", "src": "af74f7c5", "v": "Copier"}
@@ -1228,6 +1297,14 @@
 {"k": "ui.done.restart", "src": "519ed942", "v": "Redémarrée."}
 {"k": "ui.done.resume", "src": "ac66e08b", "v": "Reprise."}
 {"k": "ui.done.stop", "src": "8fcc7be3", "v": "Arrêtée."}
+{"k": "ui.effort.default", "src": "808d7dca", "v": "Par défaut"}
+{"k": "ui.effort.failed", "src": "66e737fe", "v": "Impossible de changer l'effort."}
+{"k": "ui.effort.faster", "src": "adc7ac2a", "v": "Plus rapide"}
+{"k": "ui.effort.now_default", "src": "b5014a7f", "v": "L'effort est maintenant {level}, et Claude Code en a aussi fait le défaut de ce modèle dans les nouvelles sessions."}
+{"k": "ui.effort.smarter", "src": "6d73d553", "v": "Plus intelligent"}
+{"k": "ui.effort.switching", "src": "4a9961a0", "v": "changement…"}
+{"k": "ui.effort.title", "src": "8c974bc6", "v": "Effort"}
+{"k": "ui.effort.unreachable", "src": "a81329ef", "v": "Impossible de joindre le serveur. Vérifiez l'effort de la session."}
 {"k": "ui.empty.text", "src": "8ff2cab6", "v": "Lancez-en une ici ou envoyez {command} dans la discussion."}
 {"k": "ui.empty.title", "src": "a44ee05c", "v": "Pas encore de session."}
 {"k": "ui.grid.finished_n", "src": "8e06a605", "v": {"many": "Terminées ({n})", "one": "Terminées ({n})", "other": "Terminées ({n})"}}
@@ -1296,6 +1373,21 @@
 {"k": "ui.new.summary_named_full", "src": "91a24e52", "v": "Lance Claude sous le nom {name} dans {where}, en Mode Accès complet, avec {model}."}
 {"k": "ui.new.title", "src": "5c881d23", "v": "Nouvelle session"}
 {"k": "ui.new.where", "src": "525f61b6", "v": "Où"}
+{"k": "ui.ns.also", "src": "8c9839d4", "v": "Changer aussi les sessions ouvertes"}
+{"k": "ui.ns.apply_failed", "src": "37b72998", "v": "Impossible de changer les sessions ouvertes."}
+{"k": "ui.ns.applying", "src": "58fdf248", "v": "Changement des sessions ouvertes…"}
+{"k": "ui.ns.default_model", "src": "5fbae11e", "v": "Modèle par défaut"}
+{"k": "ui.ns.effort_next", "src": "adf1dd4e", "v": "Chaque session utilise le nouvel effort à partir de son prochain message."}
+{"k": "ui.ns.intro", "src": "a329a5e2", "v": "Ce avec quoi une nouvelle session démarre dans cette discussion."}
+{"k": "ui.ns.offer_effort", "src": "3473a754", "v": {"many": "Enregistré. Passer aussi les {n} de sessions ouvertes en effort {value} ?", "one": "Enregistré. Passer aussi {n} session ouverte en effort {value} ?", "other": "Enregistré. Passer aussi les {n} sessions ouvertes en effort {value} ?"}}
+{"k": "ui.ns.offer_model", "src": "4330a5f7", "v": {"many": "Enregistré. Passer aussi les {n} de sessions ouvertes sur {value} ?", "one": "Enregistré. Passer aussi {n} session ouverte sur {value} ?", "other": "Enregistré. Passer aussi les {n} sessions ouvertes sur {value} ?"}}
+{"k": "ui.ns.only", "src": "d0841309", "v": "Nouvelles sessions seulement"}
+{"k": "ui.ns.report_title", "src": "de8454c3", "v": "Sessions ouvertes"}
+{"k": "ui.ns.result_already", "src": "8c0009c5", "v": "c'était déjà le cas"}
+{"k": "ui.ns.result_kept", "src": "d12eae17", "v": "Claude Code a gardé {now}"}
+{"k": "ui.ns.result_switched", "src": "62cf1cf9", "v": "maintenant {now}"}
+{"k": "ui.ns.result_unconfirmed", "src": "ea52fe20", "v": "pas confirmé (vérifiez la session)"}
+{"k": "ui.ns.title", "src": "b950b6a7", "v": "Nouvelles sessions"}
 {"k": "ui.preview.nothing_gone", "src": "a9283598", "v": "Rien n'a été enregistré avant la fin de cette session."}
 {"k": "ui.preview.nothing_yet", "src": "b44c6629", "v": "Rien pour l'instant. Ça arrive dès que Claude répond."}
 {"k": "ui.pulse.all_quiet", "src": "889fd4f7", "v": "Tout est calme"}
@@ -1483,6 +1575,10 @@
 {"k": "ui.waiting.permission", "src": "c1992204", "v": "Claude a besoin de votre autorisation"}
 {"k": "ui.waiting.permission_open", "src": "1f475be8", "v": "Une demande d'autorisation est ouverte dans la discussion."}
 {"k": "ui.waiting.question_open", "src": "3165c4fc", "v": "Une question est ouverte dans la discussion."}
+{"k": "ui.warn.body", "src": "6a4babc2", "v": "Changer le modèle d'une conversation ouverte oblige Claude à relire toute la conversation sans le cache des prompts, une fois par session. Cela coûte beaucoup de tokens et une bonne part de votre forfait."}
+{"k": "ui.warn.cheaper", "src": "b7f0db06", "v": "Moins cher : dans chaque session, envoyez d'abord /compact, puis changez son modèle sur la page de cette session."}
+{"k": "ui.warn.go", "src": "211b16bd", "v": {"many": "Changer {n} de sessions", "one": "Changer {n} session", "other": "Changer {n} sessions"}}
+{"k": "ui.warn.title", "src": "eb52c8ec", "v": "Cela consomme beaucoup de tokens"}
 {"k": "upd.ap.blocked", "src": "2b9633f6", "v": "🚫 <b>aipager</b> ne peut pas être mis à jour d'ici : {reason}"}
 {"k": "upd.ap.blocked_here", "src": "cefc4c9b", "v": "🚫 aipager ne peut pas être mis à jour d'ici : {reason}"}
 {"k": "upd.ap.cancelled", "src": "6eb974a3", "v": "↩️ Mise à jour d'<b>aipager</b> annulée : rien n'a été installé."}

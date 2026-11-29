@@ -55,6 +55,7 @@
 {"k": "app.err.bg_no_conversation", "src": "b995e81a", "v": "Claude Code hat kein gespeichertes Gespräch, mit dem {session} zurückgeholt werden kann."}
 {"k": "app.err.bg_stop_failed", "src": "ae1048bb", "v": "{session} konnte nicht aus dem Hintergrund von Claude Code zurückgeholt werden: {error}"}
 {"k": "app.err.delete_running", "src": "71f25b50", "v": "Die Sitzung läuft noch. Stoppe sie zuerst mit „Beenden“."}
+{"k": "app.err.effort_invalid", "src": "11239a40", "v": "Wähle einen der Denkaufwände: low, medium, high, xhigh oder max."}
 {"k": "app.err.full_needs_admin", "src": "1a9bee51", "v": "Der Vollzugriff-Modus ist nur für Admins."}
 {"k": "app.err.kill_still_running", "src": "b36a0a5c", "v": "Beenden hat nicht geklappt: Das Programm läuft noch. Versuch es noch einmal."}
 {"k": "app.err.mode_send_failed", "src": "887b8615", "v": "Das Terminal der Sitzung war nicht erreichbar: Der Modus ist unverändert."}
@@ -116,10 +117,13 @@
 {"k": "app.mirror.created", "src": "9d79881f", "v": "🚀 {session} über die Mini App erstellt · {mode}"}
 {"k": "app.mirror.created_in", "src": "78c65389", "v": "🚀 {session} über die Mini App erstellt · {mode}\n📁 {folder}"}
 {"k": "app.mirror.deleted", "src": "94f25a78", "v": "🗑️ [{session}] über die Mini App gelöscht"}
+{"k": "app.mirror.effort", "src": "ef1409db", "v": "⚡ [{session}] → Denkaufwand {level} über die Mini App"}
 {"k": "app.mirror.folder", "src": "603d7ae2", "v": "📁 Neuer Ordner über die Mini App angelegt:\n{path}"}
 {"k": "app.mirror.killed", "src": "63565832", "v": "💀 [{session}] über die Mini App beendet"}
 {"k": "app.mirror.mode_sent", "src": "c1718968", "v": "⚙️ {session} wechselt über die Mini App ohne Neustart in den {mode}."}
 {"k": "app.mirror.model", "src": "6df57f60", "v": "🔄 [{session}] → {model} über die Mini App"}
+{"k": "app.mirror.ns_effort", "src": "95743d66", "v": "🆕 Neue Sitzungen: Denkaufwand → {value} (über die Mini App)"}
+{"k": "app.mirror.ns_model", "src": "6e372837", "v": "🆕 Neue Sitzungen: Modell → {value} (über die Mini App)"}
 {"k": "app.mirror.renamed", "src": "22ad8a4c", "v": "✏️ [{old}] heißt jetzt [{new}] (über die Mini App)"}
 {"k": "app.mirror.restarted", "src": "9aa8323d", "v": "🔁 [{session}] über die Mini App neu gestartet"}
 {"k": "app.mirror.resumed", "src": "fafeafa6", "v": "♻️ [{session}] läuft wieder (über die Mini App)"}
@@ -135,6 +139,13 @@
 {"k": "app.reason.clear_busy", "src": "f8bfbb36", "v": "Claude arbeitet: Leere die Unterhaltung, wenn diese Aufgabe fertig ist."}
 {"k": "app.reason.clear_prompt_open", "src": "17ddae72", "v": "Beantworte zuerst die offene Anfrage, dann leere die Unterhaltung."}
 {"k": "app.reason.clear_waiting", "src": "0f4beab7", "v": "Claude schließt seine Arbeit noch ab: Leere die Unterhaltung, wenn alles fertig ist."}
+{"k": "app.reason.effort_already", "src": "9a9aae9d", "v": "Der Denkaufwand ist schon so eingestellt."}
+{"k": "app.reason.effort_busy", "src": "c8d11615", "v": "Claude arbeitet: Ändere den Denkaufwand, wenn diese Aufgabe fertig ist."}
+{"k": "app.reason.effort_none", "src": "2b04450d", "v": "Das Modell dieser Sitzung hat keinen Denkaufwand."}
+{"k": "app.reason.effort_pending", "src": "e898941b", "v": "Die letzte Änderung von Modell oder Denkaufwand ist noch nicht bestätigt: Versuch es gleich noch einmal."}
+{"k": "app.reason.effort_prompt_open", "src": "40c3cb5e", "v": "Im Terminal ist eine Anfrage offen: Beantworte sie, bevor du den Denkaufwand änderst."}
+{"k": "app.reason.effort_reread", "src": "ce2e5bcb", "v": "Um den Denkaufwand bei diesem Modell zu ändern, würde Claude Code das ganze Gespräch neu lesen. Ändere ihn im Terminal oder starte damit eine neue Sitzung."}
+{"k": "app.reason.effort_unknown", "src": "2e294f34", "v": "aipager kennt den Denkaufwand dieser Sitzung noch nicht: Versuch es nach ihrer nächsten Antwort noch einmal."}
 {"k": "app.reason.mode_prompt_open", "src": "e70f1bb3", "v": "Beantworte zuerst die offene Anfrage, dann wechsle den Modus."}
 {"k": "app.reason.model_busy", "src": "9dd1a5eb", "v": "Claude arbeitet: Wechsle das Modell, wenn diese Aufgabe fertig ist."}
 {"k": "app.reason.model_not_live", "src": "af9ca5bc", "v": "Die Sitzung läuft nicht."}
@@ -283,9 +294,11 @@
 {"k": "cli.session.continued", "src": "ae69418c", "v": "Das Gespräch ist zu {session_id} umgezogen, deshalb geht diese Sitzung dort weiter."}
 {"k": "cli.session.stopped_bg", "src": "a1bda078", "v": "Der Hintergrund-Job {job} von Claude Code hatte das Gespräch und wurde gestoppt, damit es hier fortgesetzt wird."}
 {"k": "cmd.app", "src": "486dfc4e", "v": "Dashboard der Mini App öffnen"}
+{"k": "cmd.effort", "src": "4e55c7ca", "v": "Denkaufwand einer oder neuer Sitzungen"}
 {"k": "cmd.help", "src": "fb2dbad1", "v": "Was du tun kannst"}
 {"k": "cmd.language", "src": "9dc3a234", "v": "Sprache der Nachrichten von aipager"}
 {"k": "cmd.mode", "src": "908f74fc", "v": "Fragen-, Auto- oder Vollzugriff-Modus"}
+{"k": "cmd.model", "src": "3ea2ccdb", "v": "Modell einer oder neuer Sitzungen"}
 {"k": "cmd.new", "src": "959b093b", "v": "Eine Sitzung starten"}
 {"k": "cmd.now", "src": "3673f6f7", "v": "Wartendes jetzt an Claude senden"}
 {"k": "cmd.resume", "src": "88f33259", "v": "Eine beendete Sitzung fortsetzen"}
@@ -295,6 +308,22 @@
 {"k": "cmd.talk", "src": "a0173425", "v": "Mit {session} sprechen"}
 {"k": "cmd.usage", "src": "0311ee6e", "v": "Planlimits und Tokens"}
 {"k": "diff.more_lines", "src": "816da678", "v": {"one": "<i>…und {n} weitere Zeile</i>", "other": "<i>…und {n} weitere Zeilen</i>"}}
+{"k": "effort.btn.model", "src": "217d1275", "v": "‹ 🧠 Modell"}
+{"k": "effort.btn.refresh", "src": "9a108a00", "v": "🔄 Aktualisieren"}
+{"k": "effort.card", "src": "6c7b456f", "v": "⚡ <b>{session}</b> läuft mit Denkaufwand {level} ({model})."}
+{"k": "effort.card_no_model", "src": "28036323", "v": "⚡ <b>{session}</b> läuft mit Denkaufwand {level}."}
+{"k": "effort.card_unheard", "src": "47dd73a5", "v": "⚡ <b>{session}</b> hat seinen Denkaufwand noch nicht gemeldet."}
+{"k": "effort.default_label", "src": "91664585", "v": "Standard von Claude Code"}
+{"k": "effort.result_already", "src": "b9fd800c", "v": "{session} läuft schon mit Denkaufwand {level}."}
+{"k": "effort.result_cancelled", "src": "931d3227", "v": "{session}: Claude Code wollte für diese Änderung das ganze Gespräch neu lesen; aipager hat das abgebrochen, es hat sich nichts geändert."}
+{"k": "effort.result_downgraded", "src": "e1acf25d", "v": "✅ {session} läuft jetzt mit Denkaufwand {level}, dem nächsten, den dieses Modell zu {target} hat."}
+{"k": "effort.result_kept", "src": "965a80f0", "v": "{session}: Claude Code hat den Denkaufwand {level} behalten; dieses Modell hat {target} vielleicht nicht."}
+{"k": "effort.result_switched", "src": "c0111725", "v": "✅ {session} läuft jetzt mit Denkaufwand {level}."}
+{"k": "effort.result_unconfirmed", "src": "5cc031ea", "v": "{session}: Der Wechsel zu Denkaufwand {level} ist nicht bestätigt. Prüf die Sitzung."}
+{"k": "effort.scale", "src": "f63732d6", "v": "low ist am schnellsten, max am klügsten."}
+{"k": "effort.switching", "src": "b1ae02cd", "v": "⚡ <b>{session}</b> → Denkaufwand {level}"}
+{"k": "effort.usage", "src": "e8c43569", "v": "⚠️ /effort nimmt einen Sitzungsnamen und eine Stufe (low, medium, high, xhigh, max oder default), zum Beispiel {example}, oder {example_new} für neue Sitzungen."}
+{"k": "effort.which_to", "src": "8652d9da", "v": "Welche Sitzung soll auf Denkaufwand {level} wechseln?"}
 {"k": "fin.agent_lost", "src": "5c7b76b6", "v": "⚠️ <b>{session}</b> · Fertig (Hintergrund-Agent ist weg)"}
 {"k": "fin.agent_lost_after", "src": "3cb77bc5", "v": "⚠️ <b>{session}</b> · Fertig ({clock}, Hintergrund-Agent ist weg)"}
 {"k": "fin.finished", "src": "6f65069e", "v": "{lead} · Fertig ({stats})"}
@@ -367,6 +396,7 @@
 {"k": "lang.offer.keep", "src": "c383d509", "v": "Englisch behalten"}
 {"k": "lang.offer.text", "src": "788b2767", "v": "🌐 aipager spricht jetzt {language}. Das ändert nur die eigenen Nachrichten und Buttons von aipager hier und in der Mini App, nicht deine Claude-Sitzungen: Claude antwortet weiter in der Sprache, in der du schreibst."}
 {"k": "lang.row", "src": "69fc399f", "v": "🌐 Sprache: {language}"}
+{"k": "launch.invalid_effort", "src": "c2d67240", "v": "Ungültiger Denkaufwand"}
 {"k": "life.daemon_restarted", "src": "7253e5d2", "v": "🔄 <b>{session}</b> · aipager wurde neu gestartet"}
 {"k": "life.session_ended", "src": "84bf802a", "v": "🔴 <b>{session}</b> · Sitzung beendet"}
 {"k": "log.agent", "src": "ff163576", "v": {"one": "- 🤖 {agent} ({clock}, {n} Tool genutzt)", "other": "- 🤖 {agent} ({clock}, {n} Tools genutzt)"}}
@@ -469,6 +499,13 @@
 {"k": "modecard.usage", "src": "b9b6e4b8", "v": "⚠️ /mode nimmt einen Sitzungsnamen und ask, auto oder full, zum Beispiel {example} oder {example_ask}."}
 {"k": "modecard.which", "src": "107abca0", "v": "Welche Sitzung?"}
 {"k": "modecard.which_to", "src": "4694464a", "v": "Welche Sitzung soll in den {mode} wechseln?"}
+{"k": "modelcard.btn.effort", "src": "1a799b48", "v": "⚡ Denkaufwand ›"}
+{"k": "modelcard.effort", "src": "a7b9f719", "v": "Denkaufwand: {level}"}
+{"k": "modelcard.not_listed", "src": "d281ebe2", "v": "⚠️ {model} steht nicht in der Modellliste und kann deshalb nicht der Standard für neue Sitzungen sein."}
+{"k": "modelcard.title", "src": "c5ac8943", "v": "🧠 <b>{session}</b> läuft mit {model}."}
+{"k": "modelcard.unheard", "src": "41889751", "v": "🧠 <b>{session}</b> hat sein Modell noch nicht gemeldet."}
+{"k": "modelcard.usage", "src": "fc464109", "v": "⚠️ /model nimmt einen Sitzungsnamen und ein Modell, zum Beispiel {example}, oder {example_new} für neue Sitzungen."}
+{"k": "modelcard.which_to", "src": "1336a57f", "v": "Welche Sitzung soll zu {model} wechseln?"}
 {"k": "newflow.btn.cancel", "src": "196a9f45", "v": "✖️ Abbrechen"}
 {"k": "newflow.btn.folder", "src": "2fb30e02", "v": "📁 Ordner"}
 {"k": "newflow.btn.model", "src": "e252b8c8", "v": "🧠 Modell"}
@@ -486,6 +523,7 @@
 {"k": "newflow.conflict_used", "src": "5d97ff8c", "v": "♻️ Der Name <b>{session}</b> wurde schon einmal verwendet.\nWas möchtest du tun?"}
 {"k": "newflow.conflict_used_preview", "src": "b46e358d", "v": "♻️ Der Name <b>{session}</b> wurde schon einmal verwendet.\n<i>Letzte Antwort:</i>\n<blockquote>{preview}</blockquote>\nWas möchtest du tun?"}
 {"k": "newflow.create_failed", "src": "3beecd9f", "v": "❌ {error}"}
+{"k": "newflow.effort_line", "src": "4500ef62", "v": "⚡ Denkaufwand: {effort}"}
 {"k": "newflow.example_line", "src": "ab8b1839", "v": "<code>{session} behebe die fehlschlagenden Tests</code>"}
 {"k": "newflow.expired", "src": "6f9c9ea0", "v": "⏱ Diese Karte für eine neue Sitzung ist abgelaufen. Sende /new noch einmal."}
 {"k": "newflow.folder_page", "src": "f6e221a1", "v": "📁 <b>Ordner</b>\n\nIn welchem Ordner arbeitet diese Sitzung?"}
@@ -699,6 +737,8 @@
 {"k": "route.clear_no_active", "src": "1ada2799", "v": "Keine aktive Sitzung. Wähle zuerst eine mit {command}."}
 {"k": "route.clear_nothing", "src": "75578929", "v": "In der Warteschlange von [{session}] ist nichts."}
 {"k": "route.cleared", "src": "fd716ebc", "v": {"one": "🗑️ {n} Nachricht aus der Warteschlange von [<b>{session}</b>] gelöscht.", "other": "🗑️ {n} Nachrichten aus der Warteschlange von [<b>{session}</b>] gelöscht."}}
+{"k": "route.effort_default_saved", "src": "bfa3308b", "v": "📌 Claude Code hat {level} auch zum Standard-Denkaufwand für {model} in neuen Sitzungen gemacht."}
+{"k": "route.effort_other_sender", "src": "a836af7e", "v": "ein anderes Mitglied hat eine Nachricht, die Claude noch nicht abgeholt hat; ändere den Denkaufwand danach."}
 {"k": "route.ended_which", "src": "eb950d37", "v": "{session} ist beendet. Welche Sitzung?"}
 {"k": "route.file_no_session", "src": "c75d4fbf", "v": "⚠️ Ich weiß nicht, für welche Sitzung diese Datei ist. Wähle eine mit {command} oder über die Tastatur."}
 {"k": "route.held_permission", "src": "bf26d315", "v": "❓ Claude wartet noch auf deine Antwort auf diese Berechtigungsanfrage. Beantworte sie zuerst, dann geht deine neue Nachricht gleich danach an Claude."}
@@ -778,6 +818,7 @@
 {"k": "sess.btn.diff", "src": "d2cd6424", "v": "📝 Änderungen (diff)"}
 {"k": "sess.btn.end", "src": "58096fa3", "v": "⏹ Beenden"}
 {"k": "sess.btn.end_session", "src": "cad78af6", "v": "⏹ Sitzung beenden"}
+{"k": "sess.btn.model_effort", "src": "bec4d701", "v": "🧠 Modell und Denkaufwand"}
 {"k": "sess.btn.prefs", "src": "28784f50", "v": "👤 Einstellungen"}
 {"k": "sess.btn.rename", "src": "7decc377", "v": "✏️ Umbenennen"}
 {"k": "sess.btn.restart", "src": "06188389", "v": "🔄 Neu starten"}
@@ -865,8 +906,12 @@
 {"k": "set.btn.appearance", "src": "be0e75bb", "v": "🎨 Aussehen"}
 {"k": "set.btn.close", "src": "d7bfbcc3", "v": "✖️ Schließen"}
 {"k": "set.btn.new_sessions", "src": "0b5194d8", "v": "🆕 Neue Sitzungen"}
+{"k": "set.btn.ns_effort", "src": "1a43747e", "v": "⚡ Denkaufwand: {effort} ›"}
 {"k": "set.btn.ns_folder", "src": "ac85a8cc", "v": "📁 Ordner: {folder} ›"}
 {"k": "set.btn.ns_model", "src": "6fb2e9a4", "v": "🧠 Modell: {model} ›"}
+{"k": "set.btn.ns_only", "src": "a8f98a68", "v": "🆕 Nur neue Sitzungen"}
+{"k": "set.btn.ns_run", "src": "b11a8d27", "v": "🔁 Laufende Sitzungen auch wechseln"}
+{"k": "set.btn.ns_warn_go", "src": "d23b8c57", "v": {"one": "⚠️ {n} Sitzung wechseln", "other": "⚠️ {n} Sitzungen wechseln"}}
 {"k": "set.btn.per_session", "src": "9748363d", "v": "👤 Einstellungen pro Sitzung"}
 {"k": "set.btn.problem_reports", "src": "2478212a", "v": "🐞 Problemberichte: {value}"}
 {"k": "set.btn.reports_turn_on", "src": "8b383496", "v": "Angebote wieder einschalten"}
@@ -928,9 +973,30 @@
 {"k": "set.text.intro.layout", "src": "891af1fd", "v": "Wie eine fertige Aufgabe im Chat aussieht."}
 {"k": "set.text.intro.length", "src": "e64e4857", "v": "Wie lang Claudes Antworten sein sollen."}
 {"k": "set.text.intro.level", "src": "5ca0f466", "v": "Wie einfach die Sprache in Claudes Antworten ist."}
+{"k": "set.text.ns_applying", "src": "d19c3e4c", "v": {"one": "🔁 {n} laufende Sitzung wird gewechselt…", "other": "🔁 {n} laufende Sitzungen werden gewechselt…"}}
+{"k": "set.text.ns_effort", "src": "081964bf", "v": "Denkaufwand: {effort}"}
+{"k": "set.text.ns_effort_title", "src": "45a9808b", "v": "⚡ <b>Denkaufwand für neue Sitzungen</b>"}
 {"k": "set.text.ns_folder_title", "src": "f4eab7d6", "v": "📁 <b>Ordner für neue Sitzungen</b>"}
+{"k": "set.text.ns_line_already", "src": "c1be88e9", "v": "✅ {session}: war schon so"}
+{"k": "set.text.ns_line_kept", "src": "df6581f4", "v": "❔ {session}: Claude Code hat den Denkaufwand {now} behalten"}
+{"k": "set.text.ns_line_skipped", "src": "956727c6", "v": "⏭ {session}: {reason}"}
+{"k": "set.text.ns_line_switched", "src": "bca3f892", "v": "✅ {session}: jetzt {now}"}
+{"k": "set.text.ns_line_unconfirmed", "src": "29719f8a", "v": "❔ {session}: nicht bestätigt, prüf die Sitzung"}
 {"k": "set.text.ns_model_title", "src": "386d1055", "v": "🧠 <b>Modell für neue Sitzungen</b>"}
+{"k": "set.text.ns_none_running", "src": "3c4e4bed", "v": "Keine laufenden Sitzungen zum Wechseln."}
+{"k": "set.text.ns_offer_effort", "src": "30335cd8", "v": {"one": "Gespeichert: Neue Sitzungen starten mit Denkaufwand {value}. Auch die laufende Sitzung ändern?", "other": "Gespeichert: Neue Sitzungen starten mit Denkaufwand {value}. Auch die {n} laufenden Sitzungen ändern?"}}
+{"k": "set.text.ns_offer_model", "src": "927a4476", "v": {"one": "Gespeichert: Neue Sitzungen starten mit {value}. Auch die laufende Sitzung wechseln?", "other": "Gespeichert: Neue Sitzungen starten mit {value}. Auch die {n} laufenden Sitzungen wechseln?"}}
+{"k": "set.text.ns_only_done", "src": "b8d47c89", "v": "🆕 Nur neue Sitzungen bekommen es."}
+{"k": "set.text.ns_reason_cancelled", "src": "5513332d", "v": "Claude Code wollte das ganze Gespräch neu lesen, deshalb hat aipager es abgebrochen."}
+{"k": "set.text.ns_reason_parked", "src": "b7e65374", "v": "Sie steckt in einem Hintergrundjob von Claude Code."}
+{"k": "set.text.ns_reason_send_failed", "src": "c26b9648", "v": "Es konnte nicht in die Sitzung getippt werden."}
+{"k": "set.text.ns_report_effort", "src": "5bf15e03", "v": "🔁 Laufende Sitzungen, Denkaufwand {value}:"}
+{"k": "set.text.ns_report_effort_next", "src": "adf1dd4e", "v": "Jede Sitzung nutzt den neuen Denkaufwand ab ihrer nächsten Nachricht."}
+{"k": "set.text.ns_report_model", "src": "8d9df233", "v": "🔁 Laufende Sitzungen, gewechselt zu {value}:"}
 {"k": "set.text.ns_root", "src": "af342243", "v": "🆕 <b>Neue Sitzungen</b>\n\nWomit /new eine Sitzung startet. Auf der Karte kannst du es trotzdem für eine einzelne Sitzung ändern.\n\nBerechtigungen: {mode}\nModell: {model}\nOrdner: {folder}"}
+{"k": "set.text.ns_warn_body", "src": "6a4babc2", "v": "Wenn du das Modell eines laufenden Gesprächs wechselst, liest Claude das ganze Gespräch ohne den Prompt-Cache neu, einmal pro Sitzung. Das kostet viele Tokens und viel vom Kontingent deines Plans."}
+{"k": "set.text.ns_warn_cheaper", "src": "939ed798", "v": "Günstiger: Schick in jeder Sitzung zuerst /compact und wechsle dann ihr Modell über ⋮ → 🧠 Modell und Denkaufwand."}
+{"k": "set.text.ns_warn_title", "src": "2a512925", "v": "⚠️ <b>Das kostet viele Tokens</b>"}
 {"k": "set.text.reports_auto_off", "src": "52adfc5a", "v": "Automatische Angebote: aus (du hast zwei Angebote hintereinander abgelehnt)."}
 {"k": "set.text.reports_env_off", "src": "408411eb", "v": "Auf diesem Computer sind Angebote außerdem durch AIPAGER_REPORT_PROMPTS=0 ausgeschaltet."}
 {"k": "set.text.reports_intro", "src": "4fe65258", "v": "Wenn aipager mehr als einmal auf denselben internen Fehler stößt, kann es dir anbieten, einen Bericht zu senden. Du siehst den Bericht immer zuerst, und nichts wird gesendet, bevor du auf „Senden“ tippst.\n\nMich fragen: ab und zu anbieten (höchstens einmal in 3 Tagen).\nAus: nie anbieten. „Problem melden“ in /help funktioniert immer."}
@@ -1004,6 +1070,8 @@
 {"k": "toast.new_switching_to", "src": "09c7272f", "v": "Wechsel zu {model}"}
 {"k": "toast.new_working_use_mode", "src": "2c2886f1", "v": "{session} arbeitet. Wechsle, wenn sie fertig ist, oder nutze /mode."}
 {"k": "toast.not_working", "src": "1ec204d3", "v": "{session} macht gerade nichts"}
+{"k": "toast.ns_apply_running", "src": "54814540", "v": "Die laufenden Sitzungen in diesem Chat werden gerade schon gewechselt."}
+{"k": "toast.ns_offer_stale", "src": "4be0a78a", "v": "Diese Auswahl ist veraltet. Es wurde nichts gewechselt."}
 {"k": "toast.open_chat", "src": "202c3e06", "v": "Öffne den Chat, um zu antworten"}
 {"k": "toast.outside_reads_typed_allow", "src": "2f2abf44", "v": "Jetzt getippt, würde „Erlauben“ jedes Lesen außerhalb des Projekts dauerhaft erlauben. Beantworte diese Anfrage deshalb im Terminal."}
 {"k": "toast.owner_card", "src": "80b06bcd", "v": "Das ist die Karte von {owner}."}
@@ -1138,6 +1206,7 @@
 {"k": "ui.btn.cancel", "src": "77dfd213", "v": "Abbrechen"}
 {"k": "ui.btn.check_updates", "src": "736b9062", "v": "Nach Updates suchen"}
 {"k": "ui.btn.checking", "src": "820d6004", "v": "Wird geprüft…"}
+{"k": "ui.btn.close", "src": "bbfa773e", "v": "Schließen"}
 {"k": "ui.btn.close_app", "src": "73743dc4", "v": "App schließen"}
 {"k": "ui.btn.copied", "src": "8e3df45a", "v": "Kopiert"}
 {"k": "ui.btn.copy", "src": "af74f7c5", "v": "Kopieren"}
@@ -1228,6 +1297,14 @@
 {"k": "ui.done.restart", "src": "519ed942", "v": "Neu gestartet."}
 {"k": "ui.done.resume", "src": "ac66e08b", "v": "Fortgesetzt."}
 {"k": "ui.done.stop", "src": "8fcc7be3", "v": "Gestoppt."}
+{"k": "ui.effort.default", "src": "808d7dca", "v": "Standard"}
+{"k": "ui.effort.failed", "src": "66e737fe", "v": "Der Denkaufwand konnte nicht geändert werden."}
+{"k": "ui.effort.faster", "src": "adc7ac2a", "v": "Schneller"}
+{"k": "ui.effort.now_default", "src": "b5014a7f", "v": "Der Denkaufwand ist jetzt {level}, und Claude Code hat ihn auch zum Standard für dieses Modell in neuen Sitzungen gemacht."}
+{"k": "ui.effort.smarter", "src": "6d73d553", "v": "Klüger"}
+{"k": "ui.effort.switching", "src": "4a9961a0", "v": "wird geändert…"}
+{"k": "ui.effort.title", "src": "8c974bc6", "v": "Denkaufwand"}
+{"k": "ui.effort.unreachable", "src": "a81329ef", "v": "Keine Verbindung zum Server. Prüfe den Denkaufwand der Sitzung."}
 {"k": "ui.empty.text", "src": "8ff2cab6", "v": "Starte hier eine oder sende {command} im Chat."}
 {"k": "ui.empty.title", "src": "a44ee05c", "v": "Noch keine Sitzungen."}
 {"k": "ui.grid.finished_n", "src": "8e06a605", "v": {"one": "Beendet ({n})", "other": "Beendet ({n})"}}
@@ -1296,6 +1373,21 @@
 {"k": "ui.new.summary_named_full", "src": "91a24e52", "v": "Startet Claude als {name} in {where} im Vollzugriff-Modus mit {model}."}
 {"k": "ui.new.title", "src": "5c881d23", "v": "Neue Sitzung"}
 {"k": "ui.new.where", "src": "525f61b6", "v": "Wo"}
+{"k": "ui.ns.also", "src": "8c9839d4", "v": "Laufende Sitzungen auch wechseln"}
+{"k": "ui.ns.apply_failed", "src": "37b72998", "v": "Die laufenden Sitzungen konnten nicht gewechselt werden."}
+{"k": "ui.ns.applying", "src": "58fdf248", "v": "Die laufenden Sitzungen werden gewechselt…"}
+{"k": "ui.ns.default_model", "src": "5fbae11e", "v": "Standardmodell"}
+{"k": "ui.ns.effort_next", "src": "adf1dd4e", "v": "Jede Sitzung nutzt den neuen Denkaufwand ab ihrer nächsten Nachricht."}
+{"k": "ui.ns.intro", "src": "a329a5e2", "v": "Womit eine neue Sitzung in diesem Chat startet."}
+{"k": "ui.ns.offer_effort", "src": "3473a754", "v": {"one": "Gespeichert. Auch die laufende Sitzung auf Denkaufwand {value} ändern?", "other": "Gespeichert. Auch die {n} laufenden Sitzungen auf Denkaufwand {value} ändern?"}}
+{"k": "ui.ns.offer_model", "src": "4330a5f7", "v": {"one": "Gespeichert. Auch die laufende Sitzung zu {value} wechseln?", "other": "Gespeichert. Auch die {n} laufenden Sitzungen zu {value} wechseln?"}}
+{"k": "ui.ns.only", "src": "d0841309", "v": "Nur neue Sitzungen"}
+{"k": "ui.ns.report_title", "src": "de8454c3", "v": "Laufende Sitzungen"}
+{"k": "ui.ns.result_already", "src": "8c0009c5", "v": "war schon so"}
+{"k": "ui.ns.result_kept", "src": "d12eae17", "v": "Claude Code hat {now} behalten"}
+{"k": "ui.ns.result_switched", "src": "62cf1cf9", "v": "jetzt {now}"}
+{"k": "ui.ns.result_unconfirmed", "src": "ea52fe20", "v": "nicht bestätigt (prüf die Sitzung)"}
+{"k": "ui.ns.title", "src": "b950b6a7", "v": "Neue Sitzungen"}
 {"k": "ui.preview.nothing_gone", "src": "a9283598", "v": "Bevor diese Sitzung endete, ist nichts angekommen."}
 {"k": "ui.preview.nothing_yet", "src": "b44c6629", "v": "Noch nichts da. Es erscheint, sobald Claude antwortet."}
 {"k": "ui.pulse.all_quiet", "src": "889fd4f7", "v": "Alles ruhig"}
@@ -1483,6 +1575,10 @@
 {"k": "ui.waiting.permission", "src": "c1992204", "v": "Claude braucht deine Erlaubnis"}
 {"k": "ui.waiting.permission_open", "src": "1f475be8", "v": "Im Chat ist eine Berechtigungsanfrage offen."}
 {"k": "ui.waiting.question_open", "src": "3165c4fc", "v": "Im Chat ist eine Frage offen."}
+{"k": "ui.warn.body", "src": "6a4babc2", "v": "Wenn du das Modell eines laufenden Gesprächs wechselst, liest Claude das ganze Gespräch ohne den Prompt-Cache neu, einmal pro Sitzung. Das kostet viele Tokens und viel vom Kontingent deines Plans."}
+{"k": "ui.warn.cheaper", "src": "b7f0db06", "v": "Günstiger: Schick in jeder Sitzung zuerst /compact und wechsle dann ihr Modell auf der Seite dieser Sitzung."}
+{"k": "ui.warn.go", "src": "211b16bd", "v": {"one": "{n} Sitzung wechseln", "other": "{n} Sitzungen wechseln"}}
+{"k": "ui.warn.title", "src": "eb52c8ec", "v": "Das kostet viele Tokens"}
 {"k": "upd.ap.blocked", "src": "2b9633f6", "v": "🚫 <b>aipager</b> kann von hier aus nicht aktualisiert werden: {reason}"}
 {"k": "upd.ap.blocked_here", "src": "cefc4c9b", "v": "🚫 aipager kann von hier aus nicht aktualisiert werden: {reason}"}
 {"k": "upd.ap.cancelled", "src": "6eb974a3", "v": "↩️ Update von <b>aipager</b> abgebrochen: Es wurde nichts installiert."}

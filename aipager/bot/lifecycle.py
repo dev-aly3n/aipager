@@ -184,6 +184,11 @@ _CMD_DESCRIPTIONS = (
     ("mode", Msg("cmd.mode", "Ask, Auto or Full access mode",
                  note="/ menu description of /mode: the three permission modes, named as "
                       "the mode.ask, mode.auto and mode.full keys name them")),
+    ("model", Msg("cmd.model", "Model of a session or new sessions",
+                  note="/ menu description of /model")),
+    ("effort", Msg("cmd.effort", "Effort of a session or new sessions",
+                   note="/ menu description of /effort: how much Claude thinks (Claude Code's "
+                        "effort levels)")),
     ("settings", Msg("cmd.settings", "Message layout, formatting, new sessions",
                      note="/ menu description of /settings")),
     ("language", _CMD_LANGUAGE),
@@ -592,6 +597,9 @@ class LifecycleMixin:
         # /mode (4.4) and its old name /perms: the same command.
         self._app.add_handler(CommandHandler("mode", self._handle_mode_cmd))
         self._app.add_handler(CommandHandler("perms", self._handle_mode_cmd))
+        # A session's model and effort, or the chat's for new sessions.
+        self._app.add_handler(CommandHandler("model", self._handle_model_cmd))
+        self._app.add_handler(CommandHandler("effort", self._handle_effort_cmd))
         self._app.add_handler(CommandHandler("settings", self._handle_settings_cmd))
         self._app.add_handler(CommandHandler("language", self._handle_language_cmd))
         self._app.add_handler(CommandHandler("app", self._handle_app_cmd))

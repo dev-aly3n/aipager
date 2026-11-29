@@ -1124,6 +1124,10 @@ class CallbackDispatchMixin:
         # `_:set:ap...`: /settings → Appearance (a change is admin-gated inside).
         if await appearance.handle_callback(self, update, query, session_name, action):
             return
+        # ⋮ → 🧠 Model and effort, and the /model and /effort cards.
+        from aipager.bot import model_effort  # local: import cycle
+        if await model_effort.handle_callback(self, update, query, session_name, action):
+            return
         if await session_parity.handle_callback(self, update, query, session_name, action):
             return
 
@@ -1913,12 +1917,14 @@ class CallbackDispatchMixin:
                 # internal name (a renamed session's label no longer gives
                 # it) and its own scope, never the tapping chat's.
                 scope = sess.scope_chat_id or None
+                effort = (pending or {}).get("effort")
                 new_name, err = await self.create_session(
                     label, scope_chat_id=scope, reuse_name=session_name,
                     mode=new_mode,
                     cwd=(pending or {}).get("cwd") or None,
                     driver_user_id=prompt_author,
                     model=(pending or {}).get("model") or None,
+                    **({"effort": effort} if effort else {}),
                 )
                 if not new_name:
                     try:

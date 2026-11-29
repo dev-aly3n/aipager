@@ -144,6 +144,36 @@ MODEL_SWITCH_UNCONFIRMED = Msg(
     note="After a model switch the session never reported the new model. Starts lower "
          "case: it follows the model's name. \"Switch model?\" is Claude Code's own "
          "question, in English: keep it as it is")
+# Changing a running session's effort (``/effort <level>``). Shared by the
+# detail payload's ``effort_switch`` entry, the Mini App route's 409 body
+# and the chat's own refusal (bot/session_ops.effort_switch_refusal), chosen
+# by code. The same allow-list as the model: Claude Code runs ``/effort``
+# mid-turn too, and a typed one can open its "Change effort level?" dialog.
+EFFORT_SWITCH_BUSY_REASON = Msg(
+    "app.reason.effort_busy", "Claude is working - change the effort when this turn ends.",
+    note="Why a session's effort can't be changed now")
+EFFORT_SWITCH_PROMPT_OPEN_REASON = Msg(
+    "app.reason.effort_prompt_open",
+    "A prompt is open in the terminal - answer it before changing the effort.")
+EFFORT_SWITCH_UNKNOWN_REASON = Msg(
+    "app.reason.effort_unknown",
+    "aipager doesn't know this session's effort yet - try again after its next answer.",
+    note="Right after a start or a daemon restart, before the session reported its model "
+         "and effort level")
+EFFORT_SWITCH_PENDING_REASON = Msg(
+    "app.reason.effort_pending",
+    "The last model or effort change isn't confirmed yet - try again in a moment.")
+EFFORT_SWITCH_NO_EFFORT_REASON = Msg(
+    "app.reason.effort_none", "This session's model has no effort setting.",
+    note="Some models (older ones, some gateways) have no effort levels at all")
+EFFORT_SWITCH_REREAD_REASON = Msg(
+    "app.reason.effort_reread",
+    "To change effort on this model, Claude Code would re-read the whole conversation. "
+    "Change it in the terminal, or start a new session with it.",
+    note="On this model an effort change costs a full re-read of the conversation without "
+         "the prompt cache, so aipager does not do it from Telegram")
+EFFORT_SWITCH_ALREADY_REASON = Msg(
+    "app.reason.effort_already", "It is already on that effort.")
 _QUEUE_FULL = Msg("app.reason.queue_full",
                   "Queue is full ({cap} pending) - clear it or wait for it to drain.",
                   eg={"cap": 50}, note="Too many messages wait behind the running turn")
@@ -484,6 +514,26 @@ def model_switch_state(
     return {"available": True, "reason": None}
 
 
+def effort_switch_state(sess, status: str, *, can_act: bool, tr=None) -> dict[str, Any] | None:
+    """Whether the session page's Effort control is live, and why not:
+    ``{available, code, reason, levels}``, or None for a session that is
+    not running. The chat's rule (``session_ops.effort_switch_refusal``),
+    with the same precedence as :func:`model_switch_state`: a caller who
+    cannot prompt is told that."""
+    if status not in ("idle", _STATUS_TASKS, "busy", _WAITING_STATUS):
+        return None
+    from aipager.bot.session_ops import EFFORT_LEVELS, effort_switch_refusal
+    levels = list(EFFORT_LEVELS)
+    if not can_act:
+        return {"available": False, "code": "forbidden",
+                "reason": say(tr, NO_PERMISSION_REASON), "levels": levels}
+    refusal = effort_switch_refusal(sess, "auto")
+    if refusal is not None:
+        return {"available": False, "code": refusal[0], "reason": say(tr, refusal[1]),
+                "levels": levels}
+    return {"available": True, "code": None, "reason": None, "levels": levels}
+
+
 def answer_state(status: str, *, can_act: bool, tr=None) -> dict[str, Any] | None:
     """Whether the page may offer "Answer in chat" (re-send the pending
     prompt into the chat), and why not.
@@ -571,6 +621,10 @@ def session_detail(
         detail["status"], can_act=can_act,
         switch_pending=sess.model_switch_pending(), tr=tr,
     )
+    # The effort level in force (Claude Code's word; "" = the model has
+    # none; None = not heard yet) and whether the page may change it.
+    detail["effort"] = sess.effort_level
+    detail["effort_switch"] = effort_switch_state(sess, detail["status"], can_act=can_act, tr=tr)
     detail["answer"] = answer_state(detail["status"], can_act=can_act, tr=tr)
     detail["actions"] = session_actions(
         detail["status"], resumable=bool(sess.claude_session_id), can_act=can_act,
@@ -804,6 +858,13 @@ __all__ = [
     "CLEAR_BUSY_REASON",
     "CLEAR_PROMPT_OPEN_REASON",
     "CLEAR_WAITING_REASON",
+    "EFFORT_SWITCH_ALREADY_REASON",
+    "EFFORT_SWITCH_BUSY_REASON",
+    "EFFORT_SWITCH_NO_EFFORT_REASON",
+    "EFFORT_SWITCH_PENDING_REASON",
+    "EFFORT_SWITCH_PROMPT_OPEN_REASON",
+    "EFFORT_SWITCH_REREAD_REASON",
+    "EFFORT_SWITCH_UNKNOWN_REASON",
     "MODEL_SWITCH_BUSY_REASON",
     "MODEL_SWITCH_NOT_LIVE_REASON",
     "MODEL_SWITCH_PENDING_REASON",
@@ -821,6 +882,7 @@ __all__ = [
     "preview_lines",
     "grid_totals",
     "model_switch_state",
+    "effort_switch_state",
     "session_actions",
     "session_detail",
     "session_summary",

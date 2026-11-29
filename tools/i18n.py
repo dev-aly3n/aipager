@@ -170,6 +170,16 @@ _BUDGETS: tuple[tuple[str, str, str, int, str], ...] = (
     (r"appcmd\.btn\.[a-z0-9_]+", "button", "cells", 40, ""),
     (r"appcmd\.[a-z0-9_.]+", "message", "chars", 300, ""),
     (r"whoami\.[a-z0-9_.]+", "message", "chars", 200, ""),
+    # A session's model and effort (aipager/bot/model_effort.py): the
+    # cards' buttons and "Claude Code's default" (a button and a value),
+    # then their lines.
+    (r"effort\.btn\.[a-z0-9_]+", "button", "cells", 40, ""),
+    (r"effort\.default_label", "button", "cells", 40, ""),
+    (r"effort\.[a-z0-9_.]+", "message", "chars", 300, ""),
+    (r"modelcard\.btn\.[a-z0-9_]+", "button", "cells", 40, ""),
+    (r"modelcard\.[a-z0-9_.]+", "message", "chars", 300, ""),
+    # A launch refused before claude starts (aipager/dtach/inject.py).
+    (r"launch\.[a-z0-9_.]+", "message", "chars", 200, ""),
     (r"modecard\.btn\.[a-z0-9_]+", "button", "cells", 40, ""),
     (r"modecard\.[a-z0-9_.]+", "message", "chars", 300, ""),
     (r"media\.btn\.[a-z0-9_]+", "button", "cells", 40, ""),

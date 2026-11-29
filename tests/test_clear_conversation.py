@@ -415,8 +415,8 @@ def test_menu_live_session_has_clear_after_end(mk_bot, run_async):
     _, query = _press(bot, run_async, sess, "menu")
     buttons = _buttons(query)
     assert [b.text for b in buttons] == [
-        "🔄 Restart", "⏹ End session", "🧹 Clear conversation", "✏️ Rename",
-        "👤 Preferences", "📝 Diff", "✖️ Close"]
+        "🔄 Restart", "⏹ End session", "🧹 Clear conversation", "🧠 Model and effort",
+        "✏️ Rename", "👤 Preferences", "📝 Diff", "✖️ Close"]
     assert buttons[2].callback_data.endswith(":clear")
 
 

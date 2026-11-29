@@ -436,6 +436,20 @@ def test_a_foreign_status_line_only_prints(root, daemon):
     assert _tree(root) == before
 
 
+def test_an_own_status_line_carries_model_id_and_effort(root, daemon):
+    """The datagram forwards ``model.id`` and ``effort.level`` (the effort
+    switch's confirmation), "" for a payload with no effort."""
+    payload = dict(_STATUS, model={"id": "claude-opus-5-5", "display_name": "Opus"},
+                   effort={"level": "xhigh"})
+    proc = _hook(root, payload, "own", module="statusline_notify")
+    assert proc.returncode == 0, proc.stderr
+    (got,) = _received(daemon)
+    assert (got["model_id"], got["effort_level"]) == ("claude-opus-5-5", "xhigh")
+    proc = _hook(root, _STATUS, "own", module="statusline_notify")
+    (got,) = _received(daemon)
+    assert got["effort_level"] == ""
+
+
 def test_an_own_status_line_is_unchanged(root, daemon):
     proc = _hook(root, _STATUS, "own", module="statusline_notify")
     assert proc.returncode == 0, proc.stderr

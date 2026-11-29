@@ -70,6 +70,12 @@ class StatusLine:
     total_input: int
     total_output: int
     mtime: float  # the file's modification time (wall clock)
+    #: Claude Code's canonical model id (``model.id``), "" when absent.
+    model_id: str = ""
+    #: The effort level in force (``effort.level``); None when the payload
+    #: has no effort (a model without an effort setting, or an older
+    #: Claude Code).
+    effort: str | None = None
 
 
 def parse(data: dict[str, Any], mtime: float = 0.0) -> StatusLine:
@@ -84,6 +90,8 @@ def parse(data: dict[str, Any], mtime: float = 0.0) -> StatusLine:
         context_pct = 0
     cost = _num(_obj(data, "cost").get("total_cost_usd"))
     model = _obj(data, "model").get("display_name")
+    model_id = _obj(data, "model").get("id")
+    effort = _obj(data, "effort").get("level")
     return StatusLine(
         context_pct=context_pct,
         cost_usd=cost if cost is not None else 0.0,
@@ -91,6 +99,8 @@ def parse(data: dict[str, Any], mtime: float = 0.0) -> StatusLine:
         total_input=int(_num(ctx.get("total_input_tokens")) or 0),
         total_output=int(_num(ctx.get("total_output_tokens")) or 0),
         mtime=mtime,
+        model_id=model_id if isinstance(model_id, str) else "",
+        effort=effort if isinstance(effort, str) else None,
     )
 
 

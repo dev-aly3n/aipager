@@ -55,6 +55,7 @@
 {"k": "app.err.bg_no_conversation", "src": "b995e81a", "v": "Claude Code 没有保存的对话，无法把 {session} 带回来。"}
 {"k": "app.err.bg_stop_failed", "src": "ae1048bb", "v": "没能把 {session} 从 Claude Code 后台带回来：{error}"}
 {"k": "app.err.delete_running", "src": "71f25b50", "v": "会话仍在运行。请先点“结束”停止它。"}
+{"k": "app.err.effort_invalid", "src": "11239a40", "v": "请选择一个思考强度：low、medium、high、xhigh 或 max。"}
 {"k": "app.err.full_needs_admin", "src": "1a9bee51", "v": "完全访问模式仅限管理员。"}
 {"k": "app.err.kill_still_running", "src": "b36a0a5c", "v": "无法结束：程序仍在运行。请重试。"}
 {"k": "app.err.mode_send_failed", "src": "887b8615", "v": "无法连接到会话的终端 - 模式未更改。"}
@@ -116,10 +117,13 @@
 {"k": "app.mirror.created", "src": "9d79881f", "v": "🚀 已从 Mini App 创建 {session} · {mode}"}
 {"k": "app.mirror.created_in", "src": "78c65389", "v": "🚀 已从 Mini App 创建 {session} · {mode}\n📁 {folder}"}
 {"k": "app.mirror.deleted", "src": "94f25a78", "v": "🗑️ 已从 Mini App 删除 [{session}]"}
+{"k": "app.mirror.effort", "src": "ef1409db", "v": "⚡ [{session}] → 思考强度 {level}（来自 Mini App）"}
 {"k": "app.mirror.folder", "src": "603d7ae2", "v": "📁 已从 Mini App 新建文件夹：\n{path}"}
 {"k": "app.mirror.killed", "src": "63565832", "v": "💀 已从 Mini App 结束 [{session}]"}
 {"k": "app.mirror.mode_sent", "src": "c1718968", "v": "⚙️ 正在从 Mini App 将 {session} 切换到 {mode}，不需要重启。"}
 {"k": "app.mirror.model", "src": "6df57f60", "v": "🔄 [{session}] → {model}（来自 Mini App）"}
+{"k": "app.mirror.ns_effort", "src": "95743d66", "v": "🆕 新会话：思考强度 → {value}（在 Mini App 中更改）"}
+{"k": "app.mirror.ns_model", "src": "6e372837", "v": "🆕 新会话：模型 → {value}（在 Mini App 中更改）"}
 {"k": "app.mirror.renamed", "src": "22ad8a4c", "v": "✏️ [{old}] 现在叫 [{new}]（来自 Mini App）"}
 {"k": "app.mirror.restarted", "src": "9aa8323d", "v": "🔁 已从 Mini App 重启 [{session}]"}
 {"k": "app.mirror.resumed", "src": "fafeafa6", "v": "♻️ 已从 Mini App 重新打开 [{session}]"}
@@ -135,6 +139,13 @@
 {"k": "app.reason.clear_busy", "src": "f8bfbb36", "v": "Claude 正在工作，请在这次任务结束后再清空对话。"}
 {"k": "app.reason.clear_prompt_open", "src": "17ddae72", "v": "请先回答打开的请求，再清空对话。"}
 {"k": "app.reason.clear_waiting", "src": "0f4beab7", "v": "Claude 还在收尾工作，请等它完成后再清空对话。"}
+{"k": "app.reason.effort_already", "src": "9a9aae9d", "v": "思考强度已经是这个了。"}
+{"k": "app.reason.effort_busy", "src": "c8d11615", "v": "Claude 正在工作，请在这次任务结束后再更改思考强度。"}
+{"k": "app.reason.effort_none", "src": "2b04450d", "v": "这个会话的模型没有思考强度设置。"}
+{"k": "app.reason.effort_pending", "src": "e898941b", "v": "上一次更换模型或思考强度还没确认，请稍后再试。"}
+{"k": "app.reason.effort_prompt_open", "src": "40c3cb5e", "v": "终端中有一个打开的请求，请先回答它再更改思考强度。"}
+{"k": "app.reason.effort_reread", "src": "ce2e5bcb", "v": "在这个模型上更改思考强度，Claude Code 会重新读取整个对话。请在终端里更改，或用这个强度开始一个新会话。"}
+{"k": "app.reason.effort_unknown", "src": "2e294f34", "v": "aipager 还不知道这个会话的思考强度，请在它下一次回答后再试。"}
 {"k": "app.reason.mode_prompt_open", "src": "e70f1bb3", "v": "请先回答打开的请求，再切换模式。"}
 {"k": "app.reason.model_busy", "src": "9dd1a5eb", "v": "Claude 正在工作，请在这次任务结束后再更换模型。"}
 {"k": "app.reason.model_not_live", "src": "af9ca5bc", "v": "这个会话现在没有运行。"}
@@ -283,9 +294,11 @@
 {"k": "cli.session.continued", "src": "ae69418c", "v": "对话已转到 {session_id}，所以这个会话会在那里继续。"}
 {"k": "cli.session.stopped_bg", "src": "a1bda078", "v": "已停止持有该对话的 Claude Code 后台任务 {job}，以便在这里恢复它。"}
 {"k": "cmd.app", "src": "486dfc4e", "v": "打开 Mini App 控制面板"}
+{"k": "cmd.effort", "src": "4e55c7ca", "v": "会话或新会话的思考强度"}
 {"k": "cmd.help", "src": "fb2dbad1", "v": "你可以做什么"}
 {"k": "cmd.language", "src": "9dc3a234", "v": "aipager 消息的语言"}
 {"k": "cmd.mode", "src": "908f74fc", "v": "询问、自动或完全访问模式"}
+{"k": "cmd.model", "src": "3ea2ccdb", "v": "会话或新会话的模型"}
 {"k": "cmd.new", "src": "959b093b", "v": "启动会话"}
 {"k": "cmd.now", "src": "3673f6f7", "v": "立即把排队消息发给 Claude"}
 {"k": "cmd.resume", "src": "88f33259", "v": "恢复已结束的会话"}
@@ -295,6 +308,22 @@
 {"k": "cmd.talk", "src": "a0173425", "v": "与 {session} 对话"}
 {"k": "cmd.usage", "src": "0311ee6e", "v": "套餐额度和 token"}
 {"k": "diff.more_lines", "src": "816da678", "v": {"other": "<i>……还有 {n} 行</i>"}}
+{"k": "effort.btn.model", "src": "217d1275", "v": "‹ 🧠 模型"}
+{"k": "effort.btn.refresh", "src": "9a108a00", "v": "🔄 刷新"}
+{"k": "effort.card", "src": "6c7b456f", "v": "⚡ <b>{session}</b> 的思考强度是 {level}（{model}）。"}
+{"k": "effort.card_no_model", "src": "28036323", "v": "⚡ <b>{session}</b> 的思考强度是 {level}。"}
+{"k": "effort.card_unheard", "src": "47dd73a5", "v": "⚡ <b>{session}</b> 还没有报告它的思考强度。"}
+{"k": "effort.default_label", "src": "91664585", "v": "Claude Code 默认"}
+{"k": "effort.result_already", "src": "b9fd800c", "v": "{session} 的思考强度已经是 {level}。"}
+{"k": "effort.result_cancelled", "src": "931d3227", "v": "{session}：Claude Code 想为这次更改重新读取整个对话；aipager 取消了它，什么都没变。"}
+{"k": "effort.result_downgraded", "src": "e1acf25d", "v": "✅ {session} 的思考强度现在是 {level}，这是这个模型最接近 {target} 的强度。"}
+{"k": "effort.result_kept", "src": "965a80f0", "v": "{session}：Claude Code 保留了思考强度 {level}；这个模型可能没有 {target}。"}
+{"k": "effort.result_switched", "src": "c0111725", "v": "✅ {session} 的思考强度现在是 {level}。"}
+{"k": "effort.result_unconfirmed", "src": "5cc031ea", "v": "{session}：切换到思考强度 {level} 没有得到确认，请检查会话。"}
+{"k": "effort.scale", "src": "f63732d6", "v": "low 最快，max 最聪明。"}
+{"k": "effort.switching", "src": "b1ae02cd", "v": "⚡ <b>{session}</b> → 思考强度 {level}"}
+{"k": "effort.usage", "src": "e8c43569", "v": "⚠️ /effort 需要一个会话名称和一个强度（low、medium、high、xhigh、max 或 default），例如 {example}；新会话用 {example_new}。"}
+{"k": "effort.which_to", "src": "8652d9da", "v": "要把哪个会话切换到思考强度 {level}？"}
 {"k": "fin.agent_lost", "src": "5c7b76b6", "v": "⚠️ <b>{session}</b> · 已结束（后台代理已消失）"}
 {"k": "fin.agent_lost_after", "src": "3cb77bc5", "v": "⚠️ <b>{session}</b> · 已结束（{clock}，后台代理已消失）"}
 {"k": "fin.finished", "src": "6f65069e", "v": "{lead} · 已完成（{stats}）"}
@@ -367,6 +396,7 @@
 {"k": "lang.offer.keep", "src": "c383d509", "v": "保留英文"}
 {"k": "lang.offer.text", "src": "788b2767", "v": "🌐 aipager 现在支持 {language}。这只会改变 aipager 自己在这里和 Mini App 中的消息和按钮，不会改变你的 Claude 会话：Claude 仍会用你写给它的语言回答。"}
 {"k": "lang.row", "src": "69fc399f", "v": "🌐 语言：{language}"}
+{"k": "launch.invalid_effort", "src": "c2d67240", "v": "无效的思考强度"}
 {"k": "life.daemon_restarted", "src": "7253e5d2", "v": "🔄 <b>{session}</b> · aipager 已重启"}
 {"k": "life.session_ended", "src": "84bf802a", "v": "🔴 <b>{session}</b> · 会话已结束"}
 {"k": "log.agent", "src": "ff163576", "v": {"other": "- 🤖 {agent}（{clock}，用了 {n} 次工具）"}}
@@ -469,6 +499,13 @@
 {"k": "modecard.usage", "src": "b9b6e4b8", "v": "⚠️ /mode 需要一个会话名称和 ask、auto 或 full，例如 {example} 或 {example_ask}。"}
 {"k": "modecard.which", "src": "107abca0", "v": "哪个会话？"}
 {"k": "modecard.which_to", "src": "4694464a", "v": "要把哪个会话切换到 {mode}？"}
+{"k": "modelcard.btn.effort", "src": "1a799b48", "v": "⚡ 思考强度 ›"}
+{"k": "modelcard.effort", "src": "a7b9f719", "v": "思考强度：{level}"}
+{"k": "modelcard.not_listed", "src": "d281ebe2", "v": "⚠️ {model} 不在模型列表里，所以不能作为新会话的默认值。"}
+{"k": "modelcard.title", "src": "c5ac8943", "v": "🧠 <b>{session}</b> 用的是 {model}。"}
+{"k": "modelcard.unheard", "src": "41889751", "v": "🧠 <b>{session}</b> 还没有报告它的模型。"}
+{"k": "modelcard.usage", "src": "fc464109", "v": "⚠️ /model 需要一个会话名称和一个模型，例如 {example}；新会话用 {example_new}。"}
+{"k": "modelcard.which_to", "src": "1336a57f", "v": "要把哪个会话切换到 {model}？"}
 {"k": "newflow.btn.cancel", "src": "196a9f45", "v": "✖️ 取消"}
 {"k": "newflow.btn.folder", "src": "2fb30e02", "v": "📁 文件夹"}
 {"k": "newflow.btn.model", "src": "e252b8c8", "v": "🧠 模型"}
@@ -486,6 +523,7 @@
 {"k": "newflow.conflict_used", "src": "5d97ff8c", "v": "♻️ 名称 <b>{session}</b> 以前用过。\n接下来怎么做？"}
 {"k": "newflow.conflict_used_preview", "src": "b46e358d", "v": "♻️ 名称 <b>{session}</b> 以前用过。\n<i>上一次回复：</i>\n<blockquote>{preview}</blockquote>\n接下来怎么做？"}
 {"k": "newflow.create_failed", "src": "3beecd9f", "v": "❌ {error}"}
+{"k": "newflow.effort_line", "src": "4500ef62", "v": "⚡ 思考强度：{effort}"}
 {"k": "newflow.example_line", "src": "ab8b1839", "v": "<code>{session} 修复失败的测试</code>"}
 {"k": "newflow.expired", "src": "6f9c9ea0", "v": "⏱ 这张新会话卡片已过期。请重新发送 /new。"}
 {"k": "newflow.folder_page", "src": "f6e221a1", "v": "📁 <b>文件夹</b>\n\n这个会话在哪个文件夹工作？"}
@@ -699,6 +737,8 @@
 {"k": "route.clear_no_active", "src": "1ada2799", "v": "还没有选择会话，请先用 {command} 选择一个。"}
 {"k": "route.clear_nothing", "src": "75578929", "v": "[{session}] 中没有可清除的内容。"}
 {"k": "route.cleared", "src": "fd716ebc", "v": {"other": "🗑️ 已删除 [<b>{session}</b>] 的 {n} 条排队消息。"}}
+{"k": "route.effort_default_saved", "src": "bfa3308b", "v": "📌 Claude Code 也把 {level} 设成了 {model} 在新会话中的默认思考强度。"}
+{"k": "route.effort_other_sender", "src": "a836af7e", "v": "另一位成员的消息还没被 Claude 取走，请在它之后再更改思考强度。"}
 {"k": "route.ended_which", "src": "eb950d37", "v": "{session} 已结束。用哪个会话？"}
 {"k": "route.file_no_session", "src": "c75d4fbf", "v": "⚠️ 我不知道这个文件要发给哪个会话。请用 {command} 或键盘选择一个。"}
 {"k": "route.held_permission", "src": "bf26d315", "v": "❓ Claude 还在等你回答这个权限请求。先回答它，你的新消息随后就会发给 Claude。"}
@@ -778,6 +818,7 @@
 {"k": "sess.btn.diff", "src": "d2cd6424", "v": "📝 改动（diff）"}
 {"k": "sess.btn.end", "src": "58096fa3", "v": "⏹ 结束"}
 {"k": "sess.btn.end_session", "src": "cad78af6", "v": "⏹ 结束会话"}
+{"k": "sess.btn.model_effort", "src": "bec4d701", "v": "🧠 模型和思考强度"}
 {"k": "sess.btn.prefs", "src": "28784f50", "v": "👤 会话设置"}
 {"k": "sess.btn.rename", "src": "7decc377", "v": "✏️ 重命名"}
 {"k": "sess.btn.restart", "src": "06188389", "v": "🔄 重启"}
@@ -865,8 +906,12 @@
 {"k": "set.btn.appearance", "src": "be0e75bb", "v": "🎨 外观"}
 {"k": "set.btn.close", "src": "d7bfbcc3", "v": "✖️ 关闭"}
 {"k": "set.btn.new_sessions", "src": "0b5194d8", "v": "🆕 新会话"}
+{"k": "set.btn.ns_effort", "src": "1a43747e", "v": "⚡ 思考强度：{effort} ›"}
 {"k": "set.btn.ns_folder", "src": "ac85a8cc", "v": "📁 文件夹：{folder} ›"}
 {"k": "set.btn.ns_model", "src": "6fb2e9a4", "v": "🧠 模型：{model} ›"}
+{"k": "set.btn.ns_only", "src": "a8f98a68", "v": "🆕 只用于新会话"}
+{"k": "set.btn.ns_run", "src": "b11a8d27", "v": "🔁 也切换运行中的会话"}
+{"k": "set.btn.ns_warn_go", "src": "d23b8c57", "v": {"other": "⚠️ 切换 {n} 个会话"}}
 {"k": "set.btn.per_session", "src": "9748363d", "v": "👤 各会话的设置"}
 {"k": "set.btn.problem_reports", "src": "2478212a", "v": "🐞 问题报告：{value}"}
 {"k": "set.btn.reports_turn_on", "src": "8b383496", "v": "重新开启提议"}
@@ -928,9 +973,30 @@
 {"k": "set.text.intro.layout", "src": "891af1fd", "v": "任务完成后，在聊天中如何显示。"}
 {"k": "set.text.intro.length", "src": "e64e4857", "v": "Claude 的回复应该多长。"}
 {"k": "set.text.intro.level", "src": "5ca0f466", "v": "Claude 回复用词有多简单。"}
+{"k": "set.text.ns_applying", "src": "d19c3e4c", "v": {"other": "🔁 正在切换 {n} 个运行中的会话…"}}
+{"k": "set.text.ns_effort", "src": "081964bf", "v": "思考强度：{effort}"}
+{"k": "set.text.ns_effort_title", "src": "45a9808b", "v": "⚡ <b>新会话的思考强度</b>"}
 {"k": "set.text.ns_folder_title", "src": "f4eab7d6", "v": "📁 <b>新会话的文件夹</b>"}
+{"k": "set.text.ns_line_already", "src": "c1be88e9", "v": "✅ {session}：本来就是"}
+{"k": "set.text.ns_line_kept", "src": "df6581f4", "v": "❔ {session}：Claude Code 保留了思考强度 {now}"}
+{"k": "set.text.ns_line_skipped", "src": "956727c6", "v": "⏭ {session}：{reason}"}
+{"k": "set.text.ns_line_switched", "src": "bca3f892", "v": "✅ {session}：现在是 {now}"}
+{"k": "set.text.ns_line_unconfirmed", "src": "29719f8a", "v": "❔ {session}：没有确认，请检查会话"}
 {"k": "set.text.ns_model_title", "src": "386d1055", "v": "🧠 <b>新会话的模型</b>"}
+{"k": "set.text.ns_none_running", "src": "3c4e4bed", "v": "没有可切换的运行中会话。"}
+{"k": "set.text.ns_offer_effort", "src": "30335cd8", "v": {"other": "已保存：新会话以思考强度 {value} 开始。也更改 {n} 个运行中的会话吗？"}}
+{"k": "set.text.ns_offer_model", "src": "927a4476", "v": {"other": "已保存：新会话以 {value} 开始。也切换 {n} 个运行中的会话吗？"}}
+{"k": "set.text.ns_only_done", "src": "b8d47c89", "v": "🆕 只有新会话会用它。"}
+{"k": "set.text.ns_reason_cancelled", "src": "5513332d", "v": "Claude Code 想重新读取整个对话，所以 aipager 取消了它。"}
+{"k": "set.text.ns_reason_parked", "src": "b7e65374", "v": "它在 Claude Code 的后台任务里。"}
+{"k": "set.text.ns_reason_send_failed", "src": "c26b9648", "v": "无法输入到会话中。"}
+{"k": "set.text.ns_report_effort", "src": "5bf15e03", "v": "🔁 运行中的会话，思考强度 {value}："}
+{"k": "set.text.ns_report_effort_next", "src": "adf1dd4e", "v": "每个会话从下一条消息开始使用新的思考强度。"}
+{"k": "set.text.ns_report_model", "src": "8d9df233", "v": "🔁 运行中的会话，已切换到 {value}："}
 {"k": "set.text.ns_root", "src": "af342243", "v": "🆕 <b>新会话</b>\n\n/new 启动会话时使用的设置。你仍然可以在卡片上为某个会话单独更改。\n\n权限：{mode}\n模型：{model}\n文件夹：{folder}"}
+{"k": "set.text.ns_warn_body", "src": "6a4babc2", "v": "更换运行中对话的模型，会让 Claude 在没有请求缓存的情况下重新读取整个对话，每个会话一次。这会消耗大量 token 和套餐用量。"}
+{"k": "set.text.ns_warn_cheaper", "src": "939ed798", "v": "更省的办法：在每个会话里先发送 /compact，再从 ⋮ → 🧠 模型和思考强度 更换它的模型。"}
+{"k": "set.text.ns_warn_title", "src": "2a512925", "v": "⚠️ <b>这会消耗大量 token</b>"}
 {"k": "set.text.reports_auto_off", "src": "52adfc5a", "v": "自动提议：关闭（你连续拒绝了两次提议）。"}
 {"k": "set.text.reports_env_off", "src": "408411eb", "v": "这台电脑上也通过 AIPAGER_REPORT_PROMPTS=0 关闭了提议。"}
 {"k": "set.text.reports_intro", "src": "4fe65258", "v": "当 aipager 多次遇到同一个内部错误时，它可以提议发送报告。你总会先看到报告，只有点按“发送”才会发出。\n\n问我：偶尔提议（每 3 天最多一次）。\n关：从不提议。/help 中的“报告问题”随时可用。"}
@@ -1004,6 +1070,8 @@
 {"k": "toast.new_switching_to", "src": "09c7272f", "v": "正在更换为 {model}"}
 {"k": "toast.new_working_use_mode", "src": "2c2886f1", "v": "{session} 正在工作。请等它完成后再更换，或使用 /mode。"}
 {"k": "toast.not_working", "src": "1ec204d3", "v": "{session} 现在没有在处理任何事"}
+{"k": "toast.ns_apply_running", "src": "54814540", "v": "这个聊天里运行中的会话已经在切换了。"}
+{"k": "toast.ns_offer_stale", "src": "4be0a78a", "v": "这个选择已过期，什么都没有切换。"}
 {"k": "toast.open_chat", "src": "202c3e06", "v": "打开聊天来回复"}
 {"k": "toast.outside_reads_typed_allow", "src": "2f2abf44", "v": "现在输入“允许”会一直允许读取项目以外的任何内容，请在终端中回答这个请求。"}
 {"k": "toast.owner_card", "src": "80b06bcd", "v": "这是 {owner} 的卡片。"}
@@ -1138,6 +1206,7 @@
 {"k": "ui.btn.cancel", "src": "77dfd213", "v": "取消"}
 {"k": "ui.btn.check_updates", "src": "736b9062", "v": "检查更新"}
 {"k": "ui.btn.checking", "src": "820d6004", "v": "正在检查…"}
+{"k": "ui.btn.close", "src": "bbfa773e", "v": "关闭"}
 {"k": "ui.btn.close_app", "src": "73743dc4", "v": "关闭应用"}
 {"k": "ui.btn.copied", "src": "8e3df45a", "v": "已复制"}
 {"k": "ui.btn.copy", "src": "af74f7c5", "v": "复制"}
@@ -1228,6 +1297,14 @@
 {"k": "ui.done.restart", "src": "519ed942", "v": "已重启。"}
 {"k": "ui.done.resume", "src": "ac66e08b", "v": "已重新打开。"}
 {"k": "ui.done.stop", "src": "8fcc7be3", "v": "已停止。"}
+{"k": "ui.effort.default", "src": "808d7dca", "v": "默认"}
+{"k": "ui.effort.failed", "src": "66e737fe", "v": "无法更改思考强度。"}
+{"k": "ui.effort.faster", "src": "adc7ac2a", "v": "更快"}
+{"k": "ui.effort.now_default", "src": "b5014a7f", "v": "思考强度现在是 {level}，Claude Code 也把它设成了这个模型在新会话中的默认值。"}
+{"k": "ui.effort.smarter", "src": "6d73d553", "v": "更聪明"}
+{"k": "ui.effort.switching", "src": "4a9961a0", "v": "正在更改…"}
+{"k": "ui.effort.title", "src": "8c974bc6", "v": "思考强度"}
+{"k": "ui.effort.unreachable", "src": "a81329ef", "v": "无法连接到服务器。请检查会话的思考强度。"}
 {"k": "ui.empty.text", "src": "8ff2cab6", "v": "可以在这里启动一个会话，或在聊天中发送 {command}。"}
 {"k": "ui.empty.title", "src": "a44ee05c", "v": "还没有会话。"}
 {"k": "ui.grid.finished_n", "src": "8e06a605", "v": {"other": "已结束（{n}）"}}
@@ -1296,6 +1373,21 @@
 {"k": "ui.new.summary_named_full", "src": "91a24e52", "v": "将以 {name} 的名称在 {where} 以完全访问模式启动 Claude，使用 {model}。"}
 {"k": "ui.new.title", "src": "5c881d23", "v": "新建会话"}
 {"k": "ui.new.where", "src": "525f61b6", "v": "位置"}
+{"k": "ui.ns.also", "src": "8c9839d4", "v": "也切换运行中的会话"}
+{"k": "ui.ns.apply_failed", "src": "37b72998", "v": "无法切换运行中的会话。"}
+{"k": "ui.ns.applying", "src": "58fdf248", "v": "正在切换运行中的会话…"}
+{"k": "ui.ns.default_model", "src": "5fbae11e", "v": "默认模型"}
+{"k": "ui.ns.effort_next", "src": "adf1dd4e", "v": "每个会话从下一条消息开始使用新的思考强度。"}
+{"k": "ui.ns.intro", "src": "a329a5e2", "v": "这个聊天中新会话开始时用的设置。"}
+{"k": "ui.ns.offer_effort", "src": "3473a754", "v": {"other": "已保存。也把 {n} 个运行中的会话改成思考强度 {value} 吗？"}}
+{"k": "ui.ns.offer_model", "src": "4330a5f7", "v": {"other": "已保存。也把 {n} 个运行中的会话切换到 {value} 吗？"}}
+{"k": "ui.ns.only", "src": "d0841309", "v": "只用于新会话"}
+{"k": "ui.ns.report_title", "src": "de8454c3", "v": "运行中的会话"}
+{"k": "ui.ns.result_already", "src": "8c0009c5", "v": "本来就是"}
+{"k": "ui.ns.result_kept", "src": "d12eae17", "v": "Claude Code 保留了 {now}"}
+{"k": "ui.ns.result_switched", "src": "62cf1cf9", "v": "现在是 {now}"}
+{"k": "ui.ns.result_unconfirmed", "src": "ea52fe20", "v": "没有确认（请检查会话）"}
+{"k": "ui.ns.title", "src": "b950b6a7", "v": "新会话"}
 {"k": "ui.preview.nothing_gone", "src": "a9283598", "v": "这个会话结束前没有记录到任何内容。"}
 {"k": "ui.preview.nothing_yet", "src": "b44c6629", "v": "还没有内容。Claude 回复后会显示在这里。"}
 {"k": "ui.pulse.all_quiet", "src": "889fd4f7", "v": "全部就绪"}
@@ -1483,6 +1575,10 @@
 {"k": "ui.waiting.permission", "src": "c1992204", "v": "Claude 需要你授予权限"}
 {"k": "ui.waiting.permission_open", "src": "1f475be8", "v": "聊天中有一个打开的权限请求。"}
 {"k": "ui.waiting.question_open", "src": "3165c4fc", "v": "聊天中有一个打开的问题。"}
+{"k": "ui.warn.body", "src": "6a4babc2", "v": "更换运行中对话的模型，会让 Claude 在没有请求缓存的情况下重新读取整个对话，每个会话一次。这会消耗大量 token 和套餐用量。"}
+{"k": "ui.warn.cheaper", "src": "b7f0db06", "v": "更省的办法：在每个会话里先发送 /compact，再在该会话的页面上更换它的模型。"}
+{"k": "ui.warn.go", "src": "211b16bd", "v": {"other": "切换 {n} 个会话"}}
+{"k": "ui.warn.title", "src": "eb52c8ec", "v": "这会消耗大量 token"}
 {"k": "upd.ap.blocked", "src": "2b9633f6", "v": "🚫 <b>aipager</b> 无法从这里更新：{reason}"}
 {"k": "upd.ap.blocked_here", "src": "cefc4c9b", "v": "🚫 aipager 无法从这里更新：{reason}"}
 {"k": "upd.ap.cancelled", "src": "6eb974a3", "v": "↩️ <b>aipager</b> 更新已取消，没有安装任何内容。"}

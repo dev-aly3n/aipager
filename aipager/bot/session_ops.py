@@ -94,6 +94,10 @@ from aipager.bot.transport import (  # noqa: F401
 # ``/model <name>``: a model switch, which any member may send (roadmap
 # 8.74, D-G). One argument, nothing after it.
 _MODEL_SWITCH_COMMAND = re.compile(r"/model[ \t]+[^\s]+")
+# ``/effort <level>``: an effort change, which any member may send too. Bare
+# ``/effort`` (Claude Code's interactive slider, which can save defaults
+# with no restore) and ``/effort ultracode ...`` stay owner/admin-only.
+_EFFORT_SWITCH_COMMAND = re.compile(r"/effort[\x20\t]+(low|medium|high|xhigh|max|auto)")
 
 if TYPE_CHECKING:
     pass
@@ -873,6 +877,458 @@ async def await_model_change(
         await _sleep(min(interval, remaining))
 
 
+# ---- effort: Claude Code's /effort for a running session -------------------
+#
+# Claude Code 2.1.328 (research.md, probes r1/l5-l9/P1-P3): ``/effort <level>``
+# is an immediate local command with no hook; the statusline's
+# ``effort.level`` is the only confirmation. On a Claude 5 model the change
+# is sent per turn and keeps the prompt cache; on others (a gateway model)
+# it opens "Change effort level?" (a full re-read), which no hook tells of
+# and which the next typed text would answer. aipager types it only into a
+# Claude 5 model, holds messages meanwhile, and Escapes a dialog it opened.
+
+#: The levels a running session can be switched to: Claude Code's five,
+#: and ``auto`` (its own default for the model). Never translated.
+EFFORT_LEVELS = ("low", "medium", "high", "xhigh", "max", "auto")
+#: How long an effort switch waits for the statusline (seconds).
+EFFORT_CONFIRM_SECONDS = 5.0
+#: How long an unaccounted-for effort switch blocks the next switch.
+EFFORT_SWITCH_PENDING_SECONDS = 30.0
+#: How long messages are held at most after a typed ``/effort``: the
+#: confirmation wait, the dialog's close wait and a margin. The hold ends
+#: as soon as the switch is accounted for.
+EFFORT_CHECK_HOLD_SECONDS = 10.0
+_EFFORT_POLL_SECONDS = 0.25
+#: How long after its confirmation Claude Code's per-model save is awaited.
+EFFORT_DEFAULT_SAVE_SECONDS = 1.0
+#: The levels Claude Code saves as the model's default when typed (``max``
+#: is "this session only"; ``auto`` writes an empty entry).
+_EFFORT_SAVED_LEVELS = ("low", "medium", "high", "xhigh")
+
+#: Claude 5 and later (opus, sonnet, haiku, fable): per-turn effort, so an
+#: effort change keeps the prompt cache and opens no dialog (probes r1, l5;
+#: a gateway ``gpt-5`` opened the dialog, l6/l7/P1).
+_PER_TURN_EFFORT_RE = re.compile(r"^claude-[a-z]+-([5-9]|[1-9][0-9])(?=[-\[]|$)", re.I)
+
+#: Model ids on which a typed ``/effort`` opened Claude Code's re-read
+#: dialog in this daemon's lifetime (the server refused per-turn effort):
+#: never typed into again until a restart.
+effort_reread_models: set[str] = set()
+
+
+def per_turn_effort_model(model_id: str) -> bool:
+    """Whether Claude Code sends effort per turn on *model_id* (the
+    statusline's ``model.id``), so ``/effort`` changes it without a
+    re-read: Claude 5 and later, by id alone."""
+    return bool(model_id) and bool(_PER_TURN_EFFORT_RE.match(model_id))
+
+
+#: The words for each refusal code of :func:`effort_switch_refusal` (one
+#: key per sentence, the Mini App's too).
+EFFORT_REFUSAL_MSGS: dict[str, Msg] = {
+    "not_live": _mini_sessions.MODEL_SWITCH_NOT_LIVE_REASON,
+    "busy": _mini_sessions.EFFORT_SWITCH_BUSY_REASON,
+    "prompt_open": _mini_sessions.EFFORT_SWITCH_PROMPT_OPEN_REASON,
+    "unknown": _mini_sessions.EFFORT_SWITCH_UNKNOWN_REASON,
+    "switch_pending": _mini_sessions.EFFORT_SWITCH_PENDING_REASON,
+    "no_effort": _mini_sessions.EFFORT_SWITCH_NO_EFFORT_REASON,
+    "needs_reread": _mini_sessions.EFFORT_SWITCH_REREAD_REASON,
+    "already": _mini_sessions.EFFORT_SWITCH_ALREADY_REASON,
+}
+
+
+def effort_switch_refusal(sess, target: str) -> tuple[str, Msg] | None:
+    """Why ``/effort <target>`` must not be typed into *sess* now, as
+    ``(code, Msg)``, or None when it may. :func:`model_switch_refusal`'s
+    allow-list (IDLE, no dialog, no switch pending), then: an effort switch
+    pending; no effort or model reading yet (``unknown``); a model with no
+    effort (``no_effort``); a model on which Claude Code would re-read the
+    whole conversation (``needs_reread``: not Claude 5, or learned); the
+    level in force already (``already``, never typed)."""
+    refusal = model_switch_refusal(sess)
+    if refusal is not None:
+        code = refusal[0]
+        return code, EFFORT_REFUSAL_MSGS.get(code, refusal[1])
+    if sess.effort_switch_pending():
+        return "switch_pending", EFFORT_REFUSAL_MSGS["switch_pending"]
+    if sess.effort_level is None or not sess.model_id:
+        return "unknown", EFFORT_REFUSAL_MSGS["unknown"]
+    if sess.effort_level == "":
+        return "no_effort", EFFORT_REFUSAL_MSGS["no_effort"]
+    if not per_turn_effort_model(sess.model_id) or sess.model_id in effort_reread_models:
+        return "needs_reread", EFFORT_REFUSAL_MSGS["needs_reread"]
+    if target != "auto" and target == sess.effort_level:
+        return "already", EFFORT_REFUSAL_MSGS["already"]
+    return None
+
+
+def relaunch_effort(sess) -> str | None:
+    """The ``--effort`` a relaunch of *sess* passes: its ``launch_effort``
+    while ``claude_launch.EFFORT_ON_RESUME`` holds, else None."""
+    from aipager import claude_launch  # local: keeps this module light
+
+    effort = sess.launch_effort or ""
+    if not claude_launch.EFFORT_ON_RESUME or effort not in claude_launch.EFFORT_FLAG_LEVELS:
+        return None
+    return effort
+
+
+def _read_effort_default(model_id: str, path=None) -> tuple[bool, bool, dict | None]:
+    """``(readable, had_table, entry)`` for Claude Code's per-model effort
+    default of *model_id* (``modelSettings[model_id]`` in the sessions'
+    user settings). A missing file reads as no entry; a file that cannot
+    be read whole, is not an object, or whose ``modelSettings`` is not an
+    object, as unknown."""
+    import json
+
+    from aipager import claude_paths  # local: keeps this module light
+
+    if path is None:
+        path = claude_paths.for_sessions().user_settings
+    try:
+        data = json.loads(path.read_bytes())
+    except FileNotFoundError:
+        return True, False, None
+    except (OSError, ValueError, RecursionError):
+        return False, False, None
+    if not isinstance(data, dict):
+        return False, False, None
+    table = data.get("modelSettings")
+    if table is None:
+        return True, False, None
+    if not isinstance(table, dict):
+        return False, True, None
+    entry = table.get(model_id)
+    return True, True, (dict(entry) if isinstance(entry, dict) else entry)
+
+
+def mark_effort_switch_sent(sess, level: str) -> str | None:
+    """Record that ``/effort <level>`` is about to be typed into *sess*;
+    return the level the statusline reported before it."""
+    previous = sess.effort_level
+    now = time.monotonic()
+    sess.effort_switch_pending_until = now + EFFORT_SWITCH_PENDING_SECONDS
+    sess.effort_switch_from = previous
+    sess.effort_switch_to = level
+    sess.effort_typed_at = now
+    sess.effort_typed_wall = time.time()
+    sess.effort_check_until = now + EFFORT_CHECK_HOLD_SECONDS
+    sess.effort_switch_model_id = sess.model_id or ""
+    known, had, entry = _read_effort_default(sess.effort_switch_model_id)
+    sess.effort_default_known = known
+    sess.effort_default_had_table = had
+    sess.effort_default_from = entry
+    return previous
+
+
+def clear_effort_switch_pending(sess) -> None:
+    """The typed ``/effort`` is accounted for: its hold and mark end."""
+    sess.effort_switch_pending_until = 0.0
+    sess.effort_check_until = 0.0
+
+
+@dataclass
+class EffortResult:
+    """What a typed ``/effort`` did (:func:`await_effort_change`).
+
+    ``code``: ``switched`` (the statusline reports the target, or any level
+    after ``auto``), ``downgraded`` (a third level: Claude Code capped it),
+    ``kept`` (only the old level was reported), ``cancelled_dialog``
+    (Claude Code's re-read dialog opened and aipager pressed Escape),
+    ``unconfirmed`` (nothing heard). ``level``: the level in force as last
+    reported ("" unknown)."""
+
+    code: str
+    level: str = ""
+
+
+def _report_since(sess, typed_at: float) -> bool:
+    return sess.effort_reported_at > typed_at
+
+
+async def _cancel_effort_dialog(sess, entry: dict) -> bool:
+    """Press Escape in the dialog *entry* says is open, only while that same
+    opening (pid and status time) is still waiting; then wait for it to
+    close. True once the key went out."""
+    from aipager import term_dialog  # local: daemon side only
+
+    pid, at = entry.get("pid"), entry.get("statusAt")
+
+    async def still_open() -> bool:
+        cur = await term_dialog.fresh_record(sess)
+        return (term_dialog.record_waiting(cur) and cur.get("pid") == pid
+                and cur.get("statusAt") == at)
+
+    if not await inject.press_key_in_dialog(sess.name, "Escape", still_open):
+        return False
+    deadline = time.monotonic() + term_dialog.ANSWER_CLOSE_WAIT
+    while time.monotonic() < deadline:
+        cur = await term_dialog.fresh_record(sess)
+        if not term_dialog.record_waiting(cur):
+            break
+        await _sleep(term_dialog.ANSWER_CLOSE_POLL)
+    return True
+
+
+async def await_effort_change(
+    sess, *, timeout: float | None = None, interval: float = _EFFORT_POLL_SECONDS,
+) -> EffortResult:
+    """Wait for a typed ``/effort`` (:func:`mark_effort_switch_sent`) to show.
+
+    Each poll reads the statusline's effort and the session's own Claude
+    Code record. A record that says a dialog is up, opened after the write,
+    with no hook to explain it, is Claude Code's "Change effort level?"
+    (nothing else was typed: the hold): it gets one Escape, the model is
+    learned as one that re-reads, and the result is ``cancelled_dialog``.
+    With no report at all by the deadline, one Escape goes out only while
+    the session is still idle and nothing was written and no hook came
+    since the write (probe P2: one Escape on an idle empty prompt changes
+    nothing); the result is ``unconfirmed``."""
+    from aipager import term_dialog  # local: daemon side only
+    from aipager.state import Status
+
+    if timeout is None:
+        timeout = EFFORT_CONFIRM_SECONDS
+    target = sess.effort_switch_to
+    before = sess.effort_switch_from
+    typed_at = sess.effort_typed_at
+    typed_wall = sess.effort_typed_wall
+    own_write = sess.effort_write_at
+    deadline = time.monotonic() + timeout
+    saw_old = False
+    while True:
+        if _report_since(sess, typed_at):
+            level = sess.effort_level or ""
+            if target == "auto" or level == target:
+                return EffortResult("switched", level)
+            if level and level != before:
+                return EffortResult("downgraded", level)
+            saw_old = True
+        entry = await term_dialog.fresh_record(sess)
+        if (term_dialog.record_waiting(entry)
+                and (entry.get("statusAt") or 0.0) >= typed_wall - 0.5
+                and not term_dialog.explained_by_hooks(sess)):
+            if await _cancel_effort_dialog(sess, entry):
+                if sess.model_id:
+                    effort_reread_models.add(sess.model_id)
+                log.info("[%s] effort dialog cancelled", sess.label)
+                return EffortResult("cancelled_dialog", sess.effort_level or "")
+            # Not pressed (it closed, or the key could not go out): the
+            # terminal-dialog note and hold take over.
+            return EffortResult("unconfirmed", sess.effort_level or "")
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        await _sleep(min(interval, remaining))
+    if saw_old:
+        return EffortResult("kept", sess.effort_level or "")
+
+    async def nothing_since() -> bool:
+        return (sess.status == Status.IDLE
+                and inject.last_write_at(sess.name) == own_write
+                and sess.last_hook_at <= own_write
+                and not _report_since(sess, typed_at))
+
+    if await inject.press_key_in_dialog(sess.name, "Escape", nothing_since):
+        log.info("[%s] effort switch unconfirmed: one Escape sent", sess.label)
+    return EffortResult("unconfirmed", sess.effort_level or "")
+
+
+async def await_effort_default_saved(
+    sess, *, timeout: float | None = None,
+    interval: float = _EFFORT_POLL_SECONDS / 2,
+) -> dict | None:
+    """After a typed ``/effort``: the per-model entry Claude Code saved for
+    it (``modelSettings[model id]``), or None. Saved means the entry now
+    holds the level typed (for ``auto``: it became ``{}``) and differs from
+    the one read when it was typed. ``max`` is never saved: nothing is
+    awaited."""
+    if timeout is None:
+        timeout = EFFORT_DEFAULT_SAVE_SECONDS
+    from aipager import claude_paths  # local: keeps this module light
+
+    target = sess.effort_switch_to
+    if target not in _EFFORT_SAVED_LEVELS and target != "auto":
+        return None
+    model_id = sess.effort_switch_model_id
+    if not model_id:
+        return None
+    before = sess.effort_default_from
+    path = claude_paths.for_sessions().user_settings
+    deadline = time.monotonic() + timeout
+    while True:
+        known, _had, entry = _read_effort_default(model_id, path)
+        if known and isinstance(entry, dict) and entry != before:
+            if (target == "auto" and entry == {}) or entry.get("effortLevel") == target:
+                return entry
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return None
+        await _sleep(min(interval, remaining))
+
+
+def restore_default_effort(sess, saved: dict, *, before=None, known=None,
+                           had_table=None, model_id=None) -> str:
+    """Put Claude Code's per-model effort default back to what it was when
+    the switch was typed, only while the file still holds *saved* (the
+    entry this switch saved): :data:`RESTORED`, :data:`NOT_OURS` (changed
+    since), :data:`RESTORE_FAILED` (a relative config folder, a file that
+    was unreadable when the switch was typed, or a failed write). An entry
+    that was absent is removed, and ``modelSettings`` dropped only when it
+    is empty now and was absent then."""
+    from aipager import claude_bootstrap, claude_paths  # local: keeps this module light
+
+    if known is None:
+        known, before = sess.effort_default_known, sess.effort_default_from
+    if had_table is None:
+        had_table = sess.effort_default_had_table
+    if model_id is None:
+        model_id = sess.effort_switch_model_id
+    paths = claude_paths.for_sessions()
+    if paths.relative or not known or not model_id:
+        return RESTORE_FAILED
+    ours = {"still": None}
+
+    def change(data: dict) -> bool:
+        table = data.get("modelSettings")
+        ours["still"] = isinstance(table, dict) and table.get(model_id) == saved
+        if not ours["still"]:
+            return False
+        if before is None:
+            table.pop(model_id, None)
+            if not table and not had_table:
+                data.pop("modelSettings", None)
+        else:
+            table[model_id] = before
+        return True
+
+    if claude_bootstrap._update_json(paths.user_settings, change):
+        return RESTORED
+    return NOT_OURS if ours["still"] is False else RESTORE_FAILED
+
+
+async def settle_effort_default(bot, sess, user_id, chat_id, *,
+                                confirmed: bool = True) -> str | None:
+    """After a typed ``/effort``: the level Claude Code saved as the model's
+    default that the person should be told about, or None. A person
+    :func:`holds_member_to_default` holds gets the old entry put back
+    (confirmed or not) and is told only when that fails; anyone else is
+    told after a confirmed switch. ``auto`` (an emptied entry) is never
+    told, only put back."""
+    target = sess.effort_switch_to
+    if not holds_member_to_default(bot, user_id, chat_id):
+        if not confirmed or target == "auto":
+            return None
+        saved = await await_effort_default_saved(sess)
+        return target if saved is not None else None
+    snapshot = (sess.effort_default_known, sess.effort_default_from,
+                sess.effort_default_had_table, sess.effort_switch_model_id)
+    saved = await await_effort_default_saved(sess)
+    if saved is None:
+        return None
+    result = restore_default_effort(sess, saved, known=snapshot[0], before=snapshot[1],
+                                    had_table=snapshot[2], model_id=snapshot[3])
+    if result == RESTORED:
+        log.info("[%s] effort switch by a member: Claude Code's default effort put back",
+                 sess.label)
+        return None
+    if result == NOT_OURS:
+        log.info("[%s] effort switch by a member: Claude Code's default effort changed "
+                 "again meanwhile; left as it is", sess.label)
+        return None
+    log.warning("[%s] effort switch by a member: Claude Code's default effort could not "
+                "be put back", sess.label)
+    return None if target == "auto" else target
+
+
+#: Under a confirmed effort switch Claude Code also saved.
+EFFORT_DEFAULT_SAVED = Msg(
+    "route.effort_default_saved",
+    "📌 Claude Code made {level} the default effort for {model} in new sessions too.",
+    eg={"level": "high", "model": "Opus 5.5"},
+    note="under an effort switch: Claude Code itself saves a typed /effort as that model's "
+         "default for new sessions. {level} is Claude Code's level word, kept as it is")
+#: Claude Code's own default effort (``auto``): a button and a value.
+EFFORT_DEFAULT_LABEL = Msg(
+    "effort.default_label", "Claude Code's default",
+    note="An effort choice: no level of aipager's, the model's own default")
+#: The results of an effort switch, by code (one whole sentence each).
+EFFORT_RESULT_SWITCHED = Msg(
+    "effort.result_switched", "✅ {session} is now on effort {level}.",
+    eg={"session": "frontend", "level": "high"})
+EFFORT_RESULT_DOWNGRADED = Msg(
+    "effort.result_downgraded",
+    "✅ {session} is now on effort {level}, the closest this model offers to {target}.",
+    eg={"session": "frontend", "level": "high", "target": "max"})
+EFFORT_RESULT_KEPT = Msg(
+    "effort.result_kept",
+    "{session}: Claude Code kept effort {level}; this model may not offer {target}.",
+    eg={"session": "frontend", "level": "medium", "target": "xhigh"})
+EFFORT_RESULT_ALREADY = Msg(
+    "effort.result_already", "{session} is already on effort {level}.",
+    eg={"session": "frontend", "level": "high"})
+EFFORT_RESULT_CANCELLED = Msg(
+    "effort.result_cancelled",
+    "{session}: Claude Code asked to re-read the whole conversation for this change; "
+    "aipager cancelled it and nothing changed.",
+    eg={"session": "frontend"})
+EFFORT_RESULT_UNCONFIRMED = Msg(
+    "effort.result_unconfirmed",
+    "{session}: the change to effort {level} is not confirmed - check the session.",
+    eg={"session": "frontend", "level": "high"})
+
+
+def effort_word(tr, level: str) -> str:
+    """A level as shown: Claude Code's own word, and ``auto`` / "" as
+    "Claude Code's default" in *tr*'s language (plain text)."""
+    return level if level and level != "auto" else tr.text(EFFORT_DEFAULT_LABEL)
+
+
+def effort_result_text(tr, label: str, result: "EffortResult", target: str) -> str:
+    """One plain-text line for an effort switch's *result*, by code."""
+    level = effort_word(tr, result.level)
+    want = effort_word(tr, target)
+    if result.code == "switched":
+        return tr.text(EFFORT_RESULT_SWITCHED, session=label, level=level)
+    if result.code == "downgraded":
+        return tr.text(EFFORT_RESULT_DOWNGRADED, session=label, level=level, target=want)
+    if result.code == "kept":
+        return tr.text(EFFORT_RESULT_KEPT, session=label, level=level, target=want)
+    if result.code == "already":
+        return tr.text(EFFORT_RESULT_ALREADY, session=label, level=level)
+    if result.code == "cancelled_dialog":
+        return tr.text(EFFORT_RESULT_CANCELLED, session=label)
+    return tr.text(EFFORT_RESULT_UNCONFIRMED, session=label, level=want)
+
+
+@dataclass
+class EffortSwitchOutcome:
+    """Result of :meth:`SessionOpsMixin._switch_effort_core`. ``reason``:
+    ``sent``, ``already`` (ok, nothing typed), or a refusal code of
+    :func:`effort_switch_refusal`, ``parked``, ``send_failed``. ``detail``:
+    the refusal's Msg (or text)."""
+
+    ok: bool
+    reason: str
+    label: str
+    previous_effort: str | None = None
+    detail: object = ""
+
+
+@dataclass
+class ApplyResult:
+    """One session's line in an "also switch the running sessions" report.
+    ``result``: ``switched``, ``downgraded``, ``kept``, ``already``,
+    ``unconfirmed``, ``cancelled_dialog`` or ``skipped`` (with ``reason``:
+    a refusal code, ``no_permission``, ``other_sender``, ``parked``,
+    ``send_failed``). ``now``: the model or level now in force, when known."""
+
+    label: str
+    result: str
+    reason: str = ""
+    now: str = ""
+
+
 @dataclass
 class RenameOutcome:
     """Result of :meth:`SessionOpsMixin._rename_session_core`.
@@ -1224,6 +1680,8 @@ class SessionOpsMixin:
         if stripped in {c.strip() for c in allowed}:
             return False
         if _MODEL_SWITCH_COMMAND.fullmatch(stripped):
+            return False
+        if _EFFORT_SWITCH_COMMAND.fullmatch(stripped):
             return False
         member = self._driver_user_by_id(driver_user_id, chat_id=chat_id)
         role = (self.policy.get_role(member.role)
@@ -1877,6 +2335,7 @@ class SessionOpsMixin:
         self, label: str, *, scope_chat_id, mode: str,
         cwd: str | None = None, driver_user_id: int | None = None,
         model: str | None = None, reuse_name: str | None = None,
+        effort: str | None = None,
     ) -> tuple[str, str]:
         """Launch a session and register it. Returns ``(session_name, "")``
         or ``("", error)``.
@@ -1946,6 +2405,7 @@ class SessionOpsMixin:
         ok, err = await inject.launch_session(
             short_name, mode=mode, cwd=cwd or None,
             system_prompt_extra=sys_extra, model=model or None,
+            effort=effort or None,
         )
         if not ok:
             return "", err
@@ -1959,6 +2419,7 @@ class SessionOpsMixin:
         sess.reset_mode_tracking()
         sess.mode_launch_unchecked = True
         sess.launch_model = model or ""
+        sess.launch_effort = effort or ""
         if cwd:
             # The session's folder is the one it is started in (the hook
             # receiver takes a hook's cwd only while none is known, or from
@@ -3106,6 +3567,7 @@ class SessionOpsMixin:
                 short_name, resume_id=resume_id, cwd=cwd,
                 mode=effective_mode, is_relaunch=True,
                 system_prompt_extra=sys_extra, model=sess.launch_model or None,
+                effort=relaunch_effort(sess),
             )
             if not ok:
                 # Restore the id so the user can try again after fixing
@@ -3716,6 +4178,7 @@ class SessionOpsMixin:
             short_name, mode=target_mode,
             resume_id=resume_id or None, cwd=cwd, is_relaunch=True,
             system_prompt_extra=sys_extra, model=sess.launch_model or None,
+            effort=relaunch_effort(sess),
         )
         if not ok:
             # The relaunch failed, so the session really is gone — stop
@@ -4672,6 +5135,182 @@ class SessionOpsMixin:
         return ModelSwitchOutcome(
             ok=True, reason="sent", label=label, previous_model=previous,
         )
+
+    async def _switch_effort_core(
+        self, sess: TrackedSession, level: str, *,
+        driver_user_id: int | None = None,
+    ) -> EffortSwitchOutcome:
+        """Type exactly ``/effort <level>`` into a running session (*level*
+        one of :data:`EFFORT_LEVELS`). Nothing is ever typed after it; the
+        caller confirms with :meth:`_confirm_effort_switch`. ``already``
+        (the level in force) is ok and types nothing."""
+        label = sess.label
+        if level not in EFFORT_LEVELS:
+            return EffortSwitchOutcome(ok=False, reason="bad_level", label=label)
+        if self._parked(sess):
+            return EffortSwitchOutcome(
+                ok=False, reason="parked", label=label,
+                detail=i18n.get("en").text(BG_TOAST_REFUSED_PARKED, session=label),
+            )
+        refusal = effort_switch_refusal(sess, level)
+        if refusal is not None:
+            return EffortSwitchOutcome(
+                ok=refusal[0] == "already", reason=refusal[0], label=label,
+                previous_effort=sess.effort_level, detail=refusal[1])
+        if not await inject.is_alive(sess.name):
+            return EffortSwitchOutcome(
+                ok=False, reason="not_live", label=label,
+                detail=EFFORT_REFUSAL_MSGS["not_live"])
+        # Again, after the await above: a chat message can have started a
+        # turn while the liveness probe ran.
+        refusal = effort_switch_refusal(sess, level)
+        if refusal is not None:
+            return EffortSwitchOutcome(
+                ok=refusal[0] == "already", reason=refusal[0], label=label,
+                previous_effort=sess.effort_level, detail=refusal[1])
+        previous = mark_effort_switch_sent(sess, level)
+        # Claude Code's own command, exactly; nothing after it.
+        command = " ".join(("/effort", level))
+        ok = await self._inject_prompt(
+            sess, command, driver_user_id=driver_user_id,
+        )
+        if not ok:
+            clear_effort_switch_pending(sess)
+            await self._release_effort_hold(sess)
+            return EffortSwitchOutcome(ok=False, reason="send_failed", label=label,
+                                       previous_effort=previous)
+        sess.effort_write_at = inject.last_write_at(sess.name)
+        log.info("[%s] effort switch sent: /effort %s", label, level)
+        return EffortSwitchOutcome(ok=True, reason="sent", label=label,
+                                   previous_effort=previous)
+
+    async def _release_effort_hold(self, sess: TrackedSession) -> None:
+        """Send on what was held for a typed ``/effort`` once it is over."""
+        settle = getattr(self, "_settle_model_hold", None)
+        if sess.model_hold and callable(settle):
+            try:
+                await settle(sess)
+            except Exception:
+                log.warning("[%s] releasing the messages held for an effort switch "
+                            "failed", sess.label, exc_info=True)
+
+    async def _confirm_effort_switch(
+        self, sess: TrackedSession, *, user_id: int | None, chat_id: int | None,
+        timeout: float | None = None,
+    ) -> tuple[EffortResult, str | None]:
+        """After :meth:`_switch_effort_core` typed: what happened, and the
+        level Claude Code saved as the model's default that the person is
+        told about (or None). The one confirmation every surface uses: the
+        dialog guard, the end of the hold, ``launch_effort``, the member
+        restore."""
+        target = sess.effort_switch_to
+        try:
+            result = await await_effort_change(sess, timeout=timeout)
+        finally:
+            clear_effort_switch_pending(sess)
+        if result.code in ("switched", "downgraded"):
+            # A later relaunch (/perms, restart, resume) keeps it.
+            sess.launch_effort = "" if target == "auto" else target
+            self.registry.mark_dirty()
+        await self._release_effort_hold(sess)
+        saved = await settle_effort_default(
+            self, sess, user_id, chat_id,
+            confirmed=result.code in ("switched", "downgraded"))
+        return result, saved
+
+    def _running_in_chat(self, chat_id: int) -> list[TrackedSession]:
+        """The chat's live labelled sessions, by label."""
+        from aipager.state import Status
+        return sorted(
+            (s for s in self.registry.all_sessions(chat_id).values()
+             if s.status != Status.GONE and s.label),
+            key=lambda s: s.label)
+
+    async def _apply_default_to_running(
+        self, chat_id: int, user_id: int | None, field: str, value: str,
+    ) -> list[ApplyResult]:
+        """Switch every live session of *chat_id* that *user_id* may switch
+        to the chat's new default *value* (*field* ``model``: a model label;
+        ``effort``: a level, "" = ``auto``), each through the per-session
+        core with its own refusals, and report each one. Typing is one by
+        one; confirmations run together. A failure never stops the loop.
+        The caller has checked who may change the chat's settings and, for
+        the model, that the warning was confirmed."""
+        from aipager.bot.transport import mixed_sender_outstanding_for
+        from aipager.config import MODEL_CHOICES
+        from aipager.miniapp import launch as _launch
+
+        results: list[ApplyResult] = []
+        confirms: list[tuple[int, Awaitable]] = []
+        cli_model = None
+        if field == "model":
+            cli_model, err = _launch.validate_model(value, MODEL_CHOICES)
+            if err or not cli_model:
+                return results
+        level = (value or "auto") if field == "effort" else ""
+        for sess in self._running_in_chat(chat_id):
+            label = sess.label
+            try:
+                if not self._can_prompt_user(user_id, chat_id):
+                    results.append(ApplyResult(label, "skipped", "no_permission"))
+                    continue
+                if self._parked(sess):
+                    results.append(ApplyResult(label, "skipped", "parked"))
+                    continue
+                if mixed_sender_outstanding_for(sess, user_id):
+                    results.append(ApplyResult(label, "skipped", "other_sender"))
+                    continue
+                if field == "model":
+                    if sess.launch_model == cli_model:
+                        results.append(ApplyResult(label, "already", now=sess.model_name))
+                        continue
+                    outcome = await self._switch_model_core(
+                        sess, cli_model, driver_user_id=user_id)
+                    if not outcome.ok:
+                        results.append(ApplyResult(label, "skipped", outcome.reason))
+                        continue
+                    results.append(ApplyResult(label, "unconfirmed"))
+                    confirms.append((len(results) - 1,
+                                     self._confirm_model_apply(sess, outcome.previous_model,
+                                                               user_id, chat_id)))
+                else:
+                    outcome = await self._switch_effort_core(
+                        sess, level, driver_user_id=user_id)
+                    if outcome.reason == "already":
+                        results.append(ApplyResult(label, "already",
+                                                   now=sess.effort_level or ""))
+                        continue
+                    if not outcome.ok:
+                        results.append(ApplyResult(label, "skipped", outcome.reason))
+                        continue
+                    results.append(ApplyResult(label, "unconfirmed"))
+                    confirms.append((len(results) - 1,
+                                     self._confirm_effort_apply(sess, user_id, chat_id)))
+            except Exception:
+                log.warning("[%s] switching to the chat's new default failed", label,
+                            exc_info=True)
+                results.append(ApplyResult(label, "skipped", "send_failed"))
+        if confirms:
+            done = await asyncio.gather(*(c for _i, c in confirms), return_exceptions=True)
+            for (i, _c), got in zip(confirms, done):
+                if isinstance(got, ApplyResult):
+                    results[i] = got
+                else:
+                    log.warning("[%s] confirming a switch to the chat's new default "
+                                "failed: %r", results[i].label, got)
+        return results
+
+    async def _confirm_model_apply(self, sess, previous: str, user_id, chat_id) -> ApplyResult:
+        new_model = await await_model_change(sess, previous)
+        await settle_default(self, sess, user_id, chat_id, confirmed=bool(new_model))
+        if new_model:
+            return ApplyResult(sess.label, "switched", now=new_model)
+        return ApplyResult(sess.label, "unconfirmed")
+
+    async def _confirm_effort_apply(self, sess, user_id, chat_id) -> ApplyResult:
+        result, _saved = await self._confirm_effort_switch(
+            sess, user_id=user_id, chat_id=chat_id)
+        return ApplyResult(sess.label, result.code, now=result.level)
 
     async def _rename_session_core(
         self, sess: TrackedSession, new_label: str,

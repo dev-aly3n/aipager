@@ -264,7 +264,11 @@ _USAGE_ADDED = {
 _ROOT_ADDED = {
     "": [["--chart-base", "color-mix(in srgb, var(--ink) 35%, var(--surface))"],
          ["--chart-rest", "color-mix(in srgb, var(--accent) 42%, var(--surface))"],
-         ["--meter-track", "color-mix(in srgb, var(--ink) 16%, var(--surface))"]],
+         ["--meter-track", "color-mix(in srgb, var(--ink) 16%, var(--surface))"],
+         # The warning callout's tokens (model and effort, 2026-11-28): the
+         # amber pair, so they follow the light and dark schemes.
+         ["--warn-ink", "var(--need-ink)"], ["--warn-line", "var(--lamp-need)"],
+         ["--warn-soft", "var(--need-soft)"]],
     "@supports not (color: color-mix(in srgb, red 50%, blue))": [
         ["--chart-base", "var(--ink)"],
         ["--chart-rest", "var(--tg-theme-hint-color, #999999)"],
@@ -281,6 +285,35 @@ _USAGE_TAB_ADDED = {
         ["", ".tabbar-label", [["hyphens", "auto"], ["line-height", "18px"], ["min-width", "0"],
                                ["overflow-wrap", "anywhere"], ["text-align", "center"]]],
         ["", ".tabbar:has(> #maintab-usage:not([hidden])) .tabbar-btn", [["font-size", "14px"]]],
+    ],
+}
+
+#: Model and effort (2026-11-28): the effort's segmented control (five
+#: levels in one row, Default below) and the warning callout before the
+#: running sessions' model is switched, with the New sessions offer and
+#: report; after the connection badge's rules.
+_EFFORT_ADDED = {
+    ("", ".conn-offline"): [
+        ["", ".effort", [["padding-bottom", "var(--s3)"], ["padding-left", "var(--s3)"], ["padding-right", "var(--s3)"], ["padding-top", "var(--s3)"]]],
+        ["", ".effort-head", [["cursor", "default"], ["min-height", "0"], ["padding-bottom", "var(--s2)"], ["padding-left", "0"], ["padding-right", "0"], ["padding-top", "0"]]],
+        ["", ".seg", [["background", "var(--track)"], ["border-radius", "var(--r-ctl)"], ["display", "flex"], ["flex-wrap", "wrap"], ["gap", "4px"], ["padding-bottom", "4px"], ["padding-left", "4px"], ["padding-right", "4px"], ["padding-top", "4px"]]],
+        ["", ".seg-btn", [["border-radius", "10px"], ["color", "var(--ink-2)"], ["flex", "1 1 0"], ["font-size", "13px"], ["font-weight", "600"], ["min-height", "40px"], ["min-width", "0"], ["overflow-wrap", "anywhere"], ["padding-bottom", "0"], ["padding-left", "2px"], ["padding-right", "2px"], ["padding-top", "0"]]],
+        ["", ".seg-btn.seg-default", [["flex", "1 1 100%"]]],
+        ["", ".seg-btn.is-active", [["background", "var(--surface)"], ["box-shadow", "0 1px 3px rgba(0, 0, 0, 0.08), 0 0 0 1px var(--line)"], ["color", "var(--ink)"]]],
+        ["", ".seg-btn:disabled", [["opacity", "0.45"]]],
+        ["", ".seg-ends", [["color", "var(--ink-3)"], ["display", "flex"], ["font-size", "12px"], ["gap", "var(--s2)"], ["justify-content", "space-between"], ["margin-top", "var(--s1)"]]],
+        ["", ".callout-warning", [["background", "var(--warn-soft)"], ["border", "1px solid var(--warn-line)"], ["border-inline-start-width", "4px"], ["border-radius", "var(--r-card)"], ["color", "var(--ink)"], ["margin-bottom", "var(--s3)"], ["margin-left", "0"], ["margin-right", "0"], ["margin-top", "var(--s3)"], ["overflow-wrap", "anywhere"], ["padding-bottom", "var(--s3)"], ["padding-left", "var(--s4)"], ["padding-right", "var(--s4)"], ["padding-top", "var(--s3)"]]],
+        ["", ".callout-warning p", [["margin-bottom", "var(--s2)"], ["margin-left", "0"], ["margin-right", "0"], ["margin-top", "0"]]],
+        ["", ".callout-title", [["color", "var(--warn-ink)"], ["font-weight", "700"]]],
+        ["", ".ns-report .callout-title", [["color", "var(--ink)"]]],
+        ["", ".ns-offer, .ns-report", [["margin-bottom", "var(--s3)"], ["margin-left", "0"], ["margin-right", "0"], ["margin-top", "var(--s3)"], ["overflow-wrap", "anywhere"], ["padding-bottom", "var(--s3)"], ["padding-left", "var(--s4)"], ["padding-right", "var(--s4)"], ["padding-top", "var(--s3)"]]],
+        ["", ".ns-offer p", [["margin-bottom", "0"], ["margin-left", "0"], ["margin-right", "0"], ["margin-top", "0"]]],
+        ["", ".ns-lines", [["list-style", "none"], ["margin-bottom", "var(--s2)"], ["margin-left", "0"], ["margin-right", "0"], ["margin-top", "0"], ["padding-bottom", "0"], ["padding-left", "0"], ["padding-right", "0"], ["padding-top", "0"]]],
+        ["", ".ns-lines li", [["display", "flex"], ["flex-wrap", "wrap"], ["gap", "var(--s2)"], ["padding-bottom", "2px"], ["padding-left", "0"], ["padding-right", "0"], ["padding-top", "2px"]]],
+        ["", ".ns-name", [["font-weight", "600"]]],
+        ["", ".ns-btn", [["background", "var(--fill)"], ["border-radius", "var(--r-pill)"], ["color", "var(--ink)"], ["flex", "1 1 auto"], ["font-weight", "600"], ["min-height", "44px"], ["padding-bottom", "0"], ["padding-left", "var(--s4)"], ["padding-right", "var(--s4)"], ["padding-top", "0"]]],
+        ["", ".ns-btn.primary", [["background", "var(--accent)"], ["color", "var(--on-accent)"]]],
+        ["", ".ns-btn.is-danger", [["background", "var(--danger-soft)"], ["color", "var(--danger-ink)"]]],
     ],
 }
 
@@ -355,6 +388,7 @@ def _expected_now(golden: list) -> list:
         out.extend(_USAGE_TAB_ADDED.get((ctx, sel), []))
         out.extend(_FONTS_ADDED.get((ctx, sel), []))
         out.extend(_NARROW_ADDED.get((ctx, sel), []))
+        out.extend(_EFFORT_ADDED.get((ctx, sel), []))
     return out
 
 

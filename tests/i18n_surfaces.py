@@ -203,6 +203,40 @@ def without_clear_rows(surfaces: dict) -> dict:
     return out
 
 
+#: Model and effort (2026-11-28): the surfaces that draw a live session's
+#: ⋮ menu gained one "🧠 Model and effort" row; the `/` menu gained `/model`
+#: and `/effort`; /settings → New sessions gained its effort line and its
+#: "⚡ Effort: … ›" row. Nothing else changed (see
+#: :func:`without_model_effort_rows`).
+MODEL_EFFORT_MENU_SURFACES = frozenset({"sess.menu", "sess.restart", "sess.taps"})
+MODEL_EFFORT_NS_SURFACES = frozenset({"settings.new_sessions", "settings.taps"})
+_MODEL_EFFORT_ROW = "🧠 Model and effort"
+_MODEL_EFFORT_COMMANDS = ("/model ", "/effort ")
+_NS_EFFORT_LINE = "\nEffort: Claude Code&#x27;s default"
+_NS_EFFORT_BUTTON = "⚡ Effort: Claude Code's default ›"
+
+
+def without_model_effort_rows(surfaces: dict) -> dict:
+    """*surfaces* (a whole golden, recorded now) as goldens recorded before
+    2026-11-28 have it: the ⋮ menus without their "🧠 Model and effort" row,
+    the `/` menu without `/model` and `/effort`, and the New sessions screen
+    without its effort line and row. Every other surface as it is. Fails
+    when one of them does not have what it strips: the exemption must be
+    real."""
+    out = dict(surfaces)
+    for k in MODEL_EFFORT_MENU_SURFACES:
+        assert _MODEL_EFFORT_ROW in out[k], k
+        out[k] = [v for v in out[k] if v != _MODEL_EFFORT_ROW]
+    menu = out.get("menu.commands")
+    if menu is not None:
+        assert any(v.startswith(_MODEL_EFFORT_COMMANDS) for v in menu)
+        out["menu.commands"] = [v for v in menu if not v.startswith(_MODEL_EFFORT_COMMANDS)]
+    for k in MODEL_EFFORT_NS_SURFACES:
+        assert _NS_EFFORT_BUTTON in out[k], k
+        out[k] = [v.replace(_NS_EFFORT_LINE, "") for v in out[k] if v != _NS_EFFORT_BUTTON]
+    return out
+
+
 def with_keyboard_app_removed(value):
     """*value* (a keyboard surface's list of texts) without the "📱 App"
     button older goldens recorded on the main keyboard."""
@@ -271,6 +305,35 @@ def without_appearance_section(texts: list) -> list:
     if texts[j:j + 1] == [_READ_ONLY_NOTE]:
         j += 1
     return texts[:i] + texts[j:]
+
+
+#: Model and effort (2026-11-28) on the page: an Effort control (a heading,
+#: its value, the segmented row of Claude Code's five levels and Default,
+#: Faster and Smarter at its ends) on the new-session form's More options,
+#: and a New sessions section on the Settings tab (its heading, intro, the
+#: model group and that control, then the read-only note where the chat is
+#: read-only). See :func:`without_model_effort_page`.
+_EFFORT_CONTROL_TAIL = ("@aria-label=Effort", "low", "medium", "high", "xhigh", "max",
+                        "Default", "Faster", "Smarter")
+_NS_SECTION_HEAD = ("New sessions", "What a new session in this chat starts with.", "Model")
+
+
+def without_model_effort_page(texts: list) -> list:
+    """*texts* (a page screen's) without the Effort controls and the New
+    sessions section, each of which must be exactly as described above."""
+    out = list(texts)
+    while "@aria-label=Effort" in out:
+        j = out.index("@aria-label=Effort")
+        i = j - 2
+        assert out[i] == "Effort", out[i:j + 9]
+        assert tuple(out[j:j + len(_EFFORT_CONTROL_TAIL)]) == _EFFORT_CONTROL_TAIL, out[j:j + 9]
+        end = j + len(_EFFORT_CONTROL_TAIL)
+        if i >= 4 and tuple(out[i - 4:i - 1]) == _NS_SECTION_HEAD:
+            i -= 4                  # the section's heading, intro, Model and its value
+            if out[end:end + 1] == [_READ_ONLY_NOTE]:
+                end += 1
+        out = out[:i] + out[end:]
+    return out
 
 
 #: The Mini App page screens (tests/golden/miniapp_page_english.json) the
