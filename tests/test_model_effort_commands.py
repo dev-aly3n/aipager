@@ -339,6 +339,8 @@ def test_effort_new_with_the_same_value_offers_nothing(cbot, mk_update, run_asyn
 
 
 def test_an_ended_named_session_is_named_in_the_reply(cbot, mk_update, run_async):
+    """Review nit: an ended x2 is named, not "No live sessions here" (the
+    name matches no live session, so it is answered as an unknown name)."""
     _sess(cbot, "x1")
     gone = _sess(cbot, "x2")
     cbot.registry.transition(gone.name, Status.GONE)

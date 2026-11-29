@@ -620,10 +620,6 @@ async def _session_command(bot: TelegramBot, update, field: str, value, label,
                               command=f"/{field}", picker=True, who=update.effective_user)
         return
     if sess is None or sess.status == Status.GONE:
-        if label is not None:
-            await reply_text(update.message, tr.html(NO_LIVE_HERE, session=label),
-                             parse_mode="HTML")
-            return
         await reply_text(update.message, tr.text(NONE_LIVE))
         return
     if value is None:
