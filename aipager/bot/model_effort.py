@@ -456,6 +456,9 @@ async def switch_model_in_chat(
     (``_confirm_model_feedback``, which also settles Claude Code's saved
     default)."""
     from aipager.bot.session_ops import model_refusal_text
+    from aipager.config import MODEL_CHOICES
+    from aipager.miniapp import launch as _launch
+    from aipager.miniapp.phrase import say as _say
 
     tr = i18n.for_chat(chat_id or 0)
 
@@ -470,6 +473,14 @@ async def switch_model_in_chat(
             return await reply_text(reply_to, text, parse_mode="HTML")
         return None
 
+    # The core takes a model already validated: a typed `claude-...` word
+    # is checked here, as the Mini App's picker checks its own.
+    cli_model, err = _launch.validate_model(model, MODEL_CHOICES)
+    if err or not cli_model:
+        if err:
+            await say(_esc(_say(tr, err)))
+        return "bad_model"
+    model = cli_model
     if not bot._can_prompt_user(user_id, chat_id):
         await say(_esc(tr.text(CANT_CHANGE)))
         return "no_permission"
@@ -609,6 +620,10 @@ async def _session_command(bot: TelegramBot, update, field: str, value, label,
                               command=f"/{field}", picker=True, who=update.effective_user)
         return
     if sess is None or sess.status == Status.GONE:
+        if label is not None:
+            await reply_text(update.message, tr.html(NO_LIVE_HERE, session=label),
+                             parse_mode="HTML")
+            return
         await reply_text(update.message, tr.text(NONE_LIVE))
         return
     if value is None:
@@ -655,7 +670,7 @@ async def effort_for_label(bot: TelegramBot, update, label: str, level: str) -> 
 
 
 #: ``/<session> /effort <level>`` with one of the levels, nothing after.
-LABEL_EFFORT_RE = re.compile(r"/effort[\x20\t]+(low|medium|high|xhigh|max|auto)")
+LABEL_EFFORT_RE = setting_args.EFFORT_SWITCH_RE
 
 
 # ---- the cards' taps ------------------------------------------------------------
@@ -992,6 +1007,7 @@ async def _set_default_from_command(bot: TelegramBot, update, field: str, value)
         await reply_text(update.message, i18n.for_person(update).text(NEEDS_ADMIN))
         return
     stored_value = "" if (field == "effort" and value == "auto") else value
+    before = getattr(preferences.get_new_session_defaults(scope), field)
     try:
         preferences.set_new_session_default(scope, field, stored_value)
     except ValueError:
@@ -1001,7 +1017,10 @@ async def _set_default_from_command(bot: TelegramBot, update, field: str, value)
             example_new=Command(f"/{field} new {'high' if field == 'effort' else 'opus'}")))
         return
     text, kb = render_new_session_defaults(bot, scope, viewer=user_id, tr=tr)
-    offer = offer_running(bot, scope, user_id, field, stored_value, tr)
+    # Only a change is offered to the running sessions (as on the screen
+    # and in the Mini App).
+    offer = (offer_running(bot, scope, user_id, field, stored_value, tr)
+             if stored_value != before else None)
     if offer is not None:
         text, kb = offer
     await reply_text(update.message, text, parse_mode="HTML", reply_markup=kb)

@@ -19,6 +19,7 @@ Value words are never translated: Claude Code's level and model words.
 
 from __future__ import annotations
 
+import re
 from typing import Callable
 
 #: The effort words ``/effort`` takes (Claude Code's levels, ``auto``) and
@@ -27,6 +28,10 @@ EFFORT_WORDS = ("low", "medium", "high", "xhigh", "max", "auto")
 _EFFORT_DEFAULT_WORD = "default"
 #: The first word that selects the chat's default for new sessions.
 NEW_SCOPE_WORD = "new"
+#: ``/effort <level>`` exactly (fullmatch), one of the levels, nothing
+#: after: the only form of Claude Code's ``/effort`` a member may send, and
+#: the ``/<session> /effort <level>`` that goes through the switch's core.
+EFFORT_SWITCH_RE = re.compile(r"/effort[\x20\t]+(low|medium|high|xhigh|max|auto)")
 
 
 def effort_value(word: str) -> str | None:

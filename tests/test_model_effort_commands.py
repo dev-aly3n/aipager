@@ -297,3 +297,51 @@ def test_commands_are_registered_and_listed():
     assert {"model", "effort"} <= _RESERVED
     from aipager.policy_snapshot import LOCAL_COMMANDS
     assert "/effort" in LOCAL_COMMANDS
+
+
+# ---- a typed claude-... model is validated before the core (rev-iter1-005) ----
+
+@pytest.mark.parametrize("word, reason", [
+    ("claude-" + "x" * 200, "must be 128 characters or fewer"),
+    ("claude-opus;rm", "Use one of the listed models"),
+])
+def test_a_bad_typed_model_is_refused_with_the_reason(cbot, mk_update, run_async,
+                                                      word, reason):
+    _sess(cbot, "x1")
+    cbot._switch_model_core = AsyncMock()
+    u = _msg(mk_update, f"/model x1 {word}")
+    run_async(cbot._handle_model_cmd(u, MagicMock()))
+    cbot._switch_model_core.assert_not_awaited()
+    assert reason in _replies(u)[0]
+
+
+def test_a_good_typed_model_id_reaches_the_core(cbot, mk_update, run_async):
+    _sess(cbot, "x1")
+    cbot._switch_model_core = AsyncMock(return_value=ModelSwitchOutcome(
+        ok=True, reason="sent", label="x1", previous_model="Opus 5.5"))
+    u = _msg(mk_update, "/model x1 claude-opus-4-5")
+    run_async(cbot._handle_model_cmd(u, MagicMock()))
+    assert cbot._switch_model_core.await_args.args[1] == "claude-opus-4-5"
+
+
+# ---- review nits ----
+
+def test_effort_new_with_the_same_value_offers_nothing(cbot, mk_update, run_async):
+    """Only a change is offered to the running sessions (as on the screen and
+    in the Mini App)."""
+    _sess(cbot, "x1")
+    preferences.set_new_session_default(CHAT, "effort", "high")
+    u = _msg(mk_update, "/effort new high")
+    run_async(cbot._handle_effort_cmd(u, MagicMock()))
+    markup = u.message.reply_text.await_args.kwargs.get("reply_markup")
+    datas = [b.callback_data for row in markup.inline_keyboard for b in row] if markup else []
+    assert not any(d.startswith("_:set:ns:run:") for d in datas)
+
+
+def test_an_ended_named_session_is_named_in_the_reply(cbot, mk_update, run_async):
+    _sess(cbot, "x1")
+    gone = _sess(cbot, "x2")
+    cbot.registry.transition(gone.name, Status.GONE)
+    u = _msg(mk_update, "/effort x2")
+    run_async(cbot._handle_effort_cmd(u, MagicMock()))
+    assert "No live session named <b>x2</b>" in _replies(u)[0]

@@ -29,6 +29,7 @@ from aipager.config import RESUME_GUARD_SECONDS
 from aipager.i18n import Command, Msg, Safe, Span
 from aipager.dtach import inject
 from aipager.bot import card_rows, reactions, rich_read, stop_text
+from aipager.bot import setting_args as _setting_args
 from aipager.bot.sibling_text import shown
 from aipager.miniapp import sessions as _mini_sessions
 
@@ -97,7 +98,7 @@ _MODEL_SWITCH_COMMAND = re.compile(r"/model[ \t]+[^\s]+")
 # ``/effort <level>``: an effort change, which any member may send too. Bare
 # ``/effort`` (Claude Code's interactive slider, which can save defaults
 # with no restore) and ``/effort ultracode ...`` stay owner/admin-only.
-_EFFORT_SWITCH_COMMAND = re.compile(r"/effort[\x20\t]+(low|medium|high|xhigh|max|auto)")
+_EFFORT_SWITCH_COMMAND = _setting_args.EFFORT_SWITCH_RE
 
 if TYPE_CHECKING:
     pass
