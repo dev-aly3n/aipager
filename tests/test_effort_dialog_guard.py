@@ -397,3 +397,14 @@ def test_control_nothing_just_before_the_key_sends_it(monkeypatch, run_async):
     sent = _press_after(monkeypatch, lambda: None)
     result = run_async(session_ops.await_effort_change(sess, timeout=0.5))
     assert (result.code, sent) == ("cancelled_dialog", ["Escape"])
+
+
+def test_the_timeout_tries_no_key_when_something_happened(monkeypatch, run_async):
+    """The timeout's Escape is not even attempted (no wait for the typing
+    chord) once a turn started."""
+    sess = _typed(model_id="claude-opus-5-5")
+    sess.status = Status.BUSY
+    monkeypatch.setattr(term_dialog, "fresh_record", _Records(None))
+    tried = _attempts(monkeypatch)
+    result = run_async(session_ops.await_effort_change(sess, timeout=0.05))
+    assert (result.code, tried) == ("unconfirmed", [])

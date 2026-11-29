@@ -453,8 +453,9 @@ def test_new_sessions_only_by_a_non_admin_in_a_group_changes_nothing(abot, mk_cb
     abot.registry.get("claude-x1").scope_chat_id = -100
     model_effort.offer_running(abot, -100, OWNER, "model", "Opus")
     token = next(iter(abot._ns_apply_offers[-100]))
+    # Its own person, who is no longer an admin: only the settings rule stops it.
     abot._is_admin = MagicMock(return_value=False)
-    update, query = mk_cb(chat_id=-100, user_id=OTHER)
+    update, query = mk_cb(chat_id=-100, user_id=OWNER)
     _tap(abot, run_async, update, query, f"_:set:ns:only:{token}")
     assert token in abot._ns_apply_offers[-100]
     assert "Only an admin" in query.answer.await_args.args[0]
@@ -487,6 +488,10 @@ def test_a_second_offer_confirmed_at_once_is_refused_untouched(abot, mk_cb, run_
     abot._apply_default_to_running = apply
     u1, q1 = mk_cb(message_id=901)
     u2, q2 = mk_cb(message_id=902)
+
+    async def answer(*a, **k):
+        await asyncio.sleep(0)          # Telegram's answer really suspends
+    q1.answer = AsyncMock(side_effect=answer)
 
     async def both():
         first = asyncio.ensure_future(new_flow.handle_callback(
