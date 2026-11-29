@@ -1599,27 +1599,50 @@ _C, _L, _S, _A, _D, _O, _UP = 1, 2, 4, 8, 16, 32, 64
 _ALL = _C | _L | _S | _A | _D | _O
 
 
-def _classify(seg: str, dotglob: bool) -> int:
+#: An extended glob's opening: ``?(``, ``*(``, ``+(``, ``@(`` or ``!(``.
+#: A value the floor cannot see before a ``(`` counts as one too: typed,
+#: bash refuses ``$x(``, but in code handed to another shell the value is
+#: how an opening gets there (``bash -c "cat ~/.config${x:-?}(/)/aipager"``
+#: reaches).
+_EXTGLOB_OPEN_RE = re.compile(r"[?*+@!%s]\(" % OPAQUE)
+#: A ``(`` with a ``)`` after it in one segment: another shell's group
+#: (zsh's ``(a|b)``; zsh refuses one that holds a ``/``).
+_GROUP_RE = re.compile(r"\(.*\)", re.S)
+
+
+def _classify(seg: str, dotglob: bool, extglob: bool = True) -> int:
     """Flags for one path segment: which of the names it can match
     (``.config``, ``.local``, ``share``/``state``, ``aipager``), whether it
     can be ``.`` or ``..`` (a glob only), whether it holds a value the
-    floor cannot see. Unsure: every flag."""
+    floor cannot see. Unsure: every flag. *extglob*: whether the whole
+    path holds an extended glob's opening (:data:`_EXTGLOB_OPEN_RE`)."""
     flags = _O if OPAQUE in seg else 0
     if flags:
         empty = seg.replace(OPAQUE, "")
         if _GLOB_RE.search(empty):
             # each value may be empty (``[a]ipager${unset}``): the glob
             # around it as bash would then read it
-            flags |= _classify(empty, dotglob)
+            flags |= _classify(empty, dotglob, extglob)
+    if ("(" in seg or ")" in seg) and (
+            extglob or _GROUP_RE.search(seg)):
+        # an extended glob or another shell's group, anywhere in the
+        # segment (also past the longest name: ``.config?(x)``). With an
+        # opening anywhere in the path, any segment with a paren, a lone
+        # ``)`` too: bash splits a path only at a ``/`` outside a group
+        # (``.config?(/)/aipager`` and ``.config/@(aipager|x/y)/x``
+        # reach), and a quote, a backslash or a copy with them taken out
+        # moves where a group closes. Each piece of such a group being any
+        # name, ``..`` included, covers every way bash can read it. With
+        # no opening in the path, a paren outside a group is a plain
+        # character no name holds: bash refuses a bare ``(``, and Python
+        # read from a quote-free copy (``glob.glob(build/cand_*.jpg)``)
+        # is no group.
+        return _ALL
     if not _GLOB_RE.search(seg):
         low = seg.lower()
         return flags | (_C if low == ".config" else _L if low == ".local"
                         else _S if low in ("share", "state")
                         else _A if low == "aipager" else 0)
-    if "(" in seg or ")" in seg:
-        # an extended glob or another shell's group, anywhere in the
-        # segment (also past the longest name: ``.config?(x)``)
-        return _ALL
     quirks: list[int] = []
     try:
         readings = [_items(seg, False, quirks)]
@@ -1677,6 +1700,11 @@ def may_name_start(word: str, dotglob: bool) -> bool:
 _NUMERIC_ESCAPE_RE = re.compile(
     r"\\(?:x([0-9A-Fa-f]{1,2})|u([0-9A-Fa-f]{1,4})|U([0-9A-Fa-f]{1,8})"
     r"|([0-7]{1,3}))")
+#: A numeric escape right before a ``(``: decoded when the command runs
+#: (``printf 'cat ~/.config/\x40(aipager|x/y)/x' | bash``), it may be an
+#: extended glob's opening no copy shows (a quote-free copy keeps only
+#: ``x40(``).
+_ESCAPE_OPEN_RE = re.compile(_NUMERIC_ESCAPE_RE.pattern + r"\(")
 
 
 def _numeric_char(m: re.Match) -> str:
@@ -1735,16 +1763,20 @@ def _up(node: tuple | None) -> list[tuple | None]:
     return [node[1]]
 
 
-def _walk(path: str, dotglob: bool, known: dict[str, int] | None = None,
-          ) -> str:
+def _walk(path: str, dotglob: bool,
+          known: dict[tuple[str, bool], int] | None = None,
+          extglob: bool = False) -> str:
     """Read *path*'s segments in order, keeping every way the path can
     resolve: ``//`` and ``/./`` drop out, ``name/..`` cancels (see
     :func:`_up`), and a glob that may be ``.`` or ``..`` (``.*``) is read
     all three ways. Each reading is a linked stack, so a long path costs
     one step a segment. :data:`REACH` as soon as one reading passes
     through aipager's folders. *known* caches each segment's flags (one
-    dict for a whole command)."""
+    dict for a whole command), with whether the path holds an extended
+    glob's opening (see :func:`_classify`); *extglob* says it does, for
+    a command whose text may make one when it runs."""
     segs = [s for s in path.split("/") if s and s != "."]
+    extglob = extglob or _EXTGLOB_OPEN_RE.search(path) is not None
     last = len(segs) - 1
     readings: list[tuple | None] = [None]
     # a long path repeats its segments: classify each kind once
@@ -1759,9 +1791,9 @@ def _walk(path: str, dotglob: bool, known: dict[str, int] | None = None,
             continue
         if seg == "**" and dotglob:
             return UNSURE
-        flags = known.get(seg)
+        flags = known.get((seg, extglob))
         if flags is None:
-            flags = known[seg] = _classify(seg, dotglob)
+            flags = known[seg, extglob] = _classify(seg, dotglob, extglob)
         nxt = []
         for node in readings:
             pushed = (flags, node)
@@ -1786,13 +1818,16 @@ _MAX_WALKED = 4096
 
 
 def word_reach(word: str, dotglob: bool = False,
-               known: dict[str, int] | None = None,
-               budget: list[int] | None = None) -> str:
+               known: dict[tuple[str, bool], int] | None = None,
+               budget: list[int] | None = None,
+               extglob: bool = False) -> str:
     """:data:`REACH` when some expansion of *word* (from :func:`words`)
     can be a path through aipager's folders, :data:`UNSURE` when this
     module cannot tell on a word that could name ``.config`` or
     ``.local``, else :data:`CLEAR`. *known* and *budget* (a one-item
-    list, the brace results left) are shared by a command's words."""
+    list, the brace results left) are shared by a command's words.
+    *extglob*: read every word as holding an extended glob's opening
+    (see :func:`_walk`)."""
     if not may_name_start(word, dotglob):
         return CLEAR
     if known is None:
@@ -1803,7 +1838,7 @@ def word_reach(word: str, dotglob: bool = False,
             budget[0] -= len(results)
             if budget[0] < 0:
                 return UNSURE
-        verdicts = [_walk(r, dotglob, known) for r in results]
+        verdicts = [_walk(r, dotglob, known, extglob) for r in results]
     except Unsure:
         return UNSURE
     if REACH in verdicts:
@@ -1839,8 +1874,10 @@ def command_reaches(command: str, *more: str,
     if not any(_mentions(c, dotglob) for c in copies):
         return False
     seen: set[str] = set()
-    known: dict[str, int] = {}
+    known: dict[tuple[str, bool], int] = {}
     budget = [_MAX_WALKED]
+    # an escape that may decode to an opening: every word holds one
+    extglob = any(_ESCAPE_OPEN_RE.search(c) for c in copies)
     # a command with no quotes reads the same both ways: lex it once
     for k, copy in enumerate(dict.fromkeys(copies)):
         # Only a word holding a glob, brace, group or ``..`` is checked
@@ -1871,6 +1908,6 @@ def command_reaches(command: str, *more: str,
             if w in seen:
                 continue
             seen.add(w)
-            if word_reach(w, dotglob, known, budget) != CLEAR:
+            if word_reach(w, dotglob, known, budget, extglob) != CLEAR:
                 return True
     return False
