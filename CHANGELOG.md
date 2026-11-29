@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Effort level for a session: `/effort x1 high`, the effort card (one row of low, medium, high, xhigh and max, plus Claude Code's default) in `/effort` and in the new ⋮ → 🧠 Model and effort, and an Effort row on the session's Mini App page. aipager types Claude Code's own `/effort <level>`, shows the level the session then reports, and changes it only on Claude 5 models, where Claude Code keeps the prompt cache; elsewhere it says why and leaves it to the terminal.
+- `/model x1 opus` switches a session's model from a command, and `/model` shows a model card with every model on the list.
+- An effort level for new sessions in `/settings` → 🆕 New sessions (and `/effort new low`), next to the model; new sessions start with it, and a restart keeps a session's effort.
+- After you change the model or effort for new sessions while sessions run, aipager asks "New sessions only" or "Switch running sessions too". For the model it first warns that every running conversation is read again without the prompt cache (a lot of tokens) and suggests `/compact` and a per-session switch instead; then it switches each session the usual way and lists what happened to each one. The Mini App's Settings tab has the same New sessions section, warning and report.
+- `model` and `effort` are now reserved session names; a session already named so keeps working, but `/model` and `/effort` no longer reach it as a shortcut.
+
 ## [1.7.0] - 2026-11-28
 
 ### Added

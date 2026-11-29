@@ -411,10 +411,11 @@ it redraws its status line. The command:
 - writes Claude Code's status JSON to `/tmp/claude-status-<session>.json`
   (read by the hook for `sl_tokens`, by `aipager status` and by the
   daemon);
-- sends the daemon a `statusline` datagram with the model, context %,
-  cost, token counts and lines added and removed, which feed the busy
-  card, `/status`, the Mini App, the check that a model switch went
-  through, and the context warning;
+- sends the daemon a `statusline` datagram with the model (its name and
+  its id), the effort level in force (empty when the model has none),
+  context %, cost, token counts and lines added and removed, which feed
+  the busy card, `/status`, the Mini App, the check that a model or
+  effort switch went through, and the context warning;
 - prints the terminal's status line: `[name] Opus 5.5 | 42% ctx | $1.23`.
 
 ## aipager's own datagrams
