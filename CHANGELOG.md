@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.1] - 2026-11-29
+
 ### Fixed
 - The safety rules no longer stop a session for a Python one-liner such as `python3 -c "import glob; print(glob.glob('build/*.jpg'))"`, and they now catch extended globs that hide a `/` inside a group, like `~/.config?(/)/aipager`, which bash expands into aipager's own folders.
 
