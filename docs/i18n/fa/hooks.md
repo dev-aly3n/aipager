@@ -2,7 +2,7 @@
 
 # رویدادهای هوک
 
-<!-- i18n-source: docs/hooks.md @ 347acc60 -->
+<!-- i18n-source: docs/hooks.md @ d72a533a -->
 
 > این صفحه ترجمهٔ صفحهٔ انگلیسی است؛ اگر جایی با هم فرق داشتند، نسخهٔ انگلیسی درست است. ([English](../../hooks.md))
 
@@ -154,7 +154,7 @@
 رویداد هوک نیست: Claude Code هر بار که خط وضعیتش را از نو می‌کشد، دستور `statusLine`، یعنی `aipager-statusline` (`aipager.dtach.statusline_notify:main`) را اجرا می‌کند. این دستور:
 
 - &rlm;JSON وضعیت Claude Code را در &lrm;`/tmp/claude-status-<session>.json` می‌نویسد (که هوک برای `sl_tokens`،&rlm; `aipager status` و خود aipager می‌خوانند)؛
-- یک datagram `statusline` با مدل، درصد کانتکست، هزینه، تعداد توکن‌ها و خط‌های اضافه و حذف‌شده برای aipager می‌فرستد که به کارت در حال کار، &lrm;`/status`،&rlm; Mini App، بررسی انجام شدن تعویض مدل و هشدار کانتکست می‌رسد؛
+- یک datagram `statusline` با مدل (اسم و id آن)، سطح فکر فعلی (خالی وقتی مدل سطح فکر ندارد)، درصد کانتکست، هزینه، تعداد توکن‌ها و خط‌های اضافه و حذف‌شده برای aipager می‌فرستد که به کارت در حال کار، &lrm;`/status`،&rlm; Mini App، بررسی انجام شدن تعویض مدل یا سطح فکر و هشدار کانتکست می‌رسد؛
 - خط وضعیت ترمینال را چاپ می‌کند: &lrm;`[name] Opus 5.5 | 42% ctx | $1.23`.
 
 ## &rlm;<a id="aipagers-own-datagrams"></a>datagramهای خود aipager

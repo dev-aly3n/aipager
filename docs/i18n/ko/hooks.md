@@ -1,6 +1,6 @@
 # Hook 이벤트
 
-<!-- i18n-source: docs/hooks.md @ 347acc60 -->
+<!-- i18n-source: docs/hooks.md @ d72a533a -->
 
 > 이 페이지는 영어 문서를 번역한 거예요. 내용이 서로 다르면 영어 문서가 맞아요. ([English](../../hooks.md))
 
@@ -152,7 +152,7 @@ Claude Code 2.1.101 이상은 모르는 hook 이벤트를 무시하니까, `PreM
 hook 이벤트가 아니에요. Claude Code는 상태 줄을 다시 그릴 때마다 `statusLine` 명령 `aipager-statusline`(`aipager.dtach.statusline_notify:main`)을 실행해요. 이 명령은:
 
 - Claude Code의 상태 JSON을 `/tmp/claude-status-<session>.json`에 써요(hook이 `sl_tokens`를 얻으려고 읽고, `aipager status`와 aipager도 읽어요).
-- aipager에 `statusline` datagram을 보내요. 모델, 컨텍스트 비율, 비용, token 수, 추가하고 지운 줄 수가 들어 있고, 작업 카드, `/status`, Mini App, 모델 변경이 적용됐는지 확인, 컨텍스트 경고에 쓰여요.
+- aipager에 `statusline` datagram을 보내요. 모델(이름과 id), 지금 사고 수준(모델에 없으면 비어 있음), 컨텍스트 비율, 비용, token 수, 추가하고 지운 줄 수가 들어 있고, 작업 카드, `/status`, Mini App, 모델이나 사고 수준 변경이 적용됐는지 확인, 컨텍스트 경고에 쓰여요.
 - 터미널의 상태 줄을 출력해요: `[name] Opus 5.5 | 42% ctx | $1.23`.
 
 ## <a id="aipagers-own-datagrams"></a>aipager 자체의 datagram

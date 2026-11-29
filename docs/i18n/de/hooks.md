@@ -1,6 +1,6 @@
 # Hook-Ereignisse
 
-<!-- i18n-source: docs/hooks.md @ 347acc60 -->
+<!-- i18n-source: docs/hooks.md @ d72a533a -->
 
 > Diese Seite ist eine Übersetzung der englischen Seite; wenn die beiden voneinander abweichen, gilt die englische Fassung. ([English](../../hooks.md))
 
@@ -152,7 +152,7 @@ Claude Code 2.1.101 und neuer ignorieren Hook-Ereignisse, die sie nicht kennen, 
 Kein Hook-Ereignis: Claude Code führt den Befehl `statusLine`, `aipager-statusline` (`aipager.dtach.statusline_notify:main`), jedes Mal aus, wenn es seine Statuszeile neu zeichnet. Der Befehl:
 
 - schreibt das Status-JSON von Claude Code nach `/tmp/claude-status-<session>.json` (gelesen vom Hook für `sl_tokens`, von `aipager status` und von aipager);
-- schickt aipager ein Datagramm `statusline` mit dem Modell, dem Kontext in %, den Kosten, den Token-Zahlen und den hinzugefügten und entfernten Zeilen, die in die Arbeitskarte, `/status`, die Mini App, die Prüfung eines Modellwechsels und die Kontextwarnung einfließen;
+- schickt aipager ein Datagramm `statusline` mit dem Modell (Name und ID), dem gültigen Denkaufwand (leer, wenn das Modell keinen hat), dem Kontext in %, den Kosten, den Token-Zahlen und den hinzugefügten und entfernten Zeilen, die in die Arbeitskarte, `/status`, die Mini App, die Prüfung eines Modell- oder Denkaufwand-Wechsels und die Kontextwarnung einfließen;
 - gibt die Statuszeile des Terminals aus: `[name] Opus 5.5 | 42% ctx | $1.23`.
 
 ## <a id="aipagers-own-datagrams"></a>Die eigenen Datagramme von aipager
