@@ -73,10 +73,16 @@ def test_no_note_for_an_opening_the_effort_switch_owns(rig, run_async, h, monito
 
 def test_note_comes_when_escape_could_not_be_pressed(rig, run_async, h, monitor,
                                                      monkeypatch):
+    rig.real_typing = True
     rig.session("x1", model_id=_model())
     rig.behaviour["claude-x1"] = h.Behaviour(kind="dialog")
+    from aipager.dtach import inject
+    typed = inject._run
 
     async def refuse(args, stdin=b"", timeout=5):
+        # The /effort itself is typed; only the dialog's Escape fails.
+        if bytes(stdin) != h.ESC:
+            return await typed(args, stdin=stdin, timeout=timeout)
         rig.keys.append(bytes(stdin))
         return False, "write failed"
     monkeypatch.setattr("aipager.dtach.inject._run", refuse)

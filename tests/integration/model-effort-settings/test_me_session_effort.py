@@ -335,6 +335,9 @@ def test_session_options_lists_the_five_efforts(rig, run_async, h):
 # ===== the dialog guard (criterion 3) ====================================================
 
 def test_dialog_after_the_write_is_cancelled_with_escape(rig, run_async, h):
+    # The real typing path: the dialog's Escape needs aipager's own write
+    # stamp (nothing written or hooked since it), as the timeout's does.
+    rig.real_typing = True
     rig.session("x1", model_id=_fresh_model())
     rig.behaviour["claude-x1"] = h.Behaviour(kind="dialog")
     status, body = _post(rig, run_async, h, "x1", {"level": "low"})
@@ -342,6 +345,9 @@ def test_dialog_after_the_write_is_cancelled_with_escape(rig, run_async, h):
 
 
 def test_dialog_gets_exactly_one_escape(rig, run_async, h):
+    # The real typing path: the dialog's Escape needs aipager's own write
+    # stamp (nothing written or hooked since it), as the timeout's does.
+    rig.real_typing = True
     rig.session("x1", model_id=_fresh_model())
     rig.behaviour["claude-x1"] = h.Behaviour(kind="dialog")
     _post(rig, run_async, h, "x1", {"level": "low"})
@@ -349,6 +355,9 @@ def test_dialog_gets_exactly_one_escape(rig, run_async, h):
 
 
 def test_dialog_teaches_the_model_id(rig, run_async, h):
+    # The real typing path: the dialog's Escape needs aipager's own write
+    # stamp (nothing written or hooked since it), as the timeout's does.
+    rig.real_typing = True
     model = _fresh_model()
     rig.session("x1", model_id=model)
     rig.behaviour["claude-x1"] = h.Behaviour(kind="dialog")
@@ -358,6 +367,9 @@ def test_dialog_teaches_the_model_id(rig, run_async, h):
 
 
 def test_dialog_learning_does_not_spread_to_other_models(rig, run_async, h):
+    # The real typing path: the dialog's Escape needs aipager's own write
+    # stamp (nothing written or hooked since it), as the timeout's does.
+    rig.real_typing = True
     rig.session("x1", model_id=_fresh_model())
     rig.behaviour["claude-x1"] = h.Behaviour(kind="dialog")
     _post(rig, run_async, h, "x1", {"level": "low"})
@@ -366,6 +378,9 @@ def test_dialog_learning_does_not_spread_to_other_models(rig, run_async, h):
 
 
 def test_dialog_effort_unchanged(rig, run_async, h):
+    # The real typing path: the dialog's Escape needs aipager's own write
+    # stamp (nothing written or hooked since it), as the timeout's does.
+    rig.real_typing = True
     s = rig.session("x1", model_id=_fresh_model())
     rig.behaviour["claude-x1"] = h.Behaviour(kind="dialog")
     _post(rig, run_async, h, "x1", {"level": "low"})

@@ -1055,9 +1055,44 @@ def _report_since(sess, typed_at: float) -> bool:
     return sess.effort_reported_at > typed_at
 
 
-async def _cancel_effort_dialog(sess, entry: dict) -> bool:
+def _nothing_since(sess, own_write: float, typed_at: float) -> bool:
+    """Whether nothing happened in *sess* since aipager typed its
+    ``/effort`` (at *own_write*, ``inject.last_write_at`` right after it):
+    the session is still idle, aipager wrote nothing more, no hook came
+    (a statusline report included) and no effort was reported. The rule
+    for every Escape the effort switch presses: a turn that started on its
+    own meanwhile (a background agent's ``<task-notification>`` wake) and
+    the dialogs it opens are never answered by it. Without a write stamp
+    of its own (*own_write* 0.0) nothing is known: False."""
+    from aipager.state import Status
+
+    return (bool(own_write)
+            and sess.status == Status.IDLE
+            and inject.last_write_at(sess.name) == own_write
+            and sess.last_hook_at <= own_write
+            and not _report_since(sess, typed_at))
+
+
+def _effort_dialog_record(sess, entry, typed_wall: float) -> bool:
+    """Whether *entry* (the session's own Claude Code record, read now)
+    shows the kind of opening a typed ``/effort`` draws: waiting, as a
+    ``dialog open`` (never a permission prompt: probe P1), since no earlier
+    than the write, with no prompt aipager knows of by hook to explain it."""
+    from aipager import term_dialog  # local: daemon side only
+
+    return (term_dialog.record_waiting(entry)
+            and entry.get("waitingFor") == term_dialog.DIALOG_OPEN
+            and (entry.get("statusAt") or 0.0) >= typed_wall - 0.5
+            and not term_dialog.explained_by_hooks(sess))
+
+
+async def _cancel_effort_dialog(sess, entry: dict, *, own_write: float,
+                                typed_at: float, typed_wall: float) -> bool:
     """Press Escape in the dialog *entry* says is open, only while that same
-    opening (pid and status time) is still waiting; then wait for it to
+    opening (pid and status time) is still waiting and still one the
+    effort switch drew (:func:`_effort_dialog_record`), and nothing
+    happened since the write (:func:`_nothing_since`): checked again under
+    the session's write lock, right before the key. Then wait for it to
     close. True once the key went out."""
     from aipager import term_dialog  # local: daemon side only
 
@@ -1065,8 +1100,10 @@ async def _cancel_effort_dialog(sess, entry: dict) -> bool:
 
     async def still_open() -> bool:
         cur = await term_dialog.fresh_record(sess)
-        return (term_dialog.record_waiting(cur) and cur.get("pid") == pid
-                and cur.get("statusAt") == at)
+        # After the read (its only await), so nothing can slip in between.
+        return (_effort_dialog_record(sess, cur, typed_wall)
+                and cur.get("pid") == pid and cur.get("statusAt") == at
+                and _nothing_since(sess, own_write, typed_at))
 
     if not await inject.press_key_in_dialog(sess.name, "Escape", still_open):
         return False
@@ -1085,16 +1122,19 @@ async def await_effort_change(
     """Wait for a typed ``/effort`` (:func:`mark_effort_switch_sent`) to show.
 
     Each poll reads the statusline's effort and the session's own Claude
-    Code record. A record that says a dialog is up, opened after the write,
-    with no hook to explain it, is Claude Code's "Change effort level?"
-    (nothing else was typed: the hold): it gets one Escape, the model is
-    learned as one that re-reads, and the result is ``cancelled_dialog``.
-    With no report at all by the deadline, one Escape goes out only while
-    the session is still idle and nothing was written and no hook came
-    since the write (probe P2: one Escape on an idle empty prompt changes
-    nothing); the result is ``unconfirmed``."""
+    Code record. A record that says a ``dialog open`` is up, opened after
+    the write, with no hook to explain it, is Claude Code's "Change effort
+    level?" (nothing else was typed: the hold). It gets one Escape only
+    while nothing happened since the write (:func:`_nothing_since`: still
+    idle, no write, no hook, no report), checked again right before the
+    key; then the model is learned as one that re-reads, and the result is
+    ``cancelled_dialog``. When the key may not go out, the result is
+    ``unconfirmed`` at once and the dialog is the terminal-dialog note's
+    (:meth:`SessionOpsMixin._confirm_effort_switch`). With no report at all
+    by the deadline, one Escape goes out under the same rule (probe P2:
+    one Escape on an idle empty prompt changes nothing); the result is
+    ``unconfirmed``."""
     from aipager import term_dialog  # local: daemon side only
-    from aipager.state import Status
 
     if timeout is None:
         timeout = EFFORT_CONFIRM_SECONDS
@@ -1114,16 +1154,20 @@ async def await_effort_change(
                 return EffortResult("downgraded", level)
             saw_old = True
         entry = await term_dialog.fresh_record(sess)
-        if (term_dialog.record_waiting(entry)
-                and (entry.get("statusAt") or 0.0) >= typed_wall - 0.5
-                and not term_dialog.explained_by_hooks(sess)):
-            if await _cancel_effort_dialog(sess, entry):
+        if _effort_dialog_record(sess, entry, typed_wall):
+            if (_nothing_since(sess, own_write, typed_at)
+                    and await _cancel_effort_dialog(sess, entry, own_write=own_write,
+                                                    typed_at=typed_at,
+                                                    typed_wall=typed_wall)):
                 if sess.model_id:
                     effort_reread_models.add(sess.model_id)
                 log.info("[%s] effort dialog cancelled", sess.label)
                 return EffortResult("cancelled_dialog", sess.effort_level or "")
-            # Not pressed (it closed, or the key could not go out): the
-            # terminal-dialog note and hold take over.
+            # Not pressed (it closed, something happened since the write,
+            # or the key could not go out): the terminal-dialog note and
+            # hold take over.
+            log.info("[%s] effort switch: a dialog is open and no key was sent",
+                     sess.label)
             return EffortResult("unconfirmed", sess.effort_level or "")
         remaining = deadline - time.monotonic()
         if remaining <= 0:
@@ -1133,12 +1177,10 @@ async def await_effort_change(
         return EffortResult("kept", sess.effort_level or "")
 
     async def nothing_since() -> bool:
-        return (sess.status == Status.IDLE
-                and inject.last_write_at(sess.name) == own_write
-                and sess.last_hook_at <= own_write
-                and not _report_since(sess, typed_at))
+        return _nothing_since(sess, own_write, typed_at)
 
-    if await inject.press_key_in_dialog(sess.name, "Escape", nothing_since):
+    if (_nothing_since(sess, own_write, typed_at)
+            and await inject.press_key_in_dialog(sess.name, "Escape", nothing_since)):
         log.info("[%s] effort switch unconfirmed: one Escape sent", sess.label)
     return EffortResult("unconfirmed", sess.effort_level or "")
 

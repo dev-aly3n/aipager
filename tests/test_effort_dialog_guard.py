@@ -34,6 +34,9 @@ def _seams(monkeypatch):
     monkeypatch.setattr(session_ops, "_sleep", _fast_sleep)
     monkeypatch.setattr(term_dialog, "ANSWER_CLOSE_WAIT", 0.05)
     monkeypatch.setattr(session_ops, "effort_reread_models", set())
+    # aipager's last write to the terminal: its own /effort (100.0, as
+    # ``_typed`` records it) unless a test says otherwise.
+    monkeypatch.setattr("aipager.dtach.inject.last_write_at", lambda n: 100.0)
 
 
 def _typed(target="low", before="high", model_id="gpt-5"):
@@ -239,3 +242,158 @@ def test_an_opening_before_the_write_is_not_owned():
     _opening(sess, at)
     sess.term_dialog["write_wall"] = at - 0.1
     assert term_dialog.card_due(sess, at + 5) is True
+
+
+# ---- the dialog's Escape carries the timeout's preconditions (rev-iter1-002) ----
+#
+# A turn can start in the confirmation window with no message from aipager
+# (a background agent's <task-notification> wake). A dialog it opens is not
+# the effort switch's: no Escape may reach it. Each precondition, alone.
+
+def _attempts(monkeypatch):
+    """``inject.press_key_in_dialog`` counting every attempt (before any
+    ``still_open`` check): the switch must not even try."""
+    tried = []
+
+    async def press(name, key, still_open):
+        tried.append(key)
+        return bool(await still_open())
+    monkeypatch.setattr("aipager.dtach.inject.press_key_in_dialog", press)
+    return tried
+
+
+def _dialog_now(monkeypatch, sess, **fields):
+    entry = {**_waiting(sess.effort_typed_wall + 0.2), **fields}
+    monkeypatch.setattr(term_dialog, "fresh_record", _Records(entry))
+    return entry
+
+
+def test_dialog_in_a_busy_session_gets_no_escape(monkeypatch, run_async):
+    sess = _typed()
+    sess.status = Status.BUSY
+    _dialog_now(monkeypatch, sess)
+    tried = _attempts(monkeypatch)
+    result = run_async(session_ops.await_effort_change(sess, timeout=0.05))
+    assert (result.code, tried) == ("unconfirmed", [])
+    assert "gpt-5" not in session_ops.effort_reread_models
+
+
+def test_dialog_after_a_hook_since_the_write_gets_no_escape(monkeypatch, run_async):
+    sess = _typed()
+    sess.last_hook_at = 101.0          # after the write at 100.0
+    _dialog_now(monkeypatch, sess)
+    tried = _attempts(monkeypatch)
+    result = run_async(session_ops.await_effort_change(sess, timeout=0.05))
+    assert (result.code, tried) == ("unconfirmed", [])
+
+
+def test_dialog_after_a_write_since_ours_gets_no_escape(monkeypatch, run_async):
+    sess = _typed()
+    monkeypatch.setattr("aipager.dtach.inject.last_write_at", lambda n: 105.0)
+    _dialog_now(monkeypatch, sess)
+    tried = _attempts(monkeypatch)
+    result = run_async(session_ops.await_effort_change(sess, timeout=0.05))
+    assert (result.code, tried) == ("unconfirmed", [])
+
+
+def test_dialog_without_a_write_stamp_of_our_own_gets_no_escape(monkeypatch, run_async):
+    sess = _typed()
+    sess.effort_write_at = 0.0
+    sess.last_hook_at = 0.0
+    monkeypatch.setattr("aipager.dtach.inject.last_write_at", lambda n: 0.0)
+    _dialog_now(monkeypatch, sess)
+    tried = _attempts(monkeypatch)
+    result = run_async(session_ops.await_effort_change(sess, timeout=0.05))
+    assert (result.code, tried) == ("unconfirmed", [])
+
+
+def test_a_permission_prompt_record_gets_no_escape(monkeypatch, run_async):
+    """Claude Code's record of a permission dialog (``permission prompt``)
+    before its PermissionRequest hook arrived: never the effort dialog."""
+    sess = _typed()
+    _dialog_now(monkeypatch, sess, waitingFor=term_dialog.PERMISSION_PROMPT)
+    sent = _keys(monkeypatch)
+    # Nothing happened since the write, so only a dialog-branch Escape
+    # could reach the prompt; the timeout's needs no report yet - here the
+    # last hook (the prompt's own hook racing in) blocks it too.
+    monkeypatch.setattr(session_ops, "_sleep", _hook_arrives(sess))
+    result = run_async(session_ops.await_effort_change(sess, timeout=0.05))
+    assert result.code == "unconfirmed"
+    assert sent == []
+    assert "gpt-5" not in session_ops.effort_reread_models
+
+
+def _hook_arrives(sess):
+    async def sleep(_secs):
+        sess.last_hook_at = 150.0
+        await asyncio.sleep(0)
+    return sleep
+
+
+def test_a_permission_prompt_record_is_never_taken_for_the_dialog(monkeypatch, run_async):
+    """Pinned on its own: with nothing since the write, a permission-prompt
+    record is not the dialog branch's (no learning, no cancelled_dialog)."""
+    sess = _typed()
+    _dialog_now(monkeypatch, sess, waitingFor=term_dialog.PERMISSION_PROMPT)
+    tried = _attempts(monkeypatch)
+    monkeypatch.setattr("aipager.dtach.inject.last_write_at", lambda n: 100.0)
+    result = run_async(session_ops.await_effort_change(sess, timeout=0.05))
+    assert result.code == "unconfirmed"
+    assert "gpt-5" not in session_ops.effort_reread_models
+    # Only the timeout's own Escape was tried (none from the dialog branch).
+    assert len(tried) == 1
+
+
+# The same preconditions again, right before the key, under the write lock:
+# something that happens between the record read and the key stops it.
+
+def _press_after(monkeypatch, change):
+    """``press_key_in_dialog`` that lets *change* happen first (another
+    coroutine got in before the lock), then asks ``still_open``."""
+    sent = []
+
+    async def press(name, key, still_open):
+        change()
+        if await still_open():
+            sent.append(key)
+            return True
+        return False
+    monkeypatch.setattr("aipager.dtach.inject.press_key_in_dialog", press)
+    return sent
+
+
+@pytest.mark.parametrize("what", ["turn", "hook", "write", "permission"])
+def test_a_change_just_before_the_key_sends_none(monkeypatch, run_async, what):
+    sess = _typed()
+    entry = _waiting(sess.effort_typed_wall + 0.2)
+    records = _Records(entry)
+    monkeypatch.setattr(term_dialog, "fresh_record", records)
+    writes = {"at": 100.0}
+    monkeypatch.setattr("aipager.dtach.inject.last_write_at", lambda n: writes["at"])
+
+    def change():
+        if what == "turn":
+            sess.status = Status.BUSY
+        elif what == "hook":
+            sess.last_hook_at = 120.0
+        elif what == "write":
+            writes["at"] = 130.0
+        else:
+            records.entries = [{**entry, "waitingFor": term_dialog.PERMISSION_PROMPT}]
+    sent = _press_after(monkeypatch, change)
+    result = run_async(session_ops.await_effort_change(sess, timeout=0.05))
+    assert sent == []
+    assert result.code == "unconfirmed"
+    assert "gpt-5" not in session_ops.effort_reread_models
+
+
+def test_control_nothing_just_before_the_key_sends_it(monkeypatch, run_async):
+    """The tests above fail for their own reason: with no change, the same
+    press sends the Escape."""
+    sess = _typed()
+    entry = _waiting(sess.effort_typed_wall + 0.2)
+    closed = {"pid": 4242, "status": "idle", "statusAt": entry["statusAt"] + 1}
+    monkeypatch.setattr(term_dialog, "fresh_record", _Records(entry, entry, closed))
+    sent = _press_after(monkeypatch, lambda: None)
+    result = run_async(session_ops.await_effort_change(sess, timeout=0.5))
+    assert (result.code, sent) == ("cancelled_dialog", ["Escape"])
