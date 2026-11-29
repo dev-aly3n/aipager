@@ -491,7 +491,8 @@ def session_actions(
 
 
 def model_switch_state(
-    status: str, *, can_act: bool, switch_pending: bool = False, tr=None,
+    status: str, *, can_act: bool, switch_pending: bool = False,
+    effort_pending: bool = False, tr=None,
 ) -> dict[str, Any] | None:
     """Whether the session page's Model picker is live, and why not.
 
@@ -500,6 +501,8 @@ def model_switch_state(
     Otherwise ``{"available", "reason"}`` in the same shape as
     :func:`session_actions` entries, with the same precedence — a caller
     who cannot prompt is told that, never some other reason.
+    *effort_pending*: an effort switch is still being checked (the chat's
+    rule refuses a model switch then too, ``model_switch_refusal``).
     """
     if status not in ("idle", _STATUS_TASKS, "busy", _WAITING_STATUS):
         return None
@@ -511,6 +514,8 @@ def model_switch_state(
         return {"available": False, "reason": say(tr, MODEL_SWITCH_PROMPT_OPEN_REASON)}
     if switch_pending:
         return {"available": False, "reason": say(tr, MODEL_SWITCH_PENDING_REASON)}
+    if effort_pending:
+        return {"available": False, "reason": say(tr, EFFORT_SWITCH_PENDING_REASON)}
     return {"available": True, "reason": None}
 
 
@@ -619,7 +624,8 @@ def session_detail(
     detail["facts"] = display_facts(detail, tr=tr)
     detail["model_switch"] = model_switch_state(
         detail["status"], can_act=can_act,
-        switch_pending=sess.model_switch_pending(), tr=tr,
+        switch_pending=sess.model_switch_pending(),
+        effort_pending=sess.effort_switch_pending(), tr=tr,
     )
     # The effort level in force (Claude Code's word; "" = the model has
     # none; None = not heard yet) and whether the page may change it.

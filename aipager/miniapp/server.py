@@ -2966,8 +2966,11 @@ class MiniAppServer:
                     "error": "send_failed",
                     "detail": tr.text(_SEND_FAILED, command=Command("/model")),
                 }, status=400)
-            # Chosen by the refusal's code, never by its words.
-            refusal = _model_refusals().get(outcome.reason, outcome.detail)
+            # Chosen by the refusal's code, never by its words; the core's
+            # own key when it gave one (``switch_pending`` has two: a model
+            # or an effort switch pending).
+            refusal = (outcome.detail if isinstance(outcome.detail, Msg)
+                       else _model_refusals().get(outcome.reason, outcome.detail))
             return web.json_response(
                 {"error": outcome.reason, "detail": say(tr, refusal)}, status=409,
             )

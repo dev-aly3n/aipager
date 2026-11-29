@@ -123,3 +123,61 @@ def test_a_confirmed_switch_is_kept_for_a_relaunch(mk_bot, monkeypatch, run_asyn
 async def _fast_sleep(_secs):
     import asyncio as _a
     await _a.sleep(0)
+
+
+# ---- a model switch never types into an effort switch's window (rev-iter1-001) ----
+
+def test_a_model_switch_is_refused_while_an_effort_switch_is_pending(
+        mk_bot, monkeypatch, run_async):
+    """The one rule every model surface uses (``model_switch_refusal``):
+    while a typed ``/effort`` is unaccounted for, Claude Code's "Change
+    effort level?" may be up, and ``/model x`` plus Enter would answer it."""
+    from aipager.miniapp.sessions import EFFORT_SWITCH_PENDING_REASON
+
+    bot, sess = _setup(mk_bot, monkeypatch)
+    session_ops.mark_effort_switch_sent(sess, "high")
+    assert session_ops.model_switch_refusal(sess) == (
+        "switch_pending", EFFORT_SWITCH_PENDING_REASON)
+    out = run_async(bot._switch_model_core(sess, "sonnet", driver_user_id=7))
+    assert (out.ok, out.reason) == (False, "switch_pending")
+    bot._inject_prompt.assert_not_awaited()
+    # Accounted for: the model may be switched again.
+    session_ops.clear_effort_switch_pending(sess)
+    assert session_ops.model_switch_refusal(sess) is None
+
+
+def test_an_effort_switch_is_refused_while_a_model_switch_is_pending(
+        mk_bot, monkeypatch, run_async):
+    bot, sess = _setup(mk_bot, monkeypatch)
+    monkeypatch.setattr("aipager.dtach.model_switch_marker.write_marker",
+                        lambda *a, **k: True)
+    session_ops.mark_model_switch_sent(sess, "sonnet")
+    out = run_async(bot._switch_effort_core(sess, "high", driver_user_id=7))
+    assert (out.ok, out.reason) == (False, "switch_pending")
+    bot._inject_prompt.assert_not_awaited()
+
+
+def test_the_model_refusal_during_an_effort_switch_says_so_in_each_language():
+    """Chosen by the refusal's own key, not the model-pending sentence
+    (which points at the "Switch model?" question)."""
+    from aipager import i18n
+    from aipager.miniapp.sessions import (
+        EFFORT_SWITCH_PENDING_REASON,
+        MODEL_SWITCH_PENDING_REASON,
+    )
+
+    tr = i18n.get("de")
+    got = session_ops.model_refusal_text(tr, "switch_pending", EFFORT_SWITCH_PENDING_REASON)
+    assert got == tr.text(EFFORT_SWITCH_PENDING_REASON)
+    assert got != tr.text(MODEL_SWITCH_PENDING_REASON)
+
+
+def test_the_models_keyboard_types_nothing_during_an_effort_switch(
+        mk_bot, monkeypatch, run_async, mk_update):
+    """The chat's Models keyboard (``_send_command``) uses the same rule."""
+    bot, sess = _setup(mk_bot, monkeypatch)
+    bot._target = lambda update: sess
+    session_ops.mark_effort_switch_sent(sess, "high")
+    update = mk_update("Sonnet")
+    run_async(bot._send_command(update, "/model sonnet"))
+    bot._inject_prompt.assert_not_awaited()

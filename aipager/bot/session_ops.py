@@ -571,11 +571,13 @@ MODEL_UNCONFIRMED = _mini_sessions.MODEL_SWITCH_UNCONFIRMED
 
 
 def model_refusal_text(tr, code: str, detail: str) -> str:
-    """Why /model was refused, in *tr*'s language (plain text): the key of
-    *code*, or *detail* as received for a code without one. In English,
+    """Why /model was refused, in *tr*'s language (plain text): *detail*'s
+    own key when it is one (``switch_pending`` has two: a model or an
+    effort switch pending), else the key of *code*, or *detail* as
+    received for a code without one. In English,
     *detail* itself: the same words (a test keeps the keys equal to the
     Mini App's)."""
-    msg = MODEL_REFUSAL_MSGS.get(code)
+    msg = detail if isinstance(detail, Msg) else MODEL_REFUSAL_MSGS.get(code)
     return tr.text(msg) if msg is not None and tr.code != "en" else detail
 
 
@@ -596,8 +598,14 @@ def model_switch_refusal(sess) -> tuple[str, str] | None:
     - INTERACTIVE: a dialog is open, and keystrokes would answer it.
     - UNKNOWN (and anything else): aipager does not know yet.
     - a switch still pending: its "Switch model?" dialog may be up.
+    - an effort switch still pending (``/effort``): Claude Code's "Change
+      effort level?" dialog may be up, which no hook tells of and which a
+      typed ``/model`` and its Enter would answer. The one rule every
+      model surface applies, so none can type into that window; the
+      effort refusal starts with this rule, so it holds the other way too.
     """
     from aipager.miniapp.sessions import (
+        EFFORT_SWITCH_PENDING_REASON,
         MODEL_SWITCH_BUSY_REASON,
         MODEL_SWITCH_NOT_LIVE_REASON,
         MODEL_SWITCH_PENDING_REASON,
@@ -615,6 +623,8 @@ def model_switch_refusal(sess) -> tuple[str, str] | None:
         return "unknown", MODEL_SWITCH_UNKNOWN_REASON
     if sess.model_switch_pending():
         return "switch_pending", MODEL_SWITCH_PENDING_REASON
+    if sess.effort_switch_pending():
+        return "switch_pending", EFFORT_SWITCH_PENDING_REASON
     return None
 
 
@@ -947,10 +957,9 @@ def effort_switch_refusal(sess, target: str) -> tuple[str, Msg] | None:
     level in force already (``already``, never typed)."""
     refusal = model_switch_refusal(sess)
     if refusal is not None:
+        # (An effort switch pending is the shared rule's too.)
         code = refusal[0]
         return code, EFFORT_REFUSAL_MSGS.get(code, refusal[1])
-    if sess.effort_switch_pending():
-        return "switch_pending", EFFORT_REFUSAL_MSGS["switch_pending"]
     if sess.effort_level is None or not sess.model_id:
         return "unknown", EFFORT_REFUSAL_MSGS["unknown"]
     if sess.effort_level == "":

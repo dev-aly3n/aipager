@@ -759,3 +759,33 @@ def test_the_refusal_is_rechecked_after_the_liveness_probe(
         finally:
             await client.close()
     run_async(_run())
+
+
+def test_an_effort_switch_in_flight_refuses_the_model_with_its_own_reason(
+    server, run_async, monkeypatch,
+):
+    """rev-iter1-001: the page's model picker uses the chat's one rule. While
+    a typed /effort is unaccounted for, nothing is typed, and the page says
+    an effort or model change is still being checked (not the "Switch
+    model?" sentence). The detail payload disables the picker the same way."""
+    from aipager.bot import session_ops
+    from aipager.miniapp.sessions import EFFORT_SWITCH_PENDING_REASON, session_detail
+
+    async def _run():
+        sess = _mk_session(server, "dev")
+        session_ops.mark_effort_switch_sent(sess, "high")
+        send = _pty(monkeypatch)
+        client = await _client_for(server)
+        try:
+            resp = await _post(client, "dev", {"model": "opus"})
+            assert resp.status == 409
+            assert await resp.json() == {
+                "error": "switch_pending", "detail": EFFORT_SWITCH_PENDING_REASON,
+            }
+            send.assert_not_awaited()
+        finally:
+            await client.close()
+        detail = session_detail(sess, time.monotonic(), can_act=True)
+        assert detail["model_switch"] == {"available": False,
+                                          "reason": EFFORT_SWITCH_PENDING_REASON}
+    run_async(_run())
