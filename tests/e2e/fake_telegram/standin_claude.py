@@ -115,6 +115,18 @@ payloads (so the real ``aipager-hook`` and ``aipager-statusline`` run).
   ``tool_response`` (``attachments`` with the absolute ``path``, ``size``,
   ``isImage``, ``media_type``, ``pathValidated``), the tool result "1 file
   delivered to user.", the answer and ``Stop``.
+- Model and effort (Claude Code 2.1.328's shapes): ``--model <m>`` and
+  ``--effort <level>`` at launch (``opus``, ``sonnet`` and ``haiku`` map to
+  ``claude-<family>-5-5`` / "<Family> 5.5"; without ``--model`` it stays
+  ``claude-haiku`` / "Haiku"; effort ``medium`` by default). A typed
+  ``/model <m>`` or ``/effort <level>`` is a local command, also while a
+  turn runs: no ``UserPromptSubmit``, no turn; the local-command lines go
+  to the transcript, the state changes, and the status line runs at once
+  (``/model`` fires ``PreModelSwitch`` first; ``/effort auto`` is
+  ``medium``). Every status-line payload carries ``model.id``,
+  ``model.display_name`` and ``effort.level``; a model id listed in
+  ``standin-no-effort-<session>`` (one per line) gets no ``effort``, as a
+  model without one. Logged as ``local_command``.
 - Every prompt and decision goes to
   ``$AIPAGER_INSTANCE_DIR/standin-<CLAUDE_DTACH_SESSION>.jsonl``.
 """
@@ -176,6 +188,23 @@ TWO_QUESTION = {"questions": [{
     "options": [{"label": "Only the fast ones", "description": "unit tests"},
                 {"label": "All of them", "description": "the whole suite"}]}]}
 _ARROWS_RE = re.compile(r"(?:\x1b\[[AB])+")
+#: A typed local command the stand-in plays (Claude Code runs both at once).
+_MODEL_CMD_RE = re.compile(r"/model\s+(\S+)")
+_EFFORT_CMD_RE = re.compile(r"/effort\s+(low|medium|high|xhigh|max|auto)")
+#: Claude Code's aliases, as 2.1.328 resolved them (model id, display name).
+MODEL_ALIASES = {
+    "opus": ("claude-opus-5-5", "Opus 5.5"),
+    "sonnet": ("claude-sonnet-5-5", "Sonnet 5.5"),
+    "haiku": ("claude-haiku-5-5", "Haiku 5.5"),
+}
+DEFAULT_EFFORT = "medium"
+
+
+def _model_for(word: str) -> tuple[str, str]:
+    """The (id, display name) Claude Code would report for *word*."""
+    if word in MODEL_ALIASES:
+        return MODEL_ALIASES[word]
+    return word, word
 
 
 def _now_iso() -> str:
@@ -220,6 +249,16 @@ class StandIn:
             inst, f"standin-cc-queue-{self.session or 'nosession'}")
         self.rate_limits_path = os.path.join(
             inst, f"standin-rate-limits-{self.session or 'nosession'}")
+        self.no_effort_path = os.path.join(
+            inst, f"standin-no-effort-{self.session or 'nosession'}")
+        # Model and effort, from the launch flags (Claude Code's defaults
+        # otherwise; the stand-in's model stays its old "Haiku").
+        self.model_id, self.model_name = "claude-haiku", "Haiku"
+        if "--model" in argv and argv.index("--model") + 1 < len(argv):
+            self.model_id, self.model_name = _model_for(argv[argv.index("--model") + 1])
+        self.effort = DEFAULT_EFFORT
+        if "--effort" in argv and argv.index("--effort") + 1 < len(argv):
+            self.effort = argv[argv.index("--effort") + 1]
         self.dialog_answer: str | None = None
         self.in_permission = False
         self.dialog_row = 0
@@ -371,10 +410,13 @@ class StandIn:
         if not cmd:
             return
         payload = {"session_id": self.session_id, "transcript_path": self.transcript,
-                   "cwd": self.cwd, "model": {"id": "claude-haiku", "display_name": "Haiku"},
+                   "cwd": self.cwd,
+                   "model": {"id": self.model_id, "display_name": self.model_name},
                    "context_window": {"used_percentage": 1, "total_input_tokens": 10,
                                       "total_output_tokens": 5},
                    "cost": {"total_cost_usd": 0.0}}
+        if self.model_id not in self._no_effort_models():
+            payload["effort"] = {"level": self.effort}
         try:
             with open(self.rate_limits_path, encoding="utf-8") as f:
                 limits = json.load(f)
@@ -387,6 +429,48 @@ class StandIn:
                            capture_output=True, timeout=10)
         except (OSError, subprocess.TimeoutExpired):
             pass
+
+    def _no_effort_models(self) -> set[str]:
+        try:
+            with open(self.no_effort_path, encoding="utf-8") as f:
+                return {line.strip() for line in f if line.strip()}
+        except OSError:
+            return set()
+
+    # -- local commands (/model, /effort) ------------------------------------
+
+    def _local_record(self, name: str, args: str, stdout: str) -> None:
+        """The transcript lines Claude Code writes for a local command."""
+        for content in (f"<command-name>/{name}</command-name>\n"
+                        f"<command-message>{name}</command-message>\n"
+                        f"<command-args>{args}</command-args>",
+                        f"<local-command-stdout>{stdout}</local-command-stdout>"):
+            self._append({"type": "system", "subtype": "local_command",
+                          "content": content, "level": "info", "isMeta": False})
+
+    def local_command(self, prompt: str) -> bool:
+        """A typed ``/model <m>`` or ``/effort <level>``: True when played."""
+        m = _MODEL_CMD_RE.fullmatch(prompt)
+        if m:
+            word = m.group(1)
+            new_id, new_name = _model_for(word)
+            self.fire("PreModelSwitch", {"from_model": self.model_id, "to_model": new_id,
+                                         "requested_model": word, "source": "command"})
+            self.model_id, self.model_name = new_id, new_name
+            self._local_record("model", word, f"Set model to {new_name}")
+            self.log(event="local_command", command="model", value=word, model=new_id)
+            self.statusline()
+            return True
+        m = _EFFORT_CMD_RE.fullmatch(prompt)
+        if m:
+            level = m.group(1)
+            self.effort = DEFAULT_EFFORT if level == "auto" else level
+            self._local_record("effort", level, f"Set effort level to {level}")
+            self.log(event="local_command", command="effort", value=level,
+                     effort=self.effort)
+            self.statusline()
+            return True
+        return False
 
     # -- a turn --------------------------------------------------------------
 
@@ -1017,6 +1101,8 @@ class StandIn:
             sys.stdout.flush()
 
     def submit(self, prompt: str) -> None:
+        if self.local_command(prompt):
+            return
         with self.lock:
             queued = self.turn is not None and os.path.exists(self.cc_queue_path)
             self.queue.append((prompt, queued))
