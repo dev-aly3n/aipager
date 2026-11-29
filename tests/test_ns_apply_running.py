@@ -320,9 +320,18 @@ def test_one_apply_per_chat(abot, mk_cb, run_async):
     assert run_async(model_effort.apply_and_report(abot, CHAT, OWNER, "effort", "high")) is None
     update, query = mk_cb()
     _tap(abot, run_async, update, query, "_:set:ns:effort:high")
-    _tap(abot, run_async, update, query, f"_:set:ns:run:{_offer_token(abot)}")
+    token = _offer_token(abot)
+    edits = abot._app.bot.edit_message_text.await_count
+    _tap(abot, run_async, update, query, f"_:set:ns:run:{token}")
     abot._switch_effort_core.assert_not_awaited()
     assert "already being switched" in query.answer.await_args.args[0]
+    # Refused before anything changed: the offer card is not turned into
+    # "Switching ..." and the offer stays usable once the other apply ends.
+    assert abot._app.bot.edit_message_text.await_count == edits
+    assert token in abot._ns_apply_offers[CHAT]
+    model_effort._applying(abot).discard(CHAT)
+    _tap(abot, run_async, update, query, f"_:set:ns:run:{token}")
+    abot._switch_effort_core.assert_awaited_once()
 
 
 def test_real_confirmations_gather(mk_bot, run_async, monkeypatch):
