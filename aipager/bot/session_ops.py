@@ -1185,6 +1185,25 @@ async def await_effort_change(
     return EffortResult("unconfirmed", sess.effort_level or "")
 
 
+async def _take_open_dialog_on_record(sess) -> bool:
+    """After an unconfirmed effort switch: read the session's own record
+    once more and, when a dialog no hook explains is up, take it into the
+    terminal-dialog state now rather than at the monitor's next scan. True
+    when a terminal dialog is on record afterwards. Never raises."""
+    from aipager import term_dialog  # local: daemon side only
+
+    try:
+        entry = await term_dialog.fresh_record(sess)
+        term_dialog.observe(
+            sess, entry, complete=False,
+            now_mono=term_dialog._now_mono(), now_wall=term_dialog._now_wall(),
+            last_exchange_wall=lambda: _last_exchange(sess))
+    except Exception:  # noqa: BLE001 - the monitor's scan looks again
+        log.warning("[%s] terminal dialog check after an effort switch failed",
+                    sess.label, exc_info=True)
+    return sess.terminal_dialog_open()
+
+
 async def await_effort_default_saved(
     sess, *, timeout: float | None = None,
     interval: float = _EFFORT_POLL_SECONDS / 2,
@@ -5253,10 +5272,18 @@ class SessionOpsMixin:
         level Claude Code saved as the model's default that the person is
         told about (or None). The one confirmation every surface uses: the
         dialog guard, the end of the hold, ``launch_effort``, the member
-        restore."""
+        restore.
+
+        Not confirmed, a dialog still open in the terminal is taken on
+        record (``term_dialog``) before the hold ends: the messages held
+        for the switch then wait for that dialog (``_settle_model_hold``
+        and the typing gate's look never type into it), and with the
+        switch over its "waiting on a question" note goes out."""
         target = sess.effort_switch_to
         try:
             result = await await_effort_change(sess, timeout=timeout)
+            if result.code == "unconfirmed":
+                await _take_open_dialog_on_record(sess)
         finally:
             clear_effort_switch_pending(sess)
         if result.code in ("switched", "downgraded"):

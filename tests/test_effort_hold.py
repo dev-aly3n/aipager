@@ -89,3 +89,65 @@ def test_notify_holds_a_drain_while_the_effort_check_runs(mk_bot, run_async):
     run_async(bot._drain_next_queued(sess))
     bot._inject_prompt.assert_not_awaited()
     assert sess.model_hold is True
+
+
+# ---- a dialog the switch could not cancel keeps the messages (rev-iter1-004) ----
+
+def _dialog_left_open(mk_bot, monkeypatch):
+    """An effort switch typed into an idle session; Claude Code's record
+    then shows a dialog the switch may not cancel (a hook came after the
+    write), with a message held meanwhile."""
+    bot, sess = _bot(mk_bot)
+    del bot._settle_model_hold          # the real hold release
+    stamp = time.monotonic()
+    session_ops.mark_effort_switch_sent(sess, "high")
+    sess.effort_write_at = stamp
+    sess.last_hook_at = stamp + 0.1     # something happened since the write
+    monkeypatch.setattr("aipager.dtach.inject.last_write_at", lambda n: stamp)
+    entry = {"pid": 4242, "status": "waiting", "waitingFor": "dialog open",
+             "statusAt": sess.effort_typed_wall + 0.2}
+    monkeypatch.setattr(term_dialog, "fresh_record", AsyncMock(return_value=entry))
+    sess.queue_prompt("hello", 1, "", 5)
+    sess.model_hold = True
+    bot._drain_next_queued = AsyncMock()
+    return bot, sess, entry
+
+
+def test_a_dialog_left_open_keeps_the_held_messages(mk_bot, monkeypatch, run_async):
+    bot, sess, _entry = _dialog_left_open(mk_bot, monkeypatch)
+    result, _ = run_async(bot._confirm_effort_switch(sess, user_id=None, chat_id=None,
+                                                     timeout=0.05))
+    assert result.code == "unconfirmed"
+    # Taken on record at once, not at the monitor's next scan...
+    assert sess.terminal_dialog_open()
+    # ...so nothing held is typed into it, and the hold stays.
+    bot._drain_next_queued.assert_not_awaited()
+    assert sess.model_hold is True and sess.pending_queue
+
+
+def test_a_dialog_left_open_gets_its_note(mk_bot, monkeypatch, run_async):
+    """The switch is over, so it no longer owns the opening: the terminal
+    dialog's "waiting on a question" note is due."""
+    bot, sess, entry = _dialog_left_open(mk_bot, monkeypatch)
+    run_async(bot._confirm_effort_switch(sess, user_id=None, chat_id=None, timeout=0.05))
+    assert not sess.effort_switch_pending()
+    assert term_dialog.card_due(sess, entry["statusAt"] + 5) is True
+
+
+def test_the_hold_goes_once_that_dialog_is_gone(mk_bot, monkeypatch, run_async):
+    bot, sess, _entry = _dialog_left_open(mk_bot, monkeypatch)
+    run_async(bot._confirm_effort_switch(sess, user_id=None, chat_id=None, timeout=0.05))
+    term_dialog.close(sess, time.monotonic())
+    run_async(bot._settle_model_hold(sess))
+    bot._drain_next_queued.assert_awaited_once_with(sess)
+
+
+def test_control_no_dialog_releases_the_hold(mk_bot, monkeypatch, run_async):
+    """With the record idle, the same unconfirmed switch sends the held
+    message on (the tests above fail for their own reason)."""
+    bot, sess, entry = _dialog_left_open(mk_bot, monkeypatch)
+    monkeypatch.setattr(term_dialog, "fresh_record", AsyncMock(return_value={
+        **entry, "status": "idle"}))
+    run_async(bot._confirm_effort_switch(sess, user_id=None, chat_id=None, timeout=0.05))
+    assert not sess.terminal_dialog_open()
+    bot._drain_next_queued.assert_awaited_once_with(sess)
