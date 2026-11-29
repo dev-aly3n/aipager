@@ -55,6 +55,7 @@
 {"k": "app.err.bg_no_conversation", "src": "b995e81a", "v": "{session} 세션을 다시 가져올 저장된 대화가 Claude Code에 없어요."}
 {"k": "app.err.bg_stop_failed", "src": "ae1048bb", "v": "{session} 세션을 Claude Code 백그라운드에서 다시 가져오지 못했어요: {error}"}
 {"k": "app.err.delete_running", "src": "71f25b50", "v": "세션이 아직 실행 중이에요. 먼저 “종료”를 눌러 멈추세요."}
+{"k": "app.err.effort_invalid", "src": "11239a40", "v": "사고 수준 중 하나를 고르세요: low, medium, high, xhigh, max."}
 {"k": "app.err.full_needs_admin", "src": "1a9bee51", "v": "전체 권한 모드는 관리자만 쓸 수 있어요."}
 {"k": "app.err.kill_still_running", "src": "b36a0a5c", "v": "종료하지 못했어요. 프로그램이 아직 실행 중이에요. 다시 시도해 주세요."}
 {"k": "app.err.mode_send_failed", "src": "887b8615", "v": "세션의 터미널에 연결할 수 없어요 - 모드는 그대로예요."}
@@ -116,10 +117,13 @@
 {"k": "app.mirror.created", "src": "9d79881f", "v": "🚀 Mini App에서 {session} 세션을 만들었어요 · {mode}"}
 {"k": "app.mirror.created_in", "src": "78c65389", "v": "🚀 Mini App에서 {session} 세션을 만들었어요 · {mode}\n📁 {folder}"}
 {"k": "app.mirror.deleted", "src": "94f25a78", "v": "🗑️ Mini App에서 [{session}] 세션을 삭제했어요"}
+{"k": "app.mirror.effort", "src": "ef1409db", "v": "⚡ [{session}] → 사고 수준 {level} (Mini App에서)"}
 {"k": "app.mirror.folder", "src": "603d7ae2", "v": "📁 Mini App에서 새 폴더를 만들었어요:\n{path}"}
 {"k": "app.mirror.killed", "src": "63565832", "v": "💀 Mini App에서 [{session}] 세션을 종료했어요"}
 {"k": "app.mirror.mode_sent", "src": "c1718968", "v": "⚙️ Mini App에서 {session} 세션을 재시작 없이 {mode}로 바꾸는 중이에요."}
 {"k": "app.mirror.model", "src": "6df57f60", "v": "🔄 [{session}] → {model} (Mini App에서)"}
+{"k": "app.mirror.ns_effort", "src": "95743d66", "v": "🆕 새 세션: 사고 수준 → {value} (Mini App에서 변경)"}
+{"k": "app.mirror.ns_model", "src": "6e372837", "v": "🆕 새 세션: 모델 → {value} (Mini App에서 변경)"}
 {"k": "app.mirror.renamed", "src": "22ad8a4c", "v": "✏️ [{old}] 세션의 새 이름: [{new}] (Mini App에서)"}
 {"k": "app.mirror.restarted", "src": "9aa8323d", "v": "🔁 Mini App에서 [{session}] 세션을 재시작했어요"}
 {"k": "app.mirror.resumed", "src": "fafeafa6", "v": "♻️ Mini App에서 [{session}] 세션을 다시 열었어요"}
@@ -135,6 +139,13 @@
 {"k": "app.reason.clear_busy", "src": "f8bfbb36", "v": "Claude가 작업 중이에요. 이 작업이 끝나면 대화를 지우세요."}
 {"k": "app.reason.clear_prompt_open", "src": "17ddae72", "v": "열려 있는 요청에 먼저 답한 다음 대화를 지우세요."}
 {"k": "app.reason.clear_waiting", "src": "0f4beab7", "v": "Claude가 아직 작업을 마무리하고 있어요. 끝나면 대화를 지우세요."}
+{"k": "app.reason.effort_already", "src": "9a9aae9d", "v": "이미 그 사고 수준이에요."}
+{"k": "app.reason.effort_busy", "src": "c8d11615", "v": "Claude가 작업 중이에요. 이 작업이 끝나면 사고 수준을 바꾸세요."}
+{"k": "app.reason.effort_none", "src": "2b04450d", "v": "이 세션의 모델에는 사고 수준이 없어요."}
+{"k": "app.reason.effort_pending", "src": "e898941b", "v": "지난 모델이나 사고 수준 변경이 아직 확인되지 않았어요. 잠시 후 다시 해 보세요."}
+{"k": "app.reason.effort_prompt_open", "src": "40c3cb5e", "v": "터미널에 열린 요청이 있어요. 사고 수준을 바꾸기 전에 먼저 답하세요."}
+{"k": "app.reason.effort_reread", "src": "ce2e5bcb", "v": "이 모델에서 사고 수준을 바꾸면 Claude Code가 대화 전체를 다시 읽어요. 터미널에서 바꾸거나, 그 수준으로 새 세션을 시작하세요."}
+{"k": "app.reason.effort_unknown", "src": "2e294f34", "v": "aipager가 아직 이 세션의 사고 수준을 몰라요. 다음 답변 뒤에 다시 해 보세요."}
 {"k": "app.reason.mode_prompt_open", "src": "e70f1bb3", "v": "열려 있는 요청에 먼저 답한 다음 모드를 바꾸세요."}
 {"k": "app.reason.model_busy", "src": "9dd1a5eb", "v": "Claude가 작업 중이에요. 이 작업이 끝나면 모델을 바꾸세요."}
 {"k": "app.reason.model_not_live", "src": "af9ca5bc", "v": "이 세션은 지금 실행 중이 아니에요."}
@@ -283,9 +294,11 @@
 {"k": "cli.session.continued", "src": "ae69418c", "v": "대화가 {session_id}(으)로 옮겨져서 이 세션은 거기서 이어져요."}
 {"k": "cli.session.stopped_bg", "src": "a1bda078", "v": "여기서 대화를 재개하려고, 대화를 붙잡고 있던 Claude Code 백그라운드 작업 {job}을(를) 중지했어요."}
 {"k": "cmd.app", "src": "486dfc4e", "v": "Mini App 대시보드 열기"}
+{"k": "cmd.effort", "src": "4e55c7ca", "v": "세션 또는 새 세션의 사고 수준"}
 {"k": "cmd.help", "src": "fb2dbad1", "v": "할 수 있는 일"}
 {"k": "cmd.language", "src": "9dc3a234", "v": "aipager 메시지 언어"}
 {"k": "cmd.mode", "src": "908f74fc", "v": "확인, 자동 또는 전체 권한 모드"}
+{"k": "cmd.model", "src": "3ea2ccdb", "v": "세션 또는 새 세션의 모델"}
 {"k": "cmd.new", "src": "959b093b", "v": "세션 시작"}
 {"k": "cmd.now", "src": "3673f6f7", "v": "대기 중인 메시지를 지금 Claude에게 보내기"}
 {"k": "cmd.resume", "src": "88f33259", "v": "종료된 세션 재개"}
@@ -295,6 +308,22 @@
 {"k": "cmd.talk", "src": "a0173425", "v": "{session} 세션과 대화"}
 {"k": "cmd.usage", "src": "0311ee6e", "v": "요금제 한도와 토큰"}
 {"k": "diff.more_lines", "src": "816da678", "v": {"other": "<i>…외 {n}줄 더</i>"}}
+{"k": "effort.btn.model", "src": "217d1275", "v": "‹ 🧠 모델"}
+{"k": "effort.btn.refresh", "src": "9a108a00", "v": "🔄 새로고침"}
+{"k": "effort.card", "src": "6c7b456f", "v": "⚡ <b>{session}</b>의 사고 수준은 {level}이에요 ({model})."}
+{"k": "effort.card_no_model", "src": "28036323", "v": "⚡ <b>{session}</b>의 사고 수준은 {level}이에요."}
+{"k": "effort.card_unheard", "src": "47dd73a5", "v": "⚡ <b>{session}</b>이(가) 아직 사고 수준을 알려 주지 않았어요."}
+{"k": "effort.default_label", "src": "91664585", "v": "Claude Code 기본값"}
+{"k": "effort.result_already", "src": "b9fd800c", "v": "{session}의 사고 수준은 이미 {level}이에요."}
+{"k": "effort.result_cancelled", "src": "931d3227", "v": "{session}: Claude Code가 이 변경을 위해 대화 전체를 다시 읽으려고 했어요. aipager가 취소해서 바뀐 건 없어요."}
+{"k": "effort.result_downgraded", "src": "e1acf25d", "v": "✅ {session}의 사고 수준은 이제 {level}이에요. 이 모델에서 {target}에 가장 가까운 수준이에요."}
+{"k": "effort.result_kept", "src": "965a80f0", "v": "{session}: Claude Code가 사고 수준 {level}을(를) 유지했어요. 이 모델에는 {target}이(가) 없을 수 있어요."}
+{"k": "effort.result_switched", "src": "c0111725", "v": "✅ {session}의 사고 수준은 이제 {level}이에요."}
+{"k": "effort.result_unconfirmed", "src": "5cc031ea", "v": "{session}: 사고 수준 {level}(으)로의 변경이 확인되지 않았어요. 세션을 확인하세요."}
+{"k": "effort.scale", "src": "f63732d6", "v": "low가 가장 빠르고, max가 가장 똑똑해요."}
+{"k": "effort.switching", "src": "b1ae02cd", "v": "⚡ <b>{session}</b> → 사고 수준 {level}"}
+{"k": "effort.usage", "src": "e8c43569", "v": "⚠️ /effort에는 세션 이름과 수준(low, medium, high, xhigh, max 또는 default)을 써요. 예: {example}, 새 세션은 {example_new}."}
+{"k": "effort.which_to", "src": "8652d9da", "v": "어느 세션을 사고 수준 {level}(으)로 바꿀까요?"}
 {"k": "fin.agent_lost", "src": "5c7b76b6", "v": "⚠️ <b>{session}</b> · 완료 (백그라운드 에이전트가 사라짐)"}
 {"k": "fin.agent_lost_after", "src": "3cb77bc5", "v": "⚠️ <b>{session}</b> · 완료 ({clock}, 백그라운드 에이전트가 사라짐)"}
 {"k": "fin.finished", "src": "6f65069e", "v": "{lead} · 완료 ({stats})"}
@@ -367,6 +396,7 @@
 {"k": "lang.offer.keep", "src": "c383d509", "v": "영어 유지"}
 {"k": "lang.offer.text", "src": "788b2767", "v": "🌐 이제 aipager에서 {language}를 쓸 수 있어요. 여기와 Mini App에서 aipager의 메시지와 버튼만 바뀌고, Claude 세션은 바뀌지 않아요. Claude는 계속 메시지를 쓴 언어로 답해요."}
 {"k": "lang.row", "src": "69fc399f", "v": "🌐 언어: {language}"}
+{"k": "launch.invalid_effort", "src": "c2d67240", "v": "잘못된 사고 수준"}
 {"k": "life.daemon_restarted", "src": "7253e5d2", "v": "🔄 <b>{session}</b> · aipager 재시작됨"}
 {"k": "life.session_ended", "src": "84bf802a", "v": "🔴 <b>{session}</b> · 세션 종료됨"}
 {"k": "log.agent", "src": "ff163576", "v": {"other": "- 🤖 {agent} ({clock}, 도구 {n}번 사용)"}}
@@ -469,6 +499,13 @@
 {"k": "modecard.usage", "src": "b9b6e4b8", "v": "⚠️ /mode에는 세션 이름과 ask, auto 또는 full을 써요. 예: {example} 또는 {example_ask}."}
 {"k": "modecard.which", "src": "107abca0", "v": "어느 세션인가요?"}
 {"k": "modecard.which_to", "src": "4694464a", "v": "어느 세션을 {mode}로 바꿀까요?"}
+{"k": "modelcard.btn.effort", "src": "1a799b48", "v": "⚡ 사고 수준 ›"}
+{"k": "modelcard.effort", "src": "a7b9f719", "v": "사고 수준: {level}"}
+{"k": "modelcard.not_listed", "src": "d281ebe2", "v": "⚠️ {model}은(는) 모델 목록에 없어서 새 세션의 기본값이 될 수 없어요."}
+{"k": "modelcard.title", "src": "c5ac8943", "v": "🧠 <b>{session}</b>의 모델은 {model}이에요."}
+{"k": "modelcard.unheard", "src": "41889751", "v": "🧠 <b>{session}</b>이(가) 아직 모델을 알려 주지 않았어요."}
+{"k": "modelcard.usage", "src": "fc464109", "v": "⚠️ /model에는 세션 이름과 모델을 써요. 예: {example}, 새 세션은 {example_new}."}
+{"k": "modelcard.which_to", "src": "1336a57f", "v": "어느 세션을 {model}(으)로 바꿀까요?"}
 {"k": "newflow.btn.cancel", "src": "196a9f45", "v": "✖️ 취소"}
 {"k": "newflow.btn.folder", "src": "2fb30e02", "v": "📁 폴더"}
 {"k": "newflow.btn.model", "src": "e252b8c8", "v": "🧠 모델"}
@@ -486,6 +523,7 @@
 {"k": "newflow.conflict_used", "src": "5d97ff8c", "v": "♻️ <b>{session}</b> 이름은 전에 쓴 적이 있어요.\n어떻게 할까요?"}
 {"k": "newflow.conflict_used_preview", "src": "b46e358d", "v": "♻️ <b>{session}</b> 이름은 전에 쓴 적이 있어요.\n<i>마지막 응답:</i>\n<blockquote>{preview}</blockquote>\n어떻게 할까요?"}
 {"k": "newflow.create_failed", "src": "3beecd9f", "v": "❌ {error}"}
+{"k": "newflow.effort_line", "src": "4500ef62", "v": "⚡ 사고 수준: {effort}"}
 {"k": "newflow.example_line", "src": "ab8b1839", "v": "<code>{session} 실패하는 테스트를 고쳐 주세요</code>"}
 {"k": "newflow.expired", "src": "6f9c9ea0", "v": "⏱ 이 새 세션 카드는 만료됐어요. /new를 다시 보내세요."}
 {"k": "newflow.folder_page", "src": "f6e221a1", "v": "📁 <b>폴더</b>\n\n이 세션은 어느 폴더에서 작업할까요?"}
@@ -699,6 +737,8 @@
 {"k": "route.clear_no_active", "src": "1ada2799", "v": "선택된 세션이 없어요. 먼저 {command} 명령으로 세션을 고르세요."}
 {"k": "route.clear_nothing", "src": "75578929", "v": "[{session}]에는 지울 것이 없어요."}
 {"k": "route.cleared", "src": "fd716ebc", "v": {"other": "🗑️ [<b>{session}</b>] 세션의 대기 중인 메시지 {n}개를 삭제했어요."}}
+{"k": "route.effort_default_saved", "src": "bfa3308b", "v": "📌 Claude Code가 {level}을(를) 새 세션에서 {model}의 기본 사고 수준으로도 정했어요."}
+{"k": "route.effort_other_sender", "src": "a836af7e", "v": "다른 멤버의 메시지를 Claude가 아직 가져가지 않았어요. 그다음에 사고 수준을 바꿔 주세요."}
 {"k": "route.ended_which", "src": "eb950d37", "v": "{session} 세션이 종료됐어요. 어느 세션으로 할까요?"}
 {"k": "route.file_no_session", "src": "c75d4fbf", "v": "⚠️ 이 파일을 어느 세션에 보낼지 모르겠어요. {command} 명령이나 키보드로 하나 골라 주세요."}
 {"k": "route.held_permission", "src": "bf26d315", "v": "❓ Claude가 아직 이 권한 요청에 대한 답을 기다리고 있어요. 먼저 답하면 새 메시지가 바로 Claude에게 전달돼요."}
@@ -778,6 +818,7 @@
 {"k": "sess.btn.diff", "src": "d2cd6424", "v": "📝 변경 사항 (diff)"}
 {"k": "sess.btn.end", "src": "58096fa3", "v": "⏹ 종료"}
 {"k": "sess.btn.end_session", "src": "cad78af6", "v": "⏹ 세션 종료"}
+{"k": "sess.btn.model_effort", "src": "bec4d701", "v": "🧠 모델과 사고 수준"}
 {"k": "sess.btn.prefs", "src": "28784f50", "v": "👤 세션 설정"}
 {"k": "sess.btn.rename", "src": "7decc377", "v": "✏️ 이름 바꾸기"}
 {"k": "sess.btn.restart", "src": "06188389", "v": "🔄 재시작"}
@@ -865,8 +906,12 @@
 {"k": "set.btn.appearance", "src": "be0e75bb", "v": "🎨 모양"}
 {"k": "set.btn.close", "src": "d7bfbcc3", "v": "✖️ 닫기"}
 {"k": "set.btn.new_sessions", "src": "0b5194d8", "v": "🆕 새 세션"}
+{"k": "set.btn.ns_effort", "src": "1a43747e", "v": "⚡ 사고 수준: {effort} ›"}
 {"k": "set.btn.ns_folder", "src": "ac85a8cc", "v": "📁 폴더: {folder} ›"}
 {"k": "set.btn.ns_model", "src": "6fb2e9a4", "v": "🧠 모델: {model} ›"}
+{"k": "set.btn.ns_only", "src": "a8f98a68", "v": "🆕 새 세션만"}
+{"k": "set.btn.ns_run", "src": "b11a8d27", "v": "🔁 실행 중인 세션도 바꾸기"}
+{"k": "set.btn.ns_warn_go", "src": "d23b8c57", "v": {"other": "⚠️ 세션 {n}개 바꾸기"}}
 {"k": "set.btn.per_session", "src": "9748363d", "v": "👤 세션별 설정"}
 {"k": "set.btn.problem_reports", "src": "2478212a", "v": "🐞 문제 신고: {value}"}
 {"k": "set.btn.reports_turn_on", "src": "8b383496", "v": "제안 다시 켜기"}
@@ -928,9 +973,30 @@
 {"k": "set.text.intro.layout", "src": "891af1fd", "v": "끝난 작업이 채팅에 어떻게 보일지 정해요."}
 {"k": "set.text.intro.length", "src": "e64e4857", "v": "Claude의 답변 길이를 정해요."}
 {"k": "set.text.intro.level", "src": "5ca0f466", "v": "Claude 답변의 말을 얼마나 쉽게 할지 정해요."}
+{"k": "set.text.ns_applying", "src": "d19c3e4c", "v": {"other": "🔁 실행 중인 세션 {n}개를 바꾸는 중…"}}
+{"k": "set.text.ns_effort", "src": "081964bf", "v": "사고 수준: {effort}"}
+{"k": "set.text.ns_effort_title", "src": "45a9808b", "v": "⚡ <b>새 세션 사고 수준</b>"}
 {"k": "set.text.ns_folder_title", "src": "f4eab7d6", "v": "📁 <b>새 세션 폴더</b>"}
+{"k": "set.text.ns_line_already", "src": "c1be88e9", "v": "✅ {session}: 이미 그랬어요"}
+{"k": "set.text.ns_line_kept", "src": "df6581f4", "v": "❔ {session}: Claude Code가 사고 수준 {now}을(를) 유지했어요"}
+{"k": "set.text.ns_line_skipped", "src": "956727c6", "v": "⏭ {session}: {reason}"}
+{"k": "set.text.ns_line_switched", "src": "bca3f892", "v": "✅ {session}: 이제 {now}"}
+{"k": "set.text.ns_line_unconfirmed", "src": "29719f8a", "v": "❔ {session}: 확인되지 않음 - 세션을 확인하세요"}
 {"k": "set.text.ns_model_title", "src": "386d1055", "v": "🧠 <b>새 세션 모델</b>"}
+{"k": "set.text.ns_none_running", "src": "3c4e4bed", "v": "바꿀 실행 중인 세션이 없어요."}
+{"k": "set.text.ns_offer_effort", "src": "30335cd8", "v": {"other": "저장했어요: 새 세션은 사고 수준 {value}(으)로 시작해요. 실행 중인 세션 {n}개도 바꿀까요?"}}
+{"k": "set.text.ns_offer_model", "src": "927a4476", "v": {"other": "저장했어요: 새 세션은 {value}(으)로 시작해요. 실행 중인 세션 {n}개도 바꿀까요?"}}
+{"k": "set.text.ns_only_done", "src": "b8d47c89", "v": "🆕 새 세션만 이걸 받아요."}
+{"k": "set.text.ns_reason_cancelled", "src": "5513332d", "v": "Claude Code가 대화 전체를 다시 읽으려고 해서 aipager가 취소했어요."}
+{"k": "set.text.ns_reason_parked", "src": "b7e65374", "v": "Claude Code 백그라운드 작업에 들어가 있어요."}
+{"k": "set.text.ns_reason_send_failed", "src": "c26b9648", "v": "세션에 입력하지 못했어요."}
+{"k": "set.text.ns_report_effort", "src": "5bf15e03", "v": "🔁 실행 중인 세션, 사고 수준 {value}:"}
+{"k": "set.text.ns_report_effort_next", "src": "adf1dd4e", "v": "각 세션은 다음 메시지부터 새 사고 수준을 써요."}
+{"k": "set.text.ns_report_model", "src": "8d9df233", "v": "🔁 실행 중인 세션, {value}(으)로 변경:"}
 {"k": "set.text.ns_root", "src": "af342243", "v": "🆕 <b>새 세션</b>\n\n/new가 세션을 시작할 때 쓰는 설정이에요. 카드에서 세션마다 따로 바꿀 수도 있어요.\n\n권한: {mode}\n모델: {model}\n폴더: {folder}"}
+{"k": "set.text.ns_warn_body", "src": "6a4babc2", "v": "실행 중인 대화의 모델을 바꾸면 Claude가 요청 캐시 없이 대화 전체를 세션마다 한 번씩 다시 읽어요. 토큰과 플랜 사용량이 많이 들어요."}
+{"k": "set.text.ns_warn_cheaper", "src": "939ed798", "v": "더 저렴한 방법: 각 세션에서 먼저 /compact를 보낸 다음, ⋮ → 🧠 모델과 사고 수준에서 모델을 바꾸세요."}
+{"k": "set.text.ns_warn_title", "src": "2a512925", "v": "⚠️ <b>토큰이 많이 들어요</b>"}
 {"k": "set.text.reports_auto_off", "src": "52adfc5a", "v": "자동 제안: 꺼짐 (제안을 연속 두 번 거절했어요)."}
 {"k": "set.text.reports_env_off", "src": "408411eb", "v": "이 컴퓨터에서는 AIPAGER_REPORT_PROMPTS=0으로도 제안이 꺼져 있어요."}
 {"k": "set.text.reports_intro", "src": "4fe65258", "v": "aipager에서 같은 내부 오류가 여러 번 생기면 보고서를 보낼지 물어볼 수 있어요. 보고서는 항상 먼저 보여 드리고, “보내기”를 누르기 전에는 아무것도 보내지 않아요.\n\n물어보기: 가끔 물어봐요 (최대 3일에 한 번).\n끄기: 묻지 않아요. /help의 “문제 신고”는 언제든 쓸 수 있어요."}
@@ -1004,6 +1070,8 @@
 {"k": "toast.new_switching_to", "src": "09c7272f", "v": "모델 바꾸는 중: {model}"}
 {"k": "toast.new_working_use_mode", "src": "2c2886f1", "v": "{session} 세션이 작업 중이에요. 끝난 뒤에 바꾸거나 /mode를 쓰세요."}
 {"k": "toast.not_working", "src": "1ec204d3", "v": "{session} 세션은 지금 아무 작업도 하지 않아요"}
+{"k": "toast.ns_apply_running", "src": "54814540", "v": "이 채팅의 실행 중인 세션을 이미 바꾸고 있어요."}
+{"k": "toast.ns_offer_stale", "src": "4be0a78a", "v": "지난 선택이에요. 아무것도 바꾸지 않았어요."}
 {"k": "toast.open_chat", "src": "202c3e06", "v": "답하려면 채팅을 여세요"}
 {"k": "toast.outside_reads_typed_allow", "src": "2f2abf44", "v": "지금 “허용”을 입력하면 프로젝트 밖의 모든 읽기가 계속 허용돼요. 이 요청은 터미널에서 답해 주세요."}
 {"k": "toast.owner_card", "src": "80b06bcd", "v": "{owner} 님의 카드예요."}
@@ -1138,6 +1206,7 @@
 {"k": "ui.btn.cancel", "src": "77dfd213", "v": "취소"}
 {"k": "ui.btn.check_updates", "src": "736b9062", "v": "업데이트 확인"}
 {"k": "ui.btn.checking", "src": "820d6004", "v": "확인하는 중…"}
+{"k": "ui.btn.close", "src": "bbfa773e", "v": "닫기"}
 {"k": "ui.btn.close_app", "src": "73743dc4", "v": "앱 닫기"}
 {"k": "ui.btn.copied", "src": "8e3df45a", "v": "복사했어요"}
 {"k": "ui.btn.copy", "src": "af74f7c5", "v": "복사"}
@@ -1228,6 +1297,14 @@
 {"k": "ui.done.restart", "src": "519ed942", "v": "재시작했어요."}
 {"k": "ui.done.resume", "src": "ac66e08b", "v": "다시 열었어요."}
 {"k": "ui.done.stop", "src": "8fcc7be3", "v": "중지했어요."}
+{"k": "ui.effort.default", "src": "808d7dca", "v": "기본값"}
+{"k": "ui.effort.failed", "src": "66e737fe", "v": "사고 수준을 바꾸지 못했어요."}
+{"k": "ui.effort.faster", "src": "adc7ac2a", "v": "빠르게"}
+{"k": "ui.effort.now_default", "src": "b5014a7f", "v": "이제 사고 수준은 {level}이에요. Claude Code가 새 세션에서 이 모델의 기본값으로도 정했어요."}
+{"k": "ui.effort.smarter", "src": "6d73d553", "v": "똑똑하게"}
+{"k": "ui.effort.switching", "src": "4a9961a0", "v": "바꾸는 중…"}
+{"k": "ui.effort.title", "src": "8c974bc6", "v": "사고 수준"}
+{"k": "ui.effort.unreachable", "src": "a81329ef", "v": "서버에 연결하지 못했어요. 세션의 사고 수준을 확인하세요."}
 {"k": "ui.empty.text", "src": "8ff2cab6", "v": "여기서 세션을 시작하거나 채팅에서 {command} 명령을 보내세요."}
 {"k": "ui.empty.title", "src": "a44ee05c", "v": "아직 세션이 없어요."}
 {"k": "ui.grid.finished_n", "src": "8e06a605", "v": {"other": "종료됨 ({n})"}}
@@ -1296,6 +1373,21 @@
 {"k": "ui.new.summary_named_full", "src": "91a24e52", "v": "{where}에서 {name} 이름으로 전체 권한 모드의 Claude를 시작하고 {model} 모델을 써요."}
 {"k": "ui.new.title", "src": "5c881d23", "v": "새 세션"}
 {"k": "ui.new.where", "src": "525f61b6", "v": "위치"}
+{"k": "ui.ns.also", "src": "8c9839d4", "v": "실행 중인 세션도 바꾸기"}
+{"k": "ui.ns.apply_failed", "src": "37b72998", "v": "실행 중인 세션을 바꾸지 못했어요."}
+{"k": "ui.ns.applying", "src": "58fdf248", "v": "실행 중인 세션을 바꾸는 중…"}
+{"k": "ui.ns.default_model", "src": "5fbae11e", "v": "기본 모델"}
+{"k": "ui.ns.effort_next", "src": "adf1dd4e", "v": "각 세션은 다음 메시지부터 새 사고 수준을 써요."}
+{"k": "ui.ns.intro", "src": "a329a5e2", "v": "이 채팅에서 새 세션이 시작할 때 쓰는 설정이에요."}
+{"k": "ui.ns.offer_effort", "src": "3473a754", "v": {"other": "저장했어요. 실행 중인 세션 {n}개도 사고 수준 {value}(으)로 바꿀까요?"}}
+{"k": "ui.ns.offer_model", "src": "4330a5f7", "v": {"other": "저장했어요. 실행 중인 세션 {n}개도 {value}(으)로 바꿀까요?"}}
+{"k": "ui.ns.only", "src": "d0841309", "v": "새 세션만"}
+{"k": "ui.ns.report_title", "src": "de8454c3", "v": "실행 중인 세션"}
+{"k": "ui.ns.result_already", "src": "8c0009c5", "v": "이미 그랬어요"}
+{"k": "ui.ns.result_kept", "src": "d12eae17", "v": "Claude Code가 {now}을(를) 유지했어요"}
+{"k": "ui.ns.result_switched", "src": "62cf1cf9", "v": "이제 {now}"}
+{"k": "ui.ns.result_unconfirmed", "src": "ea52fe20", "v": "확인되지 않음 (세션을 확인하세요)"}
+{"k": "ui.ns.title", "src": "b950b6a7", "v": "새 세션"}
 {"k": "ui.preview.nothing_gone", "src": "a9283598", "v": "이 세션이 끝날 때까지 기록된 내용이 없어요."}
 {"k": "ui.preview.nothing_yet", "src": "b44c6629", "v": "아직 내용이 없어요. Claude가 답하면 여기에 나와요."}
 {"k": "ui.pulse.all_quiet", "src": "889fd4f7", "v": "모두 준비됨"}
@@ -1483,6 +1575,10 @@
 {"k": "ui.waiting.permission", "src": "c1992204", "v": "Claude가 권한을 요청하고 있어요"}
 {"k": "ui.waiting.permission_open", "src": "1f475be8", "v": "채팅에 열린 권한 요청이 있어요."}
 {"k": "ui.waiting.question_open", "src": "3165c4fc", "v": "채팅에 열린 질문이 있어요."}
+{"k": "ui.warn.body", "src": "6a4babc2", "v": "실행 중인 대화의 모델을 바꾸면 Claude가 요청 캐시 없이 대화 전체를 세션마다 한 번씩 다시 읽어요. 토큰과 플랜 사용량이 많이 들어요."}
+{"k": "ui.warn.cheaper", "src": "b7f0db06", "v": "더 저렴한 방법: 각 세션에서 먼저 /compact를 보낸 다음, 그 세션 페이지에서 모델을 바꾸세요."}
+{"k": "ui.warn.go", "src": "211b16bd", "v": {"other": "세션 {n}개 바꾸기"}}
+{"k": "ui.warn.title", "src": "eb52c8ec", "v": "토큰이 많이 들어요"}
 {"k": "upd.ap.blocked", "src": "2b9633f6", "v": "🚫 <b>aipager</b>는 여기서 업데이트할 수 없어요: {reason}"}
 {"k": "upd.ap.blocked_here", "src": "cefc4c9b", "v": "🚫 aipager는 여기서 업데이트할 수 없어요: {reason}"}
 {"k": "upd.ap.cancelled", "src": "6eb974a3", "v": "↩️ <b>aipager</b> 업데이트를 취소했어요. 아무것도 설치하지 않았어요."}

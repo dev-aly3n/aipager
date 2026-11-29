@@ -34,6 +34,7 @@ from tests.i18n_surfaces import (
     THREE_MODES_SURFACES,
     with_keyboard_app_removed,
     without_clear_rows,
+    without_model_effort_rows,
     without_appearance_row,
     without_card_divider,
     without_job_wait,
@@ -229,8 +230,10 @@ def test_english_surfaces_change_only_under_agents_line():
     old = without_model_rows(json.loads(_git_show(path)))
     # A live session's ⋮ menu gained a Clear conversation row
     # (2026-11-13), and only that.
-    new = without_clear_rows(without_model_rows(
-        json.loads((REPO / path).read_text(encoding="utf-8"))))
+    # Model and effort (2026-11-28) added its menu rows, `/` entries and New
+    # sessions effort line, and only those.
+    new = without_model_effort_rows(without_clear_rows(without_model_rows(
+        json.loads((REPO / path).read_text(encoding="utf-8")))))
     changed = sorted(k for k in set(old) | set(new) if old.get(k) != new.get(k))
     # agents_line is this feature's; language.list lost its "(beta)" marks
     # later on purpose (operator, 2026-10-10), and the mode labels became

@@ -1373,7 +1373,7 @@ _RESERVED = {
     "status", "stop", "kill", "new", "help", "start", "settings", "language",
     "restart", "rename", "delete", "diff",
     "app", "clearqueue", "perms", "mode", "resume", "whoami", "update", "now",
-    "usage",
+    "usage", "model", "effort",
     # `aipager session` subcommand verbs (see cli/session.py) — these are
     # matched before the name is treated as a session at all.
     "ls", "list",
@@ -1490,6 +1490,7 @@ async def launch_session(
     system_prompt_extra: str | None = None,
     model: str | None = None,
     is_relaunch: bool = False,
+    effort: str | None = None,
 ) -> tuple[bool, str]:
     """Launch a new Claude Code session inside dtach.
 
@@ -1535,6 +1536,12 @@ async def launch_session(
     # future caller forgets to.
     if model and model.startswith("-"):
         return False, "Invalid model name"
+    # The same argv rule for ``--effort``, and only Claude Code's own five
+    # levels (``auto`` means no flag: the caller passes "").
+    if effort and (effort.startswith("-") or effort not in claude_launch.EFFORT_FLAG_LEVELS):
+        from aipager.i18n import Msg  # local: only on this refusal
+        return False, Msg("launch.invalid_effort", "Invalid effort level",
+                          note="A new session's effort is not one of Claude Code's levels")
     # Exactly one of the three ids, never a bool or "": a caller still
     # passing the old skip_perms boolean must fail closed, not launch in a
     # mode nobody chose.
@@ -1618,6 +1625,16 @@ async def launch_session(
     # never for a version not known (an older Claude Code refuses the flag
     # and the session would not start).
     snapshot_flag = " ".join(claude_launch.snapshot_off_args(claude_version))
+    # The chat's effort default (or the session's last one on a relaunch):
+    # ``--effort`` at launch, never ``CLAUDE_CODE_EFFORT_LEVEL`` (that locks
+    # the session against a later ``/effort``). Version-gated: an older or
+    # unknown Claude Code starts at its own default instead.
+    effort_parts = claude_launch.effort_args(effort, claude_version)
+    if effort and not effort_parts:
+        log.info("[%s] launch: effort %s not passed (Claude Code %s does not take "
+                 "--effort for it, or its version is unknown)",
+                 name, effort, claude_version or "unknown")
+    effort_flag = " ".join(shlex.quote(p) for p in effort_parts)
     if system_prompt_extra:
         # SESSION.md roster + rules (Phase D) appended so claude knows
         # who can address it and what's blocked from Telegram.
@@ -1673,7 +1690,7 @@ async def launch_session(
         # shutil.which(). Once it can come from config (claude_path) or
         # AIPAGER_CLAUDE_BIN, an unquoted value is a shell-injection sink
         # into this `bash -c` string.
-        f"{shlex.quote(claude_bin)} {perms} {resume} {model_flag} {snapshot_flag} "
+        f"{shlex.quote(claude_bin)} {perms} {resume} {model_flag} {effort_flag} {snapshot_flag} "
         f"--append-system-prompt {shlex.quote(sys_prompt)} ; "
         f"{exit_suffix}"
     )

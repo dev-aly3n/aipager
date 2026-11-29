@@ -358,7 +358,22 @@ def card_due(sess, now_wall: float) -> bool:
     at = cur.get("status_at") or cur.get("seen_wall") or now_wall
     if now_wall - at < CARD_SETTLE_SECONDS:
         return False
+    if owned_by_effort_switch(sess, cur, at):
+        return False
     return _told_unasked(cur, at)
+
+
+def owned_by_effort_switch(sess, cur: dict, at: float) -> bool:
+    """Whether the opening *cur* (status time *at*) belongs to a typed
+    ``/effort`` still pending: an unknown dialog that opened after it was
+    typed. The effort switch answers it (Escape) and reports it, so no
+    "waiting on a question" note goes out meanwhile; once the switch is
+    accounted for (or could not press), the note's rules apply again."""
+    pending = getattr(sess, "effort_switch_pending", None)
+    if not callable(pending) or not pending():
+        return False
+    typed = getattr(sess, "effort_typed_wall", 0.0) or 0.0
+    return cur.get("kind") == OTHER and bool(typed) and at >= typed - 0.5
 
 
 def _told_unasked(cur: dict, at: float) -> bool:
@@ -382,7 +397,7 @@ def card_due_in(sess, now_wall: float) -> float | None:
         return None
     at = cur.get("status_at") or cur.get("seen_wall") or now_wall
     left = at + CARD_SETTLE_SECONDS - now_wall
-    if left <= 0 or not _told_unasked(cur, at):
+    if left <= 0 or not _told_unasked(cur, at) or owned_by_effort_switch(sess, cur, at):
         return None
     return left
 

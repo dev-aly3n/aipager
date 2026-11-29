@@ -287,7 +287,10 @@ def test_qps_marks_every_page_string(node_bin, tmp_path, monkeypatch):
     # Names and ids the page shows as they are: a product, libraries, the
     # report's counter ids, the examples in empty fields, typed names.
     names = ("Python", "httpx", "stale", "card", "edits", "aipager report", "frontend",
-             "claude-opus-5", "my-project", "zz", "-bad")
+             "claude-opus-5", "my-project", "zz", "-bad",
+             # Claude Code's effort levels, on the Effort controls: its own
+             # words, never translated (like a model's name).
+             "xhigh", "medium", "high", "low", "max")
     leaks = []
     for name, text in _after_boot(run):
         if text.startswith("{"):

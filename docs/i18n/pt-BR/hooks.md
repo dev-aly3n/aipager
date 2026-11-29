@@ -1,6 +1,6 @@
 # Eventos de hook
 
-<!-- i18n-source: docs/hooks.md @ 347acc60 -->
+<!-- i18n-source: docs/hooks.md @ d72a533a -->
 
 > Esta página é uma tradução da página em inglês; se as duas não baterem, vale a versão em inglês. ([English](../../hooks.md))
 
@@ -152,7 +152,7 @@ O Claude Code 2.1.101 e posteriores ignoram os eventos de hook que não conhecem
 Não é um evento de hook: o Claude Code roda o comando `statusLine`, `aipager-statusline` (`aipager.dtach.statusline_notify:main`), sempre que redesenha a linha de status dele. O comando:
 
 - escreve o JSON de status do Claude Code em `/tmp/claude-status-<session>.json` (lido pelo hook para o `sl_tokens`, pelo `aipager status` e pelo aipager);
-- manda ao aipager um datagrama `statusline` com o modelo, o % de contexto, o custo, as contagens de tokens e as linhas adicionadas e removidas, que alimentam o cartão de atividade, o `/status`, o Mini App, a verificação de que uma troca de modelo aconteceu, e o aviso de contexto;
+- manda ao aipager um datagrama `statusline` com o modelo (nome e id), o esforço em uso (vazio quando o modelo não tem), o % de contexto, o custo, as contagens de tokens e as linhas adicionadas e removidas, que alimentam o cartão de atividade, o `/status`, o Mini App, a verificação de que uma troca de modelo ou de esforço aconteceu, e o aviso de contexto;
 - imprime a linha de status do terminal: `[name] Opus 5.5 | 42% ctx | $1.23`.
 
 ## <a id="aipagers-own-datagrams"></a>Os datagramas do próprio aipager

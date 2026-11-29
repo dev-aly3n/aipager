@@ -104,6 +104,19 @@ def _saved_model(sd: dict) -> str | None:
     return model.strip()
 
 
+def _saved_effort(sd: dict) -> str | None:
+    """The effort the session was started with or switched to
+    (``launch_effort``), passed again as ``--effort`` while
+    ``claude_launch.EFFORT_ON_RESUME`` holds; ``None`` for Claude Code's
+    default (or anything that is not one of its levels)."""
+    from aipager import claude_launch
+    effort = sd.get("launch_effort")
+    if (not claude_launch.EFFORT_ON_RESUME or not isinstance(effort, str)
+            or effort.strip() not in claude_launch.EFFORT_FLAG_LEVELS):
+        return None
+    return effort.strip()
+
+
 def _resume_one(label: str, *, force_full: bool = False) -> int:
     """Resume a single session by label. Returns shell exit code.
 
@@ -191,6 +204,7 @@ def _resume_one(label: str, *, force_full: bool = False) -> int:
     ok, err = _asyncio.run(dtach_inject.launch_session(
         full_label, resume_id=resume_id, cwd=cwd or None,
         mode=mode, is_relaunch=True, model=_saved_model(sd),
+        effort=_saved_effort(sd),
     ))
     if not ok:
         friendly_error(f"couldn't resume {full_label!r}: {err}")

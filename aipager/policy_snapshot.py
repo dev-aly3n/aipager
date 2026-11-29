@@ -757,7 +757,7 @@ def delete_notes(session_name: str, notes: list[dict]) -> None:
 #: Claude Code's local slash commands: they run in the terminal with no
 #: prompt (no UserPromptSubmit), so nothing ever consumes their note.
 LOCAL_COMMANDS = frozenset({
-    "/compact", "/model", "/clear", "/cost", "/context", "/status",
+    "/compact", "/model", "/effort", "/clear", "/cost", "/context", "/status",
     "/config", "/help", "/memory", "/permissions", "/usage", "/exit",
     "/quit", "/mcp", "/agents", "/hooks", "/doctor", "/export", "/rewind",
     "/resume", "/add-dir", "/theme", "/statusline", "/fast", "/output-style",

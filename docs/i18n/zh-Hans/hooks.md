@@ -1,6 +1,6 @@
 # Hook 事件
 
-<!-- i18n-source: docs/hooks.md @ 347acc60 -->
+<!-- i18n-source: docs/hooks.md @ d72a533a -->
 
 > 本页译自英文；如果两者不一致，以英文版为准。（[English](../../hooks.md)）
 
@@ -152,7 +152,7 @@ Claude Code 2.1.101 及更高版本会忽略它不认识的 hook 事件，所以
 不是 hook 事件：Claude Code 每次重绘状态行时都会运行 `statusLine` 命令 `aipager-statusline`（`aipager.dtach.statusline_notify:main`）。这个命令：
 
 - 把 Claude Code 的状态 JSON 写到 `/tmp/claude-status-<session>.json`（hook 读它来获取 `sl_tokens`，`aipager status` 和 aipager 也会读）；
-- 给 aipager 发一个 `statusline` datagram，带有模型、上下文百分比、花费、token 数，以及增加和删除的行数，这些会用于工作卡片、`/status`、Mini App、检查模型切换是否生效，以及上下文警告；
+- 给 aipager 发一个 `statusline` datagram，带有模型（名称和 id）、当前的思考强度（模型没有时为空）、上下文百分比、花费、token 数，以及增加和删除的行数，这些会用于工作卡片、`/status`、Mini App、检查模型或思考强度的切换是否生效，以及上下文警告；
 - 打印终端的状态行：`[name] Opus 5.5 | 42% ctx | $1.23`。
 
 ## <a id="aipagers-own-datagrams"></a>aipager 自己的 datagram

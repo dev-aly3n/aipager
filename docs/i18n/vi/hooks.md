@@ -1,6 +1,6 @@
 # Sự kiện hook
 
-<!-- i18n-source: docs/hooks.md @ 347acc60 -->
+<!-- i18n-source: docs/hooks.md @ d72a533a -->
 
 > Trang này được dịch từ tiếng Anh; nếu hai bản khác nhau, bản tiếng Anh là bản đúng. ([English](../../hooks.md))
 
@@ -152,7 +152,7 @@ Claude Code 2.1.101 trở lên bỏ qua các sự kiện hook mà nó không bi�
 Không phải một sự kiện hook: Claude Code chạy lệnh `statusLine`, `aipager-statusline` (`aipager.dtach.statusline_notify:main`), mỗi lần nó vẽ lại dòng trạng thái. Lệnh này:
 
 - ghi JSON trạng thái của Claude Code vào `/tmp/claude-status-<session>.json` (được hook đọc để lấy `sl_tokens`, được `aipager status` và aipager đọc);
-- gửi cho aipager một datagram `statusline` với mô hình, % ngữ cảnh, chi phí, số token và số dòng đã thêm và đã xóa, những thứ cung cấp cho thẻ làm việc, `/status`, Mini App, bước kiểm tra rằng một lần đổi mô hình đã thành công, và cảnh báo ngữ cảnh;
+- gửi cho aipager một datagram `statusline` với mô hình (tên và id), mức nỗ lực đang dùng (trống khi mô hình không có), % ngữ cảnh, chi phí, số token và số dòng đã thêm và đã xóa, những thứ cung cấp cho thẻ làm việc, `/status`, Mini App, bước kiểm tra rằng một lần đổi mô hình hoặc mức nỗ lực đã thành công, và cảnh báo ngữ cảnh;
 - in dòng trạng thái của terminal: `[name] Opus 5.5 | 42% ctx | $1.23`.
 
 ## <a id="aipagers-own-datagrams"></a>Datagram riêng của aipager

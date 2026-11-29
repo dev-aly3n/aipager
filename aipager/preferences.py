@@ -319,7 +319,11 @@ _NEW_SESSION_KEYS = {
     "mode": "new_session_perm_mode",
     "model": "new_session_model",
     "cwd": "new_session_cwd",
+    "effort": "new_session_effort",
 }
+#: The effort levels a chat may set as its default for new sessions
+#: (Claude Code's ``--effort`` values; "" = Claude Code's own default).
+NEW_SESSION_EFFORTS = ("low", "medium", "high", "xhigh", "max")
 #: The key the mode was stored under before there were three modes. Its
 #: "auto" meant bypass (now Full access), "" meant Auto for admins (now
 #: Auto, the classifier). Read through ``perm_modes.mode_from_new_session_prefs``;
@@ -330,6 +334,7 @@ _NEW_SESSION_VALIDATORS = {
     "mode": perm_modes.is_mode,
     "model": lambda v: isinstance(v, str) and 0 < len(v) <= 100,
     "cwd": lambda v: isinstance(v, str) and v.startswith("/") and len(v) <= 4096,
+    "effort": lambda v: isinstance(v, str) and v in NEW_SESSION_EFFORTS,
 }
 
 
@@ -339,10 +344,11 @@ class NewSessionDefaults:
     of ``ask``, ``auto``, ``full`` (Auto when none was chosen; the caller
     narrows Full access for someone who may not use it); an empty
     ``model`` is Claude Code's own default, an empty ``cwd`` the project
-    directory."""
+    directory, an empty ``effort`` Claude Code's own effort default."""
     mode: str = perm_modes.AUTO
     model: str = ""
     cwd: str = ""
+    effort: str = ""
 
 
 def get_new_session_defaults(chat_id: int) -> NewSessionDefaults:

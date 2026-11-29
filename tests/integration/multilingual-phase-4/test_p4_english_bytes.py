@@ -97,6 +97,21 @@ CLEAR_ACTION_BODIES = {
 }
 
 
+#: The scenarios whose body model and effort (2026-11-28) gave "effort"
+#: (none heard yet) and "effort_switch" (why the Effort control is off,
+#: by code), and nothing else.
+EFFORT_DETAIL_BODIES = {
+    "get_detail_busy": ("busy", "Claude is working - change the effort when this turn ends."),
+    "get_detail_idle": ("unknown", "aipager doesn't know this session's effort yet - try again "
+                                   "after its next answer."),
+    "get_detail_viewer": ("forbidden", "You don't have permission to control this session."),
+}
+#: ...and the session options' Claude Code effort levels and the chat's
+#: effort for new sessions ("" = Claude Code's default).
+EFFORT_OPTION_BODIES = {"get_session_options"}
+_EFFORT_LEVELS = ["low", "medium", "high", "xhigh", "max"]
+
+
 @pytest.mark.parametrize("name", sorted(_scenarios.SCENARIOS))
 def test_english_body_is_todays(env, golden, name):
     if RECORD:
@@ -118,6 +133,17 @@ def test_english_body_is_todays(env, golden, name):
         actions = dict(body["actions"])
         assert actions.pop("clear") == CLEAR_ACTION_BODIES[name]
         body["actions"] = actions
+    if name in EFFORT_DETAIL_BODIES:
+        body = dict(body)
+        code, reason = EFFORT_DETAIL_BODIES[name]
+        assert body.pop("effort") is None
+        assert body.pop("effort_switch") == {"available": False, "code": code,
+                                             "reason": reason,
+                                             "levels": _EFFORT_LEVELS + ["auto"]}
+    if name in EFFORT_OPTION_BODIES:
+        body = dict(body)
+        assert body.pop("efforts") == _EFFORT_LEVELS
+        assert body.pop("default_effort") == ""
     assert body == golden[name]["body"]
 
 

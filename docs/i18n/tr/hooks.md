@@ -1,6 +1,6 @@
 # Hook olayları
 
-<!-- i18n-source: docs/hooks.md @ 347acc60 -->
+<!-- i18n-source: docs/hooks.md @ d72a533a -->
 
 > Bu sayfa İngilizceden çevrildi; ikisi birbirini tutmazsa İngilizce sürüm geçerlidir. ([English](../../hooks.md))
 
@@ -152,7 +152,7 @@ Claude Code 2.1.101 ve sonrası tanımadığı hook olaylarını yok sayar, bu y
 Bu bir hook olayı değildir: Claude Code, durum satırını her yeniden çizdiğinde `statusLine` komutunu, `aipager-statusline` (`aipager.dtach.statusline_notify:main`) programını çalıştırır. Komut:
 
 - Claude Code'un durum JSON'unu `/tmp/claude-status-<session>.json` dosyasına yazar (`sl_tokens` için hook, `aipager status` ve aipager okur);
-- aipager'a model, bağlam %'si, maliyet, token sayısı ve eklenen ile silinen satırlarla bir `statusline` datagramı gönderir; bunlar çalışma kartına, `/status` komutuna, Mini App'e, model değişikliğinin gerçekleştiğinin kontrolüne ve bağlam uyarısına gider;
+- aipager'a model (adı ve kimliği), geçerli efor (modelde yoksa boş), bağlam %'si, maliyet, token sayısı ve eklenen ile silinen satırlarla bir `statusline` datagramı gönderir; bunlar çalışma kartına, `/status` komutuna, Mini App'e, model ya da efor değişikliğinin gerçekleştiğinin kontrolüne ve bağlam uyarısına gider;
 - terminalin durum satırını yazdırır: `[name] Opus 5.5 | 42% ctx | $1.23`.
 
 ## <a id="aipagers-own-datagrams"></a>aipager'ın kendi datagramları

@@ -1194,6 +1194,9 @@ APP_JS = r"""
                                 modelChoices ? modelChoices.length : -1])) {
       renderModelControl(data);
     }
+    if (detailChanged("effort", [data.label, data.effort, data.effort_switch, effortSwitch])) {
+      renderEffortControl(data);
+    }
     if (detailChanged("timeline", data.timeline)) { renderTimeline(data.timeline, data.busy_elapsed_unit); }
     updateSectionHeaders(data);
     syncMainButton();
@@ -1326,6 +1329,129 @@ APP_JS = r"""
       showNotice(t("ui.model.unreachable"), "err");
       if (lastDetailData && lastDetailData.label === label) {
         renderModelControl(lastDetailData);
+      }
+    });
+  }
+
+  // ---- effort: a segmented control (Claude Code's /effort) -------------
+  // Five levels in one left-to-right row (low is the fastest, max the
+  // smartest) and Claude Code's own default under them. Level words are
+  // Claude Code's and never translated; the ends and Default are.
+  var EFFORT_LEVELS = ["low", "medium", "high", "xhigh", "max"];
+  // {label, pending} for the change in flight, keyed by session label.
+  var effortSwitch = null;
+
+  function effortShown(level) {
+    return (!level || level === "auto") ? t("ui.effort.default") : level;
+  }
+
+  function renderEffortSegments(host, opts) {
+    // opts: {current, disabled, valueText, onPick}
+    host.innerHTML = "";
+    var wrap = document.createElement("div");
+    wrap.className = "grp effort";
+    var head = document.createElement("div");
+    head.className = "grp-head effort-head";
+    var title = document.createElement("span");
+    title.className = "grp-title";
+    title.textContent = t("ui.effort.title");
+    var value = document.createElement("span");
+    value.className = "grp-value";
+    value.setAttribute("dir", "auto");
+    value.textContent = opts.valueText;
+    head.appendChild(title);
+    head.appendChild(value);
+    wrap.appendChild(head);
+    var seg = document.createElement("div");
+    seg.className = "seg";
+    seg.setAttribute("dir", "ltr");
+    seg.setAttribute("role", "radiogroup");
+    seg.setAttribute("aria-label", t("ui.effort.title"));
+    EFFORT_LEVELS.concat(["auto"]).forEach(function (level) {
+      var b = document.createElement("button");
+      b.type = "button";
+      var on = level === opts.current;
+      b.className = "seg-btn" + (on ? " is-active" : "") + (level === "auto" ? " seg-default" : "");
+      b.setAttribute("role", "radio");
+      b.setAttribute("aria-checked", on ? "true" : "false");
+      if (level === "auto") { b.setAttribute("dir", "auto"); }
+      b.textContent = level === "auto" ? t("ui.effort.default") : level;
+      if (opts.disabled) { b.disabled = true; }
+      b.addEventListener("click", function () {
+        if (!opts.disabled && !on) { opts.onPick(level); }
+      });
+      seg.appendChild(b);
+    });
+    wrap.appendChild(seg);
+    var ends = document.createElement("div");
+    ends.className = "seg-ends";
+    ends.setAttribute("dir", "ltr");
+    var lo = document.createElement("span");
+    lo.setAttribute("dir", "auto");
+    lo.textContent = t("ui.effort.faster");
+    var hi = document.createElement("span");
+    hi.setAttribute("dir", "auto");
+    hi.textContent = t("ui.effort.smarter");
+    ends.appendChild(lo);
+    ends.appendChild(hi);
+    wrap.appendChild(ends);
+    host.appendChild(wrap);
+  }
+
+  function renderEffortControl(data) {
+    var host = document.getElementById("detail-effort");
+    var note = document.getElementById("detail-effort-note");
+    var state = data && data.effort_switch;
+    if (!state) {
+      host.innerHTML = "";
+      host.hidden = true;
+      note.hidden = true;
+      return;
+    }
+    host.hidden = false;
+    var sw = (effortSwitch && effortSwitch.label === data.label) ? effortSwitch : null;
+    renderEffortSegments(host, {
+      current: data.effort || "",
+      disabled: !state.available || !!sw,
+      valueText: sw ? t("ui.effort.switching") : (data.effort || "-"),
+      onPick: function (level) { switchSessionEffort(data.label, level); }
+    });
+    var reason = state.available ? "" : plain(state.reason || "");
+    note.textContent = reason;
+    note.hidden = !reason;
+  }
+
+  function switchSessionEffort(label, level) {
+    effortSwitch = { label: label, pending: true };
+    if (lastDetailData) { renderEffortControl(lastDetailData); }
+    fetch("/api/sessions/" + encodeURIComponent(label) + "/effort", {
+      method: "POST",
+      headers: authHeaders(true),
+      body: JSON.stringify({ level: level })
+    }).then(function (res) {
+      return res.json().then(function (d) { return { status: res.status, data: d }; });
+    }).then(function (r) {
+      if (effortSwitch && effortSwitch.label === label) { effortSwitch = null; }
+      var d = r.data || {};
+      if (r.status === 200 && lastDetailData && lastDetailData.label === label
+          && d.effort !== undefined) {
+        lastDetailData.effort = d.effort;
+      }
+      if (r.status === 200 && (d.status === "switched" || d.status === "downgraded"
+                               || d.status === "already")) {
+        showNotice(d.saved_default ? t("ui.effort.now_default", { level: d.effort || level })
+                                   : plain(d.detail || ""), "ok");
+      } else {
+        showNotice(plain(d.detail || t("ui.effort.failed")), "err");
+      }
+      if (lastDetailData && lastDetailData.label === label) {
+        renderEffortControl(lastDetailData);
+      }
+    }).catch(function () {
+      if (effortSwitch && effortSwitch.label === label) { effortSwitch = null; }
+      showNotice(t("ui.effort.unreachable"), "err");
+      if (lastDetailData && lastDetailData.label === label) {
+        renderEffortControl(lastDetailData);
       }
     });
   }
@@ -1998,8 +2124,9 @@ APP_JS = r"""
   // added after it was written.
   var RENAME_RESERVED = {
     "app": true, "clear": true, "clearqueue": true, "delete": true, "diff": true,
+    "effort": true,
     "help": true, "kill": true, "language": true, "list": true, "ls": true,
-    "mode": true, "new": true,
+    "mode": true, "model": true, "new": true,
     "now": true, "perms": true, "rename": true, "reset": true, "restart": true,
     "resume": true,
     "settings": true, "start": true, "status": true, "stop": true,
@@ -2535,6 +2662,263 @@ APP_JS = r"""
     });
   }
 
+  // ---- Settings: the chat's model and effort for new sessions ----------
+  // Saved through PUT /api/new-session-defaults/<field>, never switching a
+  // running session. With sessions running, the page then asks: new
+  // sessions only, or also the running ones. For the model, "also" opens a
+  // warning first (each conversation is re-read without the prompt cache);
+  // its confirm posts the apply with confirm_reread. The report shows here.
+  var nsData = null;
+  // {field, value, count, stage: "offer"|"warn"|"applying"|"report", results}
+  var nsOffer = null;
+
+  function loadNewSessionDefaults() {
+    var epoch = chatEpoch;
+    apiFetch("/api/new-session-defaults").then(function (data) {
+      if (epoch !== chatEpoch) { return; }
+      nsData = data;
+      renderNewSessions();
+    }).catch(function () { /* the section stays hidden */ });
+  }
+
+  function nsShown(field, value) {
+    if (field === "effort") { return effortShown(value); }
+    return value || t("ui.ns.default_model");
+  }
+
+  function renderNewSessions() {
+    var box = document.getElementById("settings-ns");
+    var root = document.getElementById("settings-ns-groups");
+    var effortHost = document.getElementById("settings-ns-effort");
+    root.innerHTML = "";
+    box.hidden = !nsData;
+    if (!nsData) { return; }
+    document.getElementById("settings-ns-readonly").hidden = !!nsData.can_change;
+    var options = [{ value: "", label: t("ui.ns.default_model") }].concat(
+      (nsData.models || []).map(function (m) {
+        return { value: m.label, label: m.label, help: plain(m.hint || "") };
+      }));
+    renderOptionGroup(root, {
+      key: "ns:model",
+      title: t("ui.model.title"),
+      options: options,
+      current: nsData.model || "",
+      ltr: true,
+      disabled: !nsData.can_change,
+      rerender: renderNewSessions,
+      onPick: function (value) { saveNewSessionDefault("model", value); }
+    });
+    renderEffortSegments(effortHost, {
+      current: nsData.effort || "auto",
+      disabled: !nsData.can_change,
+      valueText: effortShown(nsData.effort),
+      onPick: function (level) { saveNewSessionDefault("effort", level === "auto" ? "" : level); }
+    });
+    renderNsOffer();
+  }
+
+  function nsButton(text, cls, onClick) {
+    var b = document.createElement("button");
+    b.type = "button";
+    if (cls) { b.className = cls; }
+    b.textContent = text;
+    b.addEventListener("click", onClick);
+    return b;
+  }
+
+  function renderNsOffer() {
+    var host = document.getElementById("settings-ns-offer");
+    host.innerHTML = "";
+    host.hidden = !nsOffer;
+    if (!nsOffer) { return; }
+    var o = nsOffer;
+    var shown = nsShown(o.field, o.value);
+    if (o.stage === "offer") {
+      var box = document.createElement("div");
+      box.className = "card ns-offer";
+      var p = document.createElement("p");
+      p.textContent = tn(o.field === "model" ? "ui.ns.offer_model" : "ui.ns.offer_effort",
+                         o.count, { value: shown });
+      box.appendChild(p);
+      var row = document.createElement("div");
+      row.className = "updates-actions";
+      row.appendChild(nsButton(t("ui.ns.only"), "ns-btn", function () {
+        nsOffer = null;
+        renderNsOffer();
+      }));
+      row.appendChild(nsButton(t("ui.ns.also"), "ns-btn primary", function () {
+        if (o.field === "model") {
+          nsOffer.stage = "warn";
+          renderNsOffer();
+        } else {
+          applyNewSessionDefault(false);
+        }
+      }));
+      box.appendChild(row);
+      host.appendChild(box);
+      return;
+    }
+    if (o.stage === "warn") {
+      var warn = document.createElement("div");
+      warn.className = "callout-warning";
+      warn.setAttribute("role", "alert");
+      var h = document.createElement("p");
+      h.className = "callout-title";
+      h.textContent = "⚠️ " + t("ui.warn.title");
+      warn.appendChild(h);
+      [t("ui.warn.body"), t("ui.warn.cheaper")].forEach(function (text) {
+        var p2 = document.createElement("p");
+        p2.textContent = text;
+        warn.appendChild(p2);
+      });
+      var acts = document.createElement("div");
+      acts.className = "updates-actions";
+      acts.appendChild(nsButton(tn("ui.warn.go", o.count), "ns-btn is-danger", function () {
+        applyNewSessionDefault(true);
+      }));
+      acts.appendChild(nsButton(t("ui.btn.cancel"), "ns-btn", function () {
+        nsOffer = null;
+        renderNsOffer();
+      }));
+      warn.appendChild(acts);
+      host.appendChild(warn);
+      return;
+    }
+    var card = document.createElement("div");
+    card.className = "card ns-report";
+    if (o.stage === "applying") {
+      card.textContent = t("ui.ns.applying");
+      host.appendChild(card);
+      return;
+    }
+    var title = document.createElement("p");
+    title.className = "callout-title";
+    title.textContent = t("ui.ns.report_title");
+    card.appendChild(title);
+    var list = document.createElement("ul");
+    list.className = "ns-lines";
+    var anySwitched = false;
+    (o.results || []).forEach(function (r) {
+      var li = document.createElement("li");
+      var name = document.createElement("span");
+      name.setAttribute("dir", "ltr");
+      name.className = "ns-name";
+      name.textContent = r.label;
+      var what = document.createElement("span");
+      what.setAttribute("dir", "auto");
+      var text;
+      if (r.result === "switched" || r.result === "downgraded") {
+        anySwitched = true;
+        text = "✅ " + t("ui.ns.result_switched",
+                         { now: o.field === "effort" ? effortShown(r.now) : (r.now || shown) });
+      } else if (r.result === "already") {
+        text = "✅ " + t("ui.ns.result_already");
+      } else if (r.result === "kept") {
+        text = "❔ " + t("ui.ns.result_kept", { now: effortShown(r.now) });
+      } else if (r.result === "skipped" || r.result === "cancelled_dialog") {
+        text = "⏭ " + plain(r.detail || "");
+      } else {
+        text = "❔ " + t("ui.ns.result_unconfirmed");
+      }
+      what.textContent = text;
+      li.appendChild(name);
+      li.appendChild(what);
+      list.appendChild(li);
+    });
+    card.appendChild(list);
+    if (o.field === "effort" && anySwitched) {
+      var next = document.createElement("p");
+      next.className = "note";
+      next.textContent = t("ui.ns.effort_next");
+      card.appendChild(next);
+    }
+    (o.savedNotes || []).forEach(function (line) {
+      var saved = document.createElement("p");
+      saved.className = "note";
+      saved.setAttribute("dir", "auto");
+      saved.textContent = plain(line);
+      card.appendChild(saved);
+    });
+    card.appendChild(nsButton(t("ui.btn.close"), "ns-btn", function () {
+      nsOffer = null;
+      renderNsOffer();
+    }));
+    host.appendChild(card);
+  }
+
+  var nsSeq = 0;
+  function saveNewSessionDefault(field, value) {
+    if (!nsData || (nsData[field] || "") === value) { return; }
+    var previous = nsData[field];
+    var seq = ++nsSeq;
+    nsData[field] = value;
+    nsOffer = null;
+    renderNewSessions();
+    var epoch = chatEpoch;
+    fetch("/api/new-session-defaults/" + encodeURIComponent(field), {
+      method: "PUT",
+      headers: authHeaders(true),
+      body: JSON.stringify({ value: value })
+    }).then(function (res) {
+      if (res.status === 401 || res.status === 403) {
+        var authErr = new Error("auth");
+        authErr.authFailed = true;
+        throw authErr;
+      }
+      if (!res.ok) { throw new Error("HTTP " + res.status); }
+      return res.json();
+    }).then(function (data) {
+      if (epoch !== chatEpoch || seq !== nsSeq) { return; }
+      nsData.model = data.values.model;
+      nsData.effort = data.values.effort;
+      nsData.running = data.running;
+      nsOffer = data.offer_running
+        ? { field: field, value: data.values[field], count: data.running,
+            labels: data.running_labels || [], stage: "offer" }
+        : null;
+      renderNewSessions();
+      showNotice(t("ui.settings.saved"), "ok");
+    }).catch(function (err) {
+      if (err && err.authFailed) { handleFetchError(err); return; }
+      if (epoch !== chatEpoch || seq !== nsSeq) { return; }
+      nsData[field] = previous;
+      renderNewSessions();
+      showNotice(t("ui.settings.save_failed"), "err");
+    });
+  }
+
+  function applyNewSessionDefault(confirmed) {
+    if (!nsOffer) { return; }
+    var o = nsOffer;
+    o.stage = "applying";
+    renderNsOffer();
+    var epoch = chatEpoch;
+    fetch("/api/new-session-defaults/apply", {
+      method: "POST",
+      headers: authHeaders(true),
+      body: JSON.stringify({ field: o.field, value: o.value, confirm_reread: !!confirmed,
+                             sessions: o.labels || [] })
+    }).then(function (res) {
+      return res.json().then(function (d) { return { status: res.status, data: d }; });
+    }).then(function (r) {
+      if (epoch !== chatEpoch || nsOffer !== o) { return; }
+      if (r.status === 200) {
+        o.stage = "report";
+        o.results = (r.data && r.data.results) || [];
+        o.savedNotes = (r.data && r.data.saved_notes) || [];
+      } else {
+        nsOffer = null;
+        showNotice(t("ui.ns.apply_failed"), "err");
+      }
+      renderNsOffer();
+    }).catch(function () {
+      if (nsOffer !== o) { return; }
+      nsOffer = null;
+      renderNsOffer();
+      showNotice(t("ui.ns.apply_failed"), "err");
+    });
+  }
+
   var appearanceSeq = Object.create(null);
   function saveAppearance(field, value) {
     var ap = settingsData && settingsData.appearance;
@@ -2680,6 +3064,7 @@ APP_JS = r"""
         if (epoch !== chatEpoch) { return; }     // for the chat left behind
         settingsData = data;
         renderSettings();
+        loadNewSessionDefaults();
         loadUpdates();
         renderReport();
         // A language chosen in the chat (/language) reaches an open page here.
@@ -3902,7 +4287,9 @@ APP_JS = r"""
   // function of state.
   var newState = {
     model: "", cwd: "", mode: "auto", modePicked: false, prefs: {},
-    folderOpen: false, folderError: "", folderBusy: false
+    folderOpen: false, folderError: "", folderBusy: false,
+    // "" = Claude Code's default; starts on the chat's New sessions effort.
+    effort: "", effortPicked: false
   };
   // Sentinel for a typed model; chosenModel() resolves it.
   var MODEL_CUSTOM = "custom:free-text";
@@ -4077,6 +4464,16 @@ APP_JS = r"""
   //
   // Split from refreshNewForm: typing once rebuilt every group.
   function renderNewForm() {
+    renderEffortSegments(document.getElementById("new-effort"), {
+      current: newState.effort || "auto",
+      disabled: false,
+      valueText: effortShown(newState.effort),
+      onPick: function (level) {
+        newState.effort = level === "auto" ? "" : level;
+        newState.effortPicked = true;
+        renderNewForm();
+      }
+    });
     var modelOpts = modelOptions();
     var isCustomModel = newState.model === MODEL_CUSTOM;
     var models = document.getElementById("new-model");
@@ -4294,6 +4691,9 @@ APP_JS = r"""
         if (!newState.modePicked) {
           newState.mode = data.default_mode || "auto";
         }
+        if (!newState.effortPicked) {
+          newState.effort = data.default_effort || "";
+        }
         if (newState.mode === "full" && !data.can_use_full) { newState.mode = "auto"; }
         // Select the directory a session would use anyway, so New folder
         // always has a parent.
@@ -4406,7 +4806,8 @@ APP_JS = r"""
         name: name,
         model: chosenModel(),
         cwd: newState.cwd,
-        mode: newState.mode
+        mode: newState.mode,
+        effort: newState.effort
       })
     }).then(function (res) {
       return res.json().then(function (data) { return { status: res.status, data: data }; });

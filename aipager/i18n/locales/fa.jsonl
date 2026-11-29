@@ -55,6 +55,7 @@
 {"k": "app.err.bg_no_conversation", "src": "b995e81a", "v": "Claude Code هیچ گفتگوی ذخیره‌شده‌ای برای برگرداندن {session} ندارد."}
 {"k": "app.err.bg_stop_failed", "src": "ae1048bb", "v": "برگرداندن {session} از پس‌زمینهٔ Claude Code نشد: {error}"}
 {"k": "app.err.delete_running", "src": "71f25b50", "v": "سشن هنوز باز است. اول با «بستن» متوقفش کنید."}
+{"k": "app.err.effort_invalid", "src": "11239a40", "v": "یکی از سطح‌های فکر را انتخاب کنید: low، medium، high، xhigh یا max."}
 {"k": "app.err.full_needs_admin", "src": "1a9bee51", "v": "مود دسترسی کامل فقط برای ادمین است."}
 {"k": "app.err.kill_still_running", "src": "b36a0a5c", "v": "بسته نشد - برنامه‌اش هنوز در حال اجراست. دوباره امتحان کنید."}
 {"k": "app.err.mode_send_failed", "src": "887b8615", "v": "به ترمینال سشن نرسید - مود عوض نشد."}
@@ -116,10 +117,13 @@
 {"k": "app.mirror.created", "src": "9d79881f", "v": "🚀 {session} از Mini App ساخته شد · {mode}"}
 {"k": "app.mirror.created_in", "src": "78c65389", "v": "🚀 {session} از Mini App ساخته شد · {mode}\n📁 {folder}"}
 {"k": "app.mirror.deleted", "src": "94f25a78", "v": "🗑️ [{session}] از Mini App حذف شد"}
+{"k": "app.mirror.effort", "src": "ef1409db", "v": "⚡ [{session}] ← سطح فکر {level} از Mini App"}
 {"k": "app.mirror.folder", "src": "603d7ae2", "v": "📁 یک پوشهٔ جدید از Mini App ساخته شد:\n{path}"}
 {"k": "app.mirror.killed", "src": "63565832", "v": "💀 [{session}] از Mini App بسته شد"}
 {"k": "app.mirror.mode_sent", "src": "c1718968", "v": "⚙️ {session} از Mini App بدون ری‌استارت به {mode} تغییر می‌کند."}
 {"k": "app.mirror.model", "src": "6df57f60", "v": "🔄 [{session}] ← {model} از Mini App"}
+{"k": "app.mirror.ns_effort", "src": "95743d66", "v": "🆕 سشن‌های جدید: سطح فکر ← {value} (از Mini App)"}
+{"k": "app.mirror.ns_model", "src": "6e372837", "v": "🆕 سشن‌های جدید: مدل ← {value} (از Mini App)"}
 {"k": "app.mirror.renamed", "src": "22ad8a4c", "v": "✏️ اسم [{old}] از Mini App شد [{new}]"}
 {"k": "app.mirror.restarted", "src": "9aa8323d", "v": "🔁 [{session}] از Mini App ری‌استارت شد"}
 {"k": "app.mirror.resumed", "src": "fafeafa6", "v": "♻️ [{session}] از Mini App دوباره باز شد"}
@@ -135,6 +139,13 @@
 {"k": "app.reason.clear_busy", "src": "f8bfbb36", "v": "Claude در حال کار است - وقتی این نوبت تمام شد گفتگو را پاک کنید."}
 {"k": "app.reason.clear_prompt_open", "src": "17ddae72", "v": "اول به درخواست باز جواب بدهید، بعد گفتگو را پاک کنید."}
 {"k": "app.reason.clear_waiting", "src": "0f4beab7", "v": "Claude هنوز دارد کارش را تمام می‌کند - وقتی تمام شد گفتگو را پاک کنید."}
+{"k": "app.reason.effort_already", "src": "9a9aae9d", "v": "همین الان روی همین سطح فکر است."}
+{"k": "app.reason.effort_busy", "src": "c8d11615", "v": "Claude در حال کار است - وقتی این نوبت تمام شد سطح فکر را عوض کنید."}
+{"k": "app.reason.effort_none", "src": "2b04450d", "v": "مدل این سشن سطح فکر ندارد."}
+{"k": "app.reason.effort_pending", "src": "e898941b", "v": "تغییر قبلی مدل یا سطح فکر هنوز تأیید نشده - کمی بعد دوباره امتحان کنید."}
+{"k": "app.reason.effort_prompt_open", "src": "40c3cb5e", "v": "یک درخواست در ترمینال باز است - اول جوابش را بدهید، بعد سطح فکر را عوض کنید."}
+{"k": "app.reason.effort_reread", "src": "ce2e5bcb", "v": "برای تغییر سطح فکر در این مدل، Claude Code باید کل گفتگو را دوباره بخواند. آن را در ترمینال عوض کنید، یا یک سشن جدید با آن شروع کنید."}
+{"k": "app.reason.effort_unknown", "src": "2e294f34", "v": "aipager هنوز سطح فکر این سشن را نمی‌داند - بعد از جواب بعدی‌اش دوباره امتحان کنید."}
 {"k": "app.reason.mode_prompt_open", "src": "e70f1bb3", "v": "اول به درخواست باز جواب بدهید، بعد مود را عوض کنید."}
 {"k": "app.reason.model_busy", "src": "9dd1a5eb", "v": "Claude در حال کار است - وقتی این نوبت تمام شد مدل را عوض کنید."}
 {"k": "app.reason.model_not_live", "src": "af9ca5bc", "v": "این سشن الان اجرا نمی‌شود."}
@@ -283,9 +294,11 @@
 {"k": "cli.session.continued", "src": "ae69418c", "v": "گفتگو به {session_id} منتقل شد، پس این سشن همان‌جا ادامه پیدا می‌کند."}
 {"k": "cli.session.stopped_bg", "src": "a1bda078", "v": "کار پس‌زمینهٔ {job} در Claude Code که گفتگو دستش بود متوقف شد تا اینجا ادامه پیدا کند."}
 {"k": "cmd.app", "src": "486dfc4e", "v": "باز کردن داشبورد Mini App"}
+{"k": "cmd.effort", "src": "4e55c7ca", "v": "سطح فکر یک سشن یا سشن‌های جدید"}
 {"k": "cmd.help", "src": "fb2dbad1", "v": "چه کارهایی از دستتان برمی‌آید"}
 {"k": "cmd.language", "src": "9dc3a234", "v": "زبان پیام‌های aipager"}
 {"k": "cmd.mode", "src": "908f74fc", "v": "مود پرسش، خودکار یا دسترسی کامل"}
+{"k": "cmd.model", "src": "3ea2ccdb", "v": "مدل یک سشن یا سشن‌های جدید"}
 {"k": "cmd.new", "src": "959b093b", "v": "شروع سشن جدید"}
 {"k": "cmd.now", "src": "3673f6f7", "v": "پیام‌های صف را الان به Claude بفرست"}
 {"k": "cmd.resume", "src": "88f33259", "v": "ادامهٔ سشنی که بسته شده"}
@@ -295,6 +308,22 @@
 {"k": "cmd.talk", "src": "a0173425", "v": "گفتگو با {session}"}
 {"k": "cmd.usage", "src": "0311ee6e", "v": "محدودیت اشتراک و توکن‌ها"}
 {"k": "diff.more_lines", "src": "816da678", "v": {"one": "<i>…و {n} خط دیگر</i>", "other": "<i>…و {n} خط دیگر</i>"}}
+{"k": "effort.btn.model", "src": "217d1275", "v": "‹ 🧠 مدل"}
+{"k": "effort.btn.refresh", "src": "9a108a00", "v": "🔄 تازه کردن"}
+{"k": "effort.card", "src": "6c7b456f", "v": "⚡ <b>{session}</b> روی سطح فکر {level} است ({model})."}
+{"k": "effort.card_no_model", "src": "28036323", "v": "⚡ <b>{session}</b> روی سطح فکر {level} است."}
+{"k": "effort.card_unheard", "src": "47dd73a5", "v": "⚡ <b>{session}</b> هنوز سطح فکرش را گزارش نداده."}
+{"k": "effort.default_label", "src": "91664585", "v": "پیش‌فرض Claude Code"}
+{"k": "effort.result_already", "src": "b9fd800c", "v": "{session} همین الان روی سطح فکر {level} است."}
+{"k": "effort.result_cancelled", "src": "931d3227", "v": "{session}: Claude Code برای این تغییر می‌خواست کل گفتگو را دوباره بخواند؛ aipager آن را لغو کرد و چیزی عوض نشد."}
+{"k": "effort.result_downgraded", "src": "e1acf25d", "v": "✅ {session} حالا روی سطح فکر {level} است، نزدیک‌ترین سطحی که این مدل به {target} دارد."}
+{"k": "effort.result_kept", "src": "965a80f0", "v": "{session}: Claude Code سطح فکر {level} را نگه داشت؛ شاید این مدل {target} نداشته باشد."}
+{"k": "effort.result_switched", "src": "c0111725", "v": "✅ {session} حالا روی سطح فکر {level} است."}
+{"k": "effort.result_unconfirmed", "src": "5cc031ea", "v": "{session}: تغییر به سطح فکر {level} تأیید نشد - سشن را چک کنید."}
+{"k": "effort.scale", "src": "f63732d6", "v": "low سریع‌ترین است و max باهوش‌ترین."}
+{"k": "effort.switching", "src": "b1ae02cd", "v": "⚡ <b>{session}</b> ← سطح فکر {level}"}
+{"k": "effort.usage", "src": "e8c43569", "v": "⚠️ /effort یک نام سشن و یک سطح (low، medium، high، xhigh، max یا default) می‌گیرد، مثلاً {example}، یا برای سشن‌های جدید {example_new}."}
+{"k": "effort.which_to", "src": "8652d9da", "v": "کدام سشن به سطح فکر {level} برود؟"}
 {"k": "fin.agent_lost", "src": "5c7b76b6", "v": "⚠️ <b>{session}</b> · تمام شد (ایجنت پس‌زمینه از بین رفت)"}
 {"k": "fin.agent_lost_after", "src": "3cb77bc5", "v": "⚠️ <b>{session}</b> · تمام شد ({clock}، ایجنت پس‌زمینه از بین رفت)"}
 {"k": "fin.finished", "src": "6f65069e", "v": "{lead} · تمام شد ({stats})"}
@@ -367,6 +396,7 @@
 {"k": "lang.offer.keep", "src": "c383d509", "v": "انگلیسی بماند"}
 {"k": "lang.offer.text", "src": "788b2767", "v": "🌐 aipager حالا {language} هم حرف می‌زند. این فقط پیام‌ها و دکمه‌های خود aipager را اینجا و در Mini App عوض می‌کند، نه سشن‌های Claude را: Claude همچنان به همان زبانی جواب می‌دهد که برایش می‌نویسید."}
 {"k": "lang.row", "src": "69fc399f", "v": "🌐 زبان: {language}"}
+{"k": "launch.invalid_effort", "src": "c2d67240", "v": "سطح فکر نامعتبر است"}
 {"k": "life.daemon_restarted", "src": "7253e5d2", "v": "🔄 <b>{session}</b> · aipager ری‌استارت شد"}
 {"k": "life.session_ended", "src": "84bf802a", "v": "🔴 <b>{session}</b> · سشن بسته شد"}
 {"k": "log.agent", "src": "ff163576", "v": {"one": "- 🤖 {agent} ({clock}، {n} ابزار اجرا کرد)", "other": "- 🤖 {agent} ({clock}، {n} ابزار اجرا کرد)"}}
@@ -469,6 +499,13 @@
 {"k": "modecard.usage", "src": "b9b6e4b8", "v": "⚠️ /mode یک نام سشن و ask، auto یا full می‌گیرد، مثلاً {example} یا {example_ask}."}
 {"k": "modecard.which", "src": "107abca0", "v": "کدام سشن؟"}
 {"k": "modecard.which_to", "src": "4694464a", "v": "کدام سشن به {mode} تغییر کند؟"}
+{"k": "modelcard.btn.effort", "src": "1a799b48", "v": "⚡ سطح فکر ›"}
+{"k": "modelcard.effort", "src": "a7b9f719", "v": "سطح فکر: {level}"}
+{"k": "modelcard.not_listed", "src": "d281ebe2", "v": "⚠️ {model} در فهرست مدل‌ها نیست، پس نمی‌تواند پیش‌فرض سشن‌های جدید باشد."}
+{"k": "modelcard.title", "src": "c5ac8943", "v": "🧠 <b>{session}</b> روی مدل {model} است."}
+{"k": "modelcard.unheard", "src": "41889751", "v": "🧠 <b>{session}</b> هنوز مدلش را گزارش نداده."}
+{"k": "modelcard.usage", "src": "fc464109", "v": "⚠️ /model یک نام سشن و یک مدل می‌گیرد، مثلاً {example}، یا برای سشن‌های جدید {example_new}."}
+{"k": "modelcard.which_to", "src": "1336a57f", "v": "کدام سشن به {model} برود؟"}
 {"k": "newflow.btn.cancel", "src": "196a9f45", "v": "✖️ لغو"}
 {"k": "newflow.btn.folder", "src": "2fb30e02", "v": "📁 پوشه"}
 {"k": "newflow.btn.model", "src": "e252b8c8", "v": "🧠 مدل"}
@@ -486,6 +523,7 @@
 {"k": "newflow.conflict_used", "src": "5d97ff8c", "v": "♻️ اسم <b>{session}</b> قبلاً استفاده شده.\nچه کار کنیم؟"}
 {"k": "newflow.conflict_used_preview", "src": "b46e358d", "v": "♻️ اسم <b>{session}</b> قبلاً استفاده شده.\n<i>آخرین جواب:</i>\n<blockquote>{preview}</blockquote>\nچه کار کنیم؟"}
 {"k": "newflow.create_failed", "src": "3beecd9f", "v": "❌ {error}"}
+{"k": "newflow.effort_line", "src": "4500ef62", "v": "⚡ سطح فکر: {effort}"}
 {"k": "newflow.example_line", "src": "ab8b1839", "v": "<code>{session} تست‌های خراب را درست کن</code>"}
 {"k": "newflow.expired", "src": "6f9c9ea0", "v": "⏱ وقت این کارت سشن جدید تمام شد. دوباره /new بفرستید."}
 {"k": "newflow.folder_page", "src": "f6e221a1", "v": "📁 <b>پوشه</b>\n\nاین سشن در کدام پوشه کار کند؟"}
@@ -699,6 +737,8 @@
 {"k": "route.clear_no_active", "src": "1ada2799", "v": "هیچ سشن فعالی نیست - اول با {command} یکی را انتخاب کنید."}
 {"k": "route.clear_nothing", "src": "75578929", "v": "در [{session}] چیزی برای پاک کردن نیست."}
 {"k": "route.cleared", "src": "fd716ebc", "v": {"one": "🗑️ {n} پیام صف [<b>{session}</b>] پاک شد.", "other": "🗑️ {n} پیام صف [<b>{session}</b>] پاک شد."}}
+{"k": "route.effort_default_saved", "src": "bfa3308b", "v": "📌 Claude Code سطح فکر {level} را پیش‌فرض {model} در سشن‌های جدید هم کرد."}
+{"k": "route.effort_other_sender", "src": "a836af7e", "v": "پیام یک عضو دیگر هنوز برداشته نشده - بعد از آن سطح فکر را عوض کنید."}
 {"k": "route.ended_which", "src": "eb950d37", "v": "{session} بسته شده. کدام سشن؟"}
 {"k": "route.file_no_session", "src": "c75d4fbf", "v": "⚠️ نمی‌دانم این فایل مال کدام سشن است. با {command} یا از کیبورد یکی را انتخاب کنید."}
 {"k": "route.held_permission", "src": "bf26d315", "v": "❓ Claude هنوز منتظر جواب شما به این درخواست اجازه است. اول جوابش را بدهید، بعد پیام جدیدتان بلافاصله برای Claude ارسال می‌شود."}
@@ -778,6 +818,7 @@
 {"k": "sess.btn.diff", "src": "d2cd6424", "v": "📝 تغییرات (diff)"}
 {"k": "sess.btn.end", "src": "58096fa3", "v": "⏹ بستن"}
 {"k": "sess.btn.end_session", "src": "cad78af6", "v": "⏹ بستن سشن"}
+{"k": "sess.btn.model_effort", "src": "bec4d701", "v": "🧠 مدل و سطح فکر"}
 {"k": "sess.btn.prefs", "src": "28784f50", "v": "👤 تنظیمات سشن"}
 {"k": "sess.btn.rename", "src": "7decc377", "v": "✏️ تغییر نام"}
 {"k": "sess.btn.restart", "src": "06188389", "v": "🔄 ری‌استارت"}
@@ -865,8 +906,12 @@
 {"k": "set.btn.appearance", "src": "be0e75bb", "v": "🎨 ظاهر"}
 {"k": "set.btn.close", "src": "d7bfbcc3", "v": "✖️ بستن"}
 {"k": "set.btn.new_sessions", "src": "0b5194d8", "v": "🆕 سشن‌های جدید"}
+{"k": "set.btn.ns_effort", "src": "1a43747e", "v": "⚡ سطح فکر: {effort} ›"}
 {"k": "set.btn.ns_folder", "src": "ac85a8cc", "v": "📁 پوشه: {folder} ›"}
 {"k": "set.btn.ns_model", "src": "6fb2e9a4", "v": "🧠 مدل: {model} ›"}
+{"k": "set.btn.ns_only", "src": "a8f98a68", "v": "🆕 فقط سشن‌های جدید"}
+{"k": "set.btn.ns_run", "src": "b11a8d27", "v": "🔁 سشن‌های در حال اجرا هم عوض شوند"}
+{"k": "set.btn.ns_warn_go", "src": "d23b8c57", "v": {"one": "⚠️ عوض کردن {n} سشن", "other": "⚠️ عوض کردن {n} سشن"}}
 {"k": "set.btn.per_session", "src": "9748363d", "v": "👤 تنظیمات هر سشن"}
 {"k": "set.btn.problem_reports", "src": "2478212a", "v": "🐞 گزارش مشکل: {value}"}
 {"k": "set.btn.reports_turn_on", "src": "8b383496", "v": "دوباره پیشنهاد بده"}
@@ -928,9 +973,30 @@
 {"k": "set.text.intro.layout", "src": "891af1fd", "v": "کار تمام‌شده در چت چطور نشان داده شود."}
 {"k": "set.text.intro.length", "src": "e64e4857", "v": "جواب‌های Claude چقدر بلند باشد."}
 {"k": "set.text.intro.level", "src": "5ca0f466", "v": "زبان جواب‌های Claude چقدر ساده باشد."}
+{"k": "set.text.ns_applying", "src": "d19c3e4c", "v": {"one": "🔁 در حال عوض کردن {n} سشن در حال اجرا…", "other": "🔁 در حال عوض کردن {n} سشن در حال اجرا…"}}
+{"k": "set.text.ns_effort", "src": "081964bf", "v": "سطح فکر: {effort}"}
+{"k": "set.text.ns_effort_title", "src": "45a9808b", "v": "⚡ <b>سطح فکر سشن‌های جدید</b>"}
 {"k": "set.text.ns_folder_title", "src": "f4eab7d6", "v": "📁 <b>پوشهٔ سشن‌های جدید</b>"}
+{"k": "set.text.ns_line_already", "src": "c1be88e9", "v": "✅ {session}: از قبل همین بود"}
+{"k": "set.text.ns_line_kept", "src": "df6581f4", "v": "❔ {session}: Claude Code سطح فکر {now} را نگه داشت"}
+{"k": "set.text.ns_line_skipped", "src": "956727c6", "v": "⏭ {session}: {reason}"}
+{"k": "set.text.ns_line_switched", "src": "bca3f892", "v": "✅ {session}: حالا {now}"}
+{"k": "set.text.ns_line_unconfirmed", "src": "29719f8a", "v": "❔ {session}: تأیید نشد - سشن را چک کنید"}
 {"k": "set.text.ns_model_title", "src": "386d1055", "v": "🧠 <b>مدل سشن‌های جدید</b>"}
+{"k": "set.text.ns_none_running", "src": "3c4e4bed", "v": "سشن در حال اجرایی برای عوض کردن نیست."}
+{"k": "set.text.ns_offer_effort", "src": "30335cd8", "v": {"one": "ذخیره شد: سشن‌های جدید با سطح فکر {value} شروع می‌شوند. {n} سشن در حال اجرا هم عوض شود؟", "other": "ذخیره شد: سشن‌های جدید با سطح فکر {value} شروع می‌شوند. {n} سشن در حال اجرا هم عوض شوند؟"}}
+{"k": "set.text.ns_offer_model", "src": "927a4476", "v": {"one": "ذخیره شد: سشن‌های جدید با مدل {value} شروع می‌شوند. {n} سشن در حال اجرا هم عوض شود؟", "other": "ذخیره شد: سشن‌های جدید با مدل {value} شروع می‌شوند. {n} سشن در حال اجرا هم عوض شوند؟"}}
+{"k": "set.text.ns_only_done", "src": "b8d47c89", "v": "🆕 فقط سشن‌های جدید این را می‌گیرند."}
+{"k": "set.text.ns_reason_cancelled", "src": "5513332d", "v": "Claude Code می‌خواست کل گفتگو را دوباره بخواند، برای همین aipager آن را لغو کرد."}
+{"k": "set.text.ns_reason_parked", "src": "b7e65374", "v": "این سشن در یک کار پس‌زمینه‌ی Claude Code است."}
+{"k": "set.text.ns_reason_send_failed", "src": "c26b9648", "v": "نوشتن آن در سشن انجام نشد."}
+{"k": "set.text.ns_report_effort", "src": "5bf15e03", "v": "🔁 سشن‌های در حال اجرا، سطح فکر {value}:"}
+{"k": "set.text.ns_report_effort_next", "src": "adf1dd4e", "v": "هر سشن از پیام بعدی‌اش با سطح فکر جدید کار می‌کند."}
+{"k": "set.text.ns_report_model", "src": "8d9df233", "v": "🔁 سشن‌های در حال اجرا، تغییر به {value}:"}
 {"k": "set.text.ns_root", "src": "af342243", "v": "🆕 <b>سشن‌های جدید</b>\n\nآنچه /new یک سشن را با آن شروع می‌کند. باز هم می‌توانید آن را روی کارت برای یک سشن تغییر دهید.\n\nمجوزها: {mode}\nمدل: {model}\nپوشه: {folder}"}
+{"k": "set.text.ns_warn_body", "src": "6a4babc2", "v": "عوض کردن مدل یک گفتگوی در حال اجرا باعث می‌شود Claude کل گفتگو را بدون کش درخواست‌ها دوباره بخواند، یک بار برای هر سشن. این کار توکن و سهمیه‌ی پلن زیادی مصرف می‌کند."}
+{"k": "set.text.ns_warn_cheaper", "src": "939ed798", "v": "راه کم‌هزینه‌تر: در هر سشن اول /compact بفرستید، بعد مدلش را از ⋮ ← 🧠 مدل و سطح فکر عوض کنید."}
+{"k": "set.text.ns_warn_title", "src": "2a512925", "v": "⚠️ <b>این کار توکن زیادی مصرف می‌کند</b>"}
 {"k": "set.text.reports_auto_off", "src": "52adfc5a", "v": "پیشنهادهای خودکار: خاموش (دو بار پشت سر هم گفتید نه)."}
 {"k": "set.text.reports_env_off", "src": "408411eb", "v": "پیشنهادها روی این کامپیوتر با AIPAGER_REPORT_PROMPTS=0 هم خاموش شده."}
 {"k": "set.text.reports_intro", "src": "4fe65258", "v": "وقتی aipager بیش از یک بار به همان خطای داخلی بخورد، می‌تواند پیشنهاد کند گزارشی بفرستد. همیشه اول خود گزارش را می‌بینید و تا «ارسال» را نزنید، چیزی فرستاده نمی‌شود.\n\nاز من بپرس: هر از گاهی پیشنهاد می‌دهد (حداکثر هر ۳ روز یک بار).\nخاموش: هیچ‌وقت پیشنهاد نمی‌دهد. «گزارش مشکل» در /help همیشه کار می‌کند."}
@@ -1004,6 +1070,8 @@
 {"k": "toast.new_switching_to", "src": "09c7272f", "v": "در حال تغییر به {model}"}
 {"k": "toast.new_working_use_mode", "src": "2c2886f1", "v": "{session} در حال کار است. پس از تمام شدنش تغییر دهید، یا از /mode استفاده کنید."}
 {"k": "toast.not_working", "src": "1ec204d3", "v": "{session} الان کاری انجام نمی‌دهد"}
+{"k": "toast.ns_apply_running", "src": "54814540", "v": "سشن‌های در حال اجرای این چت همین الان در حال عوض شدن هستند."}
+{"k": "toast.ns_offer_stale", "src": "4be0a78a", "v": "این انتخاب قدیمی است. چیزی عوض نشد."}
 {"k": "toast.open_chat", "src": "202c3e06", "v": "برای جواب دادن، چت را باز کنید"}
 {"k": "toast.outside_reads_typed_allow", "src": "2f2abf44", "v": "اگر الان «اجازه بده» تایپ شود، از این به بعد خواندن هر چیزی بیرون از پروژه مجاز می‌شود؛ این یکی را در ترمینال جواب بدهید."}
 {"k": "toast.owner_card", "src": "80b06bcd", "v": "این کارت مال {owner} است."}
@@ -1138,6 +1206,7 @@
 {"k": "ui.btn.cancel", "src": "77dfd213", "v": "لغو"}
 {"k": "ui.btn.check_updates", "src": "736b9062", "v": "چک کردن آپدیت"}
 {"k": "ui.btn.checking", "src": "820d6004", "v": "در حال چک کردن…"}
+{"k": "ui.btn.close", "src": "bbfa773e", "v": "بستن"}
 {"k": "ui.btn.close_app", "src": "73743dc4", "v": "بستن برنامه"}
 {"k": "ui.btn.copied", "src": "8e3df45a", "v": "کپی شد"}
 {"k": "ui.btn.copy", "src": "af74f7c5", "v": "کپی"}
@@ -1228,6 +1297,14 @@
 {"k": "ui.done.restart", "src": "519ed942", "v": "ری‌استارت شد."}
 {"k": "ui.done.resume", "src": "ac66e08b", "v": "دوباره باز شد."}
 {"k": "ui.done.stop", "src": "8fcc7be3", "v": "متوقف شد."}
+{"k": "ui.effort.default", "src": "808d7dca", "v": "پیش‌فرض"}
+{"k": "ui.effort.failed", "src": "66e737fe", "v": "سطح فکر عوض نشد."}
+{"k": "ui.effort.faster", "src": "adc7ac2a", "v": "سریع‌تر"}
+{"k": "ui.effort.now_default", "src": "b5014a7f", "v": "سطح فکر حالا {level} است و Claude Code آن را پیش‌فرض این مدل در سشن‌های جدید هم کرد."}
+{"k": "ui.effort.smarter", "src": "6d73d553", "v": "باهوش‌تر"}
+{"k": "ui.effort.switching", "src": "4a9961a0", "v": "در حال تغییر…"}
+{"k": "ui.effort.title", "src": "8c974bc6", "v": "سطح فکر"}
+{"k": "ui.effort.unreachable", "src": "a81329ef", "v": "به سرور وصل نشد. سطح فکر سشن را چک کنید."}
 {"k": "ui.empty.text", "src": "8ff2cab6", "v": "یکی را همین‌جا شروع کنید یا در چت {command} بفرستید."}
 {"k": "ui.empty.title", "src": "a44ee05c", "v": "هنوز سشنی نیست."}
 {"k": "ui.grid.finished_n", "src": "8e06a605", "v": {"one": "بسته‌شده ({n})", "other": "بسته‌شده ({n})"}}
@@ -1296,6 +1373,21 @@
 {"k": "ui.new.summary_named_full", "src": "91a24e52", "v": "Claude را با نام {name} در {where}، در مود دسترسی کامل، با {model} شروع می‌کند."}
 {"k": "ui.new.title", "src": "5c881d23", "v": "سشن جدید"}
 {"k": "ui.new.where", "src": "525f61b6", "v": "کجا"}
+{"k": "ui.ns.also", "src": "8c9839d4", "v": "سشن‌های در حال اجرا هم عوض شوند"}
+{"k": "ui.ns.apply_failed", "src": "37b72998", "v": "سشن‌های در حال اجرا عوض نشدند."}
+{"k": "ui.ns.applying", "src": "58fdf248", "v": "در حال عوض کردن سشن‌های در حال اجرا…"}
+{"k": "ui.ns.default_model", "src": "5fbae11e", "v": "مدل پیش‌فرض"}
+{"k": "ui.ns.effort_next", "src": "adf1dd4e", "v": "هر سشن از پیام بعدی‌اش با سطح فکر جدید کار می‌کند."}
+{"k": "ui.ns.intro", "src": "a329a5e2", "v": "یک سشن جدید در این چت با این‌ها شروع می‌شود."}
+{"k": "ui.ns.offer_effort", "src": "3473a754", "v": {"one": "ذخیره شد. {n} سشن در حال اجرا هم به سطح فکر {value} برود؟", "other": "ذخیره شد. {n} سشن در حال اجرا هم به سطح فکر {value} بروند؟"}}
+{"k": "ui.ns.offer_model", "src": "4330a5f7", "v": {"one": "ذخیره شد. {n} سشن در حال اجرا هم به {value} عوض شود؟", "other": "ذخیره شد. {n} سشن در حال اجرا هم به {value} عوض شوند؟"}}
+{"k": "ui.ns.only", "src": "d0841309", "v": "فقط سشن‌های جدید"}
+{"k": "ui.ns.report_title", "src": "de8454c3", "v": "سشن‌های در حال اجرا"}
+{"k": "ui.ns.result_already", "src": "8c0009c5", "v": "از قبل همین بود"}
+{"k": "ui.ns.result_kept", "src": "d12eae17", "v": "Claude Code سطح {now} را نگه داشت"}
+{"k": "ui.ns.result_switched", "src": "62cf1cf9", "v": "حالا {now}"}
+{"k": "ui.ns.result_unconfirmed", "src": "ea52fe20", "v": "تأیید نشد (سشن را چک کنید)"}
+{"k": "ui.ns.title", "src": "b950b6a7", "v": "سشن‌های جدید"}
 {"k": "ui.preview.nothing_gone", "src": "a9283598", "v": "تا وقتی این سشن بسته شد، چیزی ثبت نشد."}
 {"k": "ui.preview.nothing_yet", "src": "b44c6629", "v": "هنوز چیزی نیامده. وقتی Claude جواب بدهد، اینجا می‌آید."}
 {"k": "ui.pulse.all_quiet", "src": "889fd4f7", "v": "همه آماده"}
@@ -1483,6 +1575,10 @@
 {"k": "ui.waiting.permission", "src": "c1992204", "v": "Claude اجازهٔ شما را می‌خواهد"}
 {"k": "ui.waiting.permission_open", "src": "1f475be8", "v": "یک درخواست اجازه در چت باز است."}
 {"k": "ui.waiting.question_open", "src": "3165c4fc", "v": "یک سؤال در چت باز است."}
+{"k": "ui.warn.body", "src": "6a4babc2", "v": "عوض کردن مدل یک گفتگوی در حال اجرا باعث می‌شود Claude کل گفتگو را بدون کش درخواست‌ها دوباره بخواند، یک بار برای هر سشن. این کار توکن و سهمیه‌ی پلن زیادی مصرف می‌کند."}
+{"k": "ui.warn.cheaper", "src": "b7f0db06", "v": "راه کم‌هزینه‌تر: در هر سشن اول /compact بفرستید، بعد مدلش را در صفحه‌ی همان سشن عوض کنید."}
+{"k": "ui.warn.go", "src": "211b16bd", "v": {"one": "عوض کردن {n} سشن", "other": "عوض کردن {n} سشن"}}
+{"k": "ui.warn.title", "src": "eb52c8ec", "v": "این کار توکن زیادی مصرف می‌کند"}
 {"k": "upd.ap.blocked", "src": "2b9633f6", "v": "🚫 <b>aipager</b> را نمی‌شود از اینجا آپدیت کرد: {reason}"}
 {"k": "upd.ap.blocked_here", "src": "cefc4c9b", "v": "🚫 aipager را نمی‌شود از اینجا آپدیت کرد: {reason}"}
 {"k": "upd.ap.cancelled", "src": "6eb974a3", "v": "↩️ آپدیت <b>aipager</b> لغو شد - چیزی نصب نشد."}

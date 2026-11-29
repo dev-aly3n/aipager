@@ -1,6 +1,6 @@
 # Event hook
 
-<!-- i18n-source: docs/hooks.md @ 347acc60 -->
+<!-- i18n-source: docs/hooks.md @ d72a533a -->
 
 > Halaman ini diterjemahkan dari bahasa Inggris; kalau keduanya berbeda, versi bahasa Inggris yang berlaku. ([English](../../hooks.md))
 
@@ -152,7 +152,7 @@ Claude Code 2.1.101 dan yang lebih baru mengabaikan event hook yang tidak dikena
 Ini bukan event hook: Claude Code menjalankan perintah `statusLine`, `aipager-statusline` (`aipager.dtach.statusline_notify:main`), setiap kali menggambar ulang baris statusnya. Perintah ini:
 
 - menulis JSON status Claude Code ke `/tmp/claude-status-<session>.json` (dibaca oleh hook untuk `sl_tokens`, oleh `aipager status`, dan oleh aipager);
-- mengirim datagram `statusline` ke aipager dengan model, % konteks, biaya, jumlah token, serta baris yang ditambah dan dihapus, yang dipakai untuk kartu kerja, `/status`, Mini App, pemeriksaan bahwa penggantian model berhasil, dan peringatan konteks;
+- mengirim datagram `statusline` ke aipager dengan model (nama dan id-nya), effort yang berlaku (kosong bila model tidak punya), % konteks, biaya, jumlah token, serta baris yang ditambah dan dihapus, yang dipakai untuk kartu kerja, `/status`, Mini App, pemeriksaan bahwa penggantian model atau effort berhasil, dan peringatan konteks;
 - mencetak baris status terminal: `[name] Opus 5.5 | 42% ctx | $1.23`.
 
 ## <a id="aipagers-own-datagrams"></a>Datagram milik aipager sendiri

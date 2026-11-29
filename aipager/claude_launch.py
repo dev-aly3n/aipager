@@ -71,6 +71,22 @@ TELEGRAM_NOTE_NO_SEND = (
     "<details><summary>\u2026</summary>\u2026</details>."
 )
 
+#: The effort levels Claude Code's ``--effort`` flag takes (2.1.328's
+#: ``--help``). Claude Code's own words, never translated.
+EFFORT_FLAG_LEVELS = ("low", "medium", "high", "xhigh", "max")
+
+#: The first Claude Code release whose ``--effort`` takes every level above
+#: (``xhigh`` arrived in 2.1.111; an unknown flag or value stops a launch).
+MIN_EFFORT_FLAG_VERSION = (2, 1, 111)
+
+#: Whether a relaunch with ``--resume`` passes the session's effort again.
+#: Probed on Claude Code 2.1.328 (developer probe P3, 2026-11-28): ``claude
+#: --resume <id> --effort low`` resumed the same conversation, its next
+#: request carried effort ``low`` (appended as a per-turn message, the
+#: cached prefix unchanged), with no dialog, no error, and nothing written
+#: to settings.json.
+EFFORT_ON_RESUME = True
+
 _VERSION_RE = re.compile(r"(\d+)\.(\d+)\.(\d+)")
 
 
@@ -99,6 +115,21 @@ def snapshot_off_args(claude_version: str | None) -> tuple[str, ...]:
     if not m or tuple(int(g) for g in m.groups()) < MIN_SNAPSHOT_FLAG_VERSION:
         return ()
     return SNAPSHOT_OFF_ARGS
+
+
+def effort_args(level: str | None, claude_version: str | None) -> tuple[str, ...]:
+    """The arguments that start a Claude Code of *claude_version* at effort
+    *level*: ``("--effort", level)`` when *level* is one of
+    :data:`EFFORT_FLAG_LEVELS` and the version is known and at least
+    :data:`MIN_EFFORT_FLAG_VERSION`; else none (no level, an unknown level,
+    or a version that is unknown or older: an older Claude Code would
+    refuse the flag and the session would not start)."""
+    if not level or level not in EFFORT_FLAG_LEVELS:
+        return ()
+    m = _VERSION_RE.match(claude_version or "")
+    if not m or tuple(int(g) for g in m.groups()) < MIN_EFFORT_FLAG_VERSION:
+        return ()
+    return ("--effort", level)
 
 
 def telegram_note(claude_version: str | None) -> str:

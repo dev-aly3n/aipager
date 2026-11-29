@@ -2836,8 +2836,12 @@ class NotifyMixin:
         does (:meth:`_drain_next_queued`, which also keeps them while an
         agent's prompt is still open). Nothing is sent while a dialog is
         open or a turn runs (the session is not idle): the paths that handle
-        those drain the queue."""
-        if not sess.model_hold or sess.model_check_running():
+        those drain the queue. Nor while a dialog no hook tells of is open in
+        the terminal (``terminal_dialog_open``: one an effort switch could
+        not cancel, say): the hold stays, and the monitor's scan releases it
+        once that dialog is gone."""
+        if (not sess.model_hold or sess.model_check_running()
+                or sess.terminal_dialog_open()):
             return
         sess.model_hold = False
         if sess.status is Status.IDLE and sess.pending_queue:

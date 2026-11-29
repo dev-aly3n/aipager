@@ -55,6 +55,7 @@
 {"k": "app.err.bg_no_conversation", "src": "b995e81a", "v": "У Claude Code нет сохранённого разговора, чтобы вернуть {session}."}
 {"k": "app.err.bg_stop_failed", "src": "ae1048bb", "v": "Не удалось вернуть {session} из фонового режима Claude Code: {error}"}
 {"k": "app.err.delete_running", "src": "71f25b50", "v": "Сессия ещё работает. Сначала останови её кнопкой «Завершить»."}
+{"k": "app.err.effort_invalid", "src": "11239a40", "v": "Выбери один из уровней усилий: low, medium, high, xhigh или max."}
 {"k": "app.err.full_needs_admin", "src": "1a9bee51", "v": "Режим «Полный доступ» только для админов."}
 {"k": "app.err.kill_still_running", "src": "b36a0a5c", "v": "Не удалось завершить: программа ещё работает. Попробуй ещё раз."}
 {"k": "app.err.mode_send_failed", "src": "887b8615", "v": "Нет связи с терминалом сессии: режим не изменился."}
@@ -116,10 +117,13 @@
 {"k": "app.mirror.created", "src": "9d79881f", "v": "🚀 Сессия {session} создана через Mini App · {mode}"}
 {"k": "app.mirror.created_in", "src": "78c65389", "v": "🚀 Сессия {session} создана через Mini App · {mode}\n📁 {folder}"}
 {"k": "app.mirror.deleted", "src": "94f25a78", "v": "🗑️ [{session}] удалена через Mini App"}
+{"k": "app.mirror.effort", "src": "ef1409db", "v": "⚡ [{session}] → уровень усилий {level} через Mini App"}
 {"k": "app.mirror.folder", "src": "603d7ae2", "v": "📁 Через Mini App создана новая папка:\n{path}"}
 {"k": "app.mirror.killed", "src": "63565832", "v": "💀 [{session}] завершена через Mini App"}
 {"k": "app.mirror.mode_sent", "src": "c1718968", "v": "⚙️ {session} переходит на {mode} через Mini App, без перезапуска."}
 {"k": "app.mirror.model", "src": "6df57f60", "v": "🔄 [{session}] → {model} через Mini App"}
+{"k": "app.mirror.ns_effort", "src": "95743d66", "v": "🆕 Новые сессии: уровень усилий → {value} (через Mini App)"}
+{"k": "app.mirror.ns_model", "src": "6e372837", "v": "🆕 Новые сессии: модель → {value} (через Mini App)"}
 {"k": "app.mirror.renamed", "src": "22ad8a4c", "v": "✏️ [{old}] теперь называется [{new}] (через Mini App)"}
 {"k": "app.mirror.restarted", "src": "9aa8323d", "v": "🔁 [{session}] перезапущена через Mini App"}
 {"k": "app.mirror.resumed", "src": "fafeafa6", "v": "♻️ [{session}] снова работает (через Mini App)"}
@@ -135,6 +139,13 @@
 {"k": "app.reason.clear_busy", "src": "f8bfbb36", "v": "Claude работает: очисти переписку, когда эта задача закончится."}
 {"k": "app.reason.clear_prompt_open", "src": "17ddae72", "v": "Сначала ответь на открытый запрос, потом очищай переписку."}
 {"k": "app.reason.clear_waiting", "src": "0f4beab7", "v": "Claude ещё заканчивает работу: очисти переписку, когда он закончит."}
+{"k": "app.reason.effort_already", "src": "9a9aae9d", "v": "Уровень усилий уже такой."}
+{"k": "app.reason.effort_busy", "src": "c8d11615", "v": "Claude работает: смени уровень усилий, когда эта задача закончится."}
+{"k": "app.reason.effort_none", "src": "2b04450d", "v": "У модели этой сессии нет уровня усилий."}
+{"k": "app.reason.effort_pending", "src": "e898941b", "v": "Прошлая смена модели или уровня усилий ещё не подтверждена: попробуй ещё раз чуть позже."}
+{"k": "app.reason.effort_prompt_open", "src": "40c3cb5e", "v": "В терминале открыт запрос: ответь на него, прежде чем менять уровень усилий."}
+{"k": "app.reason.effort_reread", "src": "ce2e5bcb", "v": "Чтобы сменить уровень усилий на этой модели, Claude Code перечитал бы весь разговор. Смени его в терминале или начни с ним новую сессию."}
+{"k": "app.reason.effort_unknown", "src": "2e294f34", "v": "aipager ещё не знает уровень усилий этой сессии: попробуй снова после её следующего ответа."}
 {"k": "app.reason.mode_prompt_open", "src": "e70f1bb3", "v": "Сначала ответь на открытый запрос, потом меняй режим."}
 {"k": "app.reason.model_busy", "src": "9dd1a5eb", "v": "Claude работает: смени модель, когда эта задача закончится."}
 {"k": "app.reason.model_not_live", "src": "af9ca5bc", "v": "Сессия не запущена."}
@@ -283,9 +294,11 @@
 {"k": "cli.session.continued", "src": "ae69418c", "v": "Разговор перешёл в {session_id}, поэтому эта сессия продолжится там."}
 {"k": "cli.session.stopped_bg", "src": "a1bda078", "v": "Фоновая задача Claude Code {job}, в которой был разговор, остановлена, чтобы продолжить его здесь."}
 {"k": "cmd.app", "src": "486dfc4e", "v": "Открыть панель Mini App"}
+{"k": "cmd.effort", "src": "4e55c7ca", "v": "Уровень усилий сессии или новых сессий"}
 {"k": "cmd.help", "src": "fb2dbad1", "v": "Что ты можешь сделать"}
 {"k": "cmd.language", "src": "9dc3a234", "v": "Язык сообщений aipager"}
 {"k": "cmd.mode", "src": "908f74fc", "v": "Режим Спрашивать, Авто или Полный доступ"}
+{"k": "cmd.model", "src": "3ea2ccdb", "v": "Модель сессии или новых сессий"}
 {"k": "cmd.new", "src": "959b093b", "v": "Запустить сессию"}
 {"k": "cmd.now", "src": "3673f6f7", "v": "Отправить очередь Claude сейчас"}
 {"k": "cmd.resume", "src": "88f33259", "v": "Продолжить завершённую сессию"}
@@ -295,6 +308,22 @@
 {"k": "cmd.talk", "src": "a0173425", "v": "Общаться с {session}"}
 {"k": "cmd.usage", "src": "0311ee6e", "v": "Лимиты плана и токены"}
 {"k": "diff.more_lines", "src": "816da678", "v": {"few": "<i>…и ещё {n} строки</i>", "many": "<i>…и ещё {n} строк</i>", "one": "<i>…и ещё {n} строка</i>", "other": "<i>…и ещё {n} строки</i>"}}
+{"k": "effort.btn.model", "src": "217d1275", "v": "‹ 🧠 Модель"}
+{"k": "effort.btn.refresh", "src": "9a108a00", "v": "🔄 Обновить"}
+{"k": "effort.card", "src": "6c7b456f", "v": "⚡ <b>{session}</b> работает на уровне усилий {level} ({model})."}
+{"k": "effort.card_no_model", "src": "28036323", "v": "⚡ <b>{session}</b> работает на уровне усилий {level}."}
+{"k": "effort.card_unheard", "src": "47dd73a5", "v": "⚡ <b>{session}</b> ещё не сообщила свой уровень усилий."}
+{"k": "effort.default_label", "src": "91664585", "v": "По умолчанию Claude Code"}
+{"k": "effort.result_already", "src": "b9fd800c", "v": "{session} уже на уровне усилий {level}."}
+{"k": "effort.result_cancelled", "src": "931d3227", "v": "{session}: Claude Code хотел перечитать весь разговор ради этой смены; aipager отменил это, ничего не изменилось."}
+{"k": "effort.result_downgraded", "src": "e1acf25d", "v": "✅ {session} теперь на уровне усилий {level}, ближайшем к {target}, который есть у этой модели."}
+{"k": "effort.result_kept", "src": "965a80f0", "v": "{session}: Claude Code оставил уровень усилий {level}; возможно, у этой модели нет {target}."}
+{"k": "effort.result_switched", "src": "c0111725", "v": "✅ {session} теперь на уровне усилий {level}."}
+{"k": "effort.result_unconfirmed", "src": "5cc031ea", "v": "{session}: смена уровня усилий на {level} не подтверждена. Проверь сессию."}
+{"k": "effort.scale", "src": "f63732d6", "v": "low самый быстрый, max самый умный."}
+{"k": "effort.switching", "src": "b1ae02cd", "v": "⚡ <b>{session}</b> → уровень усилий {level}"}
+{"k": "effort.usage", "src": "e8c43569", "v": "⚠️ /effort принимает имя сессии и уровень (low, medium, high, xhigh, max или default), например {example}, или {example_new} для новых сессий."}
+{"k": "effort.which_to", "src": "8652d9da", "v": "Какую сессию переключить на уровень усилий {level}?"}
 {"k": "fin.agent_lost", "src": "5c7b76b6", "v": "⚠️ <b>{session}</b> · Завершено (фоновый агент пропал)"}
 {"k": "fin.agent_lost_after", "src": "3cb77bc5", "v": "⚠️ <b>{session}</b> · Завершено ({clock}, фоновый агент пропал)"}
 {"k": "fin.finished", "src": "6f65069e", "v": "{lead} · Завершено ({stats})"}
@@ -367,6 +396,7 @@
 {"k": "lang.offer.keep", "src": "c383d509", "v": "Оставить английский"}
 {"k": "lang.offer.text", "src": "788b2767", "v": "🌐 Язык aipager теперь: {language}. Это меняет только сообщения и кнопки самого aipager здесь и в Mini App, а не твои сессии Claude: Claude по-прежнему отвечает на языке, на котором ты ему пишешь."}
 {"k": "lang.row", "src": "69fc399f", "v": "🌐 Язык: {language}"}
+{"k": "launch.invalid_effort", "src": "c2d67240", "v": "Неверный уровень усилий"}
 {"k": "life.daemon_restarted", "src": "7253e5d2", "v": "🔄 <b>{session}</b> · aipager перезапущен"}
 {"k": "life.session_ended", "src": "84bf802a", "v": "🔴 <b>{session}</b> · Сессия завершена"}
 {"k": "log.agent", "src": "ff163576", "v": {"few": "- 🤖 {agent} ({clock}, {n} инструмента)", "many": "- 🤖 {agent} ({clock}, {n} инструментов)", "one": "- 🤖 {agent} ({clock}, {n} инструмент)", "other": "- 🤖 {agent} ({clock}, {n} инструмента)"}}
@@ -469,6 +499,13 @@
 {"k": "modecard.usage", "src": "b9b6e4b8", "v": "⚠️ /mode принимает имя сессии и ask, auto или full, например {example} или {example_ask}."}
 {"k": "modecard.which", "src": "107abca0", "v": "Какая сессия?"}
 {"k": "modecard.which_to", "src": "4694464a", "v": "Какую сессию переключить на {mode}?"}
+{"k": "modelcard.btn.effort", "src": "1a799b48", "v": "⚡ Уровень усилий ›"}
+{"k": "modelcard.effort", "src": "a7b9f719", "v": "Уровень усилий: {level}"}
+{"k": "modelcard.not_listed", "src": "d281ebe2", "v": "⚠️ {model} нет в списке моделей, поэтому она не может быть моделью по умолчанию для новых сессий."}
+{"k": "modelcard.title", "src": "c5ac8943", "v": "🧠 <b>{session}</b> работает на модели {model}."}
+{"k": "modelcard.unheard", "src": "41889751", "v": "🧠 <b>{session}</b> ещё не сообщила свою модель."}
+{"k": "modelcard.usage", "src": "fc464109", "v": "⚠️ /model принимает имя сессии и модель, например {example}, или {example_new} для новых сессий."}
+{"k": "modelcard.which_to", "src": "1336a57f", "v": "Какую сессию переключить на {model}?"}
 {"k": "newflow.btn.cancel", "src": "196a9f45", "v": "✖️ Отмена"}
 {"k": "newflow.btn.folder", "src": "2fb30e02", "v": "📁 Папка"}
 {"k": "newflow.btn.model", "src": "e252b8c8", "v": "🧠 Модель"}
@@ -486,6 +523,7 @@
 {"k": "newflow.conflict_used", "src": "5d97ff8c", "v": "♻️ Имя <b>{session}</b> уже использовалось.\nЧто сделать?"}
 {"k": "newflow.conflict_used_preview", "src": "b46e358d", "v": "♻️ Имя <b>{session}</b> уже использовалось.\n<i>Последний ответ:</i>\n<blockquote>{preview}</blockquote>\nЧто сделать?"}
 {"k": "newflow.create_failed", "src": "3beecd9f", "v": "❌ {error}"}
+{"k": "newflow.effort_line", "src": "4500ef62", "v": "⚡ Уровень усилий: {effort}"}
 {"k": "newflow.example_line", "src": "ab8b1839", "v": "<code>{session} почини падающие тесты</code>"}
 {"k": "newflow.expired", "src": "6f9c9ea0", "v": "⏱ Карточка новой сессии устарела. Отправь /new снова."}
 {"k": "newflow.folder_page", "src": "f6e221a1", "v": "📁 <b>Папка</b>\n\nВ какой папке будет работать эта сессия?"}
@@ -699,6 +737,8 @@
 {"k": "route.clear_no_active", "src": "1ada2799", "v": "Нет активной сессии. Сначала выбери её через {command}."}
 {"k": "route.clear_nothing", "src": "75578929", "v": "В очереди [{session}] ничего нет."}
 {"k": "route.cleared", "src": "fd716ebc", "v": {"few": "🗑️ Удалено {n} сообщения из очереди [<b>{session}</b>].", "many": "🗑️ Удалено {n} сообщений из очереди [<b>{session}</b>].", "one": "🗑️ Удалено {n} сообщение из очереди [<b>{session}</b>].", "other": "🗑️ Удалено {n} сообщения из очереди [<b>{session}</b>]."}}
+{"k": "route.effort_default_saved", "src": "bfa3308b", "v": "📌 Claude Code сделал {level} уровнем усилий по умолчанию для {model} и в новых сессиях."}
+{"k": "route.effort_other_sender", "src": "a836af7e", "v": "у другого участника есть сообщение, которое Claude ещё не забрал; смени уровень усилий после него."}
 {"k": "route.ended_which", "src": "eb950d37", "v": "{session} завершена. Какая сессия?"}
 {"k": "route.file_no_session", "src": "c75d4fbf", "v": "⚠️ Не знаю, для какой сессии этот файл. Выбери её через {command} или на клавиатуре."}
 {"k": "route.held_permission", "src": "bf26d315", "v": "❓ Claude всё ещё ждёт твоего ответа на этот запрос разрешения. Сначала ответь, и твоё новое сообщение сразу после этого уйдёт Claude."}
@@ -778,6 +818,7 @@
 {"k": "sess.btn.diff", "src": "d2cd6424", "v": "📝 Изменения (diff)"}
 {"k": "sess.btn.end", "src": "58096fa3", "v": "⏹ Завершить"}
 {"k": "sess.btn.end_session", "src": "cad78af6", "v": "⏹ Завершить сессию"}
+{"k": "sess.btn.model_effort", "src": "bec4d701", "v": "🧠 Модель и уровень усилий"}
 {"k": "sess.btn.prefs", "src": "28784f50", "v": "👤 Настройки"}
 {"k": "sess.btn.rename", "src": "7decc377", "v": "✏️ Переименовать"}
 {"k": "sess.btn.restart", "src": "06188389", "v": "🔄 Перезапустить"}
@@ -865,8 +906,12 @@
 {"k": "set.btn.appearance", "src": "be0e75bb", "v": "🎨 Оформление"}
 {"k": "set.btn.close", "src": "d7bfbcc3", "v": "✖️ Закрыть"}
 {"k": "set.btn.new_sessions", "src": "0b5194d8", "v": "🆕 Новые сессии"}
+{"k": "set.btn.ns_effort", "src": "1a43747e", "v": "⚡ Уровень усилий: {effort} ›"}
 {"k": "set.btn.ns_folder", "src": "ac85a8cc", "v": "📁 Папка: {folder} ›"}
 {"k": "set.btn.ns_model", "src": "6fb2e9a4", "v": "🧠 Модель: {model} ›"}
+{"k": "set.btn.ns_only", "src": "a8f98a68", "v": "🆕 Только новые сессии"}
+{"k": "set.btn.ns_run", "src": "b11a8d27", "v": "🔁 Переключить и открытые сессии"}
+{"k": "set.btn.ns_warn_go", "src": "d23b8c57", "v": {"few": "⚠️ Переключить {n} сессии", "many": "⚠️ Переключить {n} сессий", "one": "⚠️ Переключить {n} сессию", "other": "⚠️ Переключить {n} сессии"}}
 {"k": "set.btn.per_session", "src": "9748363d", "v": "👤 Настройки каждой сессии"}
 {"k": "set.btn.problem_reports", "src": "2478212a", "v": "🐞 Отчёты о проблемах: {value}"}
 {"k": "set.btn.reports_turn_on", "src": "8b383496", "v": "Снова включить предложения"}
@@ -928,9 +973,30 @@
 {"k": "set.text.intro.layout", "src": "891af1fd", "v": "Как в чате выглядит законченная задача."}
 {"k": "set.text.intro.length", "src": "e64e4857", "v": "Какой длины должны быть ответы Claude."}
 {"k": "set.text.intro.level", "src": "5ca0f466", "v": "Насколько простой язык в ответах Claude."}
+{"k": "set.text.ns_applying", "src": "d19c3e4c", "v": {"few": "🔁 Переключаю {n} открытые сессии…", "many": "🔁 Переключаю {n} открытых сессий…", "one": "🔁 Переключаю {n} открытую сессию…", "other": "🔁 Переключаю {n} открытой сессии…"}}
+{"k": "set.text.ns_effort", "src": "081964bf", "v": "Уровень усилий: {effort}"}
+{"k": "set.text.ns_effort_title", "src": "45a9808b", "v": "⚡ <b>Уровень усилий для новых сессий</b>"}
 {"k": "set.text.ns_folder_title", "src": "f4eab7d6", "v": "📁 <b>Папка для новых сессий</b>"}
+{"k": "set.text.ns_line_already", "src": "c1be88e9", "v": "✅ {session}: уже так"}
+{"k": "set.text.ns_line_kept", "src": "df6581f4", "v": "❔ {session}: Claude Code оставил уровень усилий {now}"}
+{"k": "set.text.ns_line_skipped", "src": "956727c6", "v": "⏭ {session}: {reason}"}
+{"k": "set.text.ns_line_switched", "src": "bca3f892", "v": "✅ {session}: теперь {now}"}
+{"k": "set.text.ns_line_unconfirmed", "src": "29719f8a", "v": "❔ {session}: не подтверждено, проверь сессию"}
 {"k": "set.text.ns_model_title", "src": "386d1055", "v": "🧠 <b>Модель для новых сессий</b>"}
+{"k": "set.text.ns_none_running", "src": "3c4e4bed", "v": "Нет открытых сессий, которые можно переключить."}
+{"k": "set.text.ns_offer_effort", "src": "30335cd8", "v": {"few": "Сохранено: новые сессии стартуют с уровнем усилий {value}. Сменить и {n} открытые сессии?", "many": "Сохранено: новые сессии стартуют с уровнем усилий {value}. Сменить и {n} открытых сессий?", "one": "Сохранено: новые сессии стартуют с уровнем усилий {value}. Сменить и {n} открытую сессию?", "other": "Сохранено: новые сессии стартуют с уровнем усилий {value}. Сменить и {n} открытой сессии?"}}
+{"k": "set.text.ns_offer_model", "src": "927a4476", "v": {"few": "Сохранено: новые сессии стартуют на {value}. Переключить и {n} открытые сессии?", "many": "Сохранено: новые сессии стартуют на {value}. Переключить и {n} открытых сессий?", "one": "Сохранено: новые сессии стартуют на {value}. Переключить и {n} открытую сессию?", "other": "Сохранено: новые сессии стартуют на {value}. Переключить и {n} открытой сессии?"}}
+{"k": "set.text.ns_only_done", "src": "b8d47c89", "v": "🆕 Это получат только новые сессии."}
+{"k": "set.text.ns_reason_cancelled", "src": "5513332d", "v": "Claude Code хотел перечитать весь разговор, поэтому aipager это отменил."}
+{"k": "set.text.ns_reason_parked", "src": "b7e65374", "v": "Она в фоновой задаче Claude Code."}
+{"k": "set.text.ns_reason_send_failed", "src": "c26b9648", "v": "Не удалось ввести это в сессию."}
+{"k": "set.text.ns_report_effort", "src": "5bf15e03", "v": "🔁 Открытые сессии, уровень усилий {value}:"}
+{"k": "set.text.ns_report_effort_next", "src": "adf1dd4e", "v": "Каждая сессия использует новый уровень усилий со следующего сообщения."}
+{"k": "set.text.ns_report_model", "src": "8d9df233", "v": "🔁 Открытые сессии, переключены на {value}:"}
 {"k": "set.text.ns_root", "src": "af342243", "v": "🆕 <b>Новые сессии</b>\n\nС чем /new запускает сессию. Для одной сессии это можно поменять на её карточке.\n\nРазрешения: {mode}\nМодель: {model}\nПапка: {folder}"}
+{"k": "set.text.ns_warn_body", "src": "6a4babc2", "v": "Смена модели открытого разговора заставляет Claude перечитать весь разговор без кэша запросов, по разу на каждую сессию. Это стоит много токенов и заметную часть лимита твоего плана."}
+{"k": "set.text.ns_warn_cheaper", "src": "939ed798", "v": "Дешевле так: в каждой сессии сначала отправь /compact, потом смени её модель через ⋮ → 🧠 Модель и уровень усилий."}
+{"k": "set.text.ns_warn_title", "src": "2a512925", "v": "⚠️ <b>Это тратит много токенов</b>"}
 {"k": "set.text.reports_auto_off", "src": "52adfc5a", "v": "Автоматические предложения: выкл (два предложения подряд отклонены)."}
 {"k": "set.text.reports_env_off", "src": "408411eb", "v": "На этом компьютере предложения также выключены через AIPAGER_REPORT_PROMPTS=0."}
 {"k": "set.text.reports_intro", "src": "4fe65258", "v": "Если aipager больше одного раза натыкается на одну и ту же внутреннюю ошибку, он может предложить отправить отчёт. Ты всегда сначала видишь отчёт, и ничего не уходит, пока ты не нажмёшь «Отправить».\n\nСпрашивать меня: предлагать иногда (не чаще раза в 3 дня).\nВыкл: никогда не предлагать. «Сообщить о проблеме» в /help работает всегда."}
@@ -1004,6 +1070,8 @@
 {"k": "toast.new_switching_to", "src": "09c7272f", "v": "Переключаю на {model}"}
 {"k": "toast.new_working_use_mode", "src": "2c2886f1", "v": "{session} работает. Смени, когда она закончит, или используй /mode."}
 {"k": "toast.not_working", "src": "1ec204d3", "v": "{session} сейчас ничего не делает"}
+{"k": "toast.ns_apply_running", "src": "54814540", "v": "Открытые сессии в этом чате уже переключаются."}
+{"k": "toast.ns_offer_stale", "src": "4be0a78a", "v": "Этот выбор устарел. Ничего не переключено."}
 {"k": "toast.open_chat", "src": "202c3e06", "v": "Открой чат, чтобы ответить"}
 {"k": "toast.outside_reads_typed_allow", "src": "2f2abf44", "v": "Если сейчас ввести «Разрешить», будут разрешены все чтения вне проекта, поэтому ответь на этот запрос в терминале."}
 {"k": "toast.owner_card", "src": "80b06bcd", "v": "Это карточка {owner}."}
@@ -1138,6 +1206,7 @@
 {"k": "ui.btn.cancel", "src": "77dfd213", "v": "Отмена"}
 {"k": "ui.btn.check_updates", "src": "736b9062", "v": "Проверить обновления"}
 {"k": "ui.btn.checking", "src": "820d6004", "v": "Проверяю…"}
+{"k": "ui.btn.close", "src": "bbfa773e", "v": "Закрыть"}
 {"k": "ui.btn.close_app", "src": "73743dc4", "v": "Закрыть приложение"}
 {"k": "ui.btn.copied", "src": "8e3df45a", "v": "Скопировано"}
 {"k": "ui.btn.copy", "src": "af74f7c5", "v": "Копировать"}
@@ -1228,6 +1297,14 @@
 {"k": "ui.done.restart", "src": "519ed942", "v": "Перезапущено."}
 {"k": "ui.done.resume", "src": "ac66e08b", "v": "Снова работает."}
 {"k": "ui.done.stop", "src": "8fcc7be3", "v": "Остановлено."}
+{"k": "ui.effort.default", "src": "808d7dca", "v": "По умолчанию"}
+{"k": "ui.effort.failed", "src": "66e737fe", "v": "Не удалось сменить уровень усилий."}
+{"k": "ui.effort.faster", "src": "adc7ac2a", "v": "Быстрее"}
+{"k": "ui.effort.now_default", "src": "b5014a7f", "v": "Теперь уровень усилий {level}, и Claude Code сделал его уровнем по умолчанию для этой модели в новых сессиях."}
+{"k": "ui.effort.smarter", "src": "6d73d553", "v": "Умнее"}
+{"k": "ui.effort.switching", "src": "4a9961a0", "v": "переключаю…"}
+{"k": "ui.effort.title", "src": "8c974bc6", "v": "Уровень усилий"}
+{"k": "ui.effort.unreachable", "src": "a81329ef", "v": "Нет связи с сервером. Проверь уровень усилий сессии."}
 {"k": "ui.empty.text", "src": "8ff2cab6", "v": "Запусти её здесь или отправь {command} в чат."}
 {"k": "ui.empty.title", "src": "a44ee05c", "v": "Сессий пока нет."}
 {"k": "ui.grid.finished_n", "src": "8e06a605", "v": {"few": "Завершённые ({n})", "many": "Завершённые ({n})", "one": "Завершённые ({n})", "other": "Завершённые ({n})"}}
@@ -1296,6 +1373,21 @@
 {"k": "ui.new.summary_named_full", "src": "91a24e52", "v": "Запустит Claude с именем {name} в {where}, режим «Полный доступ», модель {model}."}
 {"k": "ui.new.title", "src": "5c881d23", "v": "Новая сессия"}
 {"k": "ui.new.where", "src": "525f61b6", "v": "Где"}
+{"k": "ui.ns.also", "src": "8c9839d4", "v": "Переключить и открытые сессии"}
+{"k": "ui.ns.apply_failed", "src": "37b72998", "v": "Не удалось переключить открытые сессии."}
+{"k": "ui.ns.applying", "src": "58fdf248", "v": "Переключаю открытые сессии…"}
+{"k": "ui.ns.default_model", "src": "5fbae11e", "v": "Модель по умолчанию"}
+{"k": "ui.ns.effort_next", "src": "adf1dd4e", "v": "Каждая сессия использует новый уровень усилий со следующего сообщения."}
+{"k": "ui.ns.intro", "src": "a329a5e2", "v": "С чем стартует новая сессия в этом чате."}
+{"k": "ui.ns.offer_effort", "src": "3473a754", "v": {"few": "Сохранено. Сменить и {n} открытые сессии на уровень усилий {value}?", "many": "Сохранено. Сменить и {n} открытых сессий на уровень усилий {value}?", "one": "Сохранено. Сменить и {n} открытую сессию на уровень усилий {value}?", "other": "Сохранено. Сменить и {n} открытой сессии на уровень усилий {value}?"}}
+{"k": "ui.ns.offer_model", "src": "4330a5f7", "v": {"few": "Сохранено. Переключить и {n} открытые сессии на {value}?", "many": "Сохранено. Переключить и {n} открытых сессий на {value}?", "one": "Сохранено. Переключить и {n} открытую сессию на {value}?", "other": "Сохранено. Переключить и {n} открытой сессии на {value}?"}}
+{"k": "ui.ns.only", "src": "d0841309", "v": "Только новые сессии"}
+{"k": "ui.ns.report_title", "src": "de8454c3", "v": "Открытые сессии"}
+{"k": "ui.ns.result_already", "src": "8c0009c5", "v": "уже так"}
+{"k": "ui.ns.result_kept", "src": "d12eae17", "v": "Claude Code оставил {now}"}
+{"k": "ui.ns.result_switched", "src": "62cf1cf9", "v": "теперь {now}"}
+{"k": "ui.ns.result_unconfirmed", "src": "ea52fe20", "v": "не подтверждено (проверь сессию)"}
+{"k": "ui.ns.title", "src": "b950b6a7", "v": "Новые сессии"}
 {"k": "ui.preview.nothing_gone", "src": "a9283598", "v": "До завершения этой сессии ничего не пришло."}
 {"k": "ui.preview.nothing_yet", "src": "b44c6629", "v": "Пока ничего нет. Появится, когда Claude ответит."}
 {"k": "ui.pulse.all_quiet", "src": "889fd4f7", "v": "Всё спокойно"}
@@ -1483,6 +1575,10 @@
 {"k": "ui.waiting.permission", "src": "c1992204", "v": "Claude нужно твоё разрешение"}
 {"k": "ui.waiting.permission_open", "src": "1f475be8", "v": "В чате открыт запрос разрешения."}
 {"k": "ui.waiting.question_open", "src": "3165c4fc", "v": "В чате открыт вопрос."}
+{"k": "ui.warn.body", "src": "6a4babc2", "v": "Смена модели открытого разговора заставляет Claude перечитать весь разговор без кэша запросов, по разу на каждую сессию. Это стоит много токенов и заметную часть лимита твоего плана."}
+{"k": "ui.warn.cheaper", "src": "b7f0db06", "v": "Дешевле так: в каждой сессии сначала отправь /compact, потом смени её модель на странице этой сессии."}
+{"k": "ui.warn.go", "src": "211b16bd", "v": {"few": "Переключить {n} сессии", "many": "Переключить {n} сессий", "one": "Переключить {n} сессию", "other": "Переключить {n} сессии"}}
+{"k": "ui.warn.title", "src": "eb52c8ec", "v": "Это тратит много токенов"}
 {"k": "upd.ap.blocked", "src": "2b9633f6", "v": "🚫 <b>aipager</b> нельзя обновить отсюда: {reason}"}
 {"k": "upd.ap.blocked_here", "src": "cefc4c9b", "v": "🚫 aipager нельзя обновить отсюда: {reason}"}
 {"k": "upd.ap.cancelled", "src": "6eb974a3", "v": "↩️ Обновление <b>aipager</b> отменено: ничего не установлено."}

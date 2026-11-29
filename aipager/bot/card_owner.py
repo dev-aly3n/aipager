@@ -75,6 +75,9 @@ _GUARDED = {
     "stop": re.compile(r"pstop\d+"),
     "rename": re.compile(r"rename"),
     "diff": re.compile(r"diff"),
+    # Only ever pickers (/model, /effort); their cards are everyone's.
+    "model": re.compile(r"mdlcard|mdl\d+k\d+"),
+    "effort": re.compile(r"effcard|eff(?:low|medium|high|xhigh|max|auto)\d+"),
 }
 
 #: The pickers' row verbs (session_parity.session_picker), and its Cancel.
@@ -92,6 +95,8 @@ _PICKER_ROW = {
     "stop": re.compile(r"pstop\d+"),
     "rename": re.compile(r"rename"),
     "diff": re.compile(r"diff"),
+    "model": re.compile(r"mdlcard|mdl\d+k\d+"),
+    "effort": re.compile(r"effcard|eff(?:low|medium|high|xhigh|max|auto)\d+"),
 }
 _PICKER_CANCEL = ("_", "pick:cancel")
 

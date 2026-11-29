@@ -160,6 +160,7 @@ HTML_BODY = """\
       <button type="button" class="disclosure" id="new-advanced-toggle" aria-expanded="false"><span data-i18n="ui.new.more">More options</span><svg class="ic chev" aria-hidden="true"><use href="#i-chevron"></use></svg></button>
       <div id="new-advanced" hidden>
         <div id="new-mode" class="groups"></div>
+        <div id="new-effort"></div>
         <div id="new-mode-note" class="note" data-i18n="ui.new.full_needs_admin" hidden>Full access mode requires admin.</div>
         <div id="new-prefs" class="groups"></div>
       </div>
@@ -295,6 +296,16 @@ HTML_BODY = """\
   <p class="sect-note" id="settings-intro" data-i18n="ui.settings.intro">These apply to every session in this chat.</p>
   <div id="settings-groups" class="groups"></div>
   <div id="settings-readonly" class="note" data-i18n="ui.settings.readonly" hidden>Only an admin can change these.</div>
+  <!-- The chat's model and effort for new sessions (/settings -> New
+       sessions), and the in-app step after a change. -->
+  <div id="settings-ns" hidden>
+    <h2 class="sect-title" data-i18n="ui.ns.title">New sessions</h2>
+    <p class="sect-note" data-i18n="ui.ns.intro">What a new session in this chat starts with.</p>
+    <div id="settings-ns-groups" class="groups"></div>
+    <div id="settings-ns-effort"></div>
+    <div id="settings-ns-readonly" class="note" data-i18n="ui.settings.readonly" hidden>Only an admin can change these.</div>
+    <div id="settings-ns-offer" hidden></div>
+  </div>
   <div id="settings-appearance" hidden>
     <h2 class="sect-title" data-i18n="ui.settings.appearance">Appearance</h2>
     <p class="sect-note" data-i18n="ui.settings.appearance_intro">How aipager's buttons look in this chat.</p>
@@ -353,6 +364,9 @@ HTML_BODY = """\
        live session; the note says why the picker is greyed out. -->
   <div id="detail-model" class="groups" hidden></div>
   <div id="detail-model-note" class="note" hidden></div>
+  <!-- Its effort level: a segmented control (low..max, Default). -->
+  <div id="detail-effort" hidden></div>
+  <div id="detail-effort-note" class="note" hidden></div>
 
   <h2 class="sect-title" data-i18n="ui.detail.session_settings">Session settings</h2>
   <div id="session-settings-groups" class="groups"></div>

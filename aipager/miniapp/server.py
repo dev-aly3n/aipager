@@ -455,6 +455,8 @@ class MiniAppServer:
         # "unconfirmed". An attribute so tests can shorten it.
         from aipager.bot.session_ops import MODEL_SWITCH_CONFIRM_SECONDS
         self.model_confirm_seconds = MODEL_SWITCH_CONFIRM_SECONDS
+        # The same for POST /api/sessions/{label}/effort (None: the core's).
+        self.effort_confirm_seconds = None
         # Lazily created so constructing the server needs no running loop
         # (tests build it outside asyncio).
         self._diff_sem = None
@@ -572,6 +574,18 @@ class MiniAppServer:
         app.router.add_post(
             "/api/sessions/{label}/model", self._handle_session_model,
         )
+        # The same for its effort level (`/effort <level>`).
+        app.router.add_post(
+            "/api/sessions/{label}/effort", self._handle_session_effort,
+        )
+        # The chat's model and effort for new sessions (/settings -> New
+        # sessions), and the "also switch the running sessions" step.
+        app.router.add_get("/api/new-session-defaults",
+                           self._handle_new_session_defaults_get)
+        app.router.add_post("/api/new-session-defaults/apply",
+                            self._handle_new_session_defaults_apply)
+        app.router.add_put("/api/new-session-defaults/{field}",
+                           self._handle_new_session_defaults_put)
         # "Answer in chat" (roadmap 8.44, 8.31 parity): re-send the pending
         # prompt with its answer keyboard into the chat, exactly as the
         # pinned bar's Answer button does. Nothing is typed into the PTY;
@@ -1023,6 +1037,17 @@ class MiniAppServer:
         if err:
             return web.json_response({"error": "bad_request", "detail": say(tr, err)},
                                      status=400)
+        # The effort: one of Claude Code's levels, "" for its own default;
+        # absent, the chat's New sessions effort. Passed as `--effort`.
+        from aipager.miniapp.launch import validate_effort
+        if "effort" in body:
+            chosen_effort, err = validate_effort(body.get("effort"))
+            if err:
+                return web.json_response({"error": "bad_request", "detail": say(tr, err)},
+                                         status=400)
+        else:
+            from aipager import preferences
+            chosen_effort = preferences.get_new_session_defaults(scope_chat_id or 0).effort
 
         # Answer a name collision before spawning anything. Chat offers
         # Resume/Replace/Cancel buttons here; the Mini App says so inline
@@ -1042,6 +1067,7 @@ class MiniAppServer:
             name, scope_chat_id=scope_chat_id, mode=mode,
             cwd=cwd or None, driver_user_id=user_id,
             model=chosen_model or None,
+            **({"effort": chosen_effort} if chosen_effort else {}),
         )
         if not session_name:
             log.info("miniapp: session create failed — launch refused")
@@ -1176,6 +1202,7 @@ class MiniAppServer:
         """
         from aiohttp import web
 
+        from aipager import preferences
         from aipager.bot.settings_menu import settings_schema
         from aipager.miniapp.launch import allowed_roots
         from aipager.preferences import get_preferences
@@ -1240,6 +1267,10 @@ class MiniAppServer:
             # starts on what /new would give this viewer.
             "can_use_full": may_full,
             "default_mode": self._default_new_mode(scope_chat_id, may_full),
+            # Claude Code's effort levels, and the chat's default ("" =
+            # Claude Code's own) the form starts on.
+            "efforts": list(preferences.NEW_SESSION_EFFORTS),
+            "default_effort": preferences.get_new_session_defaults(scope_chat_id or 0).effort,
         })
 
     async def _handle_preferences_get(self, request):
@@ -2935,8 +2966,11 @@ class MiniAppServer:
                     "error": "send_failed",
                     "detail": tr.text(_SEND_FAILED, command=Command("/model")),
                 }, status=400)
-            # Chosen by the refusal's code, never by its words.
-            refusal = _model_refusals().get(outcome.reason, outcome.detail)
+            # Chosen by the refusal's code, never by its words; the core's
+            # own key when it gave one (``switch_pending`` has two: a model
+            # or an effort switch pending).
+            refusal = (outcome.detail if isinstance(outcome.detail, Msg)
+                       else _model_refusals().get(outcome.reason, outcome.detail))
             return web.json_response(
                 {"error": outcome.reason, "detail": say(tr, refusal)}, status=409,
             )
@@ -2960,6 +2994,244 @@ class MiniAppServer:
             "status": "unconfirmed", "label": outcome.label,
             "model": sess.model_name or "", "requested": model,
             "detail": say(tr, MODEL_SWITCH_UNCONFIRMED),
+        })
+
+    async def _handle_session_effort(self, request):
+        """``POST /api/sessions/{label}/effort {"level": ...}``.
+
+        Types ``/effort <level>`` through the chat's own core
+        (``_switch_effort_core``: the same refusals, the dialog guard, the
+        hold), then answers once the switch is known: ``switched``,
+        ``downgraded``, ``kept``, ``already``, ``cancelled_dialog`` or
+        ``unconfirmed``. A refusal is a 409 with its code."""
+        from aiohttp import web
+
+        from aipager.bot.session_ops import (
+            EFFORT_LEVELS,
+            EFFORT_REFUSAL_MSGS,
+            EffortResult,
+            effort_result_text,
+        )
+
+        result = await self._resolve_own_scope_session(
+            request, "/api/sessions/{label}/effort",
+        )
+        if isinstance(result, web.Response):
+            return result
+        sess, scope_chat_id, user_id = result
+        if not self.bot._can_prompt_user(user_id, scope_chat_id):
+            log.info("miniapp: session effort rejected (403) — caller cannot prompt")
+            return web.json_response({"error": "forbidden"}, status=403)
+        if not self._allow_write(user_id):
+            log.info("miniapp: session effort rejected (429) — rate limited")
+            return web.json_response({"error": "too_many_requests"}, status=429)
+        try:
+            body = await request.json()
+        except Exception:
+            return web.json_response({"error": "bad_request"}, status=400)
+        level = body.get("level") if isinstance(body, dict) else None
+        if not isinstance(level, str) or level not in EFFORT_LEVELS:
+            return web.json_response({"error": "bad_request"}, status=400)
+        tr = self._viewer_tr(request, user_id)
+        outcome = await self.bot._switch_effort_core(sess, level, driver_user_id=user_id)
+        if outcome.reason == "already":
+            return web.json_response({
+                "status": "already", "label": outcome.label, "effort": sess.effort_level,
+                "previous_effort": sess.effort_level, "requested": level,
+                "saved_default": False,
+                "detail": effort_result_text(tr, outcome.label,
+                                             EffortResult("already", sess.effort_level or ""),
+                                             level),
+            })
+        if not outcome.ok:
+            if outcome.reason == "parked":
+                return _parked_response(tr, outcome.label)
+            if outcome.reason == "send_failed":
+                return web.json_response({
+                    "error": "send_failed",
+                    "detail": tr.text(_SEND_FAILED, command=Command("/effort")),
+                }, status=400)
+            refusal = EFFORT_REFUSAL_MSGS.get(outcome.reason, outcome.detail)
+            return web.json_response(
+                {"error": outcome.reason, "detail": say(tr, refusal)}, status=409)
+        await self._mirror_line(scope_chat_id, chat_lines.effort_switched(
+            _chat_tr(scope_chat_id), outcome.label, level))
+        confirmed, saved = await self.bot._confirm_effort_switch(
+            sess, user_id=user_id, chat_id=scope_chat_id,
+            timeout=self.effort_confirm_seconds)
+        return web.json_response({
+            "status": confirmed.code, "label": outcome.label,
+            "effort": sess.effort_level, "previous_effort": outcome.previous_effort,
+            "requested": level, "saved_default": saved is not None,
+            "detail": effort_result_text(tr, outcome.label, confirmed, level),
+        })
+
+    async def _mirror_line(self, scope_chat_id, text: str, *, html: bool = False) -> None:
+        """Post one line to the chat. Best-effort."""
+        try:
+            kwargs = {"parse_mode": "HTML"} if html else {}
+            await self.bot._app.bot.send_message(chat_id=scope_chat_id, text=text, **kwargs)
+        except Exception:
+            log.debug("miniapp: mirror to chat failed", exc_info=True)
+
+    def _new_session_defaults_payload(self, request, user_id, scope_chat_id) -> dict:
+        from aipager import preferences
+        from aipager.config import MODEL_CHOICES, model_hint
+
+        from aipager.state import Status
+
+        stored = preferences.get_new_session_defaults(scope_chat_id or 0)
+        labels = sorted(s.label for s in self.registry.all_sessions(scope_chat_id).values()
+                        if s.label and s.status != Status.GONE)
+        running = len(labels)
+        return {
+            "model": stored.model,
+            "effort": stored.effort,
+            "models": [{"label": label, "hint": model_hint(label)}
+                       for label, _send in MODEL_CHOICES],
+            "efforts": list(preferences.NEW_SESSION_EFFORTS),
+            "can_change": bool(self.bot._may_change_chat_settings(user_id, scope_chat_id)),
+            "running": running,
+            "running_labels": labels,
+        }
+
+    async def _handle_new_session_defaults_get(self, request):
+        """``GET /api/new-session-defaults``: the chat's model and effort for
+        new sessions, the choices, whether the viewer may change them, and
+        how many sessions run in the chat."""
+        from aiohttp import web
+
+        result = await self._authenticate_user(request, "/api/new-session-defaults")
+        if isinstance(result, web.Response):
+            return result
+        scope_chat_id, user_id = result
+        return web.json_response(
+            self._new_session_defaults_payload(request, user_id, scope_chat_id))
+
+    async def _handle_new_session_defaults_put(self, request):
+        """``PUT /api/new-session-defaults/{field} {"value": ...}``: store the
+        chat's model or effort for new sessions (the /settings rule: a
+        group's admin, a private chat's person). Never switches a running
+        session: ``offer_running`` tells the page to ask."""
+        from aiohttp import web
+
+        from aipager import preferences
+        from aipager.config import MODEL_CHOICES
+
+        result = await self._authenticate_user(request, "/api/new-session-defaults/{field}")
+        if isinstance(result, web.Response):
+            return result
+        scope_chat_id, user_id = result
+        if not self.bot._may_change_chat_settings(user_id, scope_chat_id):
+            log.info("miniapp: new-session default rejected (403)")
+            return web.json_response({"error": "forbidden"}, status=403)
+        if not self._allow_write(user_id):
+            log.info("miniapp: new-session default rejected (429) — rate limited")
+            return web.json_response({"error": "too_many_requests"}, status=429)
+        field = request.match_info["field"]
+        try:
+            body = await request.json()
+        except Exception:
+            return web.json_response({"error": "bad_request"}, status=400)
+        if field not in ("model", "effort") or not isinstance(body, dict):
+            return web.json_response({"error": "bad_request"}, status=400)
+        value = body.get("value")
+        if not isinstance(value, str):
+            return web.json_response({"error": "bad_request"}, status=400)
+        if field == "effort" and value == "auto":
+            value = ""
+        if field == "model" and value and value not in {lbl for lbl, _c in MODEL_CHOICES}:
+            return web.json_response({"error": "bad_request"}, status=400)
+        scope = scope_chat_id or 0
+        before = getattr(preferences.get_new_session_defaults(scope), field)
+        try:
+            preferences.set_new_session_default(scope, field, value)
+        except ValueError:
+            return web.json_response({"error": "bad_request"}, status=400)
+        changed = value != before
+        if changed:
+            await self._mirror_line(scope_chat_id, chat_lines.new_session_default(
+                _chat_tr(scope_chat_id), field, value))
+        payload = self._new_session_defaults_payload(request, user_id, scope_chat_id)
+        offer = changed and payload["running"] > 0 and not (field == "model" and not value)
+        return web.json_response({
+            "values": {"model": payload["model"], "effort": payload["effort"]},
+            "changed": changed, "offer_running": bool(offer), "running": payload["running"],
+            "running_labels": payload["running_labels"],
+        })
+
+    async def _handle_new_session_defaults_apply(self, request):
+        """``POST /api/new-session-defaults/apply {field, value,
+        confirm_reread, sessions}``: switch the chat's running sessions to
+        the stored default, each through its per-session core, and report
+        each one. The model needs ``confirm_reread: true`` (the page's
+        warning); *value* must still be the stored default. *sessions*
+        (optional): the labels the page's offer named, so one that ended
+        since is reported as ended."""
+        from aiohttp import web
+
+        from aipager import preferences
+        from aipager.bot import model_effort
+
+        result = await self._authenticate_user(request, "/api/new-session-defaults/apply")
+        if isinstance(result, web.Response):
+            return result
+        scope_chat_id, user_id = result
+        if not self.bot._may_change_chat_settings(user_id, scope_chat_id):
+            log.info("miniapp: apply defaults rejected (403)")
+            return web.json_response({"error": "forbidden"}, status=403)
+        if not self._allow_write(user_id):
+            log.info("miniapp: apply defaults rejected (429) — rate limited")
+            return web.json_response({"error": "too_many_requests"}, status=429)
+        try:
+            body = await request.json()
+        except Exception:
+            return web.json_response({"error": "bad_request"}, status=400)
+        if not isinstance(body, dict):
+            return web.json_response({"error": "bad_request"}, status=400)
+        field, value = body.get("field"), body.get("value")
+        if field not in ("model", "effort") or not isinstance(value, str):
+            return web.json_response({"error": "bad_request"}, status=400)
+        if field == "effort" and value == "auto":
+            value = ""
+        if field == "model" and body.get("confirm_reread") is not True:
+            return web.json_response({"error": "confirm_required"}, status=400)
+        scope = scope_chat_id or 0
+        stored = getattr(preferences.get_new_session_defaults(scope), field)
+        if value != stored or (field == "model" and not value):
+            return web.json_response({"error": "stale"}, status=400)
+        applying = model_effort._applying(self.bot)
+        if scope in applying:
+            return web.json_response({"error": "apply_running"}, status=409)
+        expected = body.get("sessions")
+        if not isinstance(expected, list):
+            expected = None
+        else:
+            expected = [x for x in expected[:200] if isinstance(x, str) and len(x) <= 64]
+        applying.add(scope)
+        try:
+            results = await self.bot._apply_default_to_running(scope, user_id, field, value,
+                                                               expected)
+        finally:
+            applying.discard(scope)
+        tr = self._viewer_tr(request, user_id)
+        await self._mirror_line(scope_chat_id, model_effort.render_report(
+            _chat_tr(scope_chat_id), field, value, results), html=True)
+        out = []
+        for r in results:
+            entry = {"label": r.label, "result": r.result}
+            if r.reason:
+                entry["reason"] = r.reason
+            if r.now:
+                entry["now"] = r.now
+            entry["detail"] = (model_effort.reason_text(tr, field, r.reason or r.result, r.label)
+                               if r.result in ("skipped", "cancelled_dialog") else "")
+            out.append(entry)
+        return web.json_response({
+            "field": field, "value": value, "results": out,
+            # What Claude Code saved as its own default for new sessions
+            # meanwhile (an owner's or admin's switch), one line each.
+            "saved_notes": model_effort.saved_default_lines(tr, field, results, kind="text"),
         })
 
     async def _handle_session_rename(self, request):

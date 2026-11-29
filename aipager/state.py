@@ -573,6 +573,19 @@ class TrackedSession:
     # kill-and-relaunch (/perms, restart) starts it with the same one, so
     # a mode switch never silently drops the model /new picked.
     launch_model: str = ""
+    # Claude Code's canonical model id from the statusline (``model.id``,
+    # e.g. ``claude-opus-5-5``); "" until one is reported. Transient.
+    model_id: str = ""
+    # The effort level the statusline last reported (``effort.level``):
+    # None = never heard, "" = the model has no effort setting. Transient.
+    effort_level: str | None = None
+    # Monotonic time of the last statusline datagram that carried an
+    # effort reading (what an effort switch's confirmation waits for).
+    effort_reported_at: float = 0.0
+    # The effort level aipager started this session with (``--effort``) or
+    # last switched it to from Telegram; "" = Claude Code's own default.
+    # Passed again on a relaunch, like ``launch_model``.
+    launch_effort: str = ""
     last_token_pct: int = 0          # cached context % for display
     last_output_tokens: int = 0      # output tokens THIS TURN (delta from baseline)
     output_baseline: int | None = None  # total_output_tokens at first statusLine read this cycle
@@ -921,6 +934,32 @@ class TrackedSession:
     model_default_known: bool = False
     # The model that switch typed: the default Claude Code saves must be it.
     model_switch_to: str = ""
+    # An outstanding typed ``/effort <level>`` (session_ops
+    # ``_switch_effort_core``): its deadline (monotonic), the level the
+    # statusline reported before it, the level typed, and when it was
+    # typed (monotonic and wall clock). While it holds, another effort or
+    # model switch is refused and messages are held (``effort_check_until``):
+    # the next text must never land in a "Change effort level?" dialog the
+    # switch may have opened. Transient, never persisted.
+    effort_switch_pending_until: float = 0.0
+    effort_switch_from: str | None = None
+    effort_switch_to: str = ""
+    effort_typed_at: float = 0.0
+    effort_typed_wall: float = 0.0
+    effort_check_until: float = 0.0
+    # Claude Code's per-model effort default (``modelSettings[<model id>]``
+    # in its user settings) when the switch was typed, and whether that
+    # file could be read then (session_ops.restore_default_effort).
+    effort_default_from: dict | None = None
+    effort_default_known: bool = False
+    # ``modelSettings`` existed in that file then (a restore drops an
+    # emptied table only when it did not), and the model id the switch
+    # was typed for (the key of its entry).
+    effort_default_had_table: bool = False
+    effort_switch_model_id: str = ""
+    # ``inject.last_write_at`` right after the typed ``/effort`` went out:
+    # the timeout's Escape is sent only while nothing was written since.
+    effort_write_at: float = 0.0
     turn_hook_at: float = 0.0
     # One "still waiting for your answer" reminder per INTERACTIVE wait
     # (roadmap 8.4): set by the hook receiver when Claude Code's idle
@@ -3395,12 +3434,25 @@ class TrackedSession:
         baseline = self.model_switch_pending_from
         return not (baseline and current and current != baseline)
 
+    def effort_switch_pending(self) -> bool:
+        """Is a typed ``/effort <level>`` still unaccounted for? Until its
+        confirmation clears the mark or the window runs out."""
+        return self.effort_switch_pending_until > time.monotonic()
+
+    def effort_check_running(self) -> bool:
+        """Must a message wait because a typed ``/effort`` may have opened
+        Claude Code's "Change effort level?" dialog (no hook tells of it)?
+        Until the switch is accounted for or its hold passes."""
+        return time.monotonic() < self.effort_check_until and self.effort_switch_pending()
+
     def model_check_running(self) -> bool:
         """Is a typed ``/model`` maybe still checking its model, so that a
         message typed now would be lost? Until the statusline reports the
         switch (``model_switch_pending`` ends) or ``model_check_until``
-        passes, whichever comes first."""
-        return time.monotonic() < self.model_check_until and self.model_switch_pending()
+        passes, whichever comes first. A typed ``/effort`` holds messages
+        the same way while its check runs (``effort_check_running``)."""
+        return ((time.monotonic() < self.model_check_until and self.model_switch_pending())
+                or self.effort_check_running())
 
     def model_hold_active(self) -> bool:
         """Must text wait before it is typed, because of a typed ``/model``?
@@ -4005,7 +4057,7 @@ def _load_keyboard_labels(raw: object) -> dict[int, list[str]]:
 #: card a record may name, and the newest records kept (also on disk).
 CARD_OWNER_KINDS = frozenset({
     "end", "restart", "delete", "mode", "ask",
-    "stop", "rename", "diff", "resume", "clear",
+    "stop", "rename", "diff", "resume", "clear", "model", "effort",
 })
 MAX_CARD_OWNERS = 4096
 
@@ -5030,7 +5082,7 @@ class SessionRegistry:
         "name", "label", "last_msg_id", "transcript_path",
         "trigger_msg_id", "pending_queue", "last_prompt",
         "last_prompt_driver_user_id",
-        "model_name", "launch_model", "busy_msg_id",
+        "model_name", "launch_model", "launch_effort", "busy_msg_id",
         # Team-mode attribution — preserved across restarts so the
         # pinned dashboard remembers who's driving each session.
         "created_by_user_id", "last_driver_user_id",
@@ -5384,6 +5436,7 @@ class SessionRegistry:
                     sd.get("context_warned_conversation") or ""),
                 perm_mode=_perm_modes.mode_from_saved(sd),
                 launch_model=str(sd.get("launch_model") or ""),
+                launch_effort=str(sd.get("launch_effort") or ""),
                 scope_chat_id=int(sd.get("scope_chat_id", 0) or 0),
                 scope_kind=sd.get("scope_kind", ""),
                 # Raw passthrough, exactly like every other field above —
