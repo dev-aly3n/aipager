@@ -103,10 +103,10 @@ def test_a_record_waiting_from_before_the_write_is_not_ours(monkeypatch, run_asy
     monkeypatch.setattr("aipager.dtach.inject.last_write_at", lambda n: 100.0)
     result = run_async(session_ops.await_effort_change(sess, timeout=0.05))
     assert "gpt-5" not in session_ops.effort_reread_models
-    # Not taken as the effort dialog: only the timeout's Escape, which is
-    # guarded by "nothing since" (idle, no write, no hook, no report).
+    # Not taken as the effort dialog, and a waiting record of any kind
+    # withholds the timeout's Escape too (tester-iter2-001).
     assert result.code == "unconfirmed"
-    assert sent == ["Escape"]
+    assert sent == []
 
 
 def test_a_prompt_known_by_hook_explains_the_record(monkeypatch, run_async):
@@ -340,8 +340,48 @@ def test_a_permission_prompt_record_is_never_taken_for_the_dialog(monkeypatch, r
     result = run_async(session_ops.await_effort_change(sess, timeout=0.05))
     assert result.code == "unconfirmed"
     assert "gpt-5" not in session_ops.effort_reread_models
-    # Only the timeout's own Escape was tried (none from the dialog branch).
-    assert len(tried) == 1
+    # Not tried at all: not by the dialog branch, and not by the timeout,
+    # whose Escape never goes to a waiting record (tester-iter2-001).
+    assert tried == []
+
+
+# ---- the timeout's Escape never goes to a waiting record (tester-iter2-001) ----
+#
+# Claude Code can put a permission prompt (or another opening) on record
+# before any hook tells of it. With nothing else since the write, only the
+# record shows it; Escape would deny it.
+
+@pytest.mark.parametrize("waiting_for", [term_dialog.PERMISSION_PROMPT, "question", ""])
+def test_the_timeout_sends_no_escape_onto_a_waiting_record(monkeypatch, run_async,
+                                                          waiting_for):
+    sess = _typed(model_id="claude-opus-5-5")
+    _dialog_now(monkeypatch, sess, waitingFor=waiting_for)
+    sent = _keys(monkeypatch)
+    result = run_async(session_ops.await_effort_change(sess, timeout=0.05))
+    assert (result.code, sent) == ("unconfirmed", [])
+
+
+def test_control_the_timeout_escape_goes_to_an_idle_record(monkeypatch, run_async):
+    sess = _typed(model_id="claude-opus-5-5")
+    _dialog_now(monkeypatch, sess, status="idle", waitingFor=None)
+    sent = _keys(monkeypatch)
+    result = run_async(session_ops.await_effort_change(sess, timeout=0.05))
+    assert (result.code, sent) == ("unconfirmed", ["Escape"])
+
+
+def test_a_record_turning_waiting_just_before_the_timeout_key_stops_it(
+        monkeypatch, run_async):
+    """Idle on every poll, then a permission prompt on record by the time
+    the key would go out (the re-check under the write lock reads afresh)."""
+    sess = _typed(model_id="claude-opus-5-5")
+    idle = {"pid": 4242, "status": "idle", "statusAt": sess.effort_typed_wall}
+    prompt = {**_waiting(sess.effort_typed_wall + 0.2),
+              "waitingFor": term_dialog.PERMISSION_PROMPT}
+    records = _Records(idle)
+    monkeypatch.setattr(term_dialog, "fresh_record", records)
+    sent = _press_after(monkeypatch, lambda: records.entries.__setitem__(0, prompt))
+    result = run_async(session_ops.await_effort_change(sess, timeout=0.05))
+    assert (result.code, sent) == ("unconfirmed", [])
 
 
 # The same preconditions again, right before the key, under the write lock:

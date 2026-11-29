@@ -1074,6 +1074,21 @@ def _nothing_since(sess, own_write: float, typed_at: float) -> bool:
             and not _report_since(sess, typed_at))
 
 
+def _blind_escape_allowed(sess, entry, own_write: float, typed_at: float) -> bool:
+    """Whether the effort switch's timeout Escape (no report, no dialog of
+    its own on record) may go out, given *entry* (the session's own Claude
+    Code record, read just now): nothing happened since the write
+    (:func:`_nothing_since`) and the record shows no waiting opening at
+    all. A waiting record that is not the effort dialog (a permission
+    prompt, a question) may be on screen before any hook tells of it, and
+    Escape would deny or dismiss it; the only waiting record an Escape ever
+    goes to is the effort dialog, under :func:`_effort_dialog_record`."""
+    from aipager import term_dialog  # local: daemon side only
+
+    return (not term_dialog.record_waiting(entry)
+            and _nothing_since(sess, own_write, typed_at))
+
+
 def _effort_dialog_record(sess, entry, typed_wall: float) -> bool:
     """Whether *entry* (the session's own Claude Code record, read now)
     shows the kind of opening a typed ``/effort`` draws: waiting, as a
@@ -1132,9 +1147,12 @@ async def await_effort_change(
     ``cancelled_dialog``. When the key may not go out, the result is
     ``unconfirmed`` at once and the dialog is the terminal-dialog note's
     (:meth:`SessionOpsMixin._confirm_effort_switch`). With no report at all
-    by the deadline, one Escape goes out under the same rule (probe P2:
-    one Escape on an idle empty prompt changes nothing); the result is
-    ``unconfirmed``."""
+    by the deadline, one Escape goes out under the same rule, and only
+    while the record shows no waiting opening of any kind
+    (:func:`_blind_escape_allowed`, checked again right before the key;
+    probe P2: one Escape on an idle empty prompt changes nothing); the
+    result is ``unconfirmed``, and a waiting opening is the terminal-dialog
+    note's."""
     from aipager import term_dialog  # local: daemon side only
 
     if timeout is None:
@@ -1146,6 +1164,23 @@ async def await_effort_change(
     own_write = sess.effort_write_at
     deadline = time.monotonic() + timeout
     saw_old = False
+
+    async def dialog_branch(entry: dict) -> EffortResult:
+        if (_nothing_since(sess, own_write, typed_at)
+                and await _cancel_effort_dialog(sess, entry, own_write=own_write,
+                                                typed_at=typed_at,
+                                                typed_wall=typed_wall)):
+            if sess.model_id:
+                effort_reread_models.add(sess.model_id)
+            log.info("[%s] effort dialog cancelled", sess.label)
+            return EffortResult("cancelled_dialog", sess.effort_level or "")
+        # Not pressed (it closed, something happened since the write, or
+        # the key could not go out): the terminal-dialog note and hold
+        # take over.
+        log.info("[%s] effort switch: a dialog is open and no key was sent",
+                 sess.label)
+        return EffortResult("unconfirmed", sess.effort_level or "")
+
     while True:
         if _report_since(sess, typed_at):
             level = sess.effort_level or ""
@@ -1156,20 +1191,7 @@ async def await_effort_change(
             saw_old = True
         entry = await term_dialog.fresh_record(sess)
         if _effort_dialog_record(sess, entry, typed_wall):
-            if (_nothing_since(sess, own_write, typed_at)
-                    and await _cancel_effort_dialog(sess, entry, own_write=own_write,
-                                                    typed_at=typed_at,
-                                                    typed_wall=typed_wall)):
-                if sess.model_id:
-                    effort_reread_models.add(sess.model_id)
-                log.info("[%s] effort dialog cancelled", sess.label)
-                return EffortResult("cancelled_dialog", sess.effort_level or "")
-            # Not pressed (it closed, something happened since the write,
-            # or the key could not go out): the terminal-dialog note and
-            # hold take over.
-            log.info("[%s] effort switch: a dialog is open and no key was sent",
-                     sess.label)
-            return EffortResult("unconfirmed", sess.effort_level or "")
+            return await dialog_branch(entry)
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             break
@@ -1177,12 +1199,21 @@ async def await_effort_change(
     if saw_old:
         return EffortResult("kept", sess.effort_level or "")
 
+    # *entry*: the record read on the last pass, just before the deadline
+    # (not the effort dialog, or the dialog branch would have it).
     async def nothing_since() -> bool:
-        return _nothing_since(sess, own_write, typed_at)
+        cur = await term_dialog.fresh_record(sess)
+        # After the read (its only await), so nothing can slip in between.
+        return _blind_escape_allowed(sess, cur, own_write, typed_at)
 
-    if (_nothing_since(sess, own_write, typed_at)
+    if (_blind_escape_allowed(sess, entry, own_write, typed_at)
             and await inject.press_key_in_dialog(sess.name, "Escape", nothing_since)):
         log.info("[%s] effort switch unconfirmed: one Escape sent", sess.label)
+    elif term_dialog.record_waiting(entry):
+        # Some other opening is up (a permission prompt before its hook):
+        # never answered here; the terminal-dialog note and hold take over.
+        log.info("[%s] effort switch unconfirmed: the record shows a waiting"
+                 " opening, no key sent", sess.label)
     return EffortResult("unconfirmed", sess.effort_level or "")
 
 
