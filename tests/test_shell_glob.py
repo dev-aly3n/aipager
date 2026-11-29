@@ -550,15 +550,15 @@ def test_brace_results_are_counted_across_a_command():
 
 
 def test_segment_flags_are_shared_by_a_commands_words(monkeypatch):
-    known: dict[str, int] = {}
+    known: dict[tuple[str, bool], int] = {}
     g.word_reach("~/.config/[n]vim/a", False, known)
-    assert "[n]vim" in known
+    assert ("[n]vim", False) in known
     calls = []
     real = g._classify
 
-    def counting(seg, dotglob):
+    def counting(seg, dotglob, extglob=True):
         calls.append(seg)
-        return real(seg, dotglob)
+        return real(seg, dotglob, extglob)
 
     monkeypatch.setattr(g, "_classify", counting)
     g.command_reaches("ls ~/.config/[n]vim/a ~/.config/[n]vim/b")
@@ -602,6 +602,125 @@ def test_both_copies_are_read():
     raw = 'cat ~/.config/"[a]"ipager/x'
     assert not g.command_reaches(raw)
     assert g.command_reaches(raw, safety.dequote(raw))
+
+
+# ----- parens: a group only where one can be -----
+
+@pytest.mark.parametrize("seg,extglob,flags", [
+    ("print(glob.glob(build", False, 0),
+    ("cand_*.jpg))", False, 0),
+    (")", False, 0),
+    ("(aipager)", False, g._ALL),     # another shell's group (zsh)
+    ("@(aipager)", True, g._ALL),
+    ("x?(/)", True, g._ALL),
+    (".config?(x)", True, g._ALL),
+    # with an opening in the path any paren may belong to a group
+    (")", True, g._ALL),
+    ("b*)", True, g._ALL),
+])
+def test_only_a_group_makes_a_paren_mean_any_name(seg, extglob, flags):
+    """With no extended glob's opening in the path, a paren that closes
+    no group in its segment is a plain character, which no name holds."""
+    assert g._classify(seg, False, extglob) == flags
+
+
+@pytest.mark.parametrize("cmd", [
+    "cat ~/.config?(/)/aipager/aipager.yaml",
+    "cat ~/.config/@(aipager|x/y)/aipager.yaml",
+    "cat ~/.local/!(x/y)/aipager/x",
+    "cat ~/.config+(|/)/aipager/x",
+    "cat ~/.local/share@(|/)/aipager/x",
+    "eval 'cat ~/.config?(/)/aipager/x'",
+    "bash -O extglob -c 'cat ~/.local/!(x/y)/aipager/x'",
+    "cat > x.sh <<EOF\ncat ~/.config?(/)/aipager/x\nEOF",
+    # inside a group every ( nests, a bare one too
+    "cat ~/.config@(x(y)/z|)/aipager/x",
+    # a quoted or escaped ) never closes the group
+    "cat ~/.c?nfig?(\\)/b*)/aipager/x",
+    "cat ~/.c?nfig?(')'/a/b*)/aipager/x",
+    "cat ~/.local/s?are?(\\)/b*)/aipager/x",
+    'cat ~/.c?nfig?(")"/)/aipager/x',
+    "cat ~/.c?nfig?(\\)/)/aipager/x",
+    'cat ~/.local/s?are@(")"/|)/aipager/x',
+])
+def test_a_group_holding_a_slash_still_reaches(cmd):
+    """Each reaches a protected folder in bash 5.2 with extglob on (the
+    golden file's glob-paren rows hold more): the group and the slash in
+    it are one segment."""
+    assert bash_violation(cmd, DENY_BASH_PATTERNS) is not None
+
+
+@pytest.mark.parametrize("cmd", [
+    # typed, bash refuses ``$x(``: read as an opening all the same
+    "cat ~/.config$x(/)/aipager/x",
+    # handed to another shell, the value is how the opening gets there
+    # (each reaches in bash 5.2)
+    'bash -O extglob -c "cat ~/.config${x:-?}(/)/aipager/x"',
+    "bash -O extglob -c \"cat ~/.config$(printf '?')(/)/aipager/x\"",
+    'bash -O extglob <<EOF\ncat ~/.config$(echo "?")(/)/aipager/x\nEOF',
+])
+def test_a_value_before_a_paren_counts_as_an_opening(cmd):
+    assert bash_violation(cmd, DENY_BASH_PATTERNS) is not None
+
+
+@pytest.mark.parametrize("cmd", [
+    "printf 'cat ~/.config/\\x40(aipager|x/y)/x' | bash -O extglob",
+    "printf 'cat ~/.config/\\100(aipager|x/y)/x' | bash -O extglob",
+    "echo -e 'cat ~/.local/share/\\x40(aipager|x/y)/x' | bash -O extglob",
+    "bash -O extglob -c \"$(printf 'cat ~/.config/\\x40(aipager|x/y)/x')\"",
+])
+def test_an_escape_before_a_paren_counts_as_an_opening(cmd):
+    """Decoded when the command runs, ``\\x40(`` is ``@(``; a copy with
+    its quotes taken out shows ``x40(``, no opening. Each reaches in bash
+    5.2 (review-2)."""
+    assert bash_violation(cmd, DENY_BASH_PATTERNS) is not None
+
+
+@pytest.mark.parametrize("cmd", [
+    "cat ~/.config/@(aipager)/aipager.yaml",
+    "bash -c 'cat ~/.config/[a]ipager/aipager.yaml'",
+    "eval 'ls ~/.config/*(a)ipager'",
+    "bash -O extglob -c 'cat ~/.config/@(aipager)/x'",
+    "cat ~/.c@(onfig)/@(aipager)/x",
+    "cat ~/.config?(x)/aipager/x",
+    "zsh -c 'cat ~/.config/(aipager|x)/x'",
+    "cat > x.sh <<EOF\ncat ~/.config/@(aipager)/aipager.yaml\nEOF",
+])
+def test_a_group_in_one_segment_still_reaches(cmd):
+    assert bash_violation(cmd, DENY_BASH_PATTERNS) is not None
+
+
+@pytest.mark.parametrize("cmd", [
+    "bash -O extglob -c 'cat ~/.@(co|\\()nfig/a*(\\)/b*|a/b*)ipager'",
+    "bash -O extglob -c 'cat ~/.conf?(\\()ig/aipag*(er|x|\\)/)'",
+    "bash -O extglob -c 'cat ~/.c*(a/b*|x|\\)/)onfig/aipager/*'",
+])
+def test_a_group_a_quote_free_copy_balances_wrongly_still_reaches(cmd):
+    """Each reaches in bash 5.2. Taken out of quotes and backslashes
+    (the copy that reads ``bash -c`` code), the parens balance another
+    way and the split bash makes hides the names: the path is also read
+    split at every ``/``."""
+    assert bash_violation(cmd, DENY_BASH_PATTERNS) is not None
+
+
+@pytest.mark.parametrize("cmd", [
+    """python3 -c "import glob; print(glob.glob('build/cand_*.jpg'))\"""",
+    """python3 -c "a; print(glob.glob('build/cand_*.jpg'))\"""",
+    """python3 -c 'import glob; print(glob.glob("build/cand_*.jpg"))'""",
+    """python3 -c "import glob; fs = sorted(glob.glob('build/cand_*.jpg'))\"""",
+    """python3 -c "import glob, os; print(glob.glob(os.path.join('build', """
+    """'cand_*.jpg')))\"""",
+    """venv/bin/python -c "from PIL import Image; import glob; """
+    """fs = sorted(glob.glob('build/cand_*.jpg')); print(len(fs))\"""",
+    "cat > build/sheet.py <<'EOF'\nimport glob\n"
+    "print(glob.glob('build/cand_*.jpg'))\nEOF\nvenv/bin/python build/sheet.py",
+])
+def test_a_python_glob_call_is_no_shell_group(cmd):
+    """A Python call read from the quote-free copy (``glob.glob(build/
+    cand_*.jpg)``) opens no extended glob: its parens are plain
+    characters, not a group that may be any folder. Reported from a
+    session halted on the first of these."""
+    assert bash_violation(cmd, DENY_BASH_PATTERNS) is None
 
 
 # ----- in the floor -----
@@ -661,7 +780,7 @@ def test_the_stored_set_covers_the_review_and_report_spellings():
     sources = {c["source"].split()[0] for c in _golden() if c["reach"]}
     assert {"review-4", "test-report-4", "iter3", "iter4", "fuzz", "review-5",
             "test-report-5", "desync", "review-6", "test-report-6", "iter7",
-            "desync7"} <= sources
+            "desync7", "glob-paren"} <= sources
     assert sum(c["reach"] for c in _golden()) >= 2400
 
 
