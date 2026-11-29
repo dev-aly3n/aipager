@@ -1397,6 +1397,11 @@ class ApplyResult:
     result: str
     reason: str = ""
     now: str = ""
+    #: What Claude Code saved as its own default for new sessions with this
+    #: switch, that the person is told about ("" none): the model, or the
+    #: effort level (then ``saved_model`` names the model it is for).
+    saved: str = ""
+    saved_model: str = ""
 
 
 @dataclass
@@ -5306,27 +5311,36 @@ class SessionOpsMixin:
 
     async def _apply_default_to_running(
         self, chat_id: int, user_id: int | None, field: str, value: str,
+        expected=None,
     ) -> list[ApplyResult]:
         """Switch every live session of *chat_id* that *user_id* may switch
         to the chat's new default *value* (*field* ``model``: a model label;
         ``effort``: a level, "" = ``auto``), each through the per-session
         core with its own refusals, and report each one. Typing is one by
-        one; confirmations run together. A failure never stops the loop.
-        The caller has checked who may change the chat's settings and, for
-        the model, that the warning was confirmed."""
+        one; each session's confirmation starts right after its own typing
+        (so its hold, measured from its own write, always covers it) and
+        they run together. A failure never stops the loop. *expected*: the
+        labels the offer named; one of them that ended since is reported
+        (``not_live``) rather than left out. The caller has checked who may
+        change the chat's settings and, for the model, that the warning was
+        confirmed."""
         from aipager.bot.transport import mixed_sender_outstanding_for
         from aipager.config import MODEL_CHOICES
         from aipager.miniapp import launch as _launch
 
         results: list[ApplyResult] = []
-        confirms: list[tuple[int, Awaitable]] = []
+        confirms: list[tuple[int, asyncio.Future]] = []
         cli_model = None
         if field == "model":
             cli_model, err = _launch.validate_model(value, MODEL_CHOICES)
             if err or not cli_model:
                 return results
         level = (value or "auto") if field == "effort" else ""
-        for sess in self._running_in_chat(chat_id):
+        running = self._running_in_chat(chat_id)
+        live_labels = {s.label for s in running}
+        ended = sorted({lbl for lbl in (expected or ())
+                        if isinstance(lbl, str) and lbl and lbl not in live_labels})
+        for sess in running:
             label = sess.label
             try:
                 if not self._can_prompt_user(user_id, chat_id):
@@ -5347,10 +5361,8 @@ class SessionOpsMixin:
                     if not outcome.ok:
                         results.append(ApplyResult(label, "skipped", outcome.reason))
                         continue
-                    results.append(ApplyResult(label, "unconfirmed"))
-                    confirms.append((len(results) - 1,
-                                     self._confirm_model_apply(sess, outcome.previous_model,
-                                                               user_id, chat_id)))
+                    confirm = self._confirm_model_apply(sess, outcome.previous_model,
+                                                        user_id, chat_id)
                 else:
                     outcome = await self._switch_effort_core(
                         sess, level, driver_user_id=user_id)
@@ -5361,34 +5373,40 @@ class SessionOpsMixin:
                     if not outcome.ok:
                         results.append(ApplyResult(label, "skipped", outcome.reason))
                         continue
-                    results.append(ApplyResult(label, "unconfirmed"))
-                    confirms.append((len(results) - 1,
-                                     self._confirm_effort_apply(sess, user_id, chat_id)))
+                    confirm = self._confirm_effort_apply(sess, user_id, chat_id)
+                results.append(ApplyResult(label, "unconfirmed"))
+                # Started now, not after the loop: the next session's typing
+                # (a liveness probe, the typing gate) must not eat into this
+                # one's confirmation window and hold.
+                confirms.append((len(results) - 1, asyncio.ensure_future(confirm)))
             except Exception:
                 log.warning("[%s] switching to the chat's new default failed", label,
                             exc_info=True)
                 results.append(ApplyResult(label, "skipped", "send_failed"))
         if confirms:
-            done = await asyncio.gather(*(c for _i, c in confirms), return_exceptions=True)
-            for (i, _c), got in zip(confirms, done):
+            done = await asyncio.gather(*(t for _i, t in confirms), return_exceptions=True)
+            for (i, _t), got in zip(confirms, done):
                 if isinstance(got, ApplyResult):
                     results[i] = got
                 else:
                     log.warning("[%s] confirming a switch to the chat's new default "
                                 "failed: %r", results[i].label, got)
+        results.extend(ApplyResult(lbl, "skipped", "not_live") for lbl in ended)
+        results.sort(key=lambda r: r.label)
         return results
 
     async def _confirm_model_apply(self, sess, previous: str, user_id, chat_id) -> ApplyResult:
         new_model = await await_model_change(sess, previous)
-        await settle_default(self, sess, user_id, chat_id, confirmed=bool(new_model))
+        saved = await settle_default(self, sess, user_id, chat_id, confirmed=bool(new_model))
         if new_model:
-            return ApplyResult(sess.label, "switched", now=new_model)
-        return ApplyResult(sess.label, "unconfirmed")
+            return ApplyResult(sess.label, "switched", now=new_model, saved=saved or "")
+        return ApplyResult(sess.label, "unconfirmed", saved=saved or "")
 
     async def _confirm_effort_apply(self, sess, user_id, chat_id) -> ApplyResult:
-        result, _saved = await self._confirm_effort_switch(
+        result, saved = await self._confirm_effort_switch(
             sess, user_id=user_id, chat_id=chat_id)
-        return ApplyResult(sess.label, result.code, now=result.level)
+        return ApplyResult(sess.label, result.code, now=result.level, saved=saved or "",
+                           saved_model=(sess.model_name or sess.model_id or "") if saved else "")
 
     async def _rename_session_core(
         self, sess: TrackedSession, new_label: str,

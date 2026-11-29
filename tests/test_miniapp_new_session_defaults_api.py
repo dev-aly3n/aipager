@@ -131,7 +131,7 @@ def _running(server, *labels):
 def switches(server):
     calls = []
 
-    async def apply(chat_id, user_id, field, value):
+    async def apply(chat_id, user_id, field, value, expected=None):
         calls.append((chat_id, user_id, field, value))
         return [ApplyResult("x1", "switched", now="Opus 5.5"),
                 ApplyResult("x2", "skipped", "busy")]
@@ -282,3 +282,38 @@ def test_session_options_and_create_carry_effort(server, run_async, monkeypatch)
     status, _ = _call(server, run_async, "POST", "/api/sessions",
                       body={"name": "x7", "mode": "ask", "effort": "-x"})
     assert status == 400
+
+
+def test_apply_passes_the_offered_sessions_and_says_what_claude_code_saved(
+        server, run_async):
+    """rev-iter1-009: the labels the page's offer named reach the apply (one
+    that ended since is reported). rev-iter1-006: the 📌 line comes back for
+    the page, once per model."""
+    _running(server, "x1", "x2")
+    preferences.set_new_session_default(SCOPE_CHAT_ID, "effort", "high")
+    got = []
+
+    async def apply(chat_id, user_id, field, value, expected=None):
+        got.append(expected)
+        return [ApplyResult("x1", "switched", now="high", saved="high",
+                            saved_model="Opus 5.5"),
+                ApplyResult("x2", "switched", now="high", saved="high",
+                            saved_model="Opus 5.5"),
+                ApplyResult("x3", "skipped", "not_live")]
+    server.bot._apply_default_to_running = apply
+    status, body = _call(server, run_async, "POST", "/api/new-session-defaults/apply",
+                         body={"field": "effort", "value": "high",
+                               "sessions": ["x1", "x2", "x3", 7]})
+    assert status == 200
+    assert got == [["x1", "x2", "x3"]]
+    assert body["saved_notes"] == [
+        "📌 Claude Code made high the default effort for Opus 5.5 in new sessions too."]
+    assert body["results"][2]["result"] == "skipped" and body["results"][2]["detail"]
+
+
+def test_put_names_the_running_sessions(server, run_async):
+    _running(server, "x2", "x1")
+    status, body = _call(server, run_async, "PUT", "/api/new-session-defaults/effort",
+                         body={"value": "low"})
+    assert status == 200
+    assert body["running_labels"] == ["x1", "x2"]

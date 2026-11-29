@@ -2832,6 +2832,13 @@ APP_JS = r"""
       next.textContent = t("ui.ns.effort_next");
       card.appendChild(next);
     }
+    (o.savedNotes || []).forEach(function (line) {
+      var saved = document.createElement("p");
+      saved.className = "note";
+      saved.setAttribute("dir", "auto");
+      saved.textContent = plain(line);
+      card.appendChild(saved);
+    });
     card.appendChild(nsButton(t("ui.btn.close"), "ns-btn", function () {
       nsOffer = null;
       renderNsOffer();
@@ -2866,7 +2873,8 @@ APP_JS = r"""
       nsData.effort = data.values.effort;
       nsData.running = data.running;
       nsOffer = data.offer_running
-        ? { field: field, value: data.values[field], count: data.running, stage: "offer" }
+        ? { field: field, value: data.values[field], count: data.running,
+            labels: data.running_labels || [], stage: "offer" }
         : null;
       renderNewSessions();
       showNotice(t("ui.settings.saved"), "ok");
@@ -2888,7 +2896,8 @@ APP_JS = r"""
     fetch("/api/new-session-defaults/apply", {
       method: "POST",
       headers: authHeaders(true),
-      body: JSON.stringify({ field: o.field, value: o.value, confirm_reread: !!confirmed })
+      body: JSON.stringify({ field: o.field, value: o.value, confirm_reread: !!confirmed,
+                             sessions: o.labels || [] })
     }).then(function (res) {
       return res.json().then(function (d) { return { status: res.status, data: d }; });
     }).then(function (r) {
@@ -2896,6 +2905,7 @@ APP_JS = r"""
       if (r.status === 200) {
         o.stage = "report";
         o.results = (r.data && r.data.results) || [];
+        o.savedNotes = (r.data && r.data.saved_notes) || [];
       } else {
         nsOffer = null;
         showNotice(t("ui.ns.apply_failed"), "err");

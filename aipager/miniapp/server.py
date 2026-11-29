@@ -3081,8 +3081,9 @@ class MiniAppServer:
         from aipager.state import Status
 
         stored = preferences.get_new_session_defaults(scope_chat_id or 0)
-        running = sum(1 for s in self.registry.all_sessions(scope_chat_id).values()
-                      if s.label and s.status != Status.GONE)
+        labels = sorted(s.label for s in self.registry.all_sessions(scope_chat_id).values()
+                        if s.label and s.status != Status.GONE)
+        running = len(labels)
         return {
             "model": stored.model,
             "effort": stored.effort,
@@ -3091,6 +3092,7 @@ class MiniAppServer:
             "efforts": list(preferences.NEW_SESSION_EFFORTS),
             "can_change": bool(self.bot._may_change_chat_settings(user_id, scope_chat_id)),
             "running": running,
+            "running_labels": labels,
         }
 
     async def _handle_new_session_defaults_get(self, request):
@@ -3155,14 +3157,17 @@ class MiniAppServer:
         return web.json_response({
             "values": {"model": payload["model"], "effort": payload["effort"]},
             "changed": changed, "offer_running": bool(offer), "running": payload["running"],
+            "running_labels": payload["running_labels"],
         })
 
     async def _handle_new_session_defaults_apply(self, request):
         """``POST /api/new-session-defaults/apply {field, value,
-        confirm_reread}``: switch the chat's running sessions to the stored
-        default, each through its per-session core, and report each one.
-        The model needs ``confirm_reread: true`` (the page's warning);
-        *value* must still be the stored default."""
+        confirm_reread, sessions}``: switch the chat's running sessions to
+        the stored default, each through its per-session core, and report
+        each one. The model needs ``confirm_reread: true`` (the page's
+        warning); *value* must still be the stored default. *sessions*
+        (optional): the labels the page's offer named, so one that ended
+        since is reported as ended."""
         from aiohttp import web
 
         from aipager import preferences
@@ -3198,9 +3203,15 @@ class MiniAppServer:
         applying = model_effort._applying(self.bot)
         if scope in applying:
             return web.json_response({"error": "apply_running"}, status=409)
+        expected = body.get("sessions")
+        if not isinstance(expected, list):
+            expected = None
+        else:
+            expected = [x for x in expected[:200] if isinstance(x, str) and len(x) <= 64]
         applying.add(scope)
         try:
-            results = await self.bot._apply_default_to_running(scope, user_id, field, value)
+            results = await self.bot._apply_default_to_running(scope, user_id, field, value,
+                                                               expected)
         finally:
             applying.discard(scope)
         tr = self._viewer_tr(request, user_id)
@@ -3216,7 +3227,12 @@ class MiniAppServer:
             entry["detail"] = (model_effort.reason_text(tr, field, r.reason or r.result, r.label)
                                if r.result in ("skipped", "cancelled_dialog") else "")
             out.append(entry)
-        return web.json_response({"field": field, "value": value, "results": out})
+        return web.json_response({
+            "field": field, "value": value, "results": out,
+            # What Claude Code saved as its own default for new sessions
+            # meanwhile (an owner's or admin's switch), one line each.
+            "saved_notes": model_effort.saved_default_lines(tr, field, results, kind="text"),
+        })
 
     async def _handle_session_rename(self, request):
         from aiohttp import web

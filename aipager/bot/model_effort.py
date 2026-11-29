@@ -241,6 +241,9 @@ CARD_VERBS = frozenset({"effcard", "mdlcard", "mecard-close"})
 #: How long an "also switch the running sessions" offer stays usable.
 OFFER_TTL_SECONDS = 600.0
 _CONFIRM_TASKS: set[asyncio.Task] = set()
+#: The clock the offers' age is read with (tests replace this, never
+#: ``time`` itself).
+_now = time.monotonic
 
 
 def is_verb(action: str) -> bool:
@@ -761,12 +764,15 @@ def offer_running(bot: TelegramBot, chat_id: int, user_id, field: str, value: st
         return None
     tr = tr or i18n.for_chat(chat_id)
     store = _offers(bot).setdefault(chat_id, {})
-    now = time.monotonic()
+    now = _now()
     for tok in [t for t, o in store.items() if now - o["created"] > OFFER_TTL_SECONDS]:
         store.pop(tok, None)
     token = secrets.token_hex(4)
+    # The sessions the offer names: one that ends before the switch is
+    # still reported (ended), not left out of the count it promised.
     store[token] = {"field": field, "value": value, "user_id": user_id,
-                    "created": now, "warned": False}
+                    "created": now, "warned": False,
+                    "labels": [s.label for s in running]}
     plural = NS_OFFER_MODEL if field == "model" else NS_OFFER_EFFORT
     text = tr.n(plural, len(running), kind="html", value=_shown_value(tr, field, value))
     kb = InlineKeyboardMarkup([
@@ -803,7 +809,7 @@ def offer_valid(bot: TelegramBot, chat_id, token: str, user_id, *, need_warned: 
     the chat's settings (*allowed*), the warning was shown when
     *need_warned*, and the chat's default still equals its value."""
     offer = _offers(bot).get(chat_id, {}).get(token)
-    if offer is None or time.monotonic() - offer["created"] > OFFER_TTL_SECONDS:
+    if offer is None or _now() - offer["created"] > OFFER_TTL_SECONDS:
         return None
     if offer["user_id"] != user_id or not allowed:
         return None
@@ -830,6 +836,18 @@ async def handle_offer_tap(bot: TelegramBot, update, query, parts: list[str]) ->
     kind, token = parts
     allowed = may_change_defaults(bot, update, chat_id)
     if kind == "only":
+        # "New sessions only" and the warning's Cancel end the offer: only
+        # for the person it was made to, while they may still change the
+        # chat's settings (as for its confirm).
+        if not allowed:
+            await bot._safe_answer(query, person.text(NEEDS_ADMIN), show_alert=True)
+            return
+        offer = _offers(bot).get(scope, {}).get(token)
+        if offer is not None and offer["user_id"] != user_id:
+            await bot._safe_answer(query, person.text(
+                card_owner.OWNER_CARD,
+                owner=Command(bot._actor_label(offer["user_id"], chat_id, None))))
+            return
         offer = _offers(bot).get(scope, {}).pop(token, None)
         text, kb = render_new_session_defaults(bot, scope, viewer=user_id, tr=tr)
         if offer is not None:
@@ -851,22 +869,29 @@ async def handle_offer_tap(bot: TelegramBot, update, query, parts: list[str]) ->
         text, kb = render_warning(tr, count, token)
         await _edit_at(bot, scope, msg_id, text, kb)
         return
-    # Effort "run", or the model's confirmed warning: switch now.
-    if scope in _applying(bot):
+    # Effort "run", or the model's confirmed warning: switch now. The chat
+    # is marked as switching before the first await, so a second offer
+    # confirmed at the same moment is refused here, with its card and
+    # offer untouched.
+    applying = _applying(bot)
+    if scope in applying:
         await bot._safe_answer(query, person.text(TOAST_APPLY_RUNNING), show_alert=True)
         return
-    _offers(bot).get(scope, {}).pop(token, None)
-    await bot._safe_answer(query)
-    await _edit_at(bot, scope, msg_id, str(tr.n(NS_APPLYING, count, kind="html")), None)
-    report = await apply_and_report(bot, scope, user_id, offer["field"], offer["value"], tr)
-    if report is None:
-        await bot._safe_answer(query, person.text(TOAST_APPLY_RUNNING), show_alert=True)
-        return
-    await _edit_at(bot, scope, msg_id, report, None)
+    applying.add(scope)
+    try:
+        _offers(bot).get(scope, {}).pop(token, None)
+        await bot._safe_answer(query)
+        await _edit_at(bot, scope, msg_id, str(tr.n(NS_APPLYING, count, kind="html")), None)
+        results = await bot._apply_default_to_running(
+            scope, user_id, offer["field"], offer["value"], offer.get("labels"))
+    finally:
+        applying.discard(scope)
+    await _edit_at(bot, scope, msg_id, render_report(tr, offer["field"], offer["value"],
+                                                     results), None)
 
 
 async def apply_and_report(bot: TelegramBot, chat_id: int, user_id, field: str,
-                           value: str, tr=None) -> str | None:
+                           value: str, tr=None, expected=None) -> str | None:
     """Run :meth:`_apply_default_to_running` (one at a time per chat; None
     when one already runs) and render its report (HTML)."""
     applying = _applying(bot)
@@ -874,7 +899,8 @@ async def apply_and_report(bot: TelegramBot, chat_id: int, user_id, field: str,
         return None
     applying.add(chat_id)
     try:
-        results = await bot._apply_default_to_running(chat_id, user_id, field, value)
+        results = await bot._apply_default_to_running(chat_id, user_id, field, value,
+                                                      expected)
     finally:
         applying.discard(chat_id)
     return render_report(tr or i18n.for_chat(chat_id), field, value, results)
@@ -894,6 +920,25 @@ def reason_text(tr, field: str, reason: str, label: str) -> str:
     table = EFFORT_REFUSAL_MSGS if field == "effort" else MODEL_REFUSAL_MSGS
     msg = table.get(reason)
     return tr.text(msg) if msg is not None else tr.text(NS_REASON_SEND_FAILED)
+
+
+def saved_default_lines(tr, field: str, results, *, kind: str = "html") -> list[str]:
+    """The 📌 lines under a report: what Claude Code saved as its own
+    default for new sessions while the running sessions were switched (an
+    owner's or admin's switch; a held member's is put back), one per
+    model for the effort, one for the model. Empty when nothing was."""
+    from aipager.bot.session_ops import EFFORT_DEFAULT_SAVED, MODEL_DEFAULT_SAVED
+
+    say = tr.html if kind == "html" else tr.text
+    if field == "model":
+        return [str(say(MODEL_DEFAULT_SAVED))] if any(r.saved for r in results) else []
+    seen: list[tuple[str, str]] = []
+    for r in results:
+        pair = (r.saved, r.saved_model)
+        if r.saved and pair not in seen:
+            seen.append(pair)
+    return [str(say(EFFORT_DEFAULT_SAVED, level=level, model=model or "-"))
+            for level, model in seen]
 
 
 def render_report(tr, field: str, value: str, results) -> str:
@@ -922,6 +967,10 @@ def render_report(tr, field: str, value: str, results) -> str:
     if field == "effort" and any(r.result in ("switched", "downgraded") for r in results):
         lines.append("")
         lines.append(str(tr.html(NS_REPORT_EFFORT_NEXT)))
+    saved = saved_default_lines(tr, field, results)
+    if saved:
+        lines.append("")
+        lines.extend(saved)
     return "\n".join(lines)
 
 
