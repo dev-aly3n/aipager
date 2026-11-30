@@ -290,43 +290,6 @@ CSS = """
   .conn-reconnecting { color: var(--need-ink); background: var(--need-soft); }
   .conn-offline { color: var(--danger-ink); background: var(--danger-soft); }
 
-  /* ---- effort: a segmented control (five levels, Default below) --------- */
-  .effort { padding: var(--s3); }
-  .effort-head { cursor: default; padding: 0 0 var(--s2); min-height: 0; }
-  .seg {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    padding: 4px;
-    border-radius: var(--r-ctl);
-    background: var(--track);
-  }
-  .seg-btn {
-    flex: 1 1 0;
-    min-width: 0;
-    min-height: 40px;
-    padding: 0 2px;
-    border-radius: 10px;
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--ink-2);
-    overflow-wrap: anywhere;
-  }
-  .seg-btn.seg-default { flex: 1 1 100%; }
-  .seg-btn.is-active {
-    color: var(--ink);
-    background: var(--surface);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08), 0 0 0 1px var(--line);
-  }
-  .seg-btn:disabled { opacity: 0.45; }
-  .seg-ends {
-    display: flex;
-    justify-content: space-between;
-    gap: var(--s2);
-    margin-top: var(--s1);
-    font-size: 12px;
-    color: var(--ink-3);
-  }
   /* ---- a warning callout (the amber tokens, never a colour of its own) --- */
   .callout-warning {
     margin: var(--s3) 0;
@@ -340,23 +303,15 @@ CSS = """
   }
   .callout-warning p { margin: 0 0 var(--s2); }
   .callout-title { font-weight: 700; color: var(--warn-ink); }
-  .ns-report .callout-title { color: var(--ink); }
-  .ns-offer, .ns-report { margin: var(--s3) 0; padding: var(--s3) var(--s4); overflow-wrap: anywhere; }
-  .ns-offer p { margin: 0; }
+  /* The running-sessions step in the confirm dialog: the warning and the
+     per-session report read from the start edge, not centred. */
+  .modal-extra { margin: 0 0 var(--s4); text-align: start; overflow-wrap: anywhere; }
+  .modal-extra .callout-warning { margin: 0; }
+  .modal-extra .callout-warning p:last-child { margin-bottom: 0; }
+  .ns-report { max-height: 50vh; overflow-y: auto; }
   .ns-lines { margin: 0 0 var(--s2); padding: 0; list-style: none; }
   .ns-lines li { display: flex; flex-wrap: wrap; gap: var(--s2); padding: 2px 0; }
   .ns-name { font-weight: 600; }
-  .ns-btn {
-    flex: 1 1 auto;
-    min-height: 44px;
-    padding: 0 var(--s4);
-    border-radius: var(--r-pill);
-    font-weight: 600;
-    color: var(--ink);
-    background: var(--fill);
-  }
-  .ns-btn.primary { color: var(--on-accent); background: var(--accent); }
-  .ns-btn.is-danger { color: var(--danger-ink); background: var(--danger-soft); }
 
   /* ---- top-level tabs: a segmented control ------------------------------ */
   .tabbar {
@@ -1162,7 +1117,7 @@ CSS = """
     overflow-wrap: anywhere;
   }
   .fact-mono dd { font-family: var(--mono); font-size: 13px; font-weight: 500; }
-  #detail-model { margin-top: var(--s3); }
+  #detail-model, #detail-effort { margin-top: var(--s3); }
   .link-btn {
     min-height: 44px;
     margin-top: var(--s1);
@@ -1649,6 +1604,10 @@ CSS = """
   #confirm-rename-input { margin: 0 0 6px; text-align: start; }
   #confirm-rename-error { margin: 0 0 var(--s4); text-align: start; }
   .modal-actions { display: flex; gap: 10px; }
+  /* Long button words (the running-sessions question): one per row, the
+     main answer on top. */
+  .modal-actions.is-stacked { flex-direction: column-reverse; }
+  .modal-actions.is-stacked .modal-btn { flex: 0 0 auto; padding: var(--s2) var(--s3); }
   .modal-btn {
     flex: 1 1 0;
     min-height: 48px;

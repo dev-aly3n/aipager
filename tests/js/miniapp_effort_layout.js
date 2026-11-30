@@ -1,12 +1,13 @@
-// Narrow-phone layout check for the Mini App's effort control (a segmented
-// row of five levels and Default) and the warning callout, in a real
-// headless Chromium (playwright-core), every language at 320/360/390 px.
+// Narrow-phone layout check for the Mini App's running-sessions dialog
+// (model and effort for new sessions): the question with its two stacked
+// answers, the token warning and the per-session report, each drawn into
+// the page's own confirm dialog in a real headless Chromium
+// (playwright-core), every language at 320/360/390 px.
 //   node miniapp_effort_layout.js <config.json>
 // The page is the one GET / serves, loaded by request interception only
-// (no socket, no network); the two controls are drawn into it with the
-// page's own CSS classes and each language's words. Reports: the page
-// scrolling sideways, a piece drawn past its control's edge, text clipped
-// in its own box, a word broken across lines.
+// (no socket, no network). Reports: the page scrolling sideways, a piece
+// drawn past the dialog's edge, text clipped in its own box, the dialog
+// taller than the screen.
 // Prints one JSON line: {runs: [{lang, width, problems}], errors}.
 const fs = require("fs");
 const CFG = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
@@ -19,81 +20,104 @@ function loadPlaywright() {
   return null;
 }
 
-function draw(words) {
-  const host = document.createElement("div");
-  host.id = "layout-probe";
-  host.style.padding = "16px";
-  host.innerHTML = "";
-  const seg = document.createElement("div");
-  seg.className = "grp effort";
-  const row = document.createElement("div");
-  row.className = "seg";
-  row.setAttribute("dir", "ltr");
-  for (const lvl of ["low", "medium", "high", "xhigh", "max"]) {
-    const b = document.createElement("button");
-    b.className = "seg-btn" + (lvl === "xhigh" ? " is-active" : "");
-    b.textContent = lvl;
-    row.appendChild(b);
+// One step of the dialog, as renderNsModal draws it.
+function draw(args) {
+  const words = args.words;
+  const step = args.step;
+  const $ = (id) => document.getElementById(id);
+  $("overlay").hidden = false;
+  $("confirm-modal").hidden = false;
+  $("action-menu").hidden = true;
+  const title = $("confirm-title");
+  const extra = $("confirm-extra");
+  const acts = $("confirm-actions");
+  const ok = $("confirm-ok");
+  const cancel = $("confirm-cancel");
+  $("confirm-body").hidden = true;
+  extra.innerHTML = "";
+  extra.hidden = true;
+  acts.classList.remove("is-stacked");
+  cancel.hidden = false;
+  if (step === "question") {
+    title.hidden = false;
+    title.textContent = words.question;
+    cancel.textContent = words.only;
+    ok.textContent = words.also;
+    ok.className = "modal-btn";
+    acts.classList.add("is-stacked");
+  } else if (step === "warning") {
+    title.hidden = true;
+    const warn = document.createElement("div");
+    warn.className = "callout-warning";
+    warn.setAttribute("role", "alert");
+    const h = document.createElement("p");
+    h.className = "callout-title";
+    h.textContent = "⚠️ " + words.title;
+    warn.appendChild(h);
+    for (const w of [words.body, words.cheaper]) {
+      const p = document.createElement("p");
+      p.textContent = w;
+      warn.appendChild(p);
+    }
+    extra.appendChild(warn);
+    extra.hidden = false;
+    cancel.textContent = words.cancel;
+    ok.textContent = words.go;
+    ok.className = "modal-btn is-danger";
+    acts.classList.add("is-stacked");
+  } else {
+    title.hidden = false;
+    title.textContent = words.report;
+    const box = document.createElement("div");
+    box.className = "ns-report";
+    const list = document.createElement("ul");
+    list.className = "ns-lines";
+    for (let i = 0; i < 12; i++) {
+      const li = document.createElement("li");
+      const n = document.createElement("span");
+      n.className = "ns-name";
+      n.setAttribute("dir", "ltr");
+      n.textContent = "frontend-" + i;
+      const w = document.createElement("span");
+      w.setAttribute("dir", "auto");
+      w.textContent = "✅ " + words.switched;
+      li.appendChild(n);
+      li.appendChild(w);
+      list.appendChild(li);
+    }
+    box.appendChild(list);
+    const note = document.createElement("p");
+    note.className = "note";
+    note.textContent = words.next;
+    box.appendChild(note);
+    extra.appendChild(box);
+    extra.hidden = false;
+    cancel.hidden = true;
+    ok.textContent = words.close;
+    ok.className = "modal-btn";
   }
-  const d = document.createElement("button");
-  d.className = "seg-btn seg-default";
-  d.setAttribute("dir", "auto");
-  d.textContent = words.default;
-  row.appendChild(d);
-  seg.appendChild(row);
-  const ends = document.createElement("div");
-  ends.className = "seg-ends";
-  ends.setAttribute("dir", "ltr");
-  for (const w of [words.faster, words.smarter]) {
-    const s = document.createElement("span");
-    s.setAttribute("dir", "auto");
-    s.textContent = w;
-    ends.appendChild(s);
-  }
-  seg.appendChild(ends);
-  host.appendChild(seg);
-  const warn = document.createElement("div");
-  warn.className = "callout-warning";
-  warn.setAttribute("role", "alert");
-  const t = document.createElement("p");
-  t.className = "callout-title";
-  t.textContent = "⚠️ " + words.title;
-  warn.appendChild(t);
-  for (const w of [words.body, words.cheaper]) {
-    const p = document.createElement("p");
-    p.textContent = w;
-    warn.appendChild(p);
-  }
-  const acts = document.createElement("div");
-  acts.className = "updates-actions";
-  for (const [w, c] of [[words.go, "ns-btn is-danger"], [words.cancel, "ns-btn"]]) {
-    const b = document.createElement("button");
-    b.className = c;
-    b.textContent = w;
-    acts.appendChild(b);
-  }
-  warn.appendChild(acts);
-  host.appendChild(warn);
-  document.body.prepend(host);
 }
 
 function measure() {
   const out = [];
   const vw = window.innerWidth;
+  const vh = window.innerHeight;
   const de = document.documentElement;
   if (de.scrollWidth > vw + 0.5) out.push("page scrolls sideways: " + de.scrollWidth + " > " + vw);
-  for (const box of document.querySelectorAll("#layout-probe .seg, #layout-probe .callout-warning")) {
-    const b = box.getBoundingClientRect();
-    for (const el of box.querySelectorAll("*")) {
-      const r = el.getBoundingClientRect();
-      if (r.width === 0) continue;
-      if (r.left < b.left - 0.5 || r.right > b.right + 0.5) {
-        out.push("past its control: " + el.className + " '" + el.textContent.slice(0, 30) + "'");
-      }
-      const st = getComputedStyle(el);
-      if (st.overflow !== "visible" && el.scrollWidth > el.clientWidth + 1) {
-        out.push("clipped: " + el.className + " '" + el.textContent.slice(0, 30) + "'");
-      }
+  const modal = document.getElementById("confirm-modal");
+  const b = modal.getBoundingClientRect();
+  if (b.left < -0.5 || b.right > vw + 0.5) out.push("dialog wider than the screen");
+  if (b.height > vh) out.push("dialog taller than the screen: " + b.height);
+  for (const el of modal.querySelectorAll("*")) {
+    if (el.hidden || el.closest("[hidden]")) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width === 0) continue;
+    if (r.left < b.left - 0.5 || r.right > b.right + 0.5) {
+      out.push("past the dialog: " + el.className + " '" + el.textContent.slice(0, 30) + "'");
+    }
+    const st = getComputedStyle(el);
+    if (st.overflowX !== "visible" && el.scrollWidth > el.clientWidth + 1) {
+      out.push("clipped: " + el.className + " '" + el.textContent.slice(0, 30) + "'");
     }
   }
   return out;
@@ -116,7 +140,7 @@ function measure() {
   try {
     for (const lang of CFG.langs) {
       for (const width of CFG.widths) {
-        const page = await browser.newPage({ viewport: { width, height: 900 } });
+        const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: "reduce" });
         await page.route("**/*", (route) => {
           const url = new URL(route.request().url());
           if (url.pathname === "/") {
@@ -126,8 +150,14 @@ function measure() {
         });
         try {
           await page.goto("http://aipager.invalid/", { waitUntil: "domcontentloaded" });
-          await page.evaluate(draw, lang.words);
-          const problems = await page.evaluate(measure);
+          const problems = [];
+          for (const step of ["question", "warning", "report"]) {
+            await page.evaluate(draw, { words: lang.words, step });
+            for (const p of await page.evaluate(measure)) problems.push(step + ": " + p);
+            if (CFG.shots) {
+              await page.screenshot({ path: CFG.shots + "/" + lang.code + "-" + width + "-" + step + ".png" });
+            }
+          }
           runs.push({ lang: lang.code, width, problems });
         } catch (e) {
           errors.push(lang.code + "@" + width + ": " + String(e).slice(0, 300));

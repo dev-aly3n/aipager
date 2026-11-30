@@ -1,12 +1,12 @@
-"""The Mini App's warning callout and effort control.
+"""The Mini App's running-sessions dialog and its warning callout.
 
 Telegram has no warning colour, so the callout is drawn only with theme
 tokens: the amber pair (``--warn-*`` are ``--need-*`` / ``--lamp-need``,
-which follow the light and dark schemes), with ``role="alert"`` and a ⚠️,
-and both it and the effort's segmented control fit a 320 px phone in every
-language (a real browser, when playwright-core and Chromium are there:
-``AIPAGER_PLAYWRIGHT_CORE`` / ``AIPAGER_CHROMIUM``, as the Sessions view's
-narrow-layout test)."""
+which follow the light and dark schemes), with ``role="alert"`` and a ⚠️.
+The question, the warning and the report open in the page's confirm dialog
+and fit a 320 px phone in every language (a real browser, when
+playwright-core and Chromium are there: ``AIPAGER_PLAYWRIGHT_CORE`` /
+``AIPAGER_CHROMIUM``, as the Sessions view's narrow-layout test)."""
 
 from __future__ import annotations
 
@@ -56,27 +56,46 @@ def test_the_page_draws_it_as_an_alert_with_a_warning_sign():
     assert '"⚠️ " + t("ui.warn.title")' in block
 
 
-def test_the_segments_stay_left_to_right_and_wrap_default_below():
-    assert 'seg.setAttribute("dir", "ltr");' in APP_JS
-    assert "flex-wrap: wrap" in _rule(".seg")
-    assert "flex: 1 1 100%" in _rule(".seg-btn.seg-default")
-    assert "min-width: 0" in _rule(".seg-btn")
+def test_effort_is_no_segmented_control():
+    """Effort is the Model dropdown (renderOptionGroup) everywhere; the
+    segmented control and its styles are gone."""
+    assert "renderEffortSegments" not in APP_JS
+    assert not re.search(r"\.seg(-btn|-ends)?\b", STYLES_CSS)
+    for key in ("session-effort", "ns:effort", "new:effort"):
+        assert f'key: "{key}"' in APP_JS, key
+
+
+def test_the_question_opens_in_the_confirm_dialog():
+    """No in-page card: the question, warning and report are the dialog's."""
+    page = index_html()
+    assert "settings-ns-offer" not in page and "ns-offer" not in STYLES_CSS
+    assert 'id="confirm-extra"' in page and 'id="confirm-actions"' in page
+    i = APP_JS.index("function renderNsModal()")
+    body = APP_JS[i:APP_JS.index("var nsSeq = 0;")]
+    assert body.count("openConfirm({") == 4
 
 
 def _words(code: str) -> dict:
     cat = ui_text.catalog(code) if code != "en" else None
     strings = (cat or {}).get("strings", {})
 
-    def w(msg, n=None):
+    def w(msg, n=None, **values):
         own = strings.get(msg.key)
         if n is not None:
             forms = own if isinstance(own, dict) else {"other": msg.other}
-            return (forms.get("other") or msg.other).replace("{n}", str(n))
-        return own if isinstance(own, str) else str(msg)
-    return {"default": w(ui_text.EFFORT_DEFAULT), "faster": w(ui_text.EFFORT_FASTER),
-            "smarter": w(ui_text.EFFORT_SMARTER), "title": w(ui_text.WARN_TITLE),
-            "body": w(ui_text.WARN_BODY), "cheaper": w(ui_text.WARN_CHEAPER),
-            "go": w(ui_text.WARN_GO, 12), "cancel": w(ui_text.BTN_CANCEL)}
+            text = (forms.get("other") or msg.other).replace("{n}", str(n))
+        else:
+            text = own if isinstance(own, str) else str(msg)
+        for k, v in values.items():
+            text = text.replace("{" + k + "}", v)
+        return text
+    return {"question": w(ui_text.NS_OFFER_MODEL, 12, value="Opus 5.5"),
+            "only": w(ui_text.NS_ONLY), "also": w(ui_text.NS_ALSO),
+            "title": w(ui_text.WARN_TITLE), "body": w(ui_text.WARN_BODY),
+            "cheaper": w(ui_text.WARN_CHEAPER), "go": w(ui_text.WARN_GO, 12),
+            "cancel": w(ui_text.BTN_CANCEL), "report": w(ui_text.NS_REPORT_TITLE),
+            "switched": w(ui_text.NS_RESULT_SWITCHED, now="Opus 5.5"),
+            "next": w(ui_text.NS_EFFORT_NEXT), "close": w(ui_text.BTN_CLOSE)}
 
 
 @pytest.fixture(scope="module")
@@ -87,11 +106,13 @@ def node_bin():
     return exe
 
 
-def _run(node_bin, tmp_path, page_fn=index_html, langs=None):
+def _run(node_bin, tmp_path, page_fn=index_html, langs=None, shots=None):
     cfg = {"widths": WIDTHS, "langs": [
         {"code": code, "page": page_fn(lang=code) if code != "en" else page_fn(),
          "words": _words(code)}
         for code in locales.LOCALES if not langs or code in langs]}
+    if shots:
+        cfg["shots"] = shots
     path = tmp_path / "cfg.json"
     path.write_text(json.dumps(cfg), encoding="utf-8")
     proc = subprocess.run([node_bin, str(HARNESS), str(path)], capture_output=True,
@@ -103,20 +124,21 @@ def _run(node_bin, tmp_path, page_fn=index_html, langs=None):
     return out
 
 
-def test_callout_and_segments_fit_narrow_phones(node_bin, tmp_path):
-    out = _run(node_bin, tmp_path)
+def test_the_dialog_fits_narrow_phones(node_bin, tmp_path):
+    out = _run(node_bin, tmp_path, shots=os.environ.get("AIPAGER_DIALOG_SHOTS"))
     assert out["errors"] == []
     assert len(out["runs"]) == len(locales.LOCALES) * len(WIDTHS)
     bad = {f"{r['lang']}@{r['width']}": r["problems"] for r in out["runs"] if r["problems"]}
     assert bad == {}, json.dumps(bad, ensure_ascii=False, indent=1)
 
 
-def test_the_harness_sees_a_segment_past_its_control(node_bin, tmp_path):
-    """Guard the guard: segments that may not shrink overflow the row."""
+def test_the_harness_sees_a_button_past_the_dialog(node_bin, tmp_path):
+    """Guard the guard: side-by-side answers that may not shrink overflow."""
     def broken(**kw):
         page = index_html(**kw)
-        return page.replace("</style>", ".seg{flex-wrap:nowrap!important}"
-                            ".seg-btn{min-width:90px!important;flex:none!important}</style>", 1)
+        return page.replace("</style>", ".modal-actions.is-stacked{flex-direction:row!important}"
+                            ".modal-btn{flex:none!important;white-space:nowrap}</style>", 1)
     out = _run(node_bin, tmp_path, page_fn=broken, langs={"en"})
     assert out["errors"] == []
-    assert all(r["problems"] for r in out["runs"] if r["width"] == 320), out["runs"]
+    assert all(any(p.startswith("question:") for p in r["problems"])
+               for r in out["runs"] if r["width"] == 320), out["runs"]

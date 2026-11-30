@@ -1333,10 +1333,10 @@ APP_JS = r"""
     });
   }
 
-  // ---- effort: a segmented control (Claude Code's /effort) -------------
-  // Five levels in one left-to-right row (low is the fastest, max the
-  // smartest) and Claude Code's own default under them. Level words are
-  // Claude Code's and never translated; the ends and Default are.
+  // ---- effort: the same dropdown as Model (Claude Code's /effort) -------
+  // Claude Code's own default first, then low (fastest) to max (smartest).
+  // Level words are Claude Code's and never translated; Default and the
+  // two hints are.
   var EFFORT_LEVELS = ["low", "medium", "high", "xhigh", "max"];
   // {label, pending} for the change in flight, keyed by session label.
   var effortSwitch = null;
@@ -1345,57 +1345,14 @@ APP_JS = r"""
     return (!level || level === "auto") ? t("ui.effort.default") : level;
   }
 
-  function renderEffortSegments(host, opts) {
-    // opts: {current, disabled, valueText, onPick}
-    host.innerHTML = "";
-    var wrap = document.createElement("div");
-    wrap.className = "grp effort";
-    var head = document.createElement("div");
-    head.className = "grp-head effort-head";
-    var title = document.createElement("span");
-    title.className = "grp-title";
-    title.textContent = t("ui.effort.title");
-    var value = document.createElement("span");
-    value.className = "grp-value";
-    value.setAttribute("dir", "auto");
-    value.textContent = opts.valueText;
-    head.appendChild(title);
-    head.appendChild(value);
-    wrap.appendChild(head);
-    var seg = document.createElement("div");
-    seg.className = "seg";
-    seg.setAttribute("dir", "ltr");
-    seg.setAttribute("role", "radiogroup");
-    seg.setAttribute("aria-label", t("ui.effort.title"));
-    EFFORT_LEVELS.concat(["auto"]).forEach(function (level) {
-      var b = document.createElement("button");
-      b.type = "button";
-      var on = level === opts.current;
-      b.className = "seg-btn" + (on ? " is-active" : "") + (level === "auto" ? " seg-default" : "");
-      b.setAttribute("role", "radio");
-      b.setAttribute("aria-checked", on ? "true" : "false");
-      if (level === "auto") { b.setAttribute("dir", "auto"); }
-      b.textContent = level === "auto" ? t("ui.effort.default") : level;
-      if (opts.disabled) { b.disabled = true; }
-      b.addEventListener("click", function () {
-        if (!opts.disabled && !on) { opts.onPick(level); }
-      });
-      seg.appendChild(b);
-    });
-    wrap.appendChild(seg);
-    var ends = document.createElement("div");
-    ends.className = "seg-ends";
-    ends.setAttribute("dir", "ltr");
-    var lo = document.createElement("span");
-    lo.setAttribute("dir", "auto");
-    lo.textContent = t("ui.effort.faster");
-    var hi = document.createElement("span");
-    hi.setAttribute("dir", "auto");
-    hi.textContent = t("ui.effort.smarter");
-    ends.appendChild(lo);
-    ends.appendChild(hi);
-    wrap.appendChild(ends);
-    host.appendChild(wrap);
+  // The rows: Default (value "auto") and the five levels.
+  function effortOptions() {
+    return [{ value: "auto", label: t("ui.effort.default") }].concat(
+      EFFORT_LEVELS.map(function (level) {
+        var help = level === "low" ? t("ui.effort.faster")
+          : (level === "max" ? t("ui.effort.smarter") : "");
+        return { value: level, label: level, help: help };
+      }));
   }
 
   function renderEffortControl(data) {
@@ -1410,11 +1367,20 @@ APP_JS = r"""
     }
     host.hidden = false;
     var sw = (effortSwitch && effortSwitch.label === data.label) ? effortSwitch : null;
-    renderEffortSegments(host, {
+    host.innerHTML = "";
+    renderOptionGroup(host, {
+      key: "session-effort",
+      title: t("ui.effort.title"),
+      options: effortOptions(),
       current: data.effort || "",
-      disabled: !state.available || !!sw,
+      ltr: true,
       valueText: sw ? t("ui.effort.switching") : (data.effort || "-"),
-      onPick: function (level) { switchSessionEffort(data.label, level); }
+      disabled: !state.available || !!sw,
+      onPick: function (level) {
+        if (level === (data.effort || "")) { return; }
+        switchSessionEffort(data.label, level);
+      },
+      rerender: function () { renderEffortControl(lastDetailData || data); }
     });
     var reason = state.available ? "" : plain(state.reason || "");
     note.textContent = reason;
@@ -1422,6 +1388,7 @@ APP_JS = r"""
   }
 
   function switchSessionEffort(label, level) {
+    openGroups["session-effort"] = false;
     effortSwitch = { label: label, pending: true };
     if (lastDetailData) { renderEffortControl(lastDetailData); }
     fetch("/api/sessions/" + encodeURIComponent(label) + "/effort", {
@@ -1786,6 +1753,12 @@ APP_JS = r"""
   var overlayCloser = null;   // set while the menu OR the modal is open
   var confirmAction = null;   // {label, action} awaiting confirmation
   var confirmRun = null;      // or a plain callback (Reset to defaults)
+  // A dialog's own answer to Cancel, Back and the backdrop (the running-
+  // sessions question: "New sessions only"); null closes the dialog.
+  var confirmCancel = null;
+  // Confirm runs confirmRun and leaves the dialog open for it to redraw
+  // (the running-sessions question steps on to its warning and report).
+  var confirmStays = false;
   var menuSignature = "";     // what the open menu was built from
 
   // Keys, keyed by the action id (the text follows the page's language).
@@ -1843,7 +1816,12 @@ APP_JS = r"""
     // Reset both pending fields, so no future caller inherits a stale one.
     confirmAction = null;
     confirmRun = null;
+    confirmCancel = null;
+    confirmStays = false;
+    // The running-sessions question lives only in the dialog.
+    nsOffer = null;
     menuSignature = "";
+    resetConfirmLayout();
     document.getElementById("overlay").hidden = true;
     document.getElementById("action-menu").hidden = true;
     document.getElementById("confirm-modal").hidden = true;
@@ -1854,6 +1832,29 @@ APP_JS = r"""
     var kebab = document.getElementById("detail-menu-btn");
     kebab.setAttribute("aria-expanded", "false");
     if (kebab.focus) { try { kebab.focus(); } catch (e) { /* older webview */ } }
+  }
+
+  // Cancel, Back and the backdrop: the dialog's own answer when it has one.
+  function dismissOverlay() {
+    if (confirmCancel) { confirmCancel(); return; }
+    closeOverlay();
+  }
+
+  // The dialog's parts a step may change, back to the plain confirm.
+  function resetConfirmLayout() {
+    var extra = document.getElementById("confirm-extra");
+    extra.innerHTML = "";
+    extra.hidden = true;
+    document.getElementById("confirm-title").hidden = false;
+    var cancel = document.getElementById("confirm-cancel");
+    cancel.hidden = false;
+    cancel.disabled = false;
+    var ok = document.getElementById("confirm-ok");
+    ok.hidden = false;
+    ok.disabled = false;
+    var acts = document.getElementById("confirm-actions");
+    acts.hidden = false;
+    acts.classList.remove("is-stacked");
   }
 
   // What the menu was built from: a poll that changes the offer closes
@@ -2086,32 +2087,53 @@ APP_JS = r"""
     });
   }
 
-  // The one confirm dialog: destructive session actions and "Reset to
-  // defaults". Always hides the rename field (openRenameModal shows it).
+  // The one confirm dialog: destructive session actions, "Reset to
+  // defaults" and the running-sessions question. Always hides the rename
+  // field (openRenameModal shows it). The question's steps pass: okClass
+  // ("" draws Confirm in the accent, the default is red), node (drawn
+  // under the body), noCancel, noButtons (a step in flight), stacked
+  // (long button words one per row), onCancel and stays (see above).
   function openConfirm(opts) {
+    resetConfirmLayout();
     confirmAction = opts.label
       ? { label: opts.label, action: opts.action, mode: opts.mode || null } : null;
     confirmRun = opts.onConfirm || null;
-    document.getElementById("confirm-title").textContent = opts.title;
+    confirmCancel = opts.onCancel || null;
+    confirmStays = !!opts.stays;
+    var titleEl = document.getElementById("confirm-title");
+    titleEl.textContent = opts.title || "";
+    titleEl.hidden = !opts.title;
     var bodyEl = document.getElementById("confirm-body");
-    bodyEl.textContent = opts.body;
+    bodyEl.textContent = opts.body || "";
     bodyEl.hidden = !opts.body;   // a question alone has no body
+    if (opts.node) {
+      var extra = document.getElementById("confirm-extra");
+      extra.appendChild(opts.node);
+      extra.hidden = false;
+    }
     var ok = document.getElementById("confirm-ok");
-    ok.textContent = opts.confirmLabel;
-    ok.className = "modal-btn is-danger";
-    ok.disabled = false;
+    ok.textContent = opts.confirmLabel || "";
+    ok.className = "modal-btn" + (opts.okClass === undefined ? " is-danger"
+                                  : (opts.okClass ? " " + opts.okClass : ""));
     var cancel = document.getElementById("confirm-cancel");
     cancel.textContent = opts.cancelLabel || t("ui.btn.cancel");
+    cancel.hidden = !!opts.noCancel;
+    var acts = document.getElementById("confirm-actions");
+    acts.hidden = !!opts.noButtons;
+    acts.classList.toggle("is-stacked", !!opts.stacked);
     document.getElementById("confirm-rename-input").hidden = true;
     document.getElementById("confirm-rename-error").hidden = true;
     document.getElementById("action-menu").hidden = true;
     document.getElementById("overlay").hidden = false;
     document.getElementById("confirm-modal").hidden = false;
     document.getElementById("detail-menu-btn").setAttribute("aria-expanded", "false");
-    overlayCloser = closeOverlay;
+    overlayCloser = dismissOverlay;
     syncChrome();
     // Focus lands on Cancel, not the destructive button.
-    if (cancel.focus) { try { cancel.focus(); } catch (e) { /* older webview */ } }
+    var first = opts.noCancel ? ok : cancel;
+    if (!opts.noButtons && first.focus) {
+      try { first.focus(); } catch (e) { /* older webview */ }
+    }
   }
 
   // ---- Rename: the confirm modal plus a text field ----------------------
@@ -2159,8 +2181,11 @@ APP_JS = r"""
   }
 
   function openRenameModal(label) {
+    resetConfirmLayout();
     confirmAction = { label: label, action: "rename" };
     confirmRun = null;
+    confirmCancel = null;
+    confirmStays = false;
     document.getElementById("confirm-title").textContent =
       t("ui.confirm.rename", { session: label });
     document.getElementById("confirm-body").textContent = t("ui.confirm.rename_body");
@@ -2216,6 +2241,10 @@ APP_JS = r"""
     if (document.getElementById("confirm-ok").disabled) { return; }
     var pending = confirmAction;
     var run = confirmRun;
+    if (confirmStays) {
+      if (run) { run(); }
+      return;
+    }
     if (pending && pending.action === "rename") {
       var newLabel = document.getElementById("confirm-rename-input").value.trim();
       closeOverlay();
@@ -2664,10 +2693,13 @@ APP_JS = r"""
 
   // ---- Settings: the chat's model and effort for new sessions ----------
   // Saved through PUT /api/new-session-defaults/<field>, never switching a
-  // running session. With sessions running, the page then asks: new
-  // sessions only, or also the running ones. For the model, "also" opens a
-  // warning first (each conversation is re-read without the prompt cache);
-  // its confirm posts the apply with confirm_reread. The report shows here.
+  // running session. With sessions running, a dialog over the page then
+  // asks: new sessions only, or also the running ones. For the model,
+  // "also" turns it into a warning first (each conversation is re-read
+  // without the prompt cache); its confirm posts the apply with
+  // confirm_reread. The same dialog shows the switch in flight and the
+  // report. Cancel, Back and the backdrop on the question mean new
+  // sessions only; nothing closes it while the switch is in flight.
   var nsData = null;
   // {field, value, count, stage: "offer"|"warn"|"applying"|"report", results}
   var nsOffer = null;
@@ -2689,7 +2721,6 @@ APP_JS = r"""
   function renderNewSessions() {
     var box = document.getElementById("settings-ns");
     var root = document.getElementById("settings-ns-groups");
-    var effortHost = document.getElementById("settings-ns-effort");
     root.innerHTML = "";
     box.hidden = !nsData;
     if (!nsData) { return; }
@@ -2708,54 +2739,42 @@ APP_JS = r"""
       rerender: renderNewSessions,
       onPick: function (value) { saveNewSessionDefault("model", value); }
     });
-    renderEffortSegments(effortHost, {
+    renderOptionGroup(root, {
+      key: "ns:effort",
+      title: t("ui.effort.title"),
+      options: effortOptions(),
       current: nsData.effort || "auto",
+      ltr: true,
       disabled: !nsData.can_change,
-      valueText: effortShown(nsData.effort),
+      rerender: renderNewSessions,
       onPick: function (level) { saveNewSessionDefault("effort", level === "auto" ? "" : level); }
     });
-    renderNsOffer();
   }
 
-  function nsButton(text, cls, onClick) {
-    var b = document.createElement("button");
-    b.type = "button";
-    if (cls) { b.className = cls; }
-    b.textContent = text;
-    b.addEventListener("click", onClick);
-    return b;
-  }
-
-  function renderNsOffer() {
-    var host = document.getElementById("settings-ns-offer");
-    host.innerHTML = "";
-    host.hidden = !nsOffer;
-    if (!nsOffer) { return; }
+  // Draws nsOffer's step into the confirm dialog.
+  function renderNsModal() {
     var o = nsOffer;
+    if (!o) { return; }
     var shown = nsShown(o.field, o.value);
     if (o.stage === "offer") {
-      var box = document.createElement("div");
-      box.className = "card ns-offer";
-      var p = document.createElement("p");
-      p.textContent = tn(o.field === "model" ? "ui.ns.offer_model" : "ui.ns.offer_effort",
-                         o.count, { value: shown });
-      box.appendChild(p);
-      var row = document.createElement("div");
-      row.className = "updates-actions";
-      row.appendChild(nsButton(t("ui.ns.only"), "ns-btn", function () {
-        nsOffer = null;
-        renderNsOffer();
-      }));
-      row.appendChild(nsButton(t("ui.ns.also"), "ns-btn primary", function () {
-        if (o.field === "model") {
-          nsOffer.stage = "warn";
-          renderNsOffer();
-        } else {
-          applyNewSessionDefault(false);
+      openConfirm({
+        title: tn(o.field === "model" ? "ui.ns.offer_model" : "ui.ns.offer_effort",
+                  o.count, { value: shown }),
+        cancelLabel: t("ui.ns.only"),
+        confirmLabel: t("ui.ns.also"),
+        okClass: "",
+        stacked: true,
+        stays: true,
+        onConfirm: function () {
+          if (nsOffer !== o) { return; }
+          if (o.field === "model") {
+            o.stage = "warn";
+            renderNsModal();
+          } else {
+            applyNewSessionDefault(false);
+          }
         }
-      }));
-      box.appendChild(row);
-      host.appendChild(box);
+      });
       return;
     }
     if (o.stage === "warn") {
@@ -2771,30 +2790,26 @@ APP_JS = r"""
         p2.textContent = text;
         warn.appendChild(p2);
       });
-      var acts = document.createElement("div");
-      acts.className = "updates-actions";
-      acts.appendChild(nsButton(tn("ui.warn.go", o.count), "ns-btn is-danger", function () {
-        applyNewSessionDefault(true);
-      }));
-      acts.appendChild(nsButton(t("ui.btn.cancel"), "ns-btn", function () {
-        nsOffer = null;
-        renderNsOffer();
-      }));
-      warn.appendChild(acts);
-      host.appendChild(warn);
+      openConfirm({
+        node: warn,
+        confirmLabel: tn("ui.warn.go", o.count),
+        stacked: true,
+        stays: true,
+        onConfirm: function () {
+          if (nsOffer === o) { applyNewSessionDefault(true); }
+        }
+      });
       return;
     }
-    var card = document.createElement("div");
-    card.className = "card ns-report";
     if (o.stage === "applying") {
-      card.textContent = t("ui.ns.applying");
-      host.appendChild(card);
+      openConfirm({
+        title: t("ui.ns.applying"),
+        noButtons: true,
+        // The switch is in flight: Back and the backdrop wait for it.
+        onCancel: function () { /* stays open until the report */ }
+      });
       return;
     }
-    var title = document.createElement("p");
-    title.className = "callout-title";
-    title.textContent = t("ui.ns.report_title");
-    card.appendChild(title);
     var list = document.createElement("ul");
     list.className = "ns-lines";
     var anySwitched = false;
@@ -2825,25 +2840,29 @@ APP_JS = r"""
       li.appendChild(what);
       list.appendChild(li);
     });
-    card.appendChild(list);
+    var report = document.createElement("div");
+    report.className = "ns-report";
+    report.appendChild(list);
     if (o.field === "effort" && anySwitched) {
       var next = document.createElement("p");
       next.className = "note";
       next.textContent = t("ui.ns.effort_next");
-      card.appendChild(next);
+      report.appendChild(next);
     }
     (o.savedNotes || []).forEach(function (line) {
       var saved = document.createElement("p");
       saved.className = "note";
       saved.setAttribute("dir", "auto");
       saved.textContent = plain(line);
-      card.appendChild(saved);
+      report.appendChild(saved);
     });
-    card.appendChild(nsButton(t("ui.btn.close"), "ns-btn", function () {
-      nsOffer = null;
-      renderNsOffer();
-    }));
-    host.appendChild(card);
+    openConfirm({
+      title: t("ui.ns.report_title"),
+      node: report,
+      confirmLabel: t("ui.btn.close"),
+      okClass: "",
+      noCancel: true
+    });
   }
 
   var nsSeq = 0;
@@ -2852,7 +2871,6 @@ APP_JS = r"""
     var previous = nsData[field];
     var seq = ++nsSeq;
     nsData[field] = value;
-    nsOffer = null;
     renderNewSessions();
     var epoch = chatEpoch;
     fetch("/api/new-session-defaults/" + encodeURIComponent(field), {
@@ -2872,12 +2890,16 @@ APP_JS = r"""
       nsData.model = data.values.model;
       nsData.effort = data.values.effort;
       nsData.running = data.running;
-      nsOffer = data.offer_running
-        ? { field: field, value: data.values[field], count: data.running,
-            labels: data.running_labels || [], stage: "offer" }
-        : null;
       renderNewSessions();
-      showNotice(t("ui.settings.saved"), "ok");
+      // The question opens over Settings only, and never over another
+      // dialog (a later save's answer, a confirm opened meanwhile).
+      if (data.offer_running && !overlayCloser && currentView.type === "settings") {
+        nsOffer = { field: field, value: data.values[field], count: data.running,
+                    labels: data.running_labels || [], stage: "offer" };
+        renderNsModal();
+      } else {
+        showNotice(t("ui.settings.saved"), "ok");
+      }
     }).catch(function (err) {
       if (err && err.authFailed) { handleFetchError(err); return; }
       if (epoch !== chatEpoch || seq !== nsSeq) { return; }
@@ -2891,7 +2913,7 @@ APP_JS = r"""
     if (!nsOffer) { return; }
     var o = nsOffer;
     o.stage = "applying";
-    renderNsOffer();
+    renderNsModal();
     var epoch = chatEpoch;
     fetch("/api/new-session-defaults/apply", {
       method: "POST",
@@ -2906,15 +2928,14 @@ APP_JS = r"""
         o.stage = "report";
         o.results = (r.data && r.data.results) || [];
         o.savedNotes = (r.data && r.data.saved_notes) || [];
+        renderNsModal();
       } else {
-        nsOffer = null;
+        closeOverlay();
         showNotice(t("ui.ns.apply_failed"), "err");
       }
-      renderNsOffer();
     }).catch(function () {
       if (nsOffer !== o) { return; }
-      nsOffer = null;
-      renderNsOffer();
+      closeOverlay();
       showNotice(t("ui.ns.apply_failed"), "err");
     });
   }
@@ -4464,10 +4485,15 @@ APP_JS = r"""
   //
   // Split from refreshNewForm: typing once rebuilt every group.
   function renderNewForm() {
-    renderEffortSegments(document.getElementById("new-effort"), {
+    var effortHost = document.getElementById("new-effort");
+    effortHost.innerHTML = "";
+    renderOptionGroup(effortHost, {
+      key: "new:effort",
+      title: t("ui.effort.title"),
+      options: effortOptions(),
       current: newState.effort || "auto",
-      disabled: false,
-      valueText: effortShown(newState.effort),
+      ltr: true,
+      rerender: renderNewForm,
       onPick: function (level) {
         newState.effort = level === "auto" ? "" : level;
         newState.effortPicked = true;
@@ -4954,14 +4980,14 @@ APP_JS = r"""
     openActionMenu();
   });
   // The backdrop dismisses; taps inside a layer stop propagation.
-  document.getElementById("overlay").addEventListener("click", closeOverlay);
+  document.getElementById("overlay").addEventListener("click", dismissOverlay);
   document.getElementById("action-menu").addEventListener("click", function (e) {
     if (e && e.stopPropagation) { e.stopPropagation(); }
   });
   document.getElementById("confirm-modal").addEventListener("click", function (e) {
     if (e && e.stopPropagation) { e.stopPropagation(); }
   });
-  document.getElementById("confirm-cancel").addEventListener("click", closeOverlay);
+  document.getElementById("confirm-cancel").addEventListener("click", dismissOverlay);
   document.getElementById("confirm-ok").addEventListener("click", onConfirmTap);
   document.getElementById("confirm-rename-input")
     .addEventListener("input", refreshRenameValidity);
@@ -5096,6 +5122,8 @@ APP_JS = r"""
   // Everything the page holds about the chat on screen.
   function resetChatState() {
     chatEpoch += 1;
+    // The running-sessions question was the old chat's.
+    if (nsOffer) { closeOverlay(); }
     lastStatuses = Object.create(null);
     lastSessionsByLabel = Object.create(null);
     lastGridData = null;

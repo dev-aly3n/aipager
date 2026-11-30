@@ -449,6 +449,8 @@ Object.assign(SESSION_DETAIL_FIXTURES, {
   model_unconfirmed: modelDetailFor("idle", { available: true, reason: null }),
   model_busy: modelDetailFor("busy", {
     available: false, reason: MODEL_SWITCH_BUSY_REASON }),
+  effort_pick: Object.assign(modelDetailFor("idle", { available: true, reason: null }), {
+    effort: "medium", effort_switch: { available: true, reason: null } }),
 });
 
 // ---- the session page header and activity strip (roadmap 8.44) ------
@@ -558,6 +560,7 @@ const FIXTURES = {
         requested: "claude-opus-5-5", detail: "not confirmed — check the session." }
     : { status: "switched", label: "dev", model: "Opus 5.5",
         previous_model: "Sonnet 5" },
+  "/api/sessions/dev/effort": { status: "switched", label: "dev", effort: "high" },
   "/api/sessions/dev/rename": {
     status: "renamed", label: "frontend", previous_label: "dev", changed: true,
   },
@@ -1019,6 +1022,41 @@ if (SCENARIO.indexOf("chats_") === 0) {
       return new Promise((res) => { global.__held.push(() => res(resp)); });
     }
     return Promise.resolve(resp);
+  };
+}
+
+// ---- Settings -> New sessions: model and effort, and the running-sessions
+// dialog. The apply is held until the driver releases it, so a scenario
+// can press Back while the switch is in flight.
+if (SCENARIO.indexOf("ns_") === 0) {
+  FIXTURES["/api/preferences"] = { schema: [], values: {}, can_edit: true };
+  FIXTURES["/api/new-session-defaults"] = {
+    model: "", effort: "", can_change: true, running: 2,
+    models: [{ label: "Opus", hint: "Most capable" }, { label: "Sonnet", hint: "" }],
+  };
+  FIXTURES["/api/new-session-defaults/model"] = {
+    values: { model: "Opus", effort: "" }, running: 2, offer_running: true,
+    running_labels: ["dev", "web"],
+  };
+  FIXTURES["/api/new-session-defaults/effort"] = {
+    values: { model: "", effort: "high" }, running: 2, offer_running: true,
+    running_labels: ["dev", "web"],
+  };
+  const APPLY = { results: [
+    { label: "dev", result: "switched", now: "high" },
+    { label: "web", result: "skipped", detail: "busy" },
+  ], saved_notes: [] };
+  global.__nsHeld = [];
+  const baseFetch = global.fetch;
+  global.fetch = (url, opts) => {
+    const path = url.split("?")[0];
+    if (path === "/api/new-session-defaults/apply") {
+      fetchCalls.push({ url, method: (opts && opts.method) || "GET", body: opts && opts.body,
+                        headers: (opts && opts.headers) || {} });
+      return new Promise((res) => global.__nsHeld.push(() => res({
+        ok: true, status: 200, json: () => Promise.resolve(APPLY) })));
+    }
+    return baseFetch(url, opts);
   };
 }
 
@@ -4630,5 +4668,209 @@ Object.assign(DRIVERS, {
   usage_chart_narrow: driveUsageChartLabels,
   usage_chart_resize: driveUsageChartResize,
   usage_absent: driveUsageHidden,
+});
+// ---- the session page's Effort: the same dropdown as Model -------------
+function driveEffortPick() {
+  api.openDetail("dev");
+  setTimeoutReal(() => {
+    const host = byId["detail-effort"];
+    if (host.hidden || !host.children.length) fail("no Effort control on a live session");
+    const grp = host.children[0];
+    if (!/\bgrp\b/.test(grp.className)) fail("Effort is not a dropdown: " + grp.className);
+    for (const el of host.walk()) {
+      if (/\bseg\b|seg-btn/.test(el.className)) fail("a segmented control is still drawn");
+    }
+    const head = grp.children[0];
+    if (head.textContent.indexOf("medium") === -1)
+      fail("the header does not show the current level: " + JSON.stringify(head.textContent));
+    head.click();
+    const rows = byId["detail-effort"].children[0].children[1].children;
+    const names = rows.map((r) => r.children[0].textContent);
+    if (JSON.stringify(names) !== JSON.stringify(["Default", "low", "medium", "high", "xhigh", "max"]))
+      fail("wrong effort rows: " + JSON.stringify(names));
+    const before = fetchCalls.length;
+    rows.find((r) => r.children[0].textContent === "high").click();
+    const posts = fetchCalls.slice(before).filter((f) => f.method === "POST");
+    if (posts.length !== 1 || !/\/api\/sessions\/dev\/effort$/.test(posts[0].url)
+        || JSON.parse(posts[0].body).level !== "high")
+      fail("picking high sent: " + JSON.stringify(posts));
+    console.log("ok: session effort -> dropdown -> high -> POST /api/sessions/dev/effort");
+    process.exit(0);
+  }, 10);
+}
+Object.assign(DRIVERS, { effort_pick: driveEffortPick });
+
+// ---- Settings -> New sessions: the dropdowns and the dialog ------------
+
+function nsGroups() { return byId["settings-ns-groups"].children; }
+function nsGroup(title) {
+  const g = nsGroups().find((c) => c.children[0] && c.children[0].children[0] &&
+                                   c.children[0].children[0].textContent === title);
+  if (!g) fail("no " + title + " group in New sessions: " +
+               JSON.stringify(nsGroups().map((c) => c.textContent)));
+  return g;
+}
+function nsPick(title, label) {
+  nsGroup(title).children[0].click();          // the dropdown's header
+  const body = nsGroup(title).children[1];
+  if (!body) fail("the " + title + " dropdown did not open");
+  const row = body.children.find((r) => r.children[0] && r.children[0].textContent === label);
+  if (!row) fail("no " + label + " row under " + title + ": " +
+                 JSON.stringify(body.children.map((r) => r.textContent)));
+  row.click();
+}
+function dialogOpen() {
+  return !byId["overlay"].hidden && !byId["confirm-modal"].hidden;
+}
+function applies() {
+  return fetchCalls.filter((f) => f.url === "/api/new-session-defaults/apply");
+}
+// Settings open, then `then` once New sessions has drawn.
+function nsSettings(then) {
+  byId["maintab-settings"].click();
+  setTimeoutReal(() => {
+    if (byId["settings-ns"].hidden) fail("New sessions did not show");
+    for (const el of byId["settings-ns"].walk()) {
+      if (/\bseg\b|seg-btn/.test(el.className)) fail("a segmented control is still drawn");
+    }
+    then();
+  }, 20);
+}
+
+function driveNsEffortDropdown() {
+  nsSettings(() => {
+    if (nsGroups().length !== 2) fail("expected the Model and Effort dropdowns, got " +
+                                      nsGroups().length);
+    const effort = nsGroup("Effort");
+    if (!/\bgrp\b/.test(effort.className)) fail("Effort is not a dropdown: " + effort.className);
+    effort.children[0].click();
+    const rows = nsGroup("Effort").children[1].children.map((r) => r.children[0].textContent);
+    if (JSON.stringify(rows) !== JSON.stringify(["Default", "low", "medium", "high", "xhigh", "max"]))
+      fail("wrong effort rows: " + JSON.stringify(rows));
+    console.log("ok: effort -> the Model dropdown, Default then low..max");
+    process.exit(0);
+  });
+}
+
+function driveNsEffortAlso() {
+  nsSettings(() => {
+    nsPick("Effort", "high");
+    setTimeoutReal(() => {
+      if (!dialogOpen()) fail("the running-sessions question did not open the dialog");
+      const title = byId["confirm-title"].textContent;
+      if (title.indexOf("Change the 2 running sessions to effort high too?") === -1)
+        fail("wrong question: " + JSON.stringify(title));
+      if (byId["confirm-cancel"].textContent !== "New sessions only")
+        fail("wrong cancel: " + byId["confirm-cancel"].textContent);
+      if (byId["confirm-ok"].textContent !== "Also switch running sessions")
+        fail("wrong confirm: " + byId["confirm-ok"].textContent);
+      if (byId["confirm-ok"].className.indexOf("is-danger") !== -1)
+        fail("the question's answer is drawn red");
+      if (applies().length) fail("asking already switched something");
+      byId["confirm-ok"].click();
+      if (applies().length !== 1) fail("Also did not apply, effort has no warning step");
+      const body = JSON.parse(applies()[0].body);
+      if (body.field !== "effort" || body.value !== "high" || body.confirm_reread !== false
+          || JSON.stringify(body.sessions) !== JSON.stringify(["dev", "web"]))
+        fail("wrong apply body: " + applies()[0].body);
+      if (!dialogOpen()) fail("the dialog closed while the switch is in flight");
+      if (!byId["confirm-actions"].hidden) fail("buttons stay while the switch is in flight");
+      global.__back();
+      byId["overlay"].click();
+      if (!dialogOpen()) fail("Back or the backdrop closed the dialog mid-switch");
+      global.__nsHeld.shift()();
+      setTimeoutReal(() => {
+        if (!dialogOpen()) fail("the report did not show in the dialog");
+        if (byId["confirm-title"].textContent !== "Running sessions")
+          fail("wrong report title: " + byId["confirm-title"].textContent);
+        const text = byId["confirm-extra"].textContent;
+        if (text.indexOf("dev") === -1 || text.indexOf("now high") === -1 ||
+            text.indexOf("busy") === -1) fail("wrong report: " + JSON.stringify(text));
+        if (!byId["confirm-cancel"].hidden) fail("the report offers a Cancel");
+        byId["confirm-ok"].click();
+        if (dialogOpen()) fail("Close did not close the report");
+        console.log("ok: effort high -> dialog -> Also -> apply (no re-read) -> " +
+                    "Back held -> report -> Close");
+        process.exit(0);
+      }, 20);
+    }, 20);
+  });
+}
+
+function driveNsModelWarn() {
+  nsSettings(() => {
+    nsPick("Model", "Opus");
+    setTimeoutReal(() => {
+      if (!dialogOpen()) fail("the model question did not open the dialog");
+      byId["confirm-ok"].click();               // Also switch running sessions
+      if (applies().length) fail("the model switched the running sessions with no warning");
+      if (!dialogOpen()) fail("the warning is not in the dialog");
+      const warn = byId["confirm-extra"].children[0];
+      if (!warn || warn.className !== "callout-warning" || warn.getAttribute("role") !== "alert")
+        fail("the warning is not a warning callout");
+      if (warn.textContent.indexOf("⚠️ This uses a lot of tokens") !== 0)
+        fail("wrong warning: " + JSON.stringify(warn.textContent));
+      if (byId["confirm-ok"].className.indexOf("is-danger") === -1)
+        fail("the warning's go button is not red");
+      if (byId["confirm-ok"].textContent !== "Switch 2 sessions")
+        fail("wrong go button: " + byId["confirm-ok"].textContent);
+      byId["confirm-ok"].click();
+      if (applies().length !== 1) fail("the warning's confirm did not apply");
+      const body = JSON.parse(applies()[0].body);
+      if (body.field !== "model" || body.value !== "Opus" || body.confirm_reread !== true)
+        fail("wrong apply body: " + applies()[0].body);
+      console.log("ok: model Opus -> dialog -> Also -> warning -> Switch -> apply (confirm_reread)");
+      process.exit(0);
+    }, 20);
+  });
+}
+
+// How a dialog step is left without its main button: nothing switches.
+function driveNsLeave(how, stage) {
+  nsSettings(() => {
+    nsPick("Model", "Opus");
+    setTimeoutReal(() => {
+      if (!dialogOpen()) fail("the model question did not open the dialog");
+      if (stage === "warning") { byId["confirm-ok"].click(); }
+      if (how === "back") { global.__back(); }
+      else if (how === "backdrop") { byId["overlay"].click(); }
+      else { byId["confirm-cancel"].click(); }
+      if (dialogOpen()) fail(how + " on the " + stage + " left the dialog open");
+      if (applies().length) fail(how + " on the " + stage + " switched the running sessions");
+      // A later poll redraws Settings: no stale question comes back.
+      api.loadSettings();
+      setTimeoutReal(() => {
+        if (dialogOpen()) fail("a redraw brought the question back");
+        console.log("ok: " + how + " on the " + stage + " -> closed, nothing switched");
+        process.exit(0);
+      }, 20);
+    }, 20);
+  });
+}
+
+// A save answered after the viewer left Settings: no dialog over Sessions.
+function driveNsSaveThenLeave() {
+  nsSettings(() => {
+    nsPick("Effort", "high");
+    byId["maintab-sessions"].click();           // before the save's answer lands
+    setTimeoutReal(() => {
+      if (dialogOpen()) fail("the question opened over another tab");
+      if (applies().length) fail("leaving Settings switched the running sessions");
+      console.log("ok: save -> leave Settings -> no dialog");
+      process.exit(0);
+    }, 20);
+  });
+}
+
+Object.assign(DRIVERS, {
+  ns_effort_dropdown: driveNsEffortDropdown,
+  ns_save_then_leave: driveNsSaveThenLeave,
+  ns_effort_also: driveNsEffortAlso,
+  ns_model_warn: driveNsModelWarn,
+  ns_back_question: () => driveNsLeave("back", "question"),
+  ns_backdrop_question: () => driveNsLeave("backdrop", "question"),
+  ns_cancel_question: () => driveNsLeave("cancel", "question"),
+  ns_back_warning: () => driveNsLeave("back", "warning"),
+  ns_cancel_warning: () => driveNsLeave("cancel", "warning"),
 });
 (DRIVERS[SCENARIO] || (() => fail("unknown scenario: " + SCENARIO)))();
