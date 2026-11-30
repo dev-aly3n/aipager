@@ -43,24 +43,30 @@ def test_fresh_read_refuses_before_first_character(w, mk_update):
     assert w.sess.dialog_hold is not None and w.sess.dialog_hold["terminal"] is True
 
 
-def test_no_fresh_read_while_busy(w, mk_update, monkeypatch):
-    """A message sent during a turn reads nothing (no resume question
-    opens during a turn)."""
+def test_busy_dialog_open_record_does_not_hold(w, mk_update, monkeypatch):
+    """A message sent during a turn: one read of the claude's own record
+    (a permission dialog no hook tells of can draw mid-turn: the held
+    message from another session), and a resume-style ``dialog open``
+    record does not hold it (no resume question opens during a turn)."""
     reads = []
+    real = term_dialog.fresh_record
 
     async def fresh(sess, **_kw):
         reads.append(sess.name)
-        return None
+        return await real(sess)
     monkeypatch.setattr(term_dialog, "fresh_record", fresh)
     w.bot.registry.transition(NAME, Status.BUSY)
     w.waiting()
     w.send(mk_update, "hello", msg_id=41)
-    assert reads == []
+    assert reads == [NAME]
     assert w.bodies() == ["hello"]
-    # The control: the same message to an idle session reads once.
+    assert not w.sess.terminal_dialog_open()
+    # The control: the same record on an idle session holds the message.
     w.bot.registry.transition(NAME, Status.IDLE)
     w.send(mk_update, "again", msg_id=42)
-    assert reads == [NAME]
+    assert reads == [NAME, NAME]
+    assert w.bodies() == ["hello"]
+    assert w.sess.terminal_dialog_open()
 
 
 def test_fresh_read_reads_only_own_record(w, mk_update, monkeypatch):

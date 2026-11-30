@@ -1547,8 +1547,8 @@ def _isolate_typing_gate(tmp_path, monkeypatch):
     """The typing gate (roadmap 8.143): its folders, normally beside the
     daemon's control socket in $XDG_RUNTIME_DIR or /tmp, go to ``tmp_path``
     (a real marker there would hold a real session's tool calls), and its
-    daemon-side state, the dialog probe and the receiver's dialog-datagram
-    counts start fresh in every test."""
+    daemon-side state, the dialog and record probes and the receiver's
+    dialog-datagram counts start fresh in every test."""
     from aipager.dtach import hook_receiver, inject, typing_gate
 
     base = tmp_path / "typing-gate"
@@ -1557,6 +1557,7 @@ def _isolate_typing_gate(tmp_path, monkeypatch):
     monkeypatch.setattr(typing_gate, "gate_dir",
                         lambda _base_dir, session: base / f"aipager-gate-{session}")
     monkeypatch.setattr(inject, "_dialog_probe", inject._never_in_dialog)
+    monkeypatch.setattr(inject, "_record_probe", inject._never_on_record)
     monkeypatch.setattr(inject, "_GATE_HOLDS", {})
     monkeypatch.setattr(inject, "_PENDING_WIPE", {})
     monkeypatch.setattr(inject, "_WIPE_DRAFT_ONLY", set())

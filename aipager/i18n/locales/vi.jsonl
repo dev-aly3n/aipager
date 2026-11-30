@@ -600,6 +600,24 @@
 {"k": "outbox.failed.refused", "src": "48720b69", "v": "⚠️ Không gửi được {name}: Telegram đã từ chối file này."}
 {"k": "outbox.failed.too_big", "src": "fe4835b7", "v": "⚠️ Không gửi được {name}: file quá lớn để gửi qua Telegram."}
 {"k": "outbox.failed.unverified", "src": "5c4fdf00", "v": "⚠️ Không gửi được {name}: aipager không xác nhận được Claude đã gửi file này trong việc này."}
+{"k": "peerhold.btn_decline", "src": "b59cf9ed", "v": "Từ chối"}
+{"k": "peerhold.btn_deliver", "src": "dcac5d49", "v": "Chuyển"}
+{"k": "peerhold.card_title", "src": "abb3b3c2", "v": "📨 <b>{session}</b>: một phiên Claude khác đã gửi tin nhắn, và Claude Code giữ lại cho đến khi bạn chuyển hoặc từ chối."}
+{"k": "peerhold.closed_covered", "src": "04e7f795", "v": "<b>{session}</b>: một yêu cầu khác đã mở đè lên tin nhắn từ phiên khác. Hãy trả lời chúng trong terminal."}
+{"k": "peerhold.closed_declined", "src": "6770bce3", "v": "🚫 <b>{session}</b>: tin nhắn từ phiên khác đã bị từ chối, và bên gửi đã được báo."}
+{"k": "peerhold.closed_delivered", "src": "0096e5b1", "v": "✅ <b>{session}</b>: tin nhắn từ phiên khác đã được chuyển đến Claude."}
+{"k": "peerhold.closed_ended", "src": "5bbd67f3", "v": "<b>{session}</b>: phiên đã kết thúc trước khi tin nhắn từ phiên khác được trả lời."}
+{"k": "peerhold.closed_restarted", "src": "0a7ecb8e", "v": "<b>{session}</b>: phiên đã được khởi động lại trước khi tin nhắn từ phiên khác được trả lời."}
+{"k": "peerhold.closed_terminal", "src": "fd36a451", "v": "<b>{session}</b>: tin nhắn từ phiên khác đã được trả lời trong terminal."}
+{"k": "peerhold.closed_terminal_delivered", "src": "765e0cab", "v": "✅ <b>{session}</b>: tin nhắn từ phiên khác đã được chuyển từ terminal."}
+{"k": "peerhold.closed_unconfirmed", "src": "ef301693", "v": "<b>{session}</b>: đã nhấn “Chuyển”, nhưng aipager không xác nhận được là Claude đã nhận tin nhắn. Hãy kiểm tra terminal."}
+{"k": "peerhold.from_address", "src": "7e4a8006", "v": "Địa chỉ của bên gửi là {address}."}
+{"k": "peerhold.from_claimed", "src": "f909b129", "v": "Bên gửi tự gọi mình là {claimed} trong Claude Code."}
+{"k": "peerhold.from_session", "src": "3be99ed2", "v": "Tin nhắn đến từ phiên <b>{sender}</b>."}
+{"k": "peerhold.from_session_named", "src": "7c70232d", "v": "Tin nhắn đến từ phiên <b>{sender}</b>, phiên này tự gọi mình là {claimed} trong Claude Code."}
+{"k": "peerhold.hint", "src": "b863c51e", "v": "“Chuyển” đưa tin nhắn cho Claude như một tin nhắn từ phiên đó. “Từ chối” bỏ tin nhắn đi, và bên gửi được báo là đã bị từ chối."}
+{"k": "peerhold.no_preview", "src": "44bc0b4c", "v": "aipager không đọc được nội dung tin nhắn. Claude Code hiển thị nó trong terminal."}
+{"k": "peerhold.preview", "src": "98a73f6e", "v": "Nội dung:\n<blockquote expandable>{preview}</blockquote>"}
 {"k": "perm.bidi_warning", "src": "acae2a55", "v": "⚠️ Nội dung này có ký tự ẩn làm đổi hướng chữ (hiển thị là ⟨U+...⟩). Thứ thực sự chạy có thể khác với những gì bạn thấy."}
 {"k": "perm.btn.allow", "src": "cf869136", "v": "✅ Cho phép"}
 {"k": "perm.btn.allow_always", "src": "10cbad11", "v": "🟢 Luôn cho phép"}
@@ -741,6 +759,7 @@
 {"k": "route.effort_other_sender", "src": "a836af7e", "v": "tin nhắn của một thành viên khác vẫn chưa được Claude nhận - hãy đổi mức nỗ lực sau đó."}
 {"k": "route.ended_which", "src": "eb950d37", "v": "{session} đã kết thúc. Phiên nào?"}
 {"k": "route.file_no_session", "src": "c75d4fbf", "v": "⚠️ Không rõ file này dành cho phiên nào. Hãy chọn một phiên bằng {command} hoặc từ bàn phím."}
+{"k": "route.held_peer_message", "src": "17037940", "v": "❓ Một tin nhắn từ phiên khác đang chờ bạn trả lời. Hãy chuyển hoặc từ chối nó ở trên trước, rồi tin nhắn mới của bạn sẽ được gửi đến Claude ngay sau đó."}
 {"k": "route.held_permission", "src": "bf26d315", "v": "❓ Claude vẫn đang chờ bạn trả lời yêu cầu cấp quyền này. Hãy trả lời trước, rồi tin nhắn mới của bạn sẽ được gửi đến Claude ngay sau đó."}
 {"k": "route.held_question", "src": "36ea2c5c", "v": "❓ Claude vẫn đang chờ bạn trả lời câu hỏi này. Hãy trả lời trước, rồi tin nhắn mới của bạn sẽ được gửi đến Claude ngay sau đó."}
 {"k": "route.held_resume_dialog", "src": "e5d3bcd9", "v": "❓ Claude Code đang hỏi về cuộc trò chuyện này. Hãy trả lời câu hỏi ở trên trước, rồi tin nhắn mới của bạn sẽ được gửi đến Claude ngay sau đó."}
@@ -1076,6 +1095,12 @@
 {"k": "toast.outside_reads_typed_allow", "src": "2f2abf44", "v": "Nếu gõ “Cho phép” lúc này, mọi lần đọc ngoài dự án sẽ được cho phép luôn, nên hãy trả lời yêu cầu này trong terminal."}
 {"k": "toast.owner_card", "src": "80b06bcd", "v": "Đây là thẻ của {owner}."}
 {"k": "toast.owner_card_send", "src": "7b051dc9", "v": "Đây là thẻ của {owner}. Gửi {command} để có thẻ của riêng bạn."}
+{"k": "toast.peerhold_answering", "src": "c56122b3", "v": "Tin nhắn này đang được trả lời."}
+{"k": "toast.peerhold_closed", "src": "ec1c7d79", "v": "Tin nhắn này không còn chờ trả lời nữa."}
+{"k": "toast.peerhold_declined", "src": "4ad14a8d", "v": "Đã từ chối trong {session}."}
+{"k": "toast.peerhold_deliver_terminal", "src": "6a057f1e", "v": "Không chuyển được từ đây. Hãy chuyển trong terminal hoặc nhấn “Từ chối”."}
+{"k": "toast.peerhold_delivered", "src": "f35a6d16", "v": "Đã chuyển đến {session}."}
+{"k": "toast.peerhold_failed", "src": "5bb2383a", "v": "Không trả lời được. Hãy thử lại hoặc trả lời trong terminal."}
 {"k": "toast.perms_needs_admin", "src": "20f8f3e6", "v": "Chế độ Toàn quyền chỉ dành cho quản trị viên."}
 {"k": "toast.perms_restarting", "src": "2aa49458", "v": "{session} đang khởi động lại - chạm lại sau giây lát"}
 {"k": "toast.perms_stale", "src": "4e34769b", "v": "Thẻ này đã cũ - không có gì thay đổi"}
@@ -1189,6 +1214,7 @@
 {"k": "ui.answer.unreachable", "src": "f159beba", "v": "Không kết nối được máy chủ. Không có gì được gửi."}
 {"k": "ui.beacon.asking", "src": "a9aba81f", "v": "Claude đang hỏi bạn điều gì đó."}
 {"k": "ui.beacon.open_aria", "src": "6aebd26f", "v": "Mở {session}"}
+{"k": "ui.beacon.peer_message", "src": "2d88ee65", "v": "Một phiên khác đã gửi tin nhắn cần bạn duyệt."}
 {"k": "ui.beacon.wants_tool", "src": "66aba1cd", "v": "Claude muốn dùng một công cụ."}
 {"k": "ui.btn.action.bringback", "src": "a6642b04", "v": "Đưa về"}
 {"k": "ui.btn.action.clear", "src": "751e4570", "v": "Xóa cuộc trò chuyện"}
@@ -1309,8 +1335,10 @@
 {"k": "ui.empty.title", "src": "a44ee05c", "v": "Chưa có phiên nào."}
 {"k": "ui.grid.finished_n", "src": "8e06a605", "v": {"one": "Đã kết thúc ({n})", "other": "Đã kết thúc ({n})"}}
 {"k": "ui.grid.needs_you", "src": "0d9d0df1", "v": "Đang chờ bạn"}
+{"k": "ui.kind.peer_message", "src": "68f4145f", "v": "Tin nhắn"}
 {"k": "ui.kind.permission", "src": "17857134", "v": "Quyền"}
 {"k": "ui.kind.question", "src": "002ff598", "v": "Câu hỏi"}
+{"k": "ui.kind_word.peer_message", "src": "94bf3fec", "v": "tin nhắn từ phiên khác"}
 {"k": "ui.kind_word.permission", "src": "6d244f58", "v": "quyền"}
 {"k": "ui.kind_word.question", "src": "3b2be2e2", "v": "câu hỏi"}
 {"k": "ui.menu.changed", "src": "512ec84b", "v": "Phiên này đã thay đổi. Hãy mở lại menu."}
@@ -1572,6 +1600,8 @@
 {"k": "ui.update.updated_readopted", "src": "4c3a19c7", "v": {"one": "Đã cập nhật lên {version}, đã kết nối lại {n} phiên.", "other": "Đã cập nhật lên {version}, đã kết nối lại {n} phiên."}}
 {"k": "ui.update.waiting_banner", "src": "a6d41f92", "v": "aipager {version} đã được cài và đang chờ khởi động lại."}
 {"k": "ui.waiting.asking", "src": "36f181a3", "v": "Claude đang hỏi bạn"}
+{"k": "ui.waiting.peer_message", "src": "1ad7a7e9", "v": "Một tin nhắn từ phiên khác"}
+{"k": "ui.waiting.peer_open", "src": "a5faa9b3", "v": "Hãy chuyển hoặc từ chối trên thẻ của nó trong chat."}
 {"k": "ui.waiting.permission", "src": "c1992204", "v": "Claude cần bạn cấp quyền"}
 {"k": "ui.waiting.permission_open", "src": "1f475be8", "v": "Có một yêu cầu cấp quyền đang mở trong chat."}
 {"k": "ui.waiting.question_open", "src": "3165c4fc", "v": "Có một câu hỏi đang mở trong chat."}

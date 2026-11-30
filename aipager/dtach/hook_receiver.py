@@ -1089,6 +1089,29 @@ class HookReceiver:
             # Only this turn's hold (never a newer one's) is given up.
             sess.release_turn_state(held_turn)
 
+    async def _is_peer_hold(self, sess, message, transcript_path) -> bool:
+        """Whether a ``permission_prompt`` Notification is Claude Code's held
+        message from another session: its exact text
+        (:func:`aipager.peer_hold.is_peer_notice`), or, should Claude Code
+        reword it, an open opening of a permission dialog no hook told of
+        (``term_dialog.PERMISSION_UNKNOWN``) whose time matches a held line
+        in the transcript. Never raises."""
+        from aipager import claude_jobs, peer_hold, term_dialog  # daemon side
+
+        if peer_hold.is_peer_notice(message):
+            return True
+        try:
+            cur = sess.term_dialog
+            if (cur is None or cur.get("kind") != term_dialog.PERMISSION_UNKNOWN
+                    or not transcript_path):
+                return False
+            found = await claude_jobs.off_loop(peer_hold.find_held, transcript_path,
+                                               cur.get("status_at"))
+            return found is not None and sess.term_dialog is cur
+        except Exception:  # noqa: BLE001 - the generic prompt then
+            log.debug("[%s] held message check failed", sess.label, exc_info=True)
+            return False
+
     async def _raise_prompt(self, session_name: str, tool_info: dict | None,
                             context: dict, *, source: str,
                             own_tool_use_id: str = "",
@@ -2121,6 +2144,18 @@ class HookReceiver:
                 # A refusal waiting for its dialog to be on top may type now.
                 await self.notify_fn(sess, "prompt_closed", {"inline_closed": False})
             return
+
+        elif event == "permission_prompt" and await self._is_peer_hold(
+                sess_ref, msg.get("message", ""), transcript_path):
+            # Claude Code's held message from another session (its own
+            # Notification text, compared never shown; or, for an opening
+            # no hook told of, its transcript line): a dialog no hook drew,
+            # answered from its own card (bot/peer_hold_card.py). Never the
+            # generic prompt: no transcript tool, no INTERACTIVE, so no turn
+            # rule can answer it and no Allow (whose Enter declines it).
+            log.info("[%s] held message from another session", sess_ref.label)
+            await self.notify_fn(sess_ref, "peer_hold",
+                                 {"transcript_path": transcript_path})
 
         elif event == "permission_prompt":
             # Fallback: Notification hook — only fires if PermissionRequest

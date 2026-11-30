@@ -2958,6 +2958,13 @@ class NotifyMixin:
             from aipager.bot import resume_dialog  # local: import cycle
             await resume_dialog.on_opened(self, sess)
             return
+        # ── Claude Code's held message from another session ──
+        # Its Notification (or the monitor's late look at the transcript):
+        # its own card, never the permission card below.
+        if event == "peer_hold":
+            from aipager.bot import peer_hold_card  # local: import cycle
+            await peer_hold_card.on_notice(self, sess, context)
+            return
         # ── a session brought back from a background job ──
         # Its relaunched claude's first SessionStart (or the monitor's
         # backstop): the messages held for the park may go out now.

@@ -600,6 +600,24 @@
 {"k": "outbox.failed.refused", "src": "48720b69", "v": "⚠️ {name} ارسال نشد: Telegram آن را قبول نکرد."}
 {"k": "outbox.failed.too_big", "src": "fe4835b7", "v": "⚠️ {name} ارسال نشد: حجمش برای Telegram زیاد است."}
 {"k": "outbox.failed.unverified", "src": "5c4fdf00", "v": "⚠️ {name} ارسال نشد: aipager نتوانست مطمئن شود که Claude آن را در همین کار فرستاده است."}
+{"k": "peerhold.btn_decline", "src": "b59cf9ed", "v": "رد کن"}
+{"k": "peerhold.btn_deliver", "src": "dcac5d49", "v": "تحویل بده"}
+{"k": "peerhold.card_title", "src": "abb3b3c2", "v": "📨 <b>{session}</b>: یک سشن دیگر Claude پیامی ارسال کرده و Claude Code آن را نگه داشته تا تحویلش بدهید یا ردش کنید."}
+{"k": "peerhold.closed_covered", "src": "04e7f795", "v": "<b>{session}</b>: یک درخواست دیگر روی پیام سشن دیگر باز شد. به هر دو در ترمینال جواب بدهید."}
+{"k": "peerhold.closed_declined", "src": "6770bce3", "v": "🚫 <b>{session}</b>: پیام سشن دیگر رد شد و به فرستنده خبر داده شد."}
+{"k": "peerhold.closed_delivered", "src": "0096e5b1", "v": "✅ <b>{session}</b>: پیام سشن دیگر به Claude تحویل داده شد."}
+{"k": "peerhold.closed_ended", "src": "5bbd67f3", "v": "<b>{session}</b>: سشن قبل از اینکه به پیام سشن دیگر جواب داده شود بسته شد."}
+{"k": "peerhold.closed_restarted", "src": "0a7ecb8e", "v": "<b>{session}</b>: سشن قبل از اینکه به پیام سشن دیگر جواب داده شود ری‌استارت شد."}
+{"k": "peerhold.closed_terminal", "src": "fd36a451", "v": "<b>{session}</b>: به پیام سشن دیگر در ترمینال جواب داده شد."}
+{"k": "peerhold.closed_terminal_delivered", "src": "765e0cab", "v": "✅ <b>{session}</b>: پیام سشن دیگر از ترمینال به Claude تحویل داده شد."}
+{"k": "peerhold.closed_unconfirmed", "src": "ef301693", "v": "<b>{session}</b>: «تحویل بده» زده شد، اما aipager نتوانست مطمئن شود که پیام به Claude رسیده است. ترمینال را چک کنید."}
+{"k": "peerhold.from_address", "src": "7e4a8006", "v": "آدرس فرستنده {address} است."}
+{"k": "peerhold.from_claimed", "src": "f909b129", "v": "فرستنده در Claude Code خودش را {claimed} معرفی می‌کند."}
+{"k": "peerhold.from_session", "src": "3be99ed2", "v": "این پیام از سشن <b>{sender}</b> آمده است."}
+{"k": "peerhold.from_session_named", "src": "7c70232d", "v": "این پیام از سشن <b>{sender}</b> آمده که در Claude Code خودش را {claimed} معرفی می‌کند."}
+{"k": "peerhold.hint", "src": "b863c51e", "v": "«تحویل بده» پیام را به‌عنوان پیامی از همان سشن به Claude می‌دهد. «رد کن» آن را دور می‌اندازد و به فرستنده خبر داده می‌شود که رد شد."}
+{"k": "peerhold.no_preview", "src": "44bc0b4c", "v": "aipager نتوانست متن خود پیام را بخواند. Claude Code آن را در ترمینال نشان می‌دهد."}
+{"k": "peerhold.preview", "src": "98a73f6e", "v": "متن پیام:\n<blockquote expandable>{preview}</blockquote>"}
 {"k": "perm.bidi_warning", "src": "acae2a55", "v": "⚠️ این متن حرف‌های پنهانی دارد که جهت نوشتن را عوض می‌کنند (به شکل ⟨U+...⟩ نشان داده شده‌اند). ممکن است چیزی غیر از آنچه می‌بینید اجرا شود."}
 {"k": "perm.btn.allow", "src": "cf869136", "v": "✅ اجازه بده"}
 {"k": "perm.btn.allow_always", "src": "10cbad11", "v": "🟢 همیشه اجازه بده"}
@@ -741,6 +759,7 @@
 {"k": "route.effort_other_sender", "src": "a836af7e", "v": "پیام یک عضو دیگر هنوز برداشته نشده - بعد از آن سطح فکر را عوض کنید."}
 {"k": "route.ended_which", "src": "eb950d37", "v": "{session} بسته شده. کدام سشن؟"}
 {"k": "route.file_no_session", "src": "c75d4fbf", "v": "⚠️ نمی‌دانم این فایل مال کدام سشن است. با {command} یا از کیبورد یکی را انتخاب کنید."}
+{"k": "route.held_peer_message", "src": "17037940", "v": "❓ یک پیام از سشن دیگر منتظر جواب شماست. اول آن را در بالا تحویل بدهید یا رد کنید، بعد پیام جدیدتان بلافاصله برای Claude ارسال می‌شود."}
 {"k": "route.held_permission", "src": "bf26d315", "v": "❓ Claude هنوز منتظر جواب شما به این درخواست اجازه است. اول جوابش را بدهید، بعد پیام جدیدتان بلافاصله برای Claude ارسال می‌شود."}
 {"k": "route.held_question", "src": "36ea2c5c", "v": "❓ Claude هنوز منتظر جواب شما به این سؤال است. اول جوابش را بدهید، بعد پیام جدیدتان بلافاصله برای Claude ارسال می‌شود."}
 {"k": "route.held_resume_dialog", "src": "e5d3bcd9", "v": "❓ Claude Code دربارهٔ این گفتگو سؤالی پرسیده است. اول به سؤال بالا جواب بدهید، بعد پیام جدیدتان بلافاصله برای Claude ارسال می‌شود."}
@@ -1076,6 +1095,12 @@
 {"k": "toast.outside_reads_typed_allow", "src": "2f2abf44", "v": "اگر الان «اجازه بده» تایپ شود، از این به بعد خواندن هر چیزی بیرون از پروژه مجاز می‌شود؛ این یکی را در ترمینال جواب بدهید."}
 {"k": "toast.owner_card", "src": "80b06bcd", "v": "این کارت مال {owner} است."}
 {"k": "toast.owner_card_send", "src": "7b051dc9", "v": "این کارت مال {owner} است. برای کارت خودتان {command} بفرستید."}
+{"k": "toast.peerhold_answering", "src": "c56122b3", "v": "جواب این پیام در حال ارسال است."}
+{"k": "toast.peerhold_closed", "src": "ec1c7d79", "v": "این پیام دیگر منتظر جواب نیست."}
+{"k": "toast.peerhold_declined", "src": "4ad14a8d", "v": "در {session} رد شد."}
+{"k": "toast.peerhold_deliver_terminal", "src": "6a057f1e", "v": "از اینجا نمی‌شود تحویلش داد. در ترمینال تحویلش بدهید یا «رد کن» را بزنید."}
+{"k": "toast.peerhold_delivered", "src": "f35a6d16", "v": "به {session} تحویل داده شد."}
+{"k": "toast.peerhold_failed", "src": "5bb2383a", "v": "جواب ارسال نشد. دوباره امتحان کنید یا در ترمینال جواب بدهید."}
 {"k": "toast.perms_needs_admin", "src": "20f8f3e6", "v": "مود دسترسی کامل فقط برای ادمین است."}
 {"k": "toast.perms_restarting", "src": "2aa49458", "v": "{session} همین الان در حال ری‌استارت است - چند لحظه بعد دوباره بزنید"}
 {"k": "toast.perms_stale", "src": "4e34769b", "v": "این کارت قدیمی است - چیزی عوض نشد"}
@@ -1189,6 +1214,7 @@
 {"k": "ui.answer.unreachable", "src": "f159beba", "v": "به سرور وصل نشد. چیزی فرستاده نشد."}
 {"k": "ui.beacon.asking", "src": "a9aba81f", "v": "Claude از شما چیزی می‌پرسد."}
 {"k": "ui.beacon.open_aria", "src": "6aebd26f", "v": "باز کردن {session}"}
+{"k": "ui.beacon.peer_message", "src": "2d88ee65", "v": "یک سشن دیگر پیامی ارسال کرده که منتظر تأیید شماست."}
 {"k": "ui.beacon.wants_tool", "src": "66aba1cd", "v": "Claude می‌خواهد از یک ابزار استفاده کند."}
 {"k": "ui.btn.action.bringback", "src": "a6642b04", "v": "برگرداندن"}
 {"k": "ui.btn.action.clear", "src": "751e4570", "v": "پاک کردن گفتگو"}
@@ -1309,8 +1335,10 @@
 {"k": "ui.empty.title", "src": "a44ee05c", "v": "هنوز سشنی نیست."}
 {"k": "ui.grid.finished_n", "src": "8e06a605", "v": {"one": "بسته‌شده ({n})", "other": "بسته‌شده ({n})"}}
 {"k": "ui.grid.needs_you", "src": "0d9d0df1", "v": "منتظر شما"}
+{"k": "ui.kind.peer_message", "src": "68f4145f", "v": "پیام"}
 {"k": "ui.kind.permission", "src": "17857134", "v": "اجازه"}
 {"k": "ui.kind.question", "src": "002ff598", "v": "سؤال"}
+{"k": "ui.kind_word.peer_message", "src": "94bf3fec", "v": "پیام یک سشن دیگر"}
 {"k": "ui.kind_word.permission", "src": "6d244f58", "v": "اجازه"}
 {"k": "ui.kind_word.question", "src": "3b2be2e2", "v": "سؤال"}
 {"k": "ui.menu.changed", "src": "512ec84b", "v": "این سشن عوض شده. منو را دوباره باز کنید."}
@@ -1572,6 +1600,8 @@
 {"k": "ui.update.updated_readopted", "src": "4c3a19c7", "v": {"one": "به {version} آپدیت شد و {n} سشن دوباره وصل شد.", "other": "به {version} آپدیت شد و {n} سشن دوباره وصل شد."}}
 {"k": "ui.update.waiting_banner", "src": "a6d41f92", "v": "aipager {version} نصب شده و منتظر ری‌استارت است."}
 {"k": "ui.waiting.asking", "src": "36f181a3", "v": "Claude از شما می‌پرسد"}
+{"k": "ui.waiting.peer_message", "src": "1ad7a7e9", "v": "پیامی از یک سشن دیگر"}
+{"k": "ui.waiting.peer_open", "src": "a5faa9b3", "v": "روی کارت آن در چت تحویلش بدهید یا ردش کنید."}
 {"k": "ui.waiting.permission", "src": "c1992204", "v": "Claude اجازهٔ شما را می‌خواهد"}
 {"k": "ui.waiting.permission_open", "src": "1f475be8", "v": "یک درخواست اجازه در چت باز است."}
 {"k": "ui.waiting.question_open", "src": "3165c4fc", "v": "یک سؤال در چت باز است."}

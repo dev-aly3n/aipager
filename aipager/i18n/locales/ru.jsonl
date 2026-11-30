@@ -600,6 +600,24 @@
 {"k": "outbox.failed.refused", "src": "48720b69", "v": "⚠️ Не удалось отправить {name}: Telegram не принял файл."}
 {"k": "outbox.failed.too_big", "src": "fe4835b7", "v": "⚠️ Не удалось отправить {name}: файл слишком большой для Telegram."}
 {"k": "outbox.failed.unverified", "src": "5c4fdf00", "v": "⚠️ Не удалось отправить {name}: aipager не смог подтвердить, что Claude отправил этот файл в рамках текущей задачи."}
+{"k": "peerhold.btn_decline", "src": "b59cf9ed", "v": "Отклонить"}
+{"k": "peerhold.btn_deliver", "src": "dcac5d49", "v": "Доставить"}
+{"k": "peerhold.card_title", "src": "abb3b3c2", "v": "📨 <b>{session}</b>: другая сессия Claude прислала сообщение, и Claude Code держит его, пока ты не доставишь или не отклонишь его."}
+{"k": "peerhold.closed_covered", "src": "04e7f795", "v": "<b>{session}</b>: поверх сообщения от другой сессии открылся другой запрос. Ответь на них в терминале."}
+{"k": "peerhold.closed_declined", "src": "6770bce3", "v": "🚫 <b>{session}</b>: сообщение от другой сессии отклонено, отправитель об этом знает."}
+{"k": "peerhold.closed_delivered", "src": "0096e5b1", "v": "✅ <b>{session}</b>: сообщение от другой сессии доставлено Claude."}
+{"k": "peerhold.closed_ended", "src": "5bbd67f3", "v": "<b>{session}</b>: сессия завершилась до того, как на сообщение от другой сессии ответили."}
+{"k": "peerhold.closed_restarted", "src": "0a7ecb8e", "v": "<b>{session}</b>: сессию перезапустили до того, как на сообщение от другой сессии ответили."}
+{"k": "peerhold.closed_terminal", "src": "fd36a451", "v": "<b>{session}</b>: на сообщение от другой сессии ответили в терминале."}
+{"k": "peerhold.closed_terminal_delivered", "src": "765e0cab", "v": "✅ <b>{session}</b>: сообщение от другой сессии доставлено из терминала."}
+{"k": "peerhold.closed_unconfirmed", "src": "ef301693", "v": "<b>{session}</b>: кнопка «Доставить» нажата, но aipager не удалось подтвердить, что Claude получил сообщение. Проверь терминал."}
+{"k": "peerhold.from_address", "src": "7e4a8006", "v": "Адрес отправителя: {address}."}
+{"k": "peerhold.from_claimed", "src": "f909b129", "v": "Отправитель называет себя в Claude Code {claimed}."}
+{"k": "peerhold.from_session", "src": "3be99ed2", "v": "Оно пришло от сессии <b>{sender}</b>."}
+{"k": "peerhold.from_session_named", "src": "7c70232d", "v": "Оно пришло от сессии <b>{sender}</b>, которая называет себя в Claude Code {claimed}."}
+{"k": "peerhold.hint", "src": "b863c51e", "v": "«Доставить» передаёт его Claude как сообщение от той сессии. «Отклонить» отбрасывает его, и отправителю сообщают, что оно отклонено."}
+{"k": "peerhold.no_preview", "src": "44bc0b4c", "v": "aipager не удалось прочитать само сообщение. Claude Code показывает его в терминале."}
+{"k": "peerhold.preview", "src": "98a73f6e", "v": "Текст:\n<blockquote expandable>{preview}</blockquote>"}
 {"k": "perm.bidi_warning", "src": "acae2a55", "v": "⚠️ Здесь есть скрытые символы, меняющие направление текста (показаны как ⟨U+...⟩). Выполниться может не то, что ты видишь."}
 {"k": "perm.btn.allow", "src": "cf869136", "v": "✅ Разрешить"}
 {"k": "perm.btn.allow_always", "src": "10cbad11", "v": "🟢 Разрешать всегда"}
@@ -741,6 +759,7 @@
 {"k": "route.effort_other_sender", "src": "a836af7e", "v": "у другого участника есть сообщение, которое Claude ещё не забрал; смени уровень усилий после него."}
 {"k": "route.ended_which", "src": "eb950d37", "v": "{session} завершена. Какая сессия?"}
 {"k": "route.file_no_session", "src": "c75d4fbf", "v": "⚠️ Не знаю, для какой сессии этот файл. Выбери её через {command} или на клавиатуре."}
+{"k": "route.held_peer_message", "src": "17037940", "v": "❓ Сообщение от другой сессии ждёт твоего ответа. Сначала доставь или отклони его выше, и твоё новое сообщение сразу после этого уйдёт Claude."}
 {"k": "route.held_permission", "src": "bf26d315", "v": "❓ Claude всё ещё ждёт твоего ответа на этот запрос разрешения. Сначала ответь, и твоё новое сообщение сразу после этого уйдёт Claude."}
 {"k": "route.held_question", "src": "36ea2c5c", "v": "❓ Claude всё ещё ждёт твоего ответа на этот вопрос. Сначала ответь, и твоё новое сообщение сразу после этого уйдёт Claude."}
 {"k": "route.held_resume_dialog", "src": "e5d3bcd9", "v": "❓ Claude Code спрашивает об этой переписке. Сначала ответь на вопрос выше, и твоё новое сообщение сразу после этого уйдёт Claude."}
@@ -1076,6 +1095,12 @@
 {"k": "toast.outside_reads_typed_allow", "src": "2f2abf44", "v": "Если сейчас ввести «Разрешить», будут разрешены все чтения вне проекта, поэтому ответь на этот запрос в терминале."}
 {"k": "toast.owner_card", "src": "80b06bcd", "v": "Это карточка {owner}."}
 {"k": "toast.owner_card_send", "src": "7b051dc9", "v": "Это карточка {owner}. Отправь {command}, чтобы получить свою."}
+{"k": "toast.peerhold_answering", "src": "c56122b3", "v": "На это сообщение уже отвечают."}
+{"k": "toast.peerhold_closed", "src": "ec1c7d79", "v": "Это сообщение уже не ждёт ответа."}
+{"k": "toast.peerhold_declined", "src": "4ad14a8d", "v": "Отклонено в {session}."}
+{"k": "toast.peerhold_deliver_terminal", "src": "6a057f1e", "v": "Не удалось доставить отсюда. Доставь его в терминале или нажми «Отклонить»."}
+{"k": "toast.peerhold_delivered", "src": "f35a6d16", "v": "Доставлено в {session}."}
+{"k": "toast.peerhold_failed", "src": "5bb2383a", "v": "Не удалось ответить. Попробуй ещё раз или ответь в терминале."}
 {"k": "toast.perms_needs_admin", "src": "20f8f3e6", "v": "Режим «Полный доступ» только для админов."}
 {"k": "toast.perms_restarting", "src": "2aa49458", "v": "{session} сейчас перезапускается: нажми ещё раз чуть позже"}
 {"k": "toast.perms_stale", "src": "4e34769b", "v": "Эта карточка устарела: ничего не изменилось"}
@@ -1189,6 +1214,7 @@
 {"k": "ui.answer.unreachable", "src": "f159beba", "v": "Нет связи с сервером. Ничего не отправлено."}
 {"k": "ui.beacon.asking", "src": "a9aba81f", "v": "Claude тебя о чём-то спрашивает."}
 {"k": "ui.beacon.open_aria", "src": "6aebd26f", "v": "Открыть {session}"}
+{"k": "ui.beacon.peer_message", "src": "2d88ee65", "v": "Другая сессия прислала сообщение, которому нужно твоё одобрение."}
 {"k": "ui.beacon.wants_tool", "src": "66aba1cd", "v": "Claude хочет использовать инструмент."}
 {"k": "ui.btn.action.bringback", "src": "a6642b04", "v": "Вернуть"}
 {"k": "ui.btn.action.clear", "src": "751e4570", "v": "Очистить переписку"}
@@ -1309,8 +1335,10 @@
 {"k": "ui.empty.title", "src": "a44ee05c", "v": "Сессий пока нет."}
 {"k": "ui.grid.finished_n", "src": "8e06a605", "v": {"few": "Завершённые ({n})", "many": "Завершённые ({n})", "one": "Завершённые ({n})", "other": "Завершённые ({n})"}}
 {"k": "ui.grid.needs_you", "src": "0d9d0df1", "v": "Ждут тебя"}
+{"k": "ui.kind.peer_message", "src": "68f4145f", "v": "Сообщение"}
 {"k": "ui.kind.permission", "src": "17857134", "v": "Разрешение"}
 {"k": "ui.kind.question", "src": "002ff598", "v": "Вопрос"}
+{"k": "ui.kind_word.peer_message", "src": "94bf3fec", "v": "сообщение от другой сессии"}
 {"k": "ui.kind_word.permission", "src": "6d244f58", "v": "разрешение"}
 {"k": "ui.kind_word.question", "src": "3b2be2e2", "v": "вопрос"}
 {"k": "ui.menu.changed", "src": "512ec84b", "v": "Эта сессия изменилась. Открой меню снова."}
@@ -1572,6 +1600,8 @@
 {"k": "ui.update.updated_readopted", "src": "4c3a19c7", "v": {"few": "Обновлено до {version}; снова подключены {n} сессии.", "many": "Обновлено до {version}; снова подключено {n} сессий.", "one": "Обновлено до {version}; снова подключена {n} сессия.", "other": "Обновлено до {version}; снова подключены {n} сессии."}}
 {"k": "ui.update.waiting_banner", "src": "a6d41f92", "v": "aipager {version} установлен и ждёт перезапуска."}
 {"k": "ui.waiting.asking", "src": "36f181a3", "v": "Claude тебя спрашивает"}
+{"k": "ui.waiting.peer_message", "src": "1ad7a7e9", "v": "Сообщение от другой сессии"}
+{"k": "ui.waiting.peer_open", "src": "a5faa9b3", "v": "Доставь или отклони его на карточке в чате."}
 {"k": "ui.waiting.permission", "src": "c1992204", "v": "Claude нужно твоё разрешение"}
 {"k": "ui.waiting.permission_open", "src": "1f475be8", "v": "В чате открыт запрос разрешения."}
 {"k": "ui.waiting.question_open", "src": "3165c4fc", "v": "В чате открыт вопрос."}

@@ -37,6 +37,7 @@ import time
 from collections import defaultdict
 from typing import TYPE_CHECKING, Any
 
+from aipager import term_dialog
 from aipager.clockfmt import elapsed as clock
 from aipager.i18n import Msg
 from aipager.miniapp import ui_text
@@ -53,6 +54,9 @@ if TYPE_CHECKING:
 # "blocked on a human" is always "waiting" — the Status enum's own
 # "interactive" member name never appears in a stage-2 response body.
 _WAITING_STATUS = "waiting"
+#: ``waiting_kind`` of a session on Claude Code's held message from another
+#: session (``term_dialog.PEER_MESSAGE``).
+PEER_MESSAGE_KIND = term_dialog.PEER_MESSAGE
 # A live session parked on a Claude Code background job.
 _BACKGROUND_STATUS = "background"
 # Roadmap 8.121: Claude's own turn ended, but its job's background agents
@@ -242,11 +246,21 @@ def _derive_status(sess: "TrackedSession") -> tuple[str, str | None, str | None]
     An idle session whose job's background agents still run is
     ``"tasks"`` (roadmap 8.121), the same derivation every other surface
     reads; parking keeps ``"background"`` before it.
+
+    A session (idle, or in a turn) on Claude Code's held message from
+    another session (``term_dialog.peer_waiting``) is ``"waiting"`` on a
+    ``"peer_message"``: a person is what it waits on, answered from its
+    card in the chat ("Answer in chat" re-sends it). A permission dialog
+    no hook tells of and not recognised as one is not: nothing in the
+    chat could answer it.
     """
     if sess.parked_job and sess.status != Status.GONE:
         if not (sess.status == Status.INTERACTIVE
                 and (sess.pending_permission or {}).get("hook_reply")):
             return _BACKGROUND_STATUS, None, None
+    if (sess.status not in (Status.INTERACTIVE, Status.GONE)
+            and term_dialog.peer_waiting(sess)):
+        return _WAITING_STATUS, PEER_MESSAGE_KIND, None
     if sess.shown_state().state == SHOWN_TASKS:
         return _STATUS_TASKS, None, None
     if sess.status != Status.INTERACTIVE:

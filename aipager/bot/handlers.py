@@ -395,6 +395,15 @@ HELD_RESUME_DIALOG = Msg(
          "about resuming the conversation (it was idle a long time), when "
          "someone sends a message meanwhile: the message is held until the "
          "question is answered. Deleted once it is sent")
+HELD_PEER_MESSAGE = Msg(
+    "route.held_peer_message",
+    "❓ A message from another session is waiting for your answer. Deliver or "
+    "decline it above, and your new message goes to Claude right after.",
+    note="Reply to the card of a message another Claude session sent this one "
+         "(held by Claude Code until someone delivers or declines it), when "
+         "someone sends a message meanwhile: the new message is held until the "
+         "card is answered. Deliver and Decline are the card's buttons. Deleted "
+         "once it is sent")
 NO_SESSION_HERE = Msg("route.no_session_here", "⚠️ No session named <b>{session}</b> here.",
                       note="HTML. A typed name matches no session in this chat",
                       eg={"session": "x1"})
@@ -746,15 +755,24 @@ def open_dialog_surface(sess) -> tuple[str, int | None, int | None]:
     the chat shows it: ``kind`` is ``"question"`` (AskUserQuestion),
     ``"permission"`` (a tool permission), ``"resume"`` (a dialog in Claude
     Code's terminal that no hook tells of, roadmap 8.127: its card, when
-    one was sent) or ``"terminal"`` (no answerable message of this wait in
-    the chat: a dialog left to the terminal, or a prompt whose send did
-    not land). The message is the busy card that carries the prompt
-    inline, the prompt's own message or the terminal dialog's card;
-    ``None`` for ``"terminal"``."""
+    one was sent), ``"peer"`` (Claude Code's held message from another
+    session, with its card) or ``"terminal"`` (no answerable message of
+    this wait in the chat: a dialog left to the terminal, a permission
+    dialog no hook tells of, or a prompt whose send did not land). The
+    message is the busy card that carries the prompt inline, the prompt's
+    own message or the terminal dialog's card; ``None`` for
+    ``"terminal"``."""
+    from aipager import term_dialog
     from aipager.bot.transport import resolve_chat_id_int
 
     if not sess.dialog_is_open() and sess.terminal_dialog_open():
-        card = sess.term_dialog.get("card")
+        cur = sess.term_dialog
+        card = cur.get("card")
+        kind = cur.get("kind")
+        if kind == term_dialog.PEER_MESSAGE and card:
+            return "peer", card[0], card[1]
+        if kind in term_dialog.MID_TURN_KINDS:
+            return "terminal", None, None
         if card:
             return "resume", card[0], card[1]
         return "resume", None, None
@@ -1167,7 +1185,8 @@ class CommandHandlersMixin:
         kind, surface_chat, surface_msg = open_dialog_surface(sess)
         text = i18n.for_update(update).text(
             {"question": HELD_QUESTION, "permission": HELD_PERMISSION,
-             "resume": HELD_RESUME_DIALOG}.get(kind, HELD_TERMINAL))
+             "resume": HELD_RESUME_DIALOG,
+             "peer": HELD_PEER_MESSAGE}.get(kind, HELD_TERMINAL))
         held_id = update.message.message_id
         targets = []
         if surface_msg and surface_chat == chat_id:

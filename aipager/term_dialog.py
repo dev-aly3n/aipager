@@ -34,6 +34,19 @@ global config are never read):
   cold-resume dialog on a timer at the prompt cache's expiry (about an
   hour after the last answer for a subscriber), and no other dialog that
   way;
+- :data:`PERMISSION_UNKNOWN`: the record says a permission dialog is up
+  (``waitingFor`` :data:`PERMISSION_PROMPT`) and no hook tells of one.
+  Claude Code draws a tool's permission dialog about 0.075 s before its
+  PermissionRequest hook arrives (that hook then explains it), and its
+  held message from another session (``peer_inbound_approval``) with no
+  hook at all until a Notification six seconds later: both write this
+  record. Unlike the others it is also watched while a turn runs (the
+  held message draws mid-turn too, and a message typed into it answers
+  it as Deny and is lost): it opens on a busy session and is not closed
+  by one; a hook-told prompt or INTERACTIVE closes it;
+- :data:`PEER_MESSAGE`: a :data:`PERMISSION_UNKNOWN` opening recognised
+  as the held message from another session (:mod:`aipager.peer_hold`):
+  its card offers Deliver and Decline (:mod:`aipager.bot.peer_hold_card`);
 - :data:`OTHER`: anything else.
 
 Daemon side only: never imported by the hook or by :mod:`aipager.state`,
@@ -57,6 +70,12 @@ log = logging.getLogger(__name__)
 RESUME_UNSURE = "resume_unsure"
 COLD_IDLE = "cold_idle"
 OTHER = "other"
+#: A permission dialog on record that no hook tells of (see the module note).
+PERMISSION_UNKNOWN = "permission_unknown"
+#: Claude Code's held message from another session.
+PEER_MESSAGE = "peer_message"
+#: The kinds watched while a turn runs, and not closed by it.
+MID_TURN_KINDS = frozenset({PERMISSION_UNKNOWN, PEER_MESSAGE})
 
 #: The ``waitingFor`` Claude Code writes for the resume dialogs (and the
 #: other "dialog open" kinds, and an open local slash-command panel).
@@ -181,6 +200,8 @@ def classify(sess, entry: dict, *, now_wall: float, last_write_wall: float,
     none); *last_exchange_wall*: the conversation's last user or assistant
     entry (None: unknown); *last_hook_wall*: the last hook (0.0: none).
     All wall-clock seconds."""
+    if entry.get("waitingFor") == PERMISSION_PROMPT:
+        return PERMISSION_UNKNOWN
     if entry.get("waitingFor") != DIALOG_OPEN:
         return OTHER
     at = entry.get("statusAt") or now_wall
@@ -228,7 +249,7 @@ def _open(sess, entry: dict, now_mono: float, now_wall: float,
         "card": None,           # (chat_id, message_id) once sent
         "card_kind": "",        # "card" or "note"
         "answering": False,     # a button's answer is running
-        "answer": "",           # "continue" | "resume" | "new"
+        "answer": "",           # "continue" | "resume" | "new" | "deliver" | "decline"
     }
     log.info("[%s] terminal dialog open (kind=%s, waitingFor=%s)",
              sess.label, kind, sess.term_dialog["waiting_for"] or "-")
@@ -249,20 +270,35 @@ def close(sess, now_mono: float, outcome: str = "") -> None:
     sess.term_dialog = None
     if not outcome:
         outcome = {"continue": "continued", "resume": "continued",
-                   "new": "new"}.get(cur.get("answer") or "", "terminal")
+                   "new": "new", "deliver": "delivered",
+                   "decline": "declined"}.get(cur.get("answer") or "", "terminal")
     if cur.get("card"):
-        sess.term_dialog_closing.append({
-            "epoch": cur["epoch"], "card": cur["card"],
-            "card_kind": cur.get("card_kind") or "card", "outcome": outcome})
+        sess.term_dialog_closing.append(closing_record(cur, outcome))
     sess.term_dialog_settle = {
         "since": now_mono,
         "after_wall": cur.get("status_at") or cur.get("seen_wall") or 0.0,
         "expect": "clear" if cur.get("answer") == "new" else "",
+        # Held while a turn may run: released once the record is past
+        # the dialog, whether or not the session is idle (:func:`_settled`).
+        "mid_turn": cur.get("kind") in MID_TURN_KINDS,
     }
     hold = sess.dialog_hold
     if hold is not None and hold.get("terminal"):
         hold["settling"] = True
     log.info("[%s] terminal dialog closed", sess.label)
+
+
+def closing_record(cur: dict, outcome: str) -> dict:
+    """The record a closed opening's card is closed from: its card and
+    outcome, and what a held message's card needs to say it (kind, status
+    time, the answer pressed, the message's content, its resent copies)."""
+    return {
+        "epoch": cur.get("epoch"), "card": cur.get("card"),
+        "card_kind": cur.get("card_kind") or "card", "outcome": outcome,
+        "kind": cur.get("kind") or "", "status_at": cur.get("status_at"),
+        "answer": cur.get("answer") or "", "peer": cur.get("peer"),
+        "copies": list(cur.get("copies") or []),
+    }
 
 
 def _settled(sess, entry: dict | None, now_mono: float) -> bool:
@@ -271,6 +307,14 @@ def _settled(sess, entry: dict | None, now_mono: float) -> bool:
         return False
     waited = now_mono - settle["since"]
     from aipager.state import Status
+    if (settle.get("mid_turn") and waited >= ANSWER_SETTLE_SECONDS
+            and sess.status in (Status.IDLE, Status.BUSY)
+            and isinstance(entry, dict) and entry.get("status") != WAITING
+            and (entry.get("statusAt") or 0.0) > settle["after_wall"]):
+        # A dialog watched while a turn runs: the record moved past it
+        # (idle, or busy again in the same turn). What was held goes now,
+        # into the running turn when one runs.
+        return True
     if sess.status is Status.IDLE and waited >= ANSWER_SETTLE_SECONDS:
         after = settle["after_wall"]
         expect = settle.get("expect")
@@ -290,6 +334,23 @@ def _settled(sess, entry: dict | None, now_mono: float) -> bool:
     return False
 
 
+def _busy_watched(sess) -> bool:
+    """A live session in a turn whose record is still watched for a
+    mid-turn kind (:data:`MID_TURN_KINDS`): busy, not parked, no relaunch."""
+    from aipager.state import Status
+    return (sess.status is Status.BUSY and not sess.parked_job
+            and not sess.relaunch_in_flight)
+
+
+def opens_mid_turn(sess, entry: dict | None) -> bool:
+    """Whether *entry* opens a dialog on a busy session: a permission
+    dialog on record (:data:`PERMISSION_PROMPT`) that no hook tells of.
+    A busy session's ``dialog open`` record (an open panel) never does."""
+    return (_busy_watched(sess) and record_waiting(entry)
+            and entry.get("waitingFor") == PERMISSION_PROMPT
+            and not explained_by_hooks(sess))
+
+
 def observe(sess, entry: dict | None, *, complete: bool, now_mono: float,
             now_wall: float,
             last_exchange_wall: float | None | Callable[[], float | None] = None,
@@ -302,13 +363,29 @@ def observe(sess, entry: dict | None, *, complete: bool, now_mono: float,
     *last_exchange_wall* may be a callable: it is read only for a new
     opening (it reads the transcript).
 
+    An idle session's record is watched for every kind. A busy one's only
+    for a permission dialog no hook tells of (:func:`opens_mid_turn`), and
+    such an opening (:data:`MID_TURN_KINDS`) is not closed by the turn: it
+    closes on the record, or when a hook tells of a prompt (INTERACTIVE,
+    or one on record): as ``"covered"`` for a held message's card.
+
     *settle*: only the session monitor's scan passes True, and acts on
     ``"settled"`` (it releases the hold). The other looks (right before
     typing, a button's) never end a settle: one taken there would be
     lost, and the messages held for the dialog with it."""
+    from aipager.state import Status
     cur = sess.term_dialog
-    if not _observable(sess):
-        from aipager.state import Status
+    watched = _observable(sess)
+    if cur is not None and cur.get("kind") in MID_TURN_KINDS:
+        if sess.status is Status.INTERACTIVE or explained_by_hooks(sess):
+            # A hook tells of a prompt now: an ordinary permission dialog
+            # (this record was its own, before its hook), or one drawn on
+            # top of the held message. Answered from that prompt's card.
+            close(sess, now_mono,
+                  "covered" if cur.get("kind") == PEER_MESSAGE else "")
+            return "closed"
+        watched = watched or _busy_watched(sess)
+    if not watched:
         if cur is not None:
             if sess.status in (Status.BUSY, Status.INTERACTIVE):
                 # A turn runs: the dialog was answered (resume dialogs never
@@ -317,9 +394,13 @@ def observe(sess, entry: dict | None, *, complete: bool, now_mono: float,
                 close(sess, now_mono)
                 return "closed"
             return None
+        if opens_mid_turn(sess, entry):
+            _open(sess, entry, now_mono, now_wall, last_exchange_wall)
+            return "opened"
         if (settle and sess.status is not Status.GONE and not sess.relaunch_in_flight
                 and not sess.parked_job and _settled(sess, entry, now_mono)):
-            # Only the backstop can say so here (the session is not idle).
+            # The session is not idle: only a mid-turn settle or the
+            # backstop can say so here.
             sess.term_dialog_settle = None
             return "settled"
         return None
@@ -336,8 +417,10 @@ def observe(sess, entry: dict | None, *, complete: bool, now_mono: float,
             return None
         # Waiting again with a new status time: the next dialog.
         close(sess, now_mono)
-        _open(sess, entry, now_mono, now_wall, last_exchange_wall)
-        return "opened"
+        if _observable(sess) or opens_mid_turn(sess, entry):
+            _open(sess, entry, now_mono, now_wall, last_exchange_wall)
+            return "opened"
+        return "closed"
     if record_waiting(entry) and not explained_by_hooks(sess):
         _open(sess, entry, now_mono, now_wall, last_exchange_wall)
         return "opened"
@@ -345,6 +428,28 @@ def observe(sess, entry: dict | None, *, complete: bool, now_mono: float,
         sess.term_dialog_settle = None
         return "settled"
     return None
+
+
+def mark_peer(sess, cur: dict, content: dict | None) -> None:
+    """The opening *cur* is Claude Code's held message from another
+    session (:mod:`aipager.peer_hold`): its kind becomes
+    :data:`PEER_MESSAGE`, with what the transcript says of the message
+    (*content*: sender, preview; empty when nothing could be read)."""
+    if sess.term_dialog is not cur:
+        return
+    if cur.get("kind") != PEER_MESSAGE:
+        log.info("[%s] terminal dialog is a held message from another session",
+                 sess.label)
+    cur["kind"] = PEER_MESSAGE
+    cur["peer"] = dict(content or {})
+    cur.setdefault("copies", [])
+
+
+def peer_waiting(sess) -> bool:
+    """Whether *sess* waits on a held message from another session (an
+    opening of kind :data:`PEER_MESSAGE`)."""
+    cur = getattr(sess, "term_dialog", None)
+    return isinstance(cur, dict) and cur.get("kind") == PEER_MESSAGE
 
 
 def card_due(sess, now_wall: float) -> bool:

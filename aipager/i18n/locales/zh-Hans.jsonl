@@ -600,6 +600,24 @@
 {"k": "outbox.failed.refused", "src": "48720b69", "v": "⚠️ 无法发送 {name}：Telegram 拒收了这个文件。"}
 {"k": "outbox.failed.too_big", "src": "fe4835b7", "v": "⚠️ 无法发送 {name}：文件太大，Telegram 不接收。"}
 {"k": "outbox.failed.unverified", "src": "5c4fdf00", "v": "⚠️ 无法发送 {name}：aipager 无法确认这是 Claude 在这个任务中发送的文件。"}
+{"k": "peerhold.btn_decline", "src": "b59cf9ed", "v": "拒绝"}
+{"k": "peerhold.btn_deliver", "src": "dcac5d49", "v": "转交"}
+{"k": "peerhold.card_title", "src": "abb3b3c2", "v": "📨 <b>{session}</b>：另一个 Claude 会话发来一条消息，Claude Code 会先扣下，等你转交或拒绝。"}
+{"k": "peerhold.closed_covered", "src": "04e7f795", "v": "<b>{session}</b>：来自另一个会话的消息上方又打开了一个请求。请在终端中回答。"}
+{"k": "peerhold.closed_declined", "src": "6770bce3", "v": "🚫 <b>{session}</b>：来自另一个会话的消息已拒绝，并已告知发送方。"}
+{"k": "peerhold.closed_delivered", "src": "0096e5b1", "v": "✅ <b>{session}</b>：来自另一个会话的消息已转交给 Claude。"}
+{"k": "peerhold.closed_ended", "src": "5bbd67f3", "v": "<b>{session}</b>：来自另一个会话的消息还没回答，会话就结束了。"}
+{"k": "peerhold.closed_restarted", "src": "0a7ecb8e", "v": "<b>{session}</b>：来自另一个会话的消息还没回答，会话就重启了。"}
+{"k": "peerhold.closed_terminal", "src": "fd36a451", "v": "<b>{session}</b>：来自另一个会话的消息已在终端中回答。"}
+{"k": "peerhold.closed_terminal_delivered", "src": "765e0cab", "v": "✅ <b>{session}</b>：来自另一个会话的消息已在终端中转交。"}
+{"k": "peerhold.closed_unconfirmed", "src": "ef301693", "v": "<b>{session}</b>：已点“转交”，但 aipager 无法确认 Claude 收到了这条消息。请查看终端。"}
+{"k": "peerhold.from_address", "src": "7e4a8006", "v": "发送方的地址是 {address}。"}
+{"k": "peerhold.from_claimed", "src": "f909b129", "v": "发送方在 Claude Code 中自称 {claimed}。"}
+{"k": "peerhold.from_session", "src": "3be99ed2", "v": "消息来自会话 <b>{sender}</b>。"}
+{"k": "peerhold.from_session_named", "src": "7c70232d", "v": "消息来自会话 <b>{sender}</b>，它在 Claude Code 中自称 {claimed}。"}
+{"k": "peerhold.hint", "src": "b863c51e", "v": "“转交”会把它作为那个会话的消息交给 Claude。“拒绝”会丢弃它，并告诉发送方消息已被拒绝。"}
+{"k": "peerhold.no_preview", "src": "44bc0b4c", "v": "aipager 没能读取消息本身。Claude Code 会在终端中显示它。"}
+{"k": "peerhold.preview", "src": "98a73f6e", "v": "内容：\n<blockquote expandable>{preview}</blockquote>"}
 {"k": "perm.bidi_warning", "src": "acae2a55", "v": "⚠️ 这段文字里有会改变书写方向的隐藏字符（显示为 ⟨U+...⟩）。实际运行的可能和你看到的不一样。"}
 {"k": "perm.btn.allow", "src": "cf869136", "v": "✅ 允许"}
 {"k": "perm.btn.allow_always", "src": "10cbad11", "v": "🟢 始终允许"}
@@ -741,6 +759,7 @@
 {"k": "route.effort_other_sender", "src": "a836af7e", "v": "另一位成员的消息还没被 Claude 取走，请在它之后再更改思考强度。"}
 {"k": "route.ended_which", "src": "eb950d37", "v": "{session} 已结束。用哪个会话？"}
 {"k": "route.file_no_session", "src": "c75d4fbf", "v": "⚠️ 我不知道这个文件要发给哪个会话。请用 {command} 或键盘选择一个。"}
+{"k": "route.held_peer_message", "src": "17037940", "v": "❓ 有一条来自另一个会话的消息在等你回答。先在上面转交或拒绝，你的新消息随后就会发给 Claude。"}
 {"k": "route.held_permission", "src": "bf26d315", "v": "❓ Claude 还在等你回答这个权限请求。先回答它，你的新消息随后就会发给 Claude。"}
 {"k": "route.held_question", "src": "36ea2c5c", "v": "❓ Claude 还在等你回答这个问题。先回答它，你的新消息随后就会发给 Claude。"}
 {"k": "route.held_resume_dialog", "src": "e5d3bcd9", "v": "❓ Claude Code 正在询问这个对话的事。先回答上面的问题，你的新消息随后就会发给 Claude。"}
@@ -1076,6 +1095,12 @@
 {"k": "toast.outside_reads_typed_allow", "src": "2f2abf44", "v": "现在输入“允许”会一直允许读取项目以外的任何内容，请在终端中回答这个请求。"}
 {"k": "toast.owner_card", "src": "80b06bcd", "v": "这是 {owner} 的卡片。"}
 {"k": "toast.owner_card_send", "src": "7b051dc9", "v": "这是 {owner} 的卡片。发送 {command} 获取你自己的卡片。"}
+{"k": "toast.peerhold_answering", "src": "c56122b3", "v": "这条消息已经在回答了。"}
+{"k": "toast.peerhold_closed", "src": "ec1c7d79", "v": "这条消息已经不在等待回答了。"}
+{"k": "toast.peerhold_declined", "src": "4ad14a8d", "v": "已在 {session} 中拒绝。"}
+{"k": "toast.peerhold_deliver_terminal", "src": "6a057f1e", "v": "无法从这里转交。请在终端中转交，或点“拒绝”。"}
+{"k": "toast.peerhold_delivered", "src": "f35a6d16", "v": "已转交给 {session}。"}
+{"k": "toast.peerhold_failed", "src": "5bb2383a", "v": "无法回答。请重试，或在终端中回答。"}
 {"k": "toast.perms_needs_admin", "src": "20f8f3e6", "v": "完全访问模式仅限管理员。"}
 {"k": "toast.perms_restarting", "src": "2aa49458", "v": "{session} 正在重启，请稍后再点"}
 {"k": "toast.perms_stale", "src": "4e34769b", "v": "这张卡片已过时，没有任何更改"}
@@ -1189,6 +1214,7 @@
 {"k": "ui.answer.unreachable", "src": "f159beba", "v": "无法连接服务器。没有发送任何内容。"}
 {"k": "ui.beacon.asking", "src": "a9aba81f", "v": "Claude 在问你一个问题。"}
 {"k": "ui.beacon.open_aria", "src": "6aebd26f", "v": "打开 {session}"}
+{"k": "ui.beacon.peer_message", "src": "2d88ee65", "v": "另一个会话发来了一条需要你批准的消息。"}
 {"k": "ui.beacon.wants_tool", "src": "66aba1cd", "v": "Claude 想使用一个工具。"}
 {"k": "ui.btn.action.bringback", "src": "a6642b04", "v": "带回来"}
 {"k": "ui.btn.action.clear", "src": "751e4570", "v": "清空对话"}
@@ -1309,8 +1335,10 @@
 {"k": "ui.empty.title", "src": "a44ee05c", "v": "还没有会话。"}
 {"k": "ui.grid.finished_n", "src": "8e06a605", "v": {"other": "已结束（{n}）"}}
 {"k": "ui.grid.needs_you", "src": "0d9d0df1", "v": "等你回复"}
+{"k": "ui.kind.peer_message", "src": "68f4145f", "v": "消息"}
 {"k": "ui.kind.permission", "src": "17857134", "v": "权限"}
 {"k": "ui.kind.question", "src": "002ff598", "v": "问题"}
+{"k": "ui.kind_word.peer_message", "src": "94bf3fec", "v": "来自另一个会话的消息"}
 {"k": "ui.kind_word.permission", "src": "6d244f58", "v": "权限"}
 {"k": "ui.kind_word.question", "src": "3b2be2e2", "v": "问题"}
 {"k": "ui.menu.changed", "src": "512ec84b", "v": "这个会话已变化。请重新打开菜单。"}
@@ -1572,6 +1600,8 @@
 {"k": "ui.update.updated_readopted", "src": "4c3a19c7", "v": {"other": "已更新到 {version}，重新连接了 {n} 个会话。"}}
 {"k": "ui.update.waiting_banner", "src": "a6d41f92", "v": "aipager {version} 已安装，正在等待重启。"}
 {"k": "ui.waiting.asking", "src": "36f181a3", "v": "Claude 在问你"}
+{"k": "ui.waiting.peer_message", "src": "1ad7a7e9", "v": "一条来自另一个会话的消息"}
+{"k": "ui.waiting.peer_open", "src": "a5faa9b3", "v": "请在聊天中的消息卡片上转交或拒绝。"}
 {"k": "ui.waiting.permission", "src": "c1992204", "v": "Claude 需要你授予权限"}
 {"k": "ui.waiting.permission_open", "src": "1f475be8", "v": "聊天中有一个打开的权限请求。"}
 {"k": "ui.waiting.question_open", "src": "3165c4fc", "v": "聊天中有一个打开的问题。"}

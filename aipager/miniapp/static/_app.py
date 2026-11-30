@@ -575,11 +575,14 @@ APP_JS = r"""
     if (b.sig === sig) { return; }
     b.sig = sig;
     var question = s.waiting_kind === "question";
+    var peer = s.waiting_kind === "peer_message";
     setHtml(b.lamp, icon(question ? "question" : "lock"));
     setText(b.label, s.label);
-    setText(b.kind, t(question ? "ui.kind.question" : "ui.kind.permission"));
+    setText(b.kind, t(question ? "ui.kind.question"
+      : peer ? "ui.kind.peer_message" : "ui.kind.permission"));
     setText(b.summary, plain(s.waiting_summary) ||
-      t(question ? "ui.beacon.asking" : "ui.beacon.wants_tool"));
+      t(question ? "ui.beacon.asking"
+        : peer ? "ui.beacon.peer_message" : "ui.beacon.wants_tool"));
     b.answer.disabled = !gridCanAct || !!answering[s.label];
     setText(b.note, gridCanAct ? "" : t(NO_ANSWER_TEXT));
     b.note.hidden = gridCanAct;
@@ -1017,7 +1020,8 @@ APP_JS = r"""
 
   // What a session waits on, by its id; an id this page has no word for
   // shows as it is.
-  var KIND_WORDS = { permission: "ui.kind_word.permission", question: "ui.kind_word.question" };
+  var KIND_WORDS = { permission: "ui.kind_word.permission", question: "ui.kind_word.question",
+    peer_message: "ui.kind_word.peer_message" };
 
   function stateLine(d) {
     if (d.status === "busy") {
@@ -1156,13 +1160,16 @@ APP_JS = r"""
     var waitEl = document.getElementById("detail-waiting");
     if (data.status === "waiting") {
       var isQuestion = data.waiting_kind === "question";
+      var isPeer = data.waiting_kind === "peer_message";
       document.getElementById("detail-waiting-lamp").innerHTML =
         icon(isQuestion ? "question" : "lock");
       document.getElementById("detail-waiting-kind").textContent =
-        t(isQuestion ? "ui.waiting.asking" : "ui.waiting.permission");
+        t(isQuestion ? "ui.waiting.asking"
+          : isPeer ? "ui.waiting.peer_message" : "ui.waiting.permission");
       document.getElementById("detail-waiting-text").textContent = data.waiting_summary
         ? plain(data.waiting_summary)
-        : t(isQuestion ? "ui.waiting.question_open" : "ui.waiting.permission_open");
+        : t(isQuestion ? "ui.waiting.question_open"
+          : isPeer ? "ui.waiting.peer_open" : "ui.waiting.permission_open");
       var answer = data.answer;
       var answerBtn = document.getElementById("detail-answer");
       var answerNote = document.getElementById("detail-answer-note");

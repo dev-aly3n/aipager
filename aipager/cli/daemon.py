@@ -326,7 +326,12 @@ def _wire_dialog_probe(registry, hook_receiver) -> None:
     can wait behind an older turn's finish while its dialog is on screen),
     or Claude Code's session record showed a dialog no hook tells of (a
     resume question, roadmap 8.127: ``terminal_dialog_open``). Memory
-    only: no file is read here."""
+    only: no file is read here.
+
+    And the record probe, awaited under the write lock right before a
+    prompt's first piece and its Enter: the session's own Claude Code
+    record, when its claude's pid is known (a dialog no hook tells of
+    while a turn runs: the held message from another session)."""
     from aipager.dtach import inject
 
     def dialog_open(name: str) -> bool:
@@ -339,6 +344,36 @@ def _wire_dialog_probe(registry, hook_receiver) -> None:
                     or sess.extra_prompts or sess.terminal_dialog_open())
 
     inject.set_dialog_probe(dialog_open)
+
+    async def record_dialog(name: str) -> bool:
+        # The session's own Claude Code record, read now (one small file,
+        # off the loop) and taken in by the one rule that decides
+        # (term_dialog.observe): a held message from another session draws
+        # mid-turn with no hook for six seconds. Only when the claude's pid
+        # is known: no whole-registry read on every prompt, and a record
+        # that cannot be read leaves the hook-based gate alone (failing
+        # closed there would hold every message to such a session).
+        from aipager import claude_jobs, term_dialog
+        from aipager.transcript import last_exchange_at
+
+        sess = registry.get(name)
+        if sess is None:
+            return False
+        if sess.terminal_dialog_open():
+            return True
+        pid = sess.claude_pid if isinstance(sess.claude_pid, int) else 0
+        if pid <= 0:
+            return False
+        entry = await claude_jobs.off_loop(term_dialog._own_entry_by_pid, pid)
+        if entry is None:
+            return False
+        term_dialog.observe(
+            sess, entry, complete=False,
+            now_mono=term_dialog._now_mono(), now_wall=term_dialog._now_wall(),
+            last_exchange_wall=lambda: last_exchange_at(sess.transcript_path))
+        return sess.terminal_dialog_open()
+
+    inject.set_record_probe(record_dialog)
 
 
 async def _run_daemon(bot_username: str) -> None:

@@ -600,6 +600,24 @@
 {"k": "outbox.failed.refused", "src": "48720b69", "v": "⚠️ Non è stato possibile inviare {name}: Telegram l'ha rifiutato."}
 {"k": "outbox.failed.too_big", "src": "fe4835b7", "v": "⚠️ Non è stato possibile inviare {name}: è troppo grande per Telegram."}
 {"k": "outbox.failed.unverified", "src": "5c4fdf00", "v": "⚠️ Non è stato possibile inviare {name}: aipager non è riuscito a confermare che Claude l'abbia inviato in questa attività."}
+{"k": "peerhold.btn_decline", "src": "b59cf9ed", "v": "Rifiuta"}
+{"k": "peerhold.btn_deliver", "src": "dcac5d49", "v": "Consegna"}
+{"k": "peerhold.card_title", "src": "abb3b3c2", "v": "📨 <b>{session}</b>: un'altra sessione di Claude ha inviato un messaggio, e Claude Code lo trattiene finché non lo consegni o lo rifiuti."}
+{"k": "peerhold.closed_covered", "src": "04e7f795", "v": "<b>{session}</b>: un'altra richiesta si è aperta sopra il messaggio di un'altra sessione. Rispondi a entrambe nel terminale."}
+{"k": "peerhold.closed_declined", "src": "6770bce3", "v": "🚫 <b>{session}</b>: il messaggio di un'altra sessione è stato rifiutato, e il mittente è stato avvisato."}
+{"k": "peerhold.closed_delivered", "src": "0096e5b1", "v": "✅ <b>{session}</b>: il messaggio di un'altra sessione è stato consegnato a Claude."}
+{"k": "peerhold.closed_ended", "src": "5bbd67f3", "v": "<b>{session}</b>: la sessione è terminata prima che il messaggio di un'altra sessione ricevesse una risposta."}
+{"k": "peerhold.closed_restarted", "src": "0a7ecb8e", "v": "<b>{session}</b>: la sessione è stata riavviata prima che il messaggio di un'altra sessione ricevesse una risposta."}
+{"k": "peerhold.closed_terminal", "src": "fd36a451", "v": "<b>{session}</b>: al messaggio di un'altra sessione è stata data risposta nel terminale."}
+{"k": "peerhold.closed_terminal_delivered", "src": "765e0cab", "v": "✅ <b>{session}</b>: il messaggio di un'altra sessione è stato consegnato dal terminale."}
+{"k": "peerhold.closed_unconfirmed", "src": "ef301693", "v": "<b>{session}</b>: è stato premuto «Consegna», ma aipager non ha potuto confermare che Claude abbia ricevuto il messaggio. Controlla il terminale."}
+{"k": "peerhold.from_address", "src": "7e4a8006", "v": "L'indirizzo del mittente è {address}."}
+{"k": "peerhold.from_claimed", "src": "f909b129", "v": "Il mittente si chiama {claimed} in Claude Code."}
+{"k": "peerhold.from_session", "src": "3be99ed2", "v": "Viene dalla sessione <b>{sender}</b>."}
+{"k": "peerhold.from_session_named", "src": "7c70232d", "v": "Viene dalla sessione <b>{sender}</b>, che in Claude Code si chiama {claimed}."}
+{"k": "peerhold.hint", "src": "b863c51e", "v": "«Consegna» lo dà a Claude come messaggio di quella sessione. «Rifiuta» lo scarta, e il mittente viene avvisato del rifiuto."}
+{"k": "peerhold.no_preview", "src": "44bc0b4c", "v": "aipager non ha potuto leggere il testo del messaggio. Claude Code lo mostra nel terminale."}
+{"k": "peerhold.preview", "src": "98a73f6e", "v": "Dice:\n<blockquote expandable>{preview}</blockquote>"}
 {"k": "perm.bidi_warning", "src": "acae2a55", "v": "⚠️ Questo testo contiene caratteri nascosti che cambiano la direzione di scrittura (mostrati come ⟨U+...⟩). Potrebbe eseguire qualcosa di diverso da quello che vedi."}
 {"k": "perm.btn.allow", "src": "cf869136", "v": "✅ Consenti"}
 {"k": "perm.btn.allow_always", "src": "10cbad11", "v": "🟢 Consenti sempre"}
@@ -741,6 +759,7 @@
 {"k": "route.effort_other_sender", "src": "a836af7e", "v": "un altro membro ha un messaggio che Claude non ha ancora preso; cambia l'impegno dopo."}
 {"k": "route.ended_which", "src": "eb950d37", "v": "{session} è terminata. Quale sessione?"}
 {"k": "route.file_no_session", "src": "c75d4fbf", "v": "⚠️ Non so per quale sessione è questo file. Scegline una con {command} o con la tastiera."}
+{"k": "route.held_peer_message", "src": "17037940", "v": "❓ Un messaggio di un'altra sessione aspetta la tua risposta. Consegnalo o rifiutalo qui sopra, e il tuo nuovo messaggio arriverà a Claude subito dopo."}
 {"k": "route.held_permission", "src": "bf26d315", "v": "❓ Claude aspetta ancora la tua risposta a questa richiesta di permesso. Rispondi prima, e il tuo nuovo messaggio arriverà a Claude subito dopo."}
 {"k": "route.held_question", "src": "36ea2c5c", "v": "❓ Claude aspetta ancora la tua risposta a questa domanda. Rispondi prima, e il tuo nuovo messaggio arriverà a Claude subito dopo."}
 {"k": "route.held_resume_dialog", "src": "e5d3bcd9", "v": "❓ Claude Code sta chiedendo qualcosa su questa conversazione. Rispondi prima alla domanda qui sopra, e il tuo nuovo messaggio arriverà a Claude subito dopo."}
@@ -1076,6 +1095,12 @@
 {"k": "toast.outside_reads_typed_allow", "src": "2f2abf44", "v": "Digitato ora, «Consenti» continuerebbe a consentire ogni lettura fuori dal progetto: rispondi a questa nel terminale."}
 {"k": "toast.owner_card", "src": "80b06bcd", "v": "Questa scheda è di {owner}."}
 {"k": "toast.owner_card_send", "src": "7b051dc9", "v": "Questa scheda è di {owner}. Invia {command} per averne una tua."}
+{"k": "toast.peerhold_answering", "src": "c56122b3", "v": "Si sta già rispondendo a questo messaggio."}
+{"k": "toast.peerhold_closed", "src": "ec1c7d79", "v": "Questo messaggio non aspetta più una risposta."}
+{"k": "toast.peerhold_declined", "src": "4ad14a8d", "v": "Rifiutato in {session}."}
+{"k": "toast.peerhold_deliver_terminal", "src": "6a057f1e", "v": "Non è stato possibile consegnarlo da qui. Consegnalo nel terminale, oppure tocca «Rifiuta»."}
+{"k": "toast.peerhold_delivered", "src": "f35a6d16", "v": "Consegnato a {session}."}
+{"k": "toast.peerhold_failed", "src": "5bb2383a", "v": "Non è stato possibile rispondere. Riprova, oppure rispondi nel terminale."}
 {"k": "toast.perms_needs_admin", "src": "20f8f3e6", "v": "La modalità «Completo» è solo per gli admin."}
 {"k": "toast.perms_restarting", "src": "2aa49458", "v": "{session} si sta riavviando proprio ora: tocca di nuovo tra un momento"}
 {"k": "toast.perms_stale", "src": "4e34769b", "v": "Questa scheda è vecchia: non è cambiato nulla"}
@@ -1189,6 +1214,7 @@
 {"k": "ui.answer.unreachable", "src": "f159beba", "v": "Non è stato possibile collegarsi al server. Non è stato inviato nulla."}
 {"k": "ui.beacon.asking", "src": "a9aba81f", "v": "Claude ti sta chiedendo qualcosa."}
 {"k": "ui.beacon.open_aria", "src": "6aebd26f", "v": "Apri {session}"}
+{"k": "ui.beacon.peer_message", "src": "2d88ee65", "v": "Un'altra sessione ha inviato un messaggio che aspetta la tua approvazione."}
 {"k": "ui.beacon.wants_tool", "src": "66aba1cd", "v": "Claude vuole usare uno strumento."}
 {"k": "ui.btn.action.bringback", "src": "a6642b04", "v": "Riportala qui"}
 {"k": "ui.btn.action.clear", "src": "751e4570", "v": "Svuota conversazione"}
@@ -1309,8 +1335,10 @@
 {"k": "ui.empty.title", "src": "a44ee05c", "v": "Ancora nessuna sessione."}
 {"k": "ui.grid.finished_n", "src": "8e06a605", "v": {"many": "Terminate ({n})", "one": "Terminate ({n})", "other": "Terminate ({n})"}}
 {"k": "ui.grid.needs_you", "src": "0d9d0df1", "v": "Hanno bisogno di te"}
+{"k": "ui.kind.peer_message", "src": "68f4145f", "v": "Messaggio"}
 {"k": "ui.kind.permission", "src": "17857134", "v": "Permesso"}
 {"k": "ui.kind.question", "src": "002ff598", "v": "Domanda"}
+{"k": "ui.kind_word.peer_message", "src": "94bf3fec", "v": "messaggio di un'altra sessione"}
 {"k": "ui.kind_word.permission", "src": "6d244f58", "v": "permesso"}
 {"k": "ui.kind_word.question", "src": "3b2be2e2", "v": "domanda"}
 {"k": "ui.menu.changed", "src": "512ec84b", "v": "Questa sessione è cambiata. Riapri il menu."}
@@ -1572,6 +1600,8 @@
 {"k": "ui.update.updated_readopted", "src": "4c3a19c7", "v": {"many": "Aggiornato alla {version}; {n} sessioni sono state ricollegate.", "one": "Aggiornato alla {version}; {n} sessione è stata ricollegata.", "other": "Aggiornato alla {version}; {n} sessioni sono state ricollegate."}}
 {"k": "ui.update.waiting_banner", "src": "a6d41f92", "v": "aipager {version} è installato e aspetta un riavvio."}
 {"k": "ui.waiting.asking", "src": "36f181a3", "v": "Claude ti sta chiedendo"}
+{"k": "ui.waiting.peer_message", "src": "1ad7a7e9", "v": "Un messaggio di un'altra sessione"}
+{"k": "ui.waiting.peer_open", "src": "a5faa9b3", "v": "Consegnalo o rifiutalo dalla sua scheda nella chat."}
 {"k": "ui.waiting.permission", "src": "c1992204", "v": "Claude ha bisogno del tuo permesso"}
 {"k": "ui.waiting.permission_open", "src": "1f475be8", "v": "C'è una richiesta di permesso aperta nella chat."}
 {"k": "ui.waiting.question_open", "src": "3165c4fc", "v": "C'è una domanda aperta nella chat."}

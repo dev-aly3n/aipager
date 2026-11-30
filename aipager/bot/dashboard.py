@@ -1375,7 +1375,14 @@ class DashboardMixin:
         The copy is registered as a prompt surface bound to THIS prompt
         (:meth:`register_prompt_surface`), so a tap on it after the prompt
         was answered — even with the session already waiting on the next
-        one — is refused instead of answering a prompt it never showed."""
+        one — is refused instead of answering a prompt it never showed.
+
+        Claude Code's held message from another session is re-sent as its
+        own card (:func:`aipager.bot.peer_hold_card.resend`)."""
+        from aipager import term_dialog  # daemon side: a held message's card
+        if sess.status != Status.INTERACTIVE and term_dialog.peer_waiting(sess):
+            from aipager.bot import peer_hold_card  # local: import cycle
+            return await peer_hold_card.resend(self, chat, sess)
         if sess.status != Status.INTERACTIVE or _dialog_gone(
                 sess.pending_permission or sess.pending_prompt_msg):
             # Its dialog is gone (8.151): only the turn's end is left.

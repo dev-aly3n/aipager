@@ -2180,10 +2180,12 @@ class SessionOpsMixin:
         """Whether a dialog no hook tells of is open in *sess*'s terminal
         right before a message is typed (roadmap 8.127): already on record,
         or found now in Claude Code's record of the session's own claude.
-        Read only for a session idle in aipager's view, off the event loop:
+        Read for a session idle in aipager's view, off the event loop:
         its claude's own file when the pid is known, else the whole
         registry (a claude just started; a ``--resume`` question draws
-        before its first hook). Within
+        before its first hook). For a busy one only its claude's own file,
+        and only when the pid is known (a permission dialog no hook tells
+        of: the held message from another session). Within
         :data:`term_dialog.RESUME_TYPE_SETTLE_SECONDS` of a ``--resume``
         start the record is read again every
         :data:`term_dialog.FRESH_POLL_SECONDS` until then, for a dialog that
@@ -2201,6 +2203,25 @@ class SessionOpsMixin:
         from aipager import term_dialog
         if sess.terminal_dialog_open():
             return True
+        if sess.status is Status.BUSY:
+            # A turn runs: only a permission dialog no hook tells of opens
+            # now (term_dialog.opens_mid_turn: the held message from another
+            # session draws mid-turn, its hook six seconds later). One read
+            # of the claude's own file, only when its pid is known: no
+            # whole-registry read for every message sent while Claude works.
+            pid = sess.claude_pid if isinstance(sess.claude_pid, int) else 0
+            if pid <= 0 or sess.parked_job or sess.relaunch_in_flight:
+                return False
+            try:
+                entry = await term_dialog.fresh_record(sess)
+                term_dialog.observe(
+                    sess, entry, complete=False,
+                    now_mono=term_dialog._now_mono(), now_wall=term_dialog._now_wall(),
+                    last_exchange_wall=lambda: _last_exchange(sess))
+            except Exception:
+                log.warning("[%s] terminal dialog check before typing failed",
+                            sess.label, exc_info=True)
+            return sess.terminal_dialog_open()
         if sess.status is not Status.IDLE:
             return False
         resume_at = (sess.session_start_at or {}).get("resume") or 0.0

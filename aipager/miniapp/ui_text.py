@@ -129,8 +129,16 @@ KIND_QUESTION = Msg("ui.kind.question", "Question",
                     note="Mini App: Claude asks a question (a chip)")
 KIND_PERMISSION = Msg("ui.kind.permission", "Permission",
                       note="Mini App: Claude asks permission for a tool (a chip)")
+KIND_PEER_MESSAGE = Msg("ui.kind.peer_message", "Message",
+                        note="Mini App: another Claude session sent this one a message "
+                             "that waits for approval (a chip, beside Question and "
+                             "Permission)")
 BEACON_ASKING = Msg("ui.beacon.asking", "Claude is asking you something.")
 BEACON_WANTS_TOOL = Msg("ui.beacon.wants_tool", "Claude wants to use a tool.")
+BEACON_PEER_MESSAGE = Msg("ui.beacon.peer_message",
+                          "Another session sent a message that needs your approval.",
+                          note="Mini App grid: a session waits on a message another "
+                               "Claude session sent it (Deliver or Decline in the chat)")
 PULSE_NEED = Plural("ui.pulse.need", one="{n} needs you", other="{n} need you",
                     note="Mini App grid summary: sessions waiting on a person")
 PULSE_WORKING = Plural("ui.pulse.working", one="{n} working", other="{n} working",
@@ -195,6 +203,9 @@ KIND_WORD_PERMISSION = Msg("ui.kind_word.permission", "permission",
                            note="Mini App: what a session waits on, inside Needs you (...)")
 KIND_WORD_QUESTION = Msg("ui.kind_word.question", "question",
                          note="Mini App: what a session waits on, inside Needs you (...)")
+KIND_WORD_PEER_MESSAGE = Msg("ui.kind_word.peer_message", "message from another session",
+                             note="Mini App: what a session waits on, inside Needs you "
+                                  "(...): a message another Claude session sent it")
 ACTIVITY_QUEUED = Plural("ui.activity.queued", one="{n} queued", other="{n} queued",
                          note="Mini App session page: messages waiting behind the turn (a chip)")
 ACTIVITY_RECENT = Msg("ui.activity.recent", "Recent activity",
@@ -224,6 +235,13 @@ WAITING_PERMISSION = Msg("ui.waiting.permission", "Claude needs your permission"
 WAITING_QUESTION_OPEN = Msg("ui.waiting.question_open", "A question is open in the chat.")
 WAITING_PERMISSION_OPEN = Msg("ui.waiting.permission_open",
                               "A permission prompt is open in the chat.")
+WAITING_PEER_MESSAGE = Msg("ui.waiting.peer_message", "A message from another session",
+                           note="Mini App session page: a heading; another Claude session "
+                                "sent this one a message that waits for approval")
+WAITING_PEER_OPEN = Msg("ui.waiting.peer_open",
+                        "Deliver or decline it on its card in the chat.",
+                        note="Mini App session page: under ui.waiting.peer_message; "
+                             "Deliver and Decline are the card's buttons")
 DETAIL_LATEST_REPLY = Msg("ui.detail.latest_reply", "Latest reply",
                           note="Mini App session page: Claude's last message (a heading)")
 DETAIL_SESSION_SETTINGS = Msg("ui.detail.session_settings", "Session settings",

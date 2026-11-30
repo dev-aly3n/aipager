@@ -51,7 +51,8 @@ from telegram.ext import ContextTypes
 from aipager.bot import mode_labels
 from aipager import i18n, perm_modes
 from aipager.bot import (
-    card_owner, group_intake, held_message, language_menu, resume_dialog, settings_menu,
+    card_owner, group_intake, held_message, language_menu, peer_hold_card, resume_dialog,
+    settings_menu,
 )
 from aipager import bg_text as _ops
 from aipager.bot.sibling_text import shown
@@ -1852,7 +1853,8 @@ async def handle_callback(
             or (action.startswith("modeauto") and action[8:].isdigit())
             or (action.startswith("modefull") and action[8:].isdigit())
             or parse_bg_verb(action) is not None
-            or resume_dialog.parse_verb(action) is not None):
+            or resume_dialog.parse_verb(action) is not None
+            or peer_hold_card.parse_verb(action) is not None):
         return False
 
     # The card is the chat's; a pop-up is the tapper's.
@@ -2156,6 +2158,13 @@ async def handle_callback(
     if rd is not None:
         await resume_dialog.handle_tap(bot, update, query, sess, rd[0], rd[1],
                                        chat_id, user_id, shared, person)
+        return True
+    # Claude Code's held message from another session: Deliver / Decline,
+    # keyed by the opening they were shown for.
+    ph = peer_hold_card.parse_verb(action)
+    if ph is not None:
+        await peer_hold_card.handle_tap(bot, update, query, sess, ph[0], ph[1],
+                                        chat_id, user_id, shared, person)
         return True
 
     if action == "restart-confirm":
