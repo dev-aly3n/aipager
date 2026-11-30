@@ -280,7 +280,9 @@ def card_text(tr, bot: "TelegramBot", sess, peer: dict | None) -> str:
 
 async def read_content(sess, cur: dict) -> dict | None:
     """What the transcript says of the held message of opening *cur*
-    (:func:`aipager.peer_hold.find_held`), read up to
+    (:func:`aipager.peer_hold.find_held`), or what a covered held message
+    of the same claude left (:func:`aipager.term_dialog.carried_peer`),
+    read up to
     :data:`~aipager.peer_hold.PEER_CONTENT_TRIES` times
     :data:`~aipager.peer_hold.PEER_CONTENT_POLL` apart (it may not be on
     disk yet). None when not found or the opening closed meanwhile."""
@@ -290,8 +292,9 @@ async def read_content(sess, cur: dict) -> dict | None:
             await session_ops._sleep(peer_hold.PEER_CONTENT_POLL)
         if sess.term_dialog is not cur:
             return None
-        found = await claude_jobs.off_loop(peer_hold.find_held, sess.transcript_path,
-                                           cur.get("status_at"))
+        found = await claude_jobs.off_loop(
+            peer_hold.held_or_carried, sess.transcript_path, cur.get("status_at"),
+            term_dialog.carried_peer(sess, cur, term_dialog._now_mono()))
         if found is not None:
             return found
     return None

@@ -1095,7 +1095,9 @@ class HookReceiver:
         (:func:`aipager.peer_hold.is_peer_notice`), or, should Claude Code
         reword it, an open opening of a permission dialog no hook told of
         (``term_dialog.PERMISSION_UNKNOWN``) whose time matches a held line
-        in the transcript. Never raises."""
+        in the transcript, or that a held message covered by a hook-told
+        prompt may have come back as (``term_dialog.carried_peer``).
+        Never raises."""
         from aipager import claude_jobs, peer_hold, term_dialog  # daemon side
 
         if peer_hold.is_peer_notice(message):
@@ -1105,8 +1107,9 @@ class HookReceiver:
             if (cur is None or cur.get("kind") != term_dialog.PERMISSION_UNKNOWN
                     or not transcript_path):
                 return False
-            found = await claude_jobs.off_loop(peer_hold.find_held, transcript_path,
-                                               cur.get("status_at"))
+            found = await claude_jobs.off_loop(
+                peer_hold.held_or_carried, transcript_path, cur.get("status_at"),
+                term_dialog.carried_peer(sess, cur, term_dialog._now_mono()))
             return found is not None and sess.term_dialog is cur
         except Exception:  # noqa: BLE001 - the generic prompt then
             log.debug("[%s] held message check failed", sess.label, exc_info=True)

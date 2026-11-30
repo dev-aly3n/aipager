@@ -1204,7 +1204,9 @@ class SessionMonitor:
         """A permission dialog no hook told of, open for
         :data:`peer_hold.PEER_LATE_AFTER` with no Notification naming it
         (the daemon restarted after it, or Claude Code reworded the
-        notice): its transcript is looked at for the held message's line,
+        notice, or a held message covered by a hook-told prompt came
+        back): its transcript is looked at for the held message's line
+        (or what the covered one left, ``term_dialog.carried_peer``),
         once per scan and at most :data:`peer_hold.PEER_LATE_TRIES` times
         per opening; found, its card goes out (``peer_hold``)."""
         cur = sess.term_dialog
@@ -1217,8 +1219,9 @@ class SessionMonitor:
             return
         cur["late_tries"] = tries + 1
         try:
-            found = await claude_jobs.off_loop(peer_hold.find_held, sess.transcript_path,
-                                               cur.get("status_at"))
+            found = await claude_jobs.off_loop(
+                peer_hold.held_or_carried, sess.transcript_path, cur.get("status_at"),
+                term_dialog.carried_peer(sess, cur, term_dialog._now_mono()))
         except Exception:
             log.debug("[%s] held message late look failed", sess.label, exc_info=True)
             return

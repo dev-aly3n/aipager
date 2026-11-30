@@ -1008,6 +1008,10 @@ class TrackedSession:
     term_dialog_epoch: int = 0
     term_dialog_settle: dict | None = None
     term_dialog_closing: list = field(default_factory=list, repr=False)
+    # A held message from another session whose opening a hook-told prompt
+    # covered (drawn on top of it): its pid, status time and content, so
+    # the opening it comes back as is recognised (term_dialog.carried_peer).
+    term_dialog_covered: dict | None = None
     session_start_at: dict = field(default_factory=dict, repr=False)
     # Guards the idle-recovery fallback's own INFO log (session_monitor.py)
     # so a tool/compaction that stands the recovery down for minutes logs
@@ -3584,6 +3588,7 @@ class TrackedSession:
         one."""
         cur = self.term_dialog
         self.term_dialog = None
+        self.term_dialog_covered = None
         if cur is not None and cur.get("card"):
             # The same fields as term_dialog.closing_record (this module
             # never imports it): a held message's card is closed from them.

@@ -233,6 +233,25 @@ def find_released(transcript_path, status_at) -> bool:
     return False
 
 
+def held_or_carried(transcript_path, status_at, carried) -> dict | None:
+    """What the transcript says of the held message of an opening with
+    *status_at* (:func:`find_held`); failing that, the content *carried*
+    from a held message a hook-told prompt covered
+    (:func:`aipager.term_dialog.carried_peer`; its ``peer``, possibly
+    empty), unless the transcript shows a message released since that
+    one drew. None when neither. Never raises."""
+    found = find_held(transcript_path, status_at)
+    if found is not None or not isinstance(carried, dict):
+        return found
+    try:
+        if find_released(transcript_path, carried.get("status_at")):
+            return None
+        return dict(carried.get("peer") or {})
+    except Exception:  # noqa: BLE001 - a reader never raises
+        log.debug("carried held message unreadable", exc_info=True)
+        return None
+
+
 def sender_session(registry, receiver, verified_pid):
     """aipager's own session that sent the message: the one live session
     (not GONE, not *receiver*) whose claude pid is *verified_pid* (Claude

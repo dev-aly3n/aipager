@@ -131,6 +131,11 @@ ANSWER_SETTLE_SECONDS = 2.0
 #: Held messages go after this long from the close even when the session
 #: never settled in a way the record or a hook shows.
 AFTER_ANSWER_MAX_WAIT = 180.0
+#: A held message from another session covered by a prompt a hook told
+#: of (drawn on top of it) is recognised again in a later permission
+#: opening of the same claude for this long (Claude Code's receipt for a
+#: held message waits up to an hour).
+COVERED_CARRY_SECONDS = 3600.0
 #: How often the record is read while a message waits after a resume.
 FRESH_POLL_SECONDS = 0.25
 #: How many characters of a draft the input box is wiped of before
@@ -260,14 +265,26 @@ def _last_write_mono(name: str) -> float:
     return inject.last_write_at(name)
 
 
-def close(sess, now_mono: float, outcome: str = "") -> None:
+def close(sess, now_mono: float, outcome: str = "", *, covered: bool = False) -> None:
     """The opening on record is over: its card is queued for closing (with
     *outcome*, else what its answer says), a hold for it starts to settle
-    (:func:`observe` releases it), and the probe no longer says open."""
+    (:func:`observe` releases it), and the probe no longer says open.
+
+    *covered*: a prompt a hook told of took it over (it may come back
+    when that prompt is answered): a held message's content is carried
+    to the next permission opening (:func:`carried_peer`). Any other
+    close ends what was carried."""
     cur = sess.term_dialog
     if cur is None:
         return
     sess.term_dialog = None
+    if not covered:
+        sess.term_dialog_covered = None
+    elif cur.get("kind") == PEER_MESSAGE:
+        sess.term_dialog_covered = {
+            "pid": cur.get("pid"), "status_at": cur.get("status_at"),
+            "peer": dict(cur.get("peer") or {}), "since": now_mono,
+        }
     if not outcome:
         outcome = {"continue": "continued", "resume": "continued",
                    "new": "new", "deliver": "delivered",
@@ -382,7 +399,7 @@ def observe(sess, entry: dict | None, *, complete: bool, now_mono: float,
             # (this record was its own, before its hook), or one drawn on
             # top of the held message. Answered from that prompt's card.
             close(sess, now_mono,
-                  "covered" if cur.get("kind") == PEER_MESSAGE else "")
+                  "covered" if cur.get("kind") == PEER_MESSAGE else "", covered=True)
             return "closed"
         watched = watched or _busy_watched(sess)
     if not watched:
@@ -443,6 +460,26 @@ def mark_peer(sess, cur: dict, content: dict | None) -> None:
     cur["kind"] = PEER_MESSAGE
     cur["peer"] = dict(content or {})
     cur.setdefault("copies", [])
+    # The held message has its own opening (and card) again.
+    sess.term_dialog_covered = None
+
+
+def carried_peer(sess, cur: dict | None, now_mono: float) -> dict | None:
+    """What a held message covered by a hook-told prompt left
+    (``{"pid", "status_at", "peer", "since"}``, :func:`close`) when the
+    opening *cur* may be that message back: an unrecognised permission
+    opening (:data:`PERMISSION_UNKNOWN`) of the same claude, within
+    :data:`COVERED_CARRY_SECONDS`. None otherwise (an expired carry is
+    dropped)."""
+    carry = getattr(sess, "term_dialog_covered", None)
+    if not isinstance(carry, dict) or not isinstance(cur, dict):
+        return None
+    if now_mono - (carry.get("since") or 0.0) > COVERED_CARRY_SECONDS:
+        sess.term_dialog_covered = None
+        return None
+    if cur.get("kind") != PERMISSION_UNKNOWN or cur.get("pid") != carry.get("pid"):
+        return None
+    return carry
 
 
 def peer_waiting(sess) -> bool:
