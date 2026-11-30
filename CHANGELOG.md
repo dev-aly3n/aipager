@@ -14,6 +14,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - After you change the model or effort for new sessions while sessions run, aipager asks "New sessions only" or "Switch running sessions too". For the model it first warns that every running conversation is read again without the prompt cache (a lot of tokens) and suggests `/compact` and a per-session switch instead; then it switches each session the usual way and lists what happened to each one. The Mini App's Settings tab has the same New sessions section, with Model and Effort dropdowns, and shows the question, the warning and the report in a dialog over the page.
 - `model` and `effort` are now reserved session names; a session already named so keeps working, but `/model` and `/effort` no longer reach it as a shortcut.
 
+### Fixed
+- A message another Claude session sends, which Claude Code holds for approval, now gets its own card with the sender, a preview and Deliver and Decline buttons. Before, a generic permission card appeared whose Allow declined the message, and nothing could deliver it.
+- A Telegram message sent while such a held message waits, even while Claude is working, is now held until it is answered. Before, it answered the dialog as Decline and was lost.
+- Answering a held message no longer leaves the session showing as working.
+- A permission card no longer picks up a tool call that already finished.
+- The Mini App shows a session with a held message as waiting, with Answer in chat.
+
 ## [1.7.1] - 2026-11-29
 
 ### Fixed

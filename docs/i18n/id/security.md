@@ -251,6 +251,7 @@ Claude Code membolehkan satu sesi mengirim pesan ke sesi lain (alat `SendMessage
 - **Siapa yang boleh mengirim.** Peran terbatas bawaan sama sekali tidak bisa memakai SendMessage. Peran yang diberi SendMessage lewat aturan hanya bisa menulis ke sesi yang dimulai aipager (dialamatkan sebagai `uds:…/<pid>.sock`); `aipager doctor` memperingatkan tentang peran seperti itu.
 - **Agen latar belakang mempertahankan haknya.** Agen itu mempertahankan hak tugas yang memulainya (atau hak yang lebih ketat dari tugas yang lebih belakangan), tidak pernah hak tugas belakangan yang punya lebih banyak hak.
 - **Saat dihentikan.** Kalau tugas yang dimulai sesi lain dihentikan oleh aturan keamanan, kartu kerja sudah menunjukkan siapa yang mengirimnya, notifikasi penghentiannya mengatakan itu, dan orang yang menyerahkan tugas itu diberi tahu, supaya tugasnya tidak pernah hilang diam-diam: chat sesi pengirim, kalau kedua sesi ada di chat yang sama; kalau tidak, hanya pemilik, di chat pribadi, dan hanya kalau tugas pengirim itu dikendalikan pemilik (atau terminal).
+- **Pesan yang ditahan menunggumu.** Saat Claude Code menahan pesan dari sesi dengan mode izin lain, aipager menampilkannya dengan Teruskan dan Tolak dan tidak pernah menjawabnya sendiri. Pesan yang diteruskan mendapat haknya seperti di atas (tanda terima berlaku satu jam, jadi pesan yang diteruskan lebih lambat berjalan terbatas). Kartu menyebut pengirim seperti yang dilaporkan Claude Code, ditambah nama aipager untuk sesi itu hanya jika proses yang diverifikasi kernel cocok dengan sesi yang dijalankan aipager.
 
 Batasan yang diketahui:
 
@@ -266,7 +267,7 @@ Batasan yang diketahui:
 - Pesan terjadwal yang dijalankan Claude Code tepat setelah tugas lain tanpa event pesannya sendiri (dari antreannya) mendapat yang lebih ketat dari haknya sendiri dan hak tugas yang diikutinya (setelah tugas yang diketik di terminal, persis haknya sendiri).
 - Pemanggilan alat pertama dari tugas yang diketik di terminal bisa ditolak sampai Claude Code mencatat pesannya ke riwayat percakapan (sampai saat itu aipager membaca tugas sebelumnya).
 - Agen latar belakang yang dimulai dengan hak lebih sempit bisa mengembalikan teks ke tugas belakangan dari pekerjaan yang sama, yang membacanya dengan hak pekerjaan itu, seperti notifikasi tugas Claude Code lainnya.
-- Claude Code bisa menahan pesan sampai disetujui di terminal penerima (pengaturan `crossSessionInbound`-nya, atau saat dua sesi berjalan di kelas izin yang berbeda, misalnya Akses penuh dan Auto). aipager tidak bisa melepaskan pesan seperti itu dari Telegram; tanda terimanya menunggu sampai satu jam.
+- Claude Code bisa menahan pesan sampai disetujui di terminal penerima (pengaturan `crossSessionInbound`-nya, atau saat dua sesi berjalan di kelas izin yang berbeda, misalnya Akses penuh dan Auto). aipager menampilkannya dengan Teruskan dan Tolak (lihat di atas); tanda terimanya menunggu sampai satu jam, jadi pesan yang diteruskan lebih lambat berjalan terbatas.
 
 ## <a id="threat-model-summary"></a>Ringkasan ancaman
 

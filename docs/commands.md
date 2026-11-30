@@ -566,6 +566,18 @@ Claude's own Bash prompt in Full access or Auto is open beside another
 one, a tap that has to type keys says the "can't tell" line above, and
 Allow and Deny still work while the hook waits.
 
+**A message from another session.** When another Claude session sends
+this one a message and the two run in different permission modes (Full
+access and Ask, say), Claude Code holds it and asks in the terminal
+whether to deliver it. The chat gets a card with who sent it and what it
+says, as far as Claude Code shows them, and two buttons: **Deliver**
+gives it to Claude, **Decline** drops it and tells the sender. There is
+no Allow always. Turn rules never answer it. A message you send
+meanwhile is held until it is answered, even while Claude is working.
+The card then shows what happened (delivered, declined, or answered in
+the terminal). The Mini App shows the session as waiting, with Answer in
+chat.
+
 At 80% context the chat gets `⚠️ name · Context at 82% - auto-compact
 soon` with **📦 Compact Now**, which sends `/compact` to that session. It
 comes once per conversation: compacting does not bring it back, and a new
@@ -590,6 +602,9 @@ replace it.` when the session started a turn after its card was shown.
 A prompt's buttons are tied to that prompt. Once it is answered, in
 Telegram or in the terminal, they answer `already answered` and type
 nothing, also while another prompt of the session is still open.
+The card of a message from another session closes itself once the
+message is answered, in Telegram or in the terminal: its buttons go and
+it says what happened.
 
 A `⚡ Send now` button acts only on the message it sits under: if
 Claude has already taken that message, the tap answers `Already taken`,

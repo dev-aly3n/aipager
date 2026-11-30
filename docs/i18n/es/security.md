@@ -253,6 +253,7 @@ Claude Code deja que una sesión le envíe un mensaje a otra (su herramienta `Se
 - **Quién puede enviar.** Los roles restringidos incorporados no pueden usar SendMessage en absoluto. Un rol al que una política se lo dé solo puede escribir a sesiones que ejecuta aipager (con la dirección `uds:…/<pid>.sock`); `aipager doctor` avisa de un rol así.
 - **Los agentes en segundo plano conservan sus propios permisos.** Un agente conserva los permisos de la tarea que lo arrancó (o los más estrictos de una tarea posterior), nunca los de una tarea posterior que tenga más.
 - **Cuando se detiene.** Si las reglas de seguridad detienen una tarea que empezó otra sesión, la tarjeta de actividad ya muestra quién la envió, el aviso de parada lo dice, y quien entregó la tarea se entera, para que nunca desaparezca en silencio: el chat de la sesión que la envió cuando las dos sesiones están en el mismo chat; si no, solo el propietario, en privado, y solo cuando el propietario (o la terminal) manejaba la tarea que la envió.
+- **Un mensaje retenido te espera.** Cuando Claude Code retiene un mensaje de una sesión en otro modo de permisos, aipager lo muestra con Entregar y Rechazar y nunca lo responde por sí solo. Un mensaje entregado recibe sus permisos como arriba (un recibo dura una hora, así que uno entregado más tarde funciona restringido). La tarjeta nombra al remitente como lo informa Claude Code, y además el nombre que aipager le da a esa sesión solo cuando el proceso verificado por el kernel coincide con uno que aipager ejecuta.
 
 Límites conocidos:
 
@@ -268,7 +269,7 @@ Límites conocidos:
 - Un mensaje programado que Claude Code ejecuta justo después de otra tarea, sin un evento de mensaje propio (desde su cola), recibe los más estrictos entre sus propios permisos y los de la tarea a la que sigue (después de una tarea escrita en la terminal, exactamente los suyos).
 - Las primeras herramientas de una tarea escrita en la terminal pueden rechazarse hasta que Claude Code escriba su mensaje en la conversación guardada (hasta entonces aipager lee la tarea anterior).
 - Un agente en segundo plano arrancado con permisos más estrechos puede devolver texto a una tarea posterior del mismo trabajo, que lo lee con los permisos del trabajo, igual que con los demás avisos de tareas de Claude Code.
-- Claude Code puede retener un mensaje para aprobarlo en la terminal que lo recibe (su ajuste `crossSessionInbound`, o cuando las dos sesiones funcionan en clases de permisos distintas, por ejemplo Acceso total y Automático). aipager no puede liberar un mensaje así desde Telegram; el recibo espera hasta una hora.
+- Claude Code puede retener un mensaje para aprobarlo en la terminal que lo recibe (su ajuste `crossSessionInbound`, o cuando las dos sesiones funcionan en clases de permisos distintas, por ejemplo Acceso total y Automático). aipager lo muestra con Entregar y Rechazar (arriba); el recibo espera hasta una hora, así que un mensaje entregado más tarde funciona restringido.
 
 ## <a id="threat-model-summary"></a>Resumen de amenazas
 

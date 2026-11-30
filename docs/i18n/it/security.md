@@ -251,6 +251,7 @@ Claude Code permette a una sessione di mandare un messaggio a un'altra (il suo s
 - **Chi può mandare.** I ruoli limitati predefiniti non possono usare SendMessage per niente. Un ruolo a cui una regola lo concede può scrivere solo alle sessioni che fa girare aipager (indirizzate come `uds:…/<pid>.sock`); `aipager doctor` avvisa per un ruolo così.
 - **Gli agenti in background mantengono i propri permessi.** Un agente tiene i permessi dell'attività che l'ha avviato (o quelli più restrittivi di un'attività successiva), mai quelli di un'attività successiva che ne ha di più.
 - **Quando viene fermato.** Se un'attività avviata da un'altra sessione viene fermata dalle regole di sicurezza, la scheda di attività mostra già chi l'ha mandata, l'avviso di stop lo dice, e chi ha passato il lavoro viene avvisato, così non sparisce mai in silenzio: la chat della sessione che ha mandato quando le due sessioni sono nella stessa chat; altrimenti solo il proprietario, in privato, e solo quando il proprietario (o il terminale) guidava l'attività che ha mandato.
+- **Un messaggio trattenuto aspetta te.** Quando Claude Code trattiene un messaggio da una sessione in un'altra modalità di permessi, aipager lo mostra con Consegna e Rifiuta e non gli risponde mai da solo. Un messaggio consegnato riceve i suoi permessi come sopra (una ricevuta dura un'ora, quindi uno consegnato più tardi gira con permessi ristretti). La scheda nomina il mittente come lo riporta Claude Code, più il nome che aipager dà a quella sessione solo quando il processo verificato dal kernel corrisponde a una sessione che aipager esegue.
 
 Limiti noti:
 
@@ -266,7 +267,7 @@ Limiti noti:
 - Un messaggio programmato che Claude Code esegue subito dopo un'altra attività, senza un proprio evento di messaggio (dalla sua coda), riceve i più restrittivi tra i propri permessi e quelli dell'attività che segue (dopo un'attività scritta nel terminale, esattamente i propri).
 - Le prime chiamate agli strumenti di un'attività scritta nel terminale possono essere rifiutate finché Claude Code non ha scritto il suo messaggio nella cronologia (fino ad allora aipager legge l'attività da quella precedente).
 - Un agente in background avviato con permessi più stretti può restituire testo a un'attività successiva dello stesso lavoro, che lo legge con i permessi del lavoro, come per gli altri avvisi di attività di Claude Code.
-- Claude Code può trattenere un messaggio in attesa di approvazione nel terminale che lo riceve (la sua impostazione `crossSessionInbound`, o quando le due sessioni girano con classi di permessi diverse, per esempio «Completo» e «Automatico»). aipager non può sbloccare un messaggio così da Telegram; la ricevuta aspetta fino a un'ora.
+- Claude Code può trattenere un messaggio in attesa di approvazione nel terminale che lo riceve (la sua impostazione `crossSessionInbound`, o quando le due sessioni girano con classi di permessi diverse, per esempio «Completo» e «Automatico»). aipager lo mostra con Consegna e Rifiuta (sopra); la ricevuta aspetta fino a un'ora, quindi un messaggio consegnato più tardi gira con permessi ristretti.
 
 ## <a id="threat-model-summary"></a>Riepilogo delle minacce
 
