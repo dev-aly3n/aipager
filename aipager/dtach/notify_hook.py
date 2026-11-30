@@ -451,6 +451,30 @@ def _match_and_promote(
     return consumed, expired
 
 
+def _note_turn_running(session: str, data: dict) -> None:
+    """A tool call of the session's main thread (no ``agent_id``): a turn
+    is running, whether or not a UserPromptSubmit started it. Claude Code
+    runs a turn with none when a Stop hook blocks the stop (a /goal not
+    met yet continues the turn), after the Stop that cleared the turn-open
+    file. A message joining that turn (absorbed at its next tool round,
+    which this call precedes) must be picked up as a join, strictest of
+    the turn and the message, never as a fresh turn of its own (roadmap
+    8.77, "peer message authority"). Marked here, at the PreToolUse only:
+    a PostToolUse can arrive after the turn's Stop (late, after an
+    interrupt), and a turn wrongly left open would make the next fresh
+    turn a join. One stat when the file is there. Never raises."""
+    if not session or data.get("agent_id"):
+        return
+    try:
+        from aipager.policy_snapshot import mark_turn_open, turn_is_open
+        if not turn_is_open(session):
+            mark_turn_open(session)
+    except MemoryError:
+        raise
+    except Exception as e:
+        _debug(f"turn-open mark error: {e}")
+
+
 #: SessionStart sources that begin a new conversation in the process. Not
 #: ``compact``: an auto-compact can run in the middle of a turn, and
 #: clearing the turn state there would let a message joining the rest of
@@ -1210,6 +1234,7 @@ def _run(session: str, cap_slot: list, worker: dict | None = None) -> None:
             cap_slot[1] = True
         if _left_alone(session, data):
             return  # a session aipager did not start: Claude Code decides
+        _note_turn_running(data.get("session", ""), data)
         let_through = False
         try:
             from aipager.dtach import enforce

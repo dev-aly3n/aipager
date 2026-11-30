@@ -24,13 +24,19 @@ from aipager.policy_snapshot import (
     LOOP_SENTINELS,
     SCHEDULING_TOOLS,
     adopt_loop_rules,
+    PRIOR_TURN,
     floor_snapshot,
+    join_absorbed_peer,
+    joined_record,
+    joined_record_for,
     loop_rights,
     read_trigger,
     marked_for_verification,
     merge_snapshots,
+    narrowed_for_join,
     narrowed_snapshot,
     peer_floor_snapshot,
+    prior_joined,
     read_pin,
     read_snapshot,
     receipt_rules,
@@ -273,9 +279,11 @@ def _needs_parse(raw: bytes, sticky: bool) -> bool:
     if (sticky and _MARKER_WORD_1 in raw and _MARKER_WORD_2 in raw
             and _MARKER_WORD_3 in raw):
         return True
-    if (not sticky and b"queue-operation" in raw
-            and b"cross-session-message" in raw):
-        return True  # a message from another session queued in this turn
+    if not sticky and (b"queue-operation" in raw or b"queued_command" in raw):
+        # Claude Code's queue in this turn: a message from another session
+        # queued, taken in or still waiting (its fate decides whether it
+        # joined the turn), or recorded as absorbed.
+        return True
     if b'"user"' in raw and _USER_TYPE.search(raw):
         at = raw.find(b'"message"')
         if (at == -1 or raw[at - 1:at] == b"\\"
@@ -522,6 +530,7 @@ def _turn_region(path: str | None, start, note_bodies=()) -> dict | None:
     out = {"fire": False, "fires": [], "first": None, "prompt": None,
            "outside": False, "untrusted": False, "peer_enqueues": [],
            "blocked": False}
+    ops: list[dict] = []
     for raw in data.split(b"\n"):
         if not raw.strip():
             continue
@@ -532,13 +541,8 @@ def _turn_region(path: str | None, start, note_bodies=()) -> dict | None:
         if not isinstance(entry, dict):
             continue
         etype = entry.get("type")
-        if etype == "queue-operation":
-            if entry.get("operation") == "enqueue":
-                env = peer_auth.parse_envelope(entry.get("content"))
-                if env is not None:
-                    body = env.get("body")
-                    out["peer_enqueues"].append(
-                        peer_auth.body_sha256(body) if isinstance(body, str) else "")
+        if etype in ("queue-operation", "attachment"):
+            ops.append(entry)  # what the queue did: read once all is seen
             continue
         if etype != "user":
             continue
@@ -580,6 +584,11 @@ def _turn_region(path: str | None, start, note_bodies=()) -> dict | None:
                 # scheduled snapshot was written for (its pick-up found no
                 # Telegram message); Telegram text in it joined it.
                 out["first"] = out["first"] or "prompt"
+    # Messages from another session Claude Code took in from its queue
+    # (one still waiting there is not the turn's yet), after those
+    # delivered as prompts of their own.
+    taken, out["peer_queued"], out["peer_absorbed"] = _taken_peers(ops)
+    out["peer_enqueues"].extend(taken)
     return out
 
 
@@ -672,6 +681,8 @@ def _scheduled_view(session: str, early, path, bodies, *, adopt: bool):
                                         for f in region["fires"][1:])])}
     scan = {"origin": "telegram", "entry_origin": {},
             "peer_enqueues": list(region["peer_enqueues"]),
+            "peer_queued": list(region["peer_queued"]),
+            "peer_absorbed": dict(region["peer_absorbed"]),
             "untrusted": region["untrusted"] or region["outside"],
             "blocked": region["blocked"]}
     return scan, snap, waiting
@@ -700,14 +711,20 @@ def _classify_turn(path: str | None, note_bodies=()) -> dict:
         except OSError:
             key = None
     if key is not None and key in _SCAN_CACHE:
-        hit = _SCAN_CACHE[key]
-        return {**hit, "peer_enqueues": list(hit["peer_enqueues"])}
+        return _scan_copy(_SCAN_CACHE[key])
     result = _classify_turn_uncached(path, note_bodies)
     if key is not None:
         _SCAN_CACHE.clear()
         _SCAN_CACHE[key] = result
-        return {**result, "peer_enqueues": list(result["peer_enqueues"])}
+        return _scan_copy(result)
     return result
+
+
+def _scan_copy(scan: dict) -> dict:
+    return {**scan, "peer_enqueues": list(scan["peer_enqueues"]),
+            "peer_queued": list(scan.get("peer_queued") or ()),
+            "peer_absorbed": {k: dict(v) for k, v in
+                              (scan.get("peer_absorbed") or {}).items()}}
 
 
 def _fire_origin(out: dict, entry: dict) -> dict:
@@ -734,7 +751,13 @@ def _classify_turn_uncached(path: str | None, note_bodies=()) -> dict:
     - ``entry_origin``: the governing entry's recorded origin (for a peer:
       its kernel-verified pid, start time and body).
     - ``peer_enqueues``: the body hashes of messages from another session
-      queued AFTER the governing prompt, i.e. joined into this turn.
+      queued AFTER the governing prompt and taken out of Claude Code's
+      queue since, i.e. joined into this turn (:func:`_taken_peers`; one
+      still waiting there is not).
+    - ``peer_queued``: the body hashes of those queued after it and still
+      waiting there (narrow the turn, claim nothing).
+    - ``peer_absorbed``: body hash -> recorded origin of each one Claude
+      Code recorded as absorbed into this turn.
     - ``untrusted``: a continuation recorded as text from outside the
       session (a ``task-notification`` with a bridge ``subkind``) came
       after it.
@@ -744,6 +767,18 @@ def _classify_turn_uncached(path: str | None, note_bodies=()) -> dict:
     Tool results, compact summaries and other meta entries are passed
     over as before (8.51), and so are this session's own continuations
     (``<task-notification>``)."""
+    ops: list[dict] = []
+    out = _classify_back(path, note_bodies, ops)
+    (out["peer_enqueues"], out["peer_queued"],
+     out["peer_absorbed"]) = _taken_peers(ops[::-1])
+    return out
+
+
+def _classify_back(path: str | None, note_bodies, ops: list) -> dict:
+    """:func:`_classify_turn_uncached`'s backward pass. Collects into *ops*
+    (newest first) what the turn's queue did after its governing prompt:
+    every ``queue-operation`` line and every message Claude Code recorded
+    as absorbed (a ``queued_command`` attachment)."""
     out = {"origin": "telegram", "entry_origin": {}, "peer_enqueues": [],
            "untrusted": False}
     if not path:
@@ -760,14 +795,8 @@ def _classify_turn_uncached(path: str | None, note_bodies=()) -> dict:
             except json.JSONDecodeError:
                 continue
             etype = entry.get("type")
-            if etype == "queue-operation":
-                if entry.get("operation") == "enqueue":
-                    env = peer_auth.parse_envelope(entry.get("content"))
-                    if env is not None:
-                        body = env.get("body")
-                        out["peer_enqueues"].append(
-                            peer_auth.body_sha256(body)
-                            if isinstance(body, str) else "")
+            if etype in ("queue-operation", "attachment"):
+                ops.append(entry)
                 continue
             if etype != "user":
                 continue
@@ -811,9 +840,92 @@ def _classify_turn_uncached(path: str | None, note_bodies=()) -> dict:
             out["origin"] = "terminal"
             return out
     except OSError:
+        ops.clear()
         return {"origin": "telegram", "entry_origin": {}, "peer_enqueues": [],
                 "untrusted": False}
     return out
+
+
+#: The ``remove`` reason Claude Code writes for a queued message it took
+#: into the running turn.
+_ABSORBED = "absorbed_mid_turn"
+
+
+def _taken_peers(ops: list[dict]) -> tuple[list[str], list[str], dict]:
+    """What the queue lines and attachments *ops* (in file order) of a turn
+    say about messages from another session: ``(peer_enqueues,
+    peer_queued, peer_absorbed)``.
+
+    ``peer_enqueues``: the body hashes of those Claude Code took out of its
+    queue, in the order queued, read as
+    :func:`aipager.transcript.read_still_queued` reads the queue (a
+    ``remove`` naming one takes it; a ``dequeue``, a bare ``remove``,
+    ``popAll`` or an operation not known takes every one before it), plus
+    any recorded as absorbed: they joined the turn, and their receipts are
+    claimed for it.
+
+    ``peer_queued``: the body hashes of those still waiting in the queue
+    (no fate written yet). Claude may not have seen one yet, or may be
+    running it as the next turn whose lines are not written yet: the turn
+    is narrowed by its rights all the same, but its receipt stays for the
+    turn that takes it in (it may be its own).
+
+    ``peer_absorbed``: body hash -> the origin Claude Code recorded, for
+    each one positively absorbed into this turn (a ``queued_command``
+    attachment with a peer origin, whose verified sender pid it carries,
+    or a ``remove`` with reason ``absorbed_mid_turn``, which carries
+    none)."""
+    queued: list[str] = []
+    shas: list[str] = []
+    absorbed: dict = {}
+
+    def sha_of(content) -> str | None:
+        env = peer_auth.parse_envelope(content)
+        if env is None:
+            return None
+        body = env.get("body")
+        return peer_auth.body_sha256(body) if isinstance(body, str) else ""
+
+    def take(content) -> str | None:
+        sha = sha_of(content)
+        if sha is not None:
+            shas.append(sha)
+        return sha
+
+    for entry in ops:
+        if entry.get("type") == "attachment":
+            att = entry.get("attachment")
+            if not (isinstance(att, dict) and att.get("type") == "queued_command"):
+                continue
+            origin = att.get("origin")
+            if not (isinstance(origin, dict) and origin.get("kind") == "peer"):
+                continue
+            if _own_agent(origin):
+                continue  # this session's own background agent
+            body = origin.get("body")
+            sha = (peer_auth.body_sha256(body) if isinstance(body, str)
+                   else sha_of(att.get("prompt")))
+            sha = sha or ""
+            shas.append(sha)
+            if sha:
+                absorbed[sha] = dict(origin)
+            continue
+        operation = entry.get("operation")
+        content = entry.get("content")
+        if operation == "enqueue":
+            queued.append(content if isinstance(content, str) else "")
+        elif operation == "remove" and isinstance(content, str) and content:
+            if content in queued:
+                queued.remove(content)
+                sha = take(content)
+                if sha and entry.get("reason") == _ABSORBED:
+                    absorbed.setdefault(sha, {})
+        else:
+            for content in queued:
+                take(content)
+            queued.clear()
+    waiting = [sha for sha in (sha_of(c) for c in queued) if sha is not None]
+    return shas, waiting, absorbed
 
 
 def _origin_from_transcript(path: str | None, note_bodies=()) -> str:
@@ -1504,6 +1616,16 @@ def _resolve_pending_peer(session: str, scan: dict, info: dict) -> dict | None:
     soft (``info["peer_waiting"]``), and the check waits, for at most
     :data:`PEER_WAIT_CALLS` calls.
 
+    It may never show it as a turn's prompt: Claude Code absorbed it into
+    a turn it was running with no UserPromptSubmit (a /goal continuation),
+    while no turn was marked open, so the pick-up took it for a fresh
+    turn. When the transcript shows it absorbed into the current turn, it
+    joined that turn: resolved at once as a join (:func:`_absorbed_join`).
+
+    A receipt a join of this same message claimed earlier (it was queued
+    behind a turn, then ran as its own) still verifies it, by the sender
+    process the join recorded (:func:`joined_record_for`).
+
     Read-only (:func:`_read_only`): None at once, nothing claimed or
     written; the caller denies this call softly."""
     if _read_only():
@@ -1520,6 +1642,9 @@ def _resolve_pending_peer(session: str, scan: dict, info: dict) -> dict | None:
         want_sha = peer.get("body_sha256")
         if (scan.get("origin") != "peer"
                 or _peer_sha(scan.get("entry_origin") or {}) != want_sha):
+            absorbed = scan.get("peer_absorbed") or {}
+            if isinstance(want_sha, str) and want_sha in absorbed:
+                return _absorbed_join(session, cur, absorbed[want_sha], info)
             # Not written yet: the scan still finds the turn before (a
             # previous message from another session, in a hand-off back
             # and forth, included).
@@ -1537,23 +1662,38 @@ def _resolve_pending_peer(session: str, scan: dict, info: dict) -> dict | None:
         receipts: list[dict] = []
         want = peer.get("body_sha256")
         pid = _as_int(origin.get("verifiedPeerPid")) if origin else None
+        start = _as_int(origin.get("verifiedPeerProcStart")) if origin else None
+        record = None
         if (origin and isinstance(want, str) and _peer_sha(origin) == want
                 and pid is not None):
             receipts = peer_auth.claim_receipts(
-                want, pid=pid, start=_as_int(origin.get("verifiedPeerProcStart")),
-                exclude_session=session)
-        rules, status = receipt_rules(session, receipts)
+                want, pid=pid, start=start, exclude_session=session)
+            if not receipts:
+                record = joined_record_for(cur, want, pid, start)
+        if record is not None:
+            rules, status = safety_rules(record["rules"]), record.get("status")
+            status = status if status in ("verified", "unverified") else "unverified"
+            sender = record.get("sender_session") if status == "verified" else None
+            driver = (record.get("driver") if status == "verified"
+                      and isinstance(record.get("driver"), dict)
+                      else {"class": "unknown", "labels": []})
+            via = record.get("via")
+        else:
+            rules, status = receipt_rules(session, receipts)
+            sender = (receipts[0].get("sender_session")
+                      if receipts and status == "verified" else None)
+            driver = (_driver_of(receipts) if status == "verified"
+                      else {"class": "unknown", "labels": []})
+            via = receipts[0].get("via") if receipts else None
         joins = cur.get("pending_joins") if isinstance(cur.get("pending_joins"), list) else []
         final = _with_floor(safety_rules(merge_snapshots(
             [rules, *(j for j in joins if isinstance(j, dict))])))
         new = dict(cur)
         new.update(final)
-        sender = receipts[0].get("sender_session") if receipts and status == "verified" else None
-        driver = _driver_of(receipts) if status == "verified" else {"class": "unknown", "labels": []}
         new["peer"] = {**peer, "status": status, "sender_session": sender,
-                       "driver": driver,
-                       "via": receipts[0].get("via") if receipts else None}
+                       "driver": driver, "via": via}
         new["pending_joins"] = []
+        new.pop(PRIOR_TURN, None)
         if status == "verified":
             notice = peer_auth.notice_verified(peer_auth.short_session(sender), driver)
         else:
@@ -1565,6 +1705,44 @@ def _resolve_pending_peer(session: str, scan: dict, info: dict) -> dict | None:
                                  "driver": driver,
                                  "bypass": final.get("bypass_safety") is True}
         return new
+
+
+def _absorbed_join(session: str, cur: dict, origin: dict, info: dict) -> dict:
+    """:func:`_resolve_pending_peer` for a message the transcript shows
+    absorbed into the current turn (*origin*: what Claude Code recorded for
+    it; its verified sender pid when the ``queued_command`` attachment was
+    read, else nothing). Called under the session's snapshot lock.
+
+    Its receipts are claimed as a join claims them: from the recorded
+    sender process when there is one, else by body hash (a join can only
+    narrow), and the snapshot becomes the running turn's joined by the
+    message (:func:`aipager.policy_snapshot.join_absorbed_peer`): never
+    wider than that turn, nor than the message's proven rights."""
+    peer = cur.get("peer") if isinstance(cur.get("peer"), dict) else {}
+    sha = peer.get("body_sha256")
+    pid = _as_int(origin.get("verifiedPeerPid")) if isinstance(origin, dict) else None
+    start = (_as_int(origin.get("verifiedPeerProcStart"))
+             if isinstance(origin, dict) else None)
+    # A message the running turn already accounted for (a join while it
+    # was queued) is not claimed again.
+    receipts = ([] if prior_joined(cur, sha) is not None else
+                peer_auth.claim_receipts(sha, pid=pid, start=start,
+                                         exclude_session=session))
+    new, rec = join_absorbed_peer(session, cur, receipts)
+    write_merged_snapshot(session, new)
+    status = rec.get("status")
+    driver = (rec.get("driver") if status == "verified"
+              and isinstance(rec.get("driver"), dict)
+              else {"class": "unknown", "labels": []})
+    sender = rec.get("sender_session") if status == "verified" else None
+    if status == "verified":
+        info["context"] = peer_auth.notice_verified(peer_auth.short_session(sender), driver)
+    else:
+        info["context"] = peer_auth.NOTICE_UNVERIFIED
+    info["peer_resolved"] = {"status": status, "sender_session": sender,
+                             "driver": driver,
+                             "bypass": new.get("bypass_safety") is True}
+    return new
 
 
 def _peer_accounted(snap: dict, scan: dict) -> bool:
@@ -1659,13 +1837,33 @@ def _guard_peer_origin(session: str, snap, scan: dict) -> dict | None:
     return None
 
 
+def _waiting_shas(snap) -> set:
+    """Body hashes of messages that narrowed the turn while they waited in
+    Claude Code's queue (their receipts read, not claimed)."""
+    if not isinstance(snap, dict):
+        return set()
+    return {j["body_sha256"] for j in snap.get("joined_peers") or ()
+            if isinstance(j, dict) and j.get("queued") is True
+            and isinstance(j.get("body_sha256"), str)}
+
+
 def _missed_joins(session: str, snap, scan: dict) -> dict | None:
     """Messages from another session queued into this turn that no
     UserPromptSubmit accounted for: narrow to their proven rights (by body
-    hash; joining can only narrow) or the peer floor."""
+    hash; joining can only narrow) or the peer floor.
+
+    One Claude Code took in (``peer_enqueues``) has its receipts claimed.
+    One still waiting in its queue (``peer_queued``) narrows the turn as
+    much, from receipts read and left in the store: the turn that takes it
+    in claims them (its own turn, if it becomes one, by its sender
+    process), and once this turn takes it, its receipts are claimed then.
+    A turn typed in the terminal holds no rules of its own, so it narrows
+    to the messages' rules, as a join at its pick-up does."""
     seen = _accounted_shas(snap)
-    missed = [s for s in scan.get("peer_enqueues") or () if s not in seen]
-    if not missed:
+    waiting = _waiting_shas(snap)
+    taken = [s for s in scan.get("peer_enqueues") or () if s not in seen or s in waiting]
+    queued = [s for s in scan.get("peer_queued") or () if s not in seen]
+    if not taken and not queued:
         return None
     if _read_only():
         return _MISSED_READ_ONLY
@@ -1678,24 +1876,48 @@ def _missed_joins(session: str, snap, scan: dict) -> dict | None:
             return new
         cur = read_snapshot(session)
         seen = _accounted_shas(cur)
-        missed = [s for s in missed if s not in seen]
-        if not missed:
+        waiting = _waiting_shas(cur)
+        taken = [s for s in taken if s not in seen or s in waiting]
+        queued = [s for s in queued if s not in seen]
+        if not taken and not queued:
             return cur
         rules_list: list[dict] = []
         record: list[dict] = []
-        for sha in dict.fromkeys(missed):
+        retired: set = set()
+        for sha in dict.fromkeys(taken):
             receipts = (peer_auth.claim_receipts(sha, exclude_session=session)
+                        if sha else [])
+            if sha in waiting:
+                # Narrowed while it waited; taken in now: its receipts are
+                # claimed, and any more of them can still narrow it.
+                retired.add(sha)
+                if receipts:
+                    rules_list.append(receipt_rules(session, receipts)[0])
+                continue
+            rules, status = receipt_rules(session, receipts)
+            rules_list.append(rules)
+            record.append(joined_record(sha or None, status, receipts, rules,
+                                        missed=True))
+        for sha in dict.fromkeys(queued):
+            receipts = (peer_auth.peek_receipts(sha, exclude_session=session)
                         if sha else [])
             rules, status = receipt_rules(session, receipts)
             rules_list.append(rules)
-            record.append({"body_sha256": sha or None, "status": status,
-                           "sender_session": (receipts[0].get("sender_session")
-                                              if receipts else None),
-                           "missed": True})
-        new = narrowed_snapshot(cur, rules_list)
+            record.append(joined_record(sha or None, status, receipts, rules,
+                                        missed=True, queued=True))
+        if scan.get("origin") == "terminal":
+            # A turn typed in the terminal: its snapshot holds no rules of
+            # its own (the turn ran with none), so the messages' rules are
+            # what it narrows to, as at a pick-up's join.
+            new = narrowed_for_join(cur, rules_list)
+        else:
+            new = narrowed_snapshot(cur, rules_list)
         new["verify_origin"] = True
         new["joined_from_peer"] = True
         prev = new.get("joined_peers") if isinstance(new.get("joined_peers"), list) else []
+        prev = [({k: v for k, v in j.items() if k != "queued"}
+                 if isinstance(j, dict) and j.get("body_sha256") in retired else j)
+                for j in prev]
         new["joined_peers"] = [*prev, *record][-16:]
         write_merged_snapshot(session, new)
         return new
@@ -1759,7 +1981,9 @@ def turn_rules(data: dict) -> dict:
             # outside in it.
             vscan, vsnap, _waiting = view
             seen = _accounted_shas(vsnap)
-            if vscan["untrusted"] or any(s not in seen for s in vscan["peer_enqueues"]):
+            if vscan["untrusted"] or any(
+                    s not in seen
+                    for s in [*vscan["peer_enqueues"], *vscan["peer_queued"]]):
                 return safety_rules(merge_snapshots([vsnap, peer_floor_snapshot()]))
             return safety_rules(vsnap)
         scan = _classify_turn(data.get("transcript_path"), bodies or ())
@@ -1821,6 +2045,8 @@ def _fire_view(session: str, early, scan: dict, path):
         scan["untrusted"] = scan.get("untrusted") or region["outside"] or region["untrusted"]
         scan["peer_enqueues"] = list(dict.fromkeys(
             [*(scan.get("peer_enqueues") or ()), *region["peer_enqueues"]]))
+        scan["peer_queued"] = list(dict.fromkeys(
+            [*(scan.get("peer_queued") or ()), *region["peer_queued"]]))
     own = (dict(peer_auth.UNRESTRICTED_RULES)
            if region is not None and _pure_terminal(base) else safety_rules(base))
     return scan, {**base, **_strictest([own, *fires])}

@@ -146,7 +146,8 @@ def _missed(tmp_path, run_hook):
     _owner()
     ps.mark_verify_origin(R)
     kit.put_receipt(kit.OWNER_RULES)
-    return _tx(tmp_path, [kit.telegram_entry("work"), kit.tool_result(), kit.enqueue(kit.BODY)])
+    return _tx(tmp_path, [kit.telegram_entry("work"), kit.tool_result(), kit.enqueue(kit.BODY),
+                          kit.absorbed(kit.BODY)])
 
 
 def _untrusted_terminal(tmp_path, run_hook):

@@ -1532,6 +1532,22 @@ def _fresh_turn_origin(prompt_text: str, consumed: list[dict], snap) -> str:
     return "terminal"
 
 
+def pure_terminal_turn(snap) -> bool:
+    """True when *snap* is the snapshot of a turn typed in the terminal
+    that nothing has joined yet: its rules are only a placeholder (the
+    hook runs a typed turn with no rules), so a message joining it brings
+    the turn's first real rules. Not once a Telegram message, a message
+    from another session or a bare /loop's fire may have joined it: those
+    rules are the turn's own from then on, and a later join must never
+    drop them (a second message from another session, sent by an owner,
+    would otherwise widen a turn the first one narrowed)."""
+    return (isinstance(snap, dict) and snap.get("turn_origin") == "terminal"
+            and snap.get("joined_from_telegram") is not True
+            and "loop_rules" not in snap  # maybe a bare /loop firing
+            and not (snap.get("peer") or snap.get("joined_from_peer")
+                     or snap.get("joined_peers")))
+
+
 def _join_running_turn(
     current, answer: dict, consumed: list[dict], prompt_text: str,
 ) -> dict:
@@ -1540,10 +1556,10 @@ def _join_running_turn(
     :func:`carried_snapshot` carries it) and *answer* (what the message
     alone would have written).
 
-    - A turn that started in the terminal and nothing from Telegram has
-      joined yet (``turn_origin == "terminal"``) has no rules of its own
-      (the hook allows a terminal prompt everything), so *answer* alone
-      is its snapshot: the joining message's rules.
+    - A turn that started in the terminal and nothing has joined yet
+      (:func:`pure_terminal_turn`) has no rules of its own (the hook
+      allows a terminal prompt everything), so *answer* alone is its
+      snapshot: the joining message's rules.
     - Any other turn: *current* is carried. Missing or malformed, the
       floor is carried instead (fail closed).
     - ``note_bodies`` accumulate (*answer*'s first, then *current*'s),
@@ -1557,10 +1573,7 @@ def _join_running_turn(
       no rules. The flag makes it read the turn as Telegram.
     """
     cur = current if isinstance(current, dict) else {}
-    pure_terminal = (cur.get("turn_origin") == "terminal"
-                     and cur.get("joined_from_telegram") is not True
-                     and "loop_rules" not in cur)  # maybe a bare /loop firing
-    if pure_terminal:
+    if pure_terminal_turn(cur):
         merged = dict(answer)
     else:
         base = carried_snapshot(current)
@@ -1626,7 +1639,8 @@ def _join_running_turn(
 #: every join and narrowing: losing one would let ``enforce`` read the
 #: turn as an ordinary one again.
 PEER_STATE_FIELDS = ("peer", "pending_joins", "joined_peers",
-                     "joined_from_peer", "verify_origin", "peer_notice")
+                     "joined_from_peer", "verify_origin", "peer_notice",
+                     "prior_turn")
 
 #: A scheduled prompt's turn ("peer message authority", review 5): kept
 #: through every join and narrowing, so the turn is still read from its
@@ -1782,7 +1796,159 @@ def _fresh_peer_snapshot(current, envelope: dict, consumed: list[dict]) -> dict:
     snap["style_text"] = (current.get("style_text") or ""
                           if isinstance(current, dict) else "")
     snap["reply_context"] = ""
+    if sha and isinstance(current, dict):
+        # The turn this message may in fact have joined: Claude Code can
+        # absorb it into a turn it runs with no UserPromptSubmit (a /goal
+        # continuation) while no turn was marked open. ``enforce`` then
+        # resolves the check as a join of that turn
+        # (:func:`join_absorbed_peer`), and an earlier join's record of
+        # this same message (:func:`joined_record_for`) stays readable.
+        snap["prior_turn"] = {k: v for k, v in current.items()
+                              if k != PRIOR_TURN}
     return snap
+
+
+#: Where a fresh peer turn keeps the snapshot it replaced while its sender
+#: is checked (:func:`_fresh_peer_snapshot`). Dropped once the check ends.
+PRIOR_TURN = "prior_turn"
+
+#: How many of a joined message's receipts a record keeps the senders of.
+JOINED_CHAINS_MAX = 4
+
+
+def joined_record(sha, status: str, receipts: list[dict], rules: dict,
+                  **extra) -> dict:
+    """A ``joined_peers`` entry for a message from another session that
+    joined a running turn: its body hash and status, and, when receipts
+    were claimed for it, the rules they gave and the sender processes they
+    named. A join claims receipts by body hash only; with the senders
+    recorded, the message's own turn (if Claude Code runs it as one later)
+    can still be verified by its sender process
+    (:func:`joined_record_for`) although its receipt is gone."""
+    rec = {"body_sha256": sha, "status": status,
+           "sender_session": receipts[0].get("sender_session") if receipts else None,
+           **extra}
+    if receipts:
+        rec["rules"] = safety_rules(rules)
+        rec["chains"] = [r.get("chain") for r in receipts
+                         if isinstance(r.get("chain"), list)][:JOINED_CHAINS_MAX]
+        driver = receipts[0].get("driver")
+        rec["driver"] = driver if isinstance(driver, dict) else None
+        rec["via"] = receipts[0].get("via")
+    return rec
+
+
+def joined_record_for(snap, sha, pid, start) -> dict | None:
+    """The record of a join of body *sha* in *snap* (its ``joined_peers``,
+    and those of the turn a fresh peer turn replaced) whose claimed
+    receipts named sender process (*pid*, *start*), with readable rules;
+    else None. A record without receipts (the floor) never matches: the
+    message's own check then finds what the store holds, as before."""
+    from aipager.peer_auth import chain_matches, well_formed_rules
+    if not isinstance(sha, str) or not isinstance(snap, dict):
+        return None
+    prior = snap.get(PRIOR_TURN)
+    records = [*(snap.get("joined_peers") or ()),
+               *((prior.get("joined_peers") or ()) if isinstance(prior, dict) else ())]
+    for rec in reversed(records):
+        if not isinstance(rec, dict) or rec.get("body_sha256") != sha:
+            continue
+        if not well_formed_rules(rec.get("rules")):
+            continue
+        if any(chain_matches(c, pid, start) for c in rec.get("chains") or ()):
+            return rec
+    return None
+
+
+def narrowed_for_join(current, rules: list[dict]) -> dict:
+    """:func:`narrowed_snapshot` for messages joining a running turn. A
+    turn typed in the terminal that nothing joined yet
+    (:func:`pure_terminal_turn`) has no rules of its own to narrow from
+    (its snapshot is only a placeholder; the hook runs a typed turn with
+    no rules), so it takes the strictest of *rules* alone, each with the
+    floor a carried turn gets, as a join at its pick-up does
+    (:func:`_join_running_turn`). Never wider than any one of *rules*, nor
+    than *current* otherwise. Everything that is not a rule is kept from
+    *current*. Pure."""
+    if not rules or not pure_terminal_turn(current):
+        return narrowed_snapshot(current, rules)
+    parts = []
+    for r in rules:
+        part = carried_snapshot(r)
+        if part is None:
+            part = floor_snapshot()
+            part["queued_at"] = float("-inf")
+        parts.append(part)
+    merged = merge_snapshots(parts)
+    for k in _KEPT_ON_NARROW:
+        if k in current:
+            merged[k] = current[k]
+    return merged
+
+
+def prior_joined(pending, sha) -> dict | None:
+    """The record of body *sha* in the turn a fresh peer turn (*pending*)
+    replaced: that turn already accounted for this very message (a join,
+    or the turn's own check), else None."""
+    prior = pending.get(PRIOR_TURN) if isinstance(pending, dict) else None
+    if not isinstance(prior, dict) or not isinstance(sha, str):
+        return None
+    peer = prior.get("peer")
+    if isinstance(peer, dict) and peer.get("body_sha256") == sha:
+        return {"body_sha256": sha, "status": peer.get("status"),
+                "sender_session": peer.get("sender_session")}
+    for rec in reversed(prior.get("joined_peers") or ()):
+        if isinstance(rec, dict) and rec.get("body_sha256") == sha:
+            return rec
+    return None
+
+
+def join_absorbed_peer(session_name: str, pending: dict,
+                       receipts: list[dict]) -> tuple[dict, dict]:
+    """A fresh peer turn's snapshot (*pending*, its sender still being
+    checked) turned into what it should have been: the message joined the
+    turn Claude Code was running (the transcript shows it absorbed there),
+    so the snapshot is that turn's (*pending*'s ``prior_turn``; missing,
+    the floor) joined by the message, strictest wins, exactly as a join at
+    the pick-up writes it (:func:`_join_running_turn`): the rules of
+    *receipts* (claimed for it, else the peer floor) and of any Telegram
+    message picked up with it (``pending_joins``). Never wider than that
+    turn. When that turn already accounted for the message
+    (:func:`prior_joined`), only the Telegram messages narrow it.
+
+    Returns ``(snapshot, record)``: *record* is the message's
+    ``joined_peers`` entry. Pure but for :func:`receipt_rules`'s read of
+    the session's chat."""
+    prior = pending.get(PRIOR_TURN)
+    prior = prior if isinstance(prior, dict) else None
+    peer = pending.get("peer") if isinstance(pending.get("peer"), dict) else {}
+    sha = peer.get("body_sha256")
+    joins = _rule_list(pending.get("pending_joins"))
+    known = prior_joined(pending, sha)
+    if known is not None:
+        merged = narrowed_snapshot(prior, joins) if joins else dict(prior)
+        record = known
+    else:
+        rules, status = receipt_rules(session_name, receipts)
+        answer = merge_snapshots([{**rules, "queued_at": float("-inf")},
+                                  *({**j, "queued_at": float("-inf")} for j in joins)])
+        answer["style_text"] = pending.get("style_text") or ""
+        answer["reply_context"] = ""
+        bodies = pending.get("note_bodies")
+        answer["note_bodies"] = list(bodies) if isinstance(bodies, list) else []
+        answer["scope_mode"] = pending.get("scope_mode") is True
+        merged = _join_running_turn(prior, answer, [], "")
+        old = (prior.get("joined_peers") if prior is not None
+               and isinstance(prior.get("joined_peers"), list) else [])
+        record = joined_record(sha, status, receipts, rules, absorbed=True)
+        merged["joined_peers"] = [*old, record][-16:]
+    if joins:
+        # A Telegram message picked up with it joined the turn too.
+        merged["joined_from_telegram"] = True
+    merged["joined_from_peer"] = True
+    merged["verify_origin"] = True
+    merged.pop(PRIOR_TURN, None)
+    return merged, record
 
 
 def session_chat(session_name: str):
@@ -1846,10 +2012,7 @@ def _join_peer(session_name: str, current, envelope: dict,
         answer = merge_snapshots([answer, *consumed])
     merged = _join_running_turn(current, answer, consumed, prompt_text)
     merged["joined_from_peer"] = True
-    merged["joined_peers"] = [*joined, {
-        "body_sha256": sha, "status": status,
-        "sender_session": receipts[0].get("sender_session") if receipts else None,
-    }][-16:]
+    merged["joined_peers"] = [*joined, joined_record(sha, status, receipts, rules)][-16:]
     return merged
 
 
@@ -1861,6 +2024,11 @@ def narrow_for_peer_join(session_name: str, content) -> bool:
     True when it narrowed. Never raises, and never blocks the daemon's
     loop: it takes the snapshot lock only if it is free at once.
 
+    The message is still in Claude Code's queue, so its receipts are read
+    and left in the store (``queued`` in its record): the turn that takes
+    it in claims them. A turn typed in the terminal narrows to the
+    message's rules (:func:`narrowed_for_join`).
+
     When it cannot narrow (no turn running, so the message will start the
     next one with no UserPromptSubmit; the lock is held by a hook) it
     marks the session for an origin check instead (:func:`mark_verify_origin`),
@@ -1868,7 +2036,7 @@ def narrow_for_peer_join(session_name: str, content) -> bool:
     It never writes the snapshot without the lock.
     """
     try:
-        from aipager.peer_auth import body_sha256, claim_receipts, parse_envelope
+        from aipager.peer_auth import body_sha256, parse_envelope, peek_receipts
         env = parse_envelope(content)
         if env is None:
             return False
@@ -1895,17 +2063,19 @@ def narrow_for_peer_join(session_name: str, content) -> bool:
                 seen.add(peer.get("body_sha256"))
             if sha is not None and sha in seen:
                 return False
-            receipts = (claim_receipts(sha, exclude_session=session_name)
+            # Still in Claude Code's queue: its rights narrow the turn now,
+            # but its receipt is read, not claimed. The turn that takes the
+            # message in claims it (``enforce``), even if that turn is the
+            # message's own (a fresh check, by its sender process).
+            receipts = (peek_receipts(sha, exclude_session=session_name)
                         if sha else [])
             rules, status = receipt_rules(session_name, receipts)
-            new = narrowed_snapshot(cur, [rules])
+            new = narrowed_for_join(cur, [rules])
             new["verify_origin"] = True
             new["joined_from_peer"] = True
             prev = new.get("joined_peers") if isinstance(new.get("joined_peers"), list) else []
-            new["joined_peers"] = [*prev, {
-                "body_sha256": sha, "status": status, "missed": True,
-                "sender_session": receipts[0].get("sender_session") if receipts else None,
-            }][-16:]
+            new["joined_peers"] = [*prev, joined_record(sha, status, receipts, rules,
+                                                        missed=True, queued=True)][-16:]
             write_merged_snapshot(session_name, new)
             return True
     except Exception:

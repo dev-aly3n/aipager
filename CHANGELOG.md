@@ -14,6 +14,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - After you change the model or effort for new sessions while sessions run, aipager asks "New sessions only" or "Switch running sessions too". For the model it first warns that every running conversation is read again without the prompt cache (a lot of tokens) and suggests `/compact` and a per-session switch instead; then it switches each session the usual way and lists what happened to each one. The Mini App's Settings tab has the same New sessions section, with Model and Effort dropdowns, and shows the question, the warning and the report in a dialog over the page.
 - `model` and `effort` are now reserved session names; a session already named so keeps working, but `/model` and `/effort` no longer reach it as a shortcut.
 
+### Fixed
+- A message from another session that arrives while a session's `/goal` keeps its turn going (or any other Stop hook does) now joins that turn with its sender's checked rights: before, aipager took it for a new turn, refused Claude's tool calls with "still checking who sent this message" several times, then held the turn to the strictest rules and stopped it, even for a message the owner's session sent.
+- An owner's Telegram message that arrives while a member's `/goal` keeps the member's turn going no longer gives that turn the owner's rights; it joins the turn, which keeps the stricter rules.
+- A turn typed in the terminal that a message from another session joins without a prompt event of its own now runs with that message's rights (an owner's message keeps it unrestricted) instead of the strictest rules; and a second message no longer undoes the rules a first one brought.
+- A message that is still waiting in Claude Code's queue no longer uses up its sender's proof early: when it later runs as a turn of its own, that turn is still verified instead of running as "not verified".
+- `aipager session kill` no longer prints a warning with a traceback when one of the session's processes had already exited.
+
 ## [1.7.1] - 2026-11-29
 
 ### Fixed

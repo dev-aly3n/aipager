@@ -472,6 +472,24 @@ def claim_receipts(sha: str, *, pid: int | None = None,
     rename, so of two claimers only one gets it. A receipt from
     *exclude_session* (a session messaging itself) is left alone.
     Returns the claimed receipts; never raises."""
+    return _receipts(sha, pid=pid, start=start, exclude_session=exclude_session,
+                     now=now, consume=True)
+
+
+def peek_receipts(sha: str, *, exclude_session: str = "",
+                  now: float | None = None) -> list[dict]:
+    """Every valid receipt for body *sha*, read and left in the store: for
+    a message still waiting in Claude Code's queue, whose rights narrow the
+    running turn at once while the receipt stays for the turn that takes
+    the message in (it may be its own, which claims it by its sender
+    process). Never raises."""
+    return _receipts(sha, pid=None, start=None, exclude_session=exclude_session,
+                     now=now, consume=False)
+
+
+def _receipts(sha: str, *, pid: int | None, start: int | None,
+              exclude_session: str, now: float | None,
+              consume: bool) -> list[dict]:
     out: list[dict] = []
     try:
         if not isinstance(sha, str) or len(sha) != 64:
@@ -494,6 +512,9 @@ def claim_receipts(sha: str, *, pid: int | None = None,
                     continue
                 if pid is not None and not chain_matches(
                         receipt.get("chain"), pid, start):
+                    continue
+                if not consume:
+                    out.append(receipt)
                     continue
                 claimed = f"{name}.claimed.{os.getpid()}.{secrets.token_hex(3)}"
                 try:
