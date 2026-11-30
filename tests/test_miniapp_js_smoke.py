@@ -2449,6 +2449,8 @@ def test_the_report_harness_detects_a_broken_page(node_bin, tmp_path):
     ("usage_failed", "ok: usage_failed -> the line and Try again, which shows the numbers"),
     ("usage_offline", "ok: usage_offline -> the line and Try again, which shows the numbers"),
     ("usage_timeout", "ok: usage_timeout -> the line and Try again, which shows the numbers"),
+    ("usage_body_stall",
+     "ok: usage_body_stall -> the line and Try again, which shows the numbers"),
     ("chats_usage", "ok: usage tab + chat switch -> each chat's own answer, never the other's"),
     ("chats_usage_late", "ok: a late answer for the old chat never shows its numbers"),
     ("chats_usage_late_refusal", "ok: a late refusal for the old chat never shows its line"),
@@ -2460,7 +2462,7 @@ def test_the_report_harness_detects_a_broken_page(node_bin, tmp_path):
     ("usage_chart_narrow", "ok: chart labels usage_chart_narrow"),
     ("usage_chart_resize", "ok: chart labels follow a resize"),
     ("chats_usage_settings_race",
-     "ok: usage tab -> switch -> settings -> a late answer stays off screen"),
+     "ok: usage tab -> switch -> settings -> a late answer is dropped"),
 ])
 def test_usage_page_scenarios(node_bin, tmp_path, scenario, expected):
     from aipager.miniapp.static import INDEX_HTML
@@ -2508,9 +2510,18 @@ _USAGE_MUTANTS = [
         '      }, USAGE_TIMEOUT_MS);',
         "usage_timeout", id="no-answer-ends-as-a-failure"),
     pytest.param(
+        "        return res.json();\n      }).then(function (d) { clearTimeout(timer); resolve(d); },",
+        "        clearTimeout(timer);\n        return res.json();\n"
+        "      }).then(function (d) { clearTimeout(timer); resolve(d); },",
+        "usage_body_stall", id="a-stalled-body-ends-as-a-failure"),
+    pytest.param(
         "        if (stale()) { return; }\n        if ((d && d.ui)",
         "        if ((d && d.ui)",
         "chats_usage_late", id="a-late-answer-for-the-old-chat-is-dropped"),
+    pytest.param(
+        '    var stale = function () { return seq !== usageSeq || currentView.type !== "usage"; };',
+        "    var stale = function () { return seq !== usageSeq; };",
+        "chats_usage_settings_race", id="a-late-answer-off-the-tab-is-dropped"),
     pytest.param(
         "        if (stale()) { return; }\n        if (err && err.authFailed)",
         "        if (err && err.authFailed)",

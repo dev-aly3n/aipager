@@ -135,7 +135,8 @@ def test_the_english_css_changed_only_where_create_folder_did():
 
 
 def test_the_tab_size_is_the_one_tab_bar_change():
-    """Guard the allowance above: the golden holds the 14px, once."""
+    """Guard the allowance above: the golden's base tab rule (the first
+    of that selector) holds the 14px."""
     ctx, sel, prop, _old, new = TAB_SIZE_CSS
     rows = json.loads(now("tests/golden/miniapp_css_ltr.json"))
     assert [dict(p).get(prop) for c, s, p in rows if (c, s) == (ctx, sel)][0] == new

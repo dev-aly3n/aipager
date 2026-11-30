@@ -939,8 +939,21 @@ if (SCENARIO === "usage_expired") {
 }
 // usage_failed: the first GET /api/usage is a 500 and the next succeeds;
 // usage_offline: the network drops the first one. usage_timeout: the
-// first never answers at all (the page's own timer gives up on it).
-if (SCENARIO === "usage_failed" || SCENARIO === "usage_offline" || SCENARIO === "usage_timeout") {
+// first never answers at all (the page's own timer gives up on it);
+// usage_body_stall: its headers come (200) but the body never does.
+if (SCENARIO === "usage_failed" || SCENARIO === "usage_offline" || SCENARIO === "usage_timeout"
+    || SCENARIO === "usage_body_stall") {
+  // Timers get ids here and a clear marks its timer, so the driver fires
+  // only the usage timer the page has not cleared.
+  let timerId = 0;
+  global.setTimeout = (f, ms) => {
+    timeoutCalls.push(ms);
+    global.__timeouts.push({ f, ms, id: ++timerId, cleared: false });
+    return timerId;
+  };
+  global.clearTimeout = (id) => {
+    global.__timeouts.forEach(t => { if (t.id === id) t.cleared = true; });
+  };
   const baseFetch = global.fetch;
   let usageAsked = 0;
   global.fetch = (url, opts) => {
@@ -948,6 +961,9 @@ if (SCENARIO === "usage_failed" || SCENARIO === "usage_offline" || SCENARIO === 
       fetchCalls.push({ url, method: "GET", body: undefined,
                         headers: (opts && opts.headers) || {} });
       if (SCENARIO === "usage_offline") return Promise.reject(new TypeError("Failed to fetch"));
+      if (SCENARIO === "usage_body_stall") {
+        return Promise.resolve({ ok: true, status: 200, json: () => new Promise(() => {}) });
+      }
       if (SCENARIO === "usage_timeout") {
         return new Promise((res) => { global.__lateUsage = () => res({ ok: true, status: 200,
           json: () => Promise.resolve(USAGE_BODY) }); });
@@ -3640,12 +3656,13 @@ function driveUsageFailed() {
     const before = usageFetches();
     byId["maintab-usage"].click();
     setTimeoutReal(() => {
-      if (SCENARIO === "usage_timeout") {
+      if (SCENARIO === "usage_timeout" || SCENARIO === "usage_body_stall") {
         if (byId["usage-body"].textContent !== "Loading…")
           fail("an unanswered fetch shows " + JSON.stringify(byId["usage-body"].textContent));
-        const timer = global.__timeouts.filter(t => t.ms === 30000);
-        if (timer.length !== 1) fail("no 30 s timer for the usage fetch: " +
+        const timer = global.__timeouts.filter(t => t.ms === 30000 && !t.cleared);
+        if (timer.length !== 1) fail("no live 30 s timer for the usage fetch: " +
                                      JSON.stringify(global.__timeouts.map(t => t.ms)));
+        timer[0].cleared = true;           // it has run
         timer[0].f();
       }
       setTimeoutReal(() => {
@@ -3665,6 +3682,8 @@ function driveUsageFailed() {
           if (text.indexOf(DM_NUMBERS) === -1) fail("Try again did not show the numbers: " + text);
           if (text.indexOf(USAGE_LOAD_FAILED) !== -1) fail("the failure line stayed");
           if (usageRetry().length) fail("Try again stayed under the numbers");
+          const live = global.__timeouts.filter(t => t.ms === 30000 && !t.cleared);
+          if (live.length) fail(live.length + " usage timer(s) left running after an answer");
           console.log("ok: " + SCENARIO + " -> the line and Try again, which shows the numbers");
           process.exit(0);
         }, 10);
@@ -3673,8 +3692,10 @@ function driveUsageFailed() {
   }, 10);
 }
 
-// On the Usage tab, a chat switch whose /api/usage answer is slow, then a
-// tap on Settings: the late answer does not pull the page off Settings.
+// On the Usage tab, a chat switch whose /api/usage answer (a 403) is slow,
+// then a tap on Settings: the late answer is dropped (the page has left
+// the Usage tab), so it neither pulls the page off Settings nor writes
+// into the hidden Usage page.
 function driveChatsUsageSettingsRace() {
   setTimeoutReal(() => {
     byId["maintab-usage"].click();
@@ -3684,11 +3705,15 @@ function driveChatsUsageSettingsRace() {
       setTimeoutReal(() => {
         if (byId["view-settings"].hidden) fail("Settings did not open");
         if (byId["maintab-usage"].hidden) fail("the Usage tab left the bar on Settings");
+        const before = byId["usage-body"].textContent;
+        if (before !== "Loading…") fail("the group's Usage page was not loading: " + before);
         global.__held.forEach(f => f());   // the late answer changes nothing
         setTimeoutReal(() => {
           if (byId["view-settings"].hidden) fail("the late usage answer left Settings");
           if ((byId["notice"].textContent || "") !== "") fail("the late answer popped a notice");
-          console.log("ok: usage tab -> switch -> settings -> a late answer stays off screen");
+          if (byId["usage-body"].textContent !== before)
+            fail("the late answer was applied off the Usage tab: " + byId["usage-body"].textContent);
+          console.log("ok: usage tab -> switch -> settings -> a late answer is dropped");
           process.exit(0);
         }, 10);
       }, 10);
@@ -4816,6 +4841,7 @@ Object.assign(DRIVERS, {
   usage_expired: driveUsageExpired,
   usage_offline: driveUsageFailed,
   usage_timeout: driveUsageFailed,
+  usage_body_stall: driveUsageFailed,
   chats_usage_late: driveChatsUsageLate,
   chats_usage_late_refusal: driveChatsUsageLateRefusal,
   chats_usage: driveChatsUsage,

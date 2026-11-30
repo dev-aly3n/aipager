@@ -3617,20 +3617,16 @@ APP_JS = r"""
     showView("usage");
     var seq = ++usageSeq;
     var stale = function () { return seq !== usageSeq || currentView.type !== "usage"; };
-    // A server that never answers ends as a failure too (a line and Try
-    // again), not as Loading forever.
+    // A server that never answers (or stalls mid-body) ends as a failure
+    // too (a line and Try again), not as Loading forever.
     var ctl = typeof AbortController === "function" ? new AbortController() : null;
-    var opts = { cache: "no-store", headers: authHeaders() };
-    if (ctl) { opts.signal = ctl.signal; }
     new Promise(function (resolve, reject) {
       var timer = setTimeout(function () {
         if (ctl) { try { ctl.abort(); } catch (e) { /* gone */ } }
         reject(new Error("timeout"));
       }, USAGE_TIMEOUT_MS);
-      fetch("/api/usage", opts).then(function (r) { clearTimeout(timer); resolve(r); },
-                                      function (e) { clearTimeout(timer); reject(e); });
-    })
-      .then(function (res) {
+      fetch("/api/usage", { cache: "no-store", headers: authHeaders(),
+                            signal: ctl ? ctl.signal : undefined }).then(function (res) {
         if (res.status === 401) {
           var authErr = new Error("auth");
           authErr.authFailed = true;
@@ -3642,7 +3638,9 @@ APP_JS = r"""
           throw httpErr;
         }
         return res.json();
-      })
+      }).then(function (d) { clearTimeout(timer); resolve(d); },
+              function (e) { clearTimeout(timer); reject(e); });
+    })
       .then(function (d) {
         if (stale()) { return; }
         if ((d && d.ui) || L.code !== "en") { setUi(d && d.ui); }
