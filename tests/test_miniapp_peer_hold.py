@@ -61,6 +61,19 @@ def test_derive_status_peer(server, status):
     assert _derive_status(sess) == ("waiting", "peer_message", None)
 
 
+def test_grid_row_summary_null(server):
+    """entrypoints.md: a held message's grid row has no summary (null),
+    while an ordinary wait with nothing recorded keeps ""."""
+    import time
+
+    from aipager.miniapp.sessions import session_summary
+    sess = _mk_session(server, status=Status.IDLE, prompt=False)
+    _peer(sess)
+    row = session_summary(sess, time.monotonic())
+    assert row["waiting_kind"] == "peer_message"
+    assert row["waiting_summary"] is None
+
+
 def test_unknown_not_waiting(server):
     sess = _mk_session(server, status=Status.IDLE, prompt=False)
     _peer(sess, kind=term_dialog.PERMISSION_UNKNOWN)

@@ -372,7 +372,10 @@ def session_summary(sess: "TrackedSession", now: float) -> dict[str, Any]:
         "status": status,
         "waiting_kind": waiting_kind,
         "waiting_summary": (
-            grid_waiting_summary(summary) if status == _WAITING_STATUS else None
+            # A held peer message has no summary of its own: null, as
+            # entrypoints promise (an INTERACTIVE wait keeps "").
+            grid_waiting_summary(summary)
+            if status == _WAITING_STATUS and waiting_kind != PEER_MESSAGE_KIND else None
         ),
         "model": stats["model"],
         "context_pct": stats["context_pct"],
