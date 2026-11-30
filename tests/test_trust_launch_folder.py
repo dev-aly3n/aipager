@@ -303,13 +303,49 @@ def test_settings_read_again_when_half_saved_and_blank_at_once(tmp_path, monkeyp
                         lambda self: reads.pop(0) if reads and self == path else real(self))
 
     assert claude_paths.read_settings(path) == {"model": "opus"}
-    assert waits == list(claude_paths.TORN_READ_WAITS[:1])
+    assert waits == list(claude_paths.TORN_READ_WAITS[:2])
 
     blank = tmp_path / "settings.local.json"
     blank.write_text("  \n")
     waits.clear()
     assert claude_paths.read_settings(blank) == {}
     assert waits == []
+
+
+def test_a_settings_file_left_invalid_costs_the_waits_once(tmp_path, monkeypatch):
+    """A settings file a person left invalid (a trailing comma), with
+    nothing writing it: the waits once, then {} at once until it changes.
+    The daemon reads settings on its loop at every session start."""
+    path = tmp_path / "settings.json"
+    path.write_text('{"model": "opus",}')
+    waits: list = []
+    monkeypatch.setattr(claude_paths, "_sleep", waits.append)
+
+    assert claude_paths.read_settings(path) == {}
+    assert waits == list(claude_paths.TORN_READ_WAITS)
+    waits.clear()
+    assert claude_paths.read_settings(path) == {}
+    assert claude_paths.read_settings(path) == {}
+    assert waits == []                                  # remembered while unchanged
+
+    path.write_text('{"model": "sonnet"}')               # fixed: read again
+    assert claude_paths.read_settings(path) == {"model": "sonnet"}
+
+
+def test_a_blank_read_of_a_settings_file_with_bytes_is_read_again(tmp_path, monkeypatch):
+    """Empty bytes from a file whose size says it holds some: a read caught
+    mid-save, read again (only a file blank on disk is {} at once)."""
+    path = tmp_path / "settings.json"
+    path.write_text('{"model": "opus"}')
+    waits: list = []
+    monkeypatch.setattr(claude_paths, "_sleep", waits.append)
+    reads = [b""]
+    real = Path.read_bytes
+    monkeypatch.setattr(Path, "read_bytes",
+                        lambda self: reads.pop(0) if reads and self == path else real(self))
+
+    assert claude_paths.read_settings(path) == {"model": "opus"}
+    assert waits == [claude_paths.TORN_READ_WAITS[0]]
 
 
 def test_a_legacy_blank_read_of_a_full_file_is_read_again(tmp_path, monkeypatch):

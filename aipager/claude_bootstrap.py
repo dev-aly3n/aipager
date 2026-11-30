@@ -196,7 +196,8 @@ def _update_json(path: Path, change, *, empty_ok: bool = False) -> bool:
     start included, those 0.65 s; Claude Code itself pays the same). Claude
     Code may hold ``<file>.lock`` (proper-lockfile, behind a server flag in
     2.1.328 to 2.1.332) while it saves; aipager does not take it, the
-    unchanged-file check above keeps Claude's change. A symlinked file (a dotfile manager's) is written where it points,
+    unchanged-file check above keeps Claude's change. A symlinked file (a
+    dotfile manager's) is written where it points,
     the link kept; the file keeps its mode.
 
     *empty_ok*: an existing 0-byte file reads as ``{}``. Only for the legacy
