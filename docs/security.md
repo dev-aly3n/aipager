@@ -1065,7 +1065,21 @@ message's: from who really sent it, never from what it says.
   the running turn, or run as the next turn from its queue): the
   owner's fast path looks at the end of the transcript before every
   tool call, and the turn end and the daemon mark the session for a
-  check when they see such a message queued.
+  check when they see such a message queued. It holds as well for a
+  turn Claude Code goes on with after it ended (a session's `/goal`
+  not met yet, or any other Stop hook that keeps it going): that turn
+  counts as running from its first tool call, so a message absorbed into
+  it, from another session or from Telegram, joins it instead of
+  replacing its rights. A turn typed in the terminal that such a message
+  joins runs with the message's rights (an owner's message keeps it
+  unrestricted).
+- **A receipt is used by the turn that takes the message in.** While a
+  message still waits in Claude Code's queue, its rights already narrow
+  the running turn, but its receipt stays where it is: if Claude Code
+  then runs the message as a turn of its own, that turn is still
+  verified by its sender. A receipt already used by a join still
+  verifies the message's own turn, by the sending process the join
+  recorded, never for a message from any other process.
 - **Roles stay in their chat.** A receipt from a session of another chat
   counts only when its turn had the owner's rights or was typed in its
   terminal; anything else runs restricted.

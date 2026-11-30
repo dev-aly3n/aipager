@@ -146,7 +146,21 @@ def _missed(tmp_path, run_hook):
     _owner()
     ps.mark_verify_origin(R)
     kit.put_receipt(kit.OWNER_RULES)
-    return _tx(tmp_path, [kit.telegram_entry("work"), kit.tool_result(), kit.enqueue(kit.BODY)])
+    return _tx(tmp_path, [kit.telegram_entry("work"), kit.tool_result(), kit.enqueue(kit.BODY),
+                          kit.absorbed(kit.BODY)])
+
+
+def _own_turn_waiting(tmp_path, run_hook):
+    """A message that narrowed the turn while it waited in the queue (its
+    receipt read), now the governing prompt of a turn of its own."""
+    _owner()
+    kit.put_receipt(kit.OWNER_RULES)
+    ps.mark_turn_open(R)
+    assert ps.narrow_for_peer_join(R, kit.enqueue(kit.BODY)["content"]) is True
+    return _tx(tmp_path, [kit.telegram_entry("work"), kit.tool_result(),
+                          kit.enqueue(kit.BODY),
+                          {"type": "queue-operation", "operation": "dequeue"},
+                          kit.peer_entry(kit.BODY)])
 
 
 def _untrusted_terminal(tmp_path, run_hook):
@@ -164,6 +178,7 @@ SITES = {
     "pending_peer_final_1459": _pending_final,
     "narrow_to_1519": _narrow,
     "missed_joins_1579": _missed,
+    "own_turn_waiting": _own_turn_waiting,
     "untrusted_terminal_guard": _untrusted_terminal,
 }
 #: The sites whose read-only answer is the writing path's, call by call
@@ -334,7 +349,8 @@ def test_read_only_claims_no_receipt(tmp_path, run_hook, monkeypatch, site):
     assert claimed == []
 
 
-@pytest.mark.parametrize("site", ["pending_peer_final_1459", "missed_joins_1579"])
+@pytest.mark.parametrize("site", ["pending_peer_final_1459", "missed_joins_1579",
+                                  "own_turn_waiting"])
 def test_the_writing_path_claims_the_receipt(tmp_path, run_hook, monkeypatch, site):
     """Guard the guard: the replaced claim is the one the writing path uses."""
     t = SITES[site](tmp_path, run_hook)

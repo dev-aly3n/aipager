@@ -69,6 +69,30 @@ def enqueue(body: str) -> dict:
             "content": envelope_text(body)[len("Another Claude session sent a message:\n"):]}
 
 
+def absorbed(body: str) -> dict:
+    """Claude Code took the queued message into the running turn (2.1.332:
+    a ``remove`` naming it, reason ``absorbed_mid_turn``)."""
+    return {"type": "queue-operation", "operation": "remove",
+            "reason": "absorbed_mid_turn", "content": enqueue(body)["content"]}
+
+
+def queued_command(body: str, *, pid=SENDER_PID, start=SENDER_START) -> dict:
+    """The attachment Claude Code (2.1.332) writes for a message from
+    another session it absorbed: the envelope and the verified origin."""
+    origin = {"kind": "peer", "from": f"uds:/run/user/1001/cc-socks/{pid}.sock",
+              "name": "frontend", "fromMode": "bypass",
+              "body": body, "verifiedLocal": True}
+    if pid is not None:
+        origin["verifiedPeerPid"] = pid
+    if start is not None:
+        origin["verifiedPeerProcStart"] = str(start)
+    return {"type": "attachment", "isSidechain": False,
+            "attachment": {"type": "queued_command",
+                           "prompt": enqueue(body)["content"],
+                           "commandMode": "prompt", "origin": origin,
+                           "isMeta": True}}
+
+
 def write_transcript(path: Path, entries: list[dict]) -> str:
     path.write_text("\n".join(json.dumps(e) for e in entries) + "\n", encoding="utf-8")
     return str(path)

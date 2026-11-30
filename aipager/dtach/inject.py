@@ -1246,6 +1246,11 @@ async def _fuser_socket_pids(sock: str) -> list[int]:
     return [int(tok) for tok in stdout.decode().split() if tok.strip().isdigit()]
 
 
+def _signal_pid(pid: int, sig: int) -> None:
+    """``os.kill``, looked up at each call (a seam for the tests)."""
+    os.kill(pid, sig)
+
+
 def _pid_alive(pid: int) -> bool:
     """True while *pid* still exists. Signal 0 checks without delivering."""
     try:
@@ -1307,6 +1312,11 @@ async def kill_session(session: str) -> bool:
     session: unlinking it after a failed kill strands a live claude that
     the monitor then reports as gone, and the orphan later deletes the
     socket of whatever session has since taken its place.
+
+    A process that exited between the listing and the signal (often the
+    claude that went down with its dtach a moment before) is no failure
+    worth a warning: a debug line only. It is still not a process this
+    call signalled, so the return value is as before.
     """
     # No input box to wipe any more (roadmap 8.143).
     _PENDING_WIPE.pop(session, None)
@@ -1320,7 +1330,10 @@ async def kill_session(session: str) -> bool:
     signalled: list[int] = []
     for pid in pids:
         try:
-            os.kill(pid, signal.SIGTERM)
+            _signal_pid(pid, signal.SIGTERM)
+        except ProcessLookupError:
+            log.debug("PID %s for %s had already exited", pid, session)
+            continue
         except OSError:
             log.warning("Could not SIGTERM PID %s for %s", pid, session,
                         exc_info=True)

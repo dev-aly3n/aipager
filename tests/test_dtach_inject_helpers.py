@@ -802,3 +802,71 @@ def test_the_suite_never_kills_a_session_at_a_real_socket_path(caplog, run_async
     assert inject._sock_path("claude-guard-probe").startswith("/tmp/claude-dtach-")
     assert run_async(inject.kill_session("claude-guard-probe")) is False
     assert "test guard: refused to kill claude-guard-probe" in caplog.text
+
+
+# ---- kill_session: a pid that exited before the signal ------------------
+
+class _SockPath(type(inject.Path())):
+    """A path kill_session takes for a socket, with no socket bound."""
+    unlinked: list = []
+
+    def is_socket(self):
+        return True
+
+    def unlink(self, missing_ok=False):
+        _SockPath.unlinked.append(str(self))
+
+
+def _kill_rig(monkeypatch, pids, outcomes):
+    """kill_session against *pids*, each signal answered by *outcomes*
+    (an exception to raise, or None); no real signal, socket or wait."""
+    _SockPath.unlinked = []
+    sent, waited = [], []
+    monkeypatch.setattr(inject, "Path", _SockPath)
+    monkeypatch.setattr(inject, "_sock_path", lambda s: "claude-dtach-jim.sock")
+    monkeypatch.setattr(inject, "_proc_socket_pids", lambda sock: list(pids))
+
+    def _signal(pid, sig):
+        sent.append((pid, sig))
+        if outcomes.get(pid) is not None:
+            raise outcomes[pid]
+
+    async def _wait(signalled, session):
+        waited.append(list(signalled))
+
+    monkeypatch.setattr(inject, "_signal_pid", _signal)
+    monkeypatch.setattr(inject, "_await_exit", _wait)
+    return sent, waited
+
+
+def test_kill_session_takes_a_pid_already_gone_quietly(monkeypatch, run_async, caplog):
+    """`aipager session kill` printed a WARNING with a traceback for the
+    claude that had already gone down with its dtach."""
+    sent, waited = _kill_rig(monkeypatch, [111, 222],
+                             {222: ProcessLookupError("no such process")})
+    with caplog.at_level("DEBUG", logger=inject.log.name):
+        assert run_async(inject.kill_session("claude-jim")) is True
+    assert sent == [(111, _signal.SIGTERM), (222, _signal.SIGTERM)]
+    assert waited == [[111]]
+    assert _SockPath.unlinked  # the kill went through
+    assert not [r for r in caplog.records if r.levelname == "WARNING"]
+    assert any("already exited" in r.getMessage() and r.levelname == "DEBUG"
+               for r in caplog.records)
+
+
+def test_kill_session_with_every_pid_gone_still_reports_no_kill(monkeypatch, run_async, caplog):
+    """The return value is as before: nothing this call signalled."""
+    _kill_rig(monkeypatch, [111], {111: ProcessLookupError("no such process")})
+    with caplog.at_level("DEBUG", logger=inject.log.name):
+        assert run_async(inject.kill_session("claude-jim")) is False
+    assert not _SockPath.unlinked
+    assert not [r for r in caplog.records if r.exc_info]
+
+
+def test_kill_session_still_warns_for_a_pid_it_may_not_signal(monkeypatch, run_async, caplog):
+    _kill_rig(monkeypatch, [111, 222], {222: PermissionError("not ours")})
+    with caplog.at_level("DEBUG", logger=inject.log.name):
+        assert run_async(inject.kill_session("claude-jim")) is True
+    warned = [r for r in caplog.records if r.levelname == "WARNING"]
+    assert warned and "Could not SIGTERM PID 222" in warned[0].getMessage()
+    assert warned[0].exc_info

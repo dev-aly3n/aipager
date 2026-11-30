@@ -16,6 +16,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - A session started while another Claude Code was saving its settings no longer skips aipager's answers to Claude Code's start-up questions (trusting the folder, the API key, the first-run screens): aipager now reads a half-saved `~/.claude.json` again a moment later, as Claude Code itself does, instead of giving up on it.
+- A message from another session that arrives while a session's `/goal` keeps its turn going (or any other Stop hook does) now joins that turn with its sender's checked rights: before, aipager took it for a new turn, refused Claude's tool calls with "still checking who sent this message" several times, then held the turn to the strictest rules and stopped it, even for a message the owner's session sent.
+- An owner's Telegram message that arrives while a member's `/goal` keeps the member's turn going no longer gives that turn the owner's rights; it joins the turn, which keeps the stricter rules.
+- A turn typed in the terminal that a message from another session joins without a prompt event of its own now runs with that message's rights (an owner's message keeps it unrestricted) instead of the strictest rules; and a second message no longer undoes the rules a first one brought.
+- A message that is still waiting in Claude Code's queue no longer uses up its sender's proof early: when it later runs as a turn of its own, that turn is still verified instead of running as "not verified".
+- `aipager session kill` no longer prints a warning with a traceback when one of the session's processes had already exited.
 
 ## [1.7.1] - 2026-11-29
 
