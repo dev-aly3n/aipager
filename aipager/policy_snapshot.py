@@ -1829,6 +1829,10 @@ def joined_record(sha, status: str, receipts: list[dict], rules: dict,
            "sender_session": receipts[0].get("sender_session") if receipts else None,
            **extra}
     if receipts:
+        created = [r.get("created") for r in receipts
+                   if isinstance(r.get("created"), (int, float))
+                   and not isinstance(r.get("created"), bool)]
+        rec["created"] = min(created) if created else None
         rec["rules"] = safety_rules(rules)
         rec["chains"] = [r.get("chain") for r in receipts
                          if isinstance(r.get("chain"), list)][:JOINED_CHAINS_MAX]
@@ -1839,21 +1843,31 @@ def joined_record(sha, status: str, receipts: list[dict], rules: dict,
 
 
 def joined_record_for(snap, sha, pid, start) -> dict | None:
-    """The record of a join of body *sha* in *snap* (its ``joined_peers``,
-    and those of the turn a fresh peer turn replaced) whose claimed
+    """The record of a join of body *sha* in the turn the fresh peer turn
+    *snap* replaced (its ``prior_turn``'s ``joined_peers``) whose claimed
     receipts named sender process (*pid*, *start*), with readable rules;
     else None. A record without receipts (the floor) never matches: the
-    message's own check then finds what the store holds, as before."""
-    from aipager.peer_auth import chain_matches, well_formed_rules
+    message's own check then finds what the store holds, as before. Nor
+    does one whose receipts would have expired by now (a record is never
+    proof for longer than the receipt it stands for), and the records are
+    read only while the fresh check runs (``prior_turn`` goes with it), so
+    each is proof for the one turn that replaced the join's."""
+    from aipager.peer_auth import (
+        RECEIPT_TTL_SECONDS, chain_matches, well_formed_rules,
+    )
     if not isinstance(sha, str) or not isinstance(snap, dict):
         return None
+    now = time.time()
     prior = snap.get(PRIOR_TURN)
-    records = [*(snap.get("joined_peers") or ()),
-               *((prior.get("joined_peers") or ()) if isinstance(prior, dict) else ())]
+    records = list(prior.get("joined_peers") or ()) if isinstance(prior, dict) else []
     for rec in reversed(records):
         if not isinstance(rec, dict) or rec.get("body_sha256") != sha:
             continue
         if not well_formed_rules(rec.get("rules")):
+            continue
+        created = rec.get("created")
+        if (not isinstance(created, (int, float)) or isinstance(created, bool)
+                or not 0 <= now - created <= RECEIPT_TTL_SECONDS):
             continue
         if any(chain_matches(c, pid, start) for c in rec.get("chains") or ()):
             return rec
@@ -1886,23 +1900,6 @@ def narrowed_for_join(current, rules: list[dict]) -> dict:
     return merged
 
 
-def prior_joined(pending, sha) -> dict | None:
-    """The record of body *sha* in the turn a fresh peer turn (*pending*)
-    replaced: that turn already accounted for this very message (a join,
-    or the turn's own check), else None."""
-    prior = pending.get(PRIOR_TURN) if isinstance(pending, dict) else None
-    if not isinstance(prior, dict) or not isinstance(sha, str):
-        return None
-    peer = prior.get("peer")
-    if isinstance(peer, dict) and peer.get("body_sha256") == sha:
-        return {"body_sha256": sha, "status": peer.get("status"),
-                "sender_session": peer.get("sender_session")}
-    for rec in reversed(prior.get("joined_peers") or ()):
-        if isinstance(rec, dict) and rec.get("body_sha256") == sha:
-            return rec
-    return None
-
-
 def join_absorbed_peer(session_name: str, pending: dict,
                        receipts: list[dict]) -> tuple[dict, dict]:
     """A fresh peer turn's snapshot (*pending*, its sender still being
@@ -1913,8 +1910,9 @@ def join_absorbed_peer(session_name: str, pending: dict,
     the pick-up writes it (:func:`_join_running_turn`): the rules of
     *receipts* (claimed for it, else the peer floor) and of any Telegram
     message picked up with it (``pending_joins``). Never wider than that
-    turn. When that turn already accounted for the message
-    (:func:`prior_joined`), only the Telegram messages narrow it.
+    turn. (A record that turn kept for this body while the message waited
+    in Claude Code's queue is settled by ``enforce._missed_joins`` in the
+    same call: the transcript shows the message taken in.)
 
     Returns ``(snapshot, record)``: *record* is the message's
     ``joined_peers`` entry. Pure but for :func:`receipt_rules`'s read of
@@ -1924,24 +1922,19 @@ def join_absorbed_peer(session_name: str, pending: dict,
     peer = pending.get("peer") if isinstance(pending.get("peer"), dict) else {}
     sha = peer.get("body_sha256")
     joins = _rule_list(pending.get("pending_joins"))
-    known = prior_joined(pending, sha)
-    if known is not None:
-        merged = narrowed_snapshot(prior, joins) if joins else dict(prior)
-        record = known
-    else:
-        rules, status = receipt_rules(session_name, receipts)
-        answer = merge_snapshots([{**rules, "queued_at": float("-inf")},
-                                  *({**j, "queued_at": float("-inf")} for j in joins)])
-        answer["style_text"] = pending.get("style_text") or ""
-        answer["reply_context"] = ""
-        bodies = pending.get("note_bodies")
-        answer["note_bodies"] = list(bodies) if isinstance(bodies, list) else []
-        answer["scope_mode"] = pending.get("scope_mode") is True
-        merged = _join_running_turn(prior, answer, [], "")
-        old = (prior.get("joined_peers") if prior is not None
-               and isinstance(prior.get("joined_peers"), list) else [])
-        record = joined_record(sha, status, receipts, rules, absorbed=True)
-        merged["joined_peers"] = [*old, record][-16:]
+    rules, status = receipt_rules(session_name, receipts)
+    answer = merge_snapshots([{**rules, "queued_at": float("-inf")},
+                              *({**j, "queued_at": float("-inf")} for j in joins)])
+    answer["style_text"] = pending.get("style_text") or ""
+    answer["reply_context"] = ""
+    bodies = pending.get("note_bodies")
+    answer["note_bodies"] = list(bodies) if isinstance(bodies, list) else []
+    answer["scope_mode"] = pending.get("scope_mode") is True
+    merged = _join_running_turn(prior, answer, [], "")
+    old = (prior.get("joined_peers") if prior is not None
+           and isinstance(prior.get("joined_peers"), list) else [])
+    record = joined_record(sha, status, receipts, rules, absorbed=True)
+    merged["joined_peers"] = [*old, record][-16:]
     if joins:
         # A Telegram message picked up with it joined the turn too.
         merged["joined_from_telegram"] = True

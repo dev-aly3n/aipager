@@ -80,7 +80,7 @@ def queued_command(body: str, *, pid=SENDER_PID, start=SENDER_START) -> dict:
     """The attachment Claude Code (2.1.332) writes for a message from
     another session it absorbed: the envelope and the verified origin."""
     origin = {"kind": "peer", "from": f"uds:/run/user/1001/cc-socks/{pid}.sock",
-              "name": "hospital-accounting-5b", "fromMode": "bypass",
+              "name": "frontend", "fromMode": "bypass",
               "body": body, "verifiedLocal": True}
     if pid is not None:
         origin["verifiedPeerPid"] = pid

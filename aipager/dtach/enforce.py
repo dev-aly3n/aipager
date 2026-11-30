@@ -36,7 +36,6 @@ from aipager.policy_snapshot import (
     narrowed_for_join,
     narrowed_snapshot,
     peer_floor_snapshot,
-    prior_joined,
     read_pin,
     read_snapshot,
     receipt_rules,
@@ -279,7 +278,8 @@ def _needs_parse(raw: bytes, sticky: bool) -> bool:
     if (sticky and _MARKER_WORD_1 in raw and _MARKER_WORD_2 in raw
             and _MARKER_WORD_3 in raw):
         return True
-    if not sticky and (b"queue-operation" in raw or b"queued_command" in raw):
+    if not sticky and ((b"queue-operation" in raw and _QUEUE_LINE_BYTES.search(raw))
+                       or (b"queued_command" in raw and _QUEUED_COMMAND_BYTES.search(raw))):
         # Claude Code's queue in this turn: a message from another session
         # queued, taken in or still waiting (its fate decides whether it
         # joined the turn), or recorded as absorbed.
@@ -396,6 +396,7 @@ _ORIGIN_OPEN_BYTES = re.compile(rb'"origin"\s*:\s*\{')
 _KIND_BYTES = re.compile(rb'"kind"\s*:\s*"([^"\\]{0,64})"')
 _SUBKIND_BYTES = re.compile(rb'"subkind"\s*:\s*"([^"\\]{0,64})"')
 _QUEUE_LINE_BYTES = re.compile(rb'"type"\s*:\s*"queue-operation"')
+_QUEUED_COMMAND_BYTES = re.compile(rb'"type"\s*:\s*"queued_command"')
 #: A scheduled prompt firing: its rights are its own, never the owner
 #: turn's before it (the full path reads them). A compact summary of a
 #: scheduled turn carries the same key; matching it too only sends the
@@ -723,8 +724,9 @@ def _classify_turn(path: str | None, note_bodies=()) -> dict:
 def _scan_copy(scan: dict) -> dict:
     return {**scan, "peer_enqueues": list(scan["peer_enqueues"]),
             "peer_queued": list(scan.get("peer_queued") or ()),
-            "peer_absorbed": {k: dict(v) for k, v in
-                              (scan.get("peer_absorbed") or {}).items()}}
+            "peer_absorbed": {k: {"count": v["count"],
+                                  "origins": [dict(o) for o in v["origins"]]}
+                              for k, v in (scan.get("peer_absorbed") or {}).items()}}
 
 
 def _fire_origin(out: dict, entry: dict) -> dict:
@@ -870,14 +872,16 @@ def _taken_peers(ops: list[dict]) -> tuple[list[str], list[str], dict]:
     is narrowed by its rights all the same, but its receipt stays for the
     turn that takes it in (it may be its own).
 
-    ``peer_absorbed``: body hash -> the origin Claude Code recorded, for
-    each one positively absorbed into this turn (a ``queued_command``
-    attachment with a peer origin, whose verified sender pid it carries,
-    or a ``remove`` with reason ``absorbed_mid_turn``, which carries
-    none)."""
+    ``peer_absorbed``: body hash -> ``{"count", "origins"}`` for those
+    positively absorbed into this turn: how many times a message of that
+    body was (a ``queued_command`` attachment with a peer origin and its
+    ``remove`` with reason ``absorbed_mid_turn`` are one absorption, so the
+    larger of the two counts), and the origins the attachments recorded
+    (each with its verified sender pid)."""
     queued: list[str] = []
     shas: list[str] = []
-    absorbed: dict = {}
+    attached: dict = {}
+    removed: dict = {}
 
     def sha_of(content) -> str | None:
         env = peer_auth.parse_envelope(content)
@@ -908,7 +912,7 @@ def _taken_peers(ops: list[dict]) -> tuple[list[str], list[str], dict]:
             sha = sha or ""
             shas.append(sha)
             if sha:
-                absorbed[sha] = dict(origin)
+                attached.setdefault(sha, []).append(dict(origin))
             continue
         operation = entry.get("operation")
         content = entry.get("content")
@@ -919,12 +923,15 @@ def _taken_peers(ops: list[dict]) -> tuple[list[str], list[str], dict]:
                 queued.remove(content)
                 sha = take(content)
                 if sha and entry.get("reason") == _ABSORBED:
-                    absorbed.setdefault(sha, {})
+                    removed[sha] = removed.get(sha, 0) + 1
         else:
             for content in queued:
                 take(content)
             queued.clear()
     waiting = [sha for sha in (sha_of(c) for c in queued) if sha is not None]
+    absorbed = {sha: {"count": max(len(attached.get(sha, ())), removed.get(sha, 0)),
+                      "origins": attached.get(sha, [])}
+                for sha in {*attached, *removed}}
     return shas, waiting, absorbed
 
 
@@ -1642,9 +1649,9 @@ def _resolve_pending_peer(session: str, scan: dict, info: dict) -> dict | None:
         want_sha = peer.get("body_sha256")
         if (scan.get("origin") != "peer"
                 or _peer_sha(scan.get("entry_origin") or {}) != want_sha):
-            absorbed = scan.get("peer_absorbed") or {}
-            if isinstance(want_sha, str) and want_sha in absorbed:
-                return _absorbed_join(session, cur, absorbed[want_sha], info)
+            origin = _this_absorption(cur, (scan.get("peer_absorbed") or {}).get(want_sha))
+            if origin is not None:
+                return _absorbed_join(session, cur, origin, info)
             # Not written yet: the scan still finds the turn before (a
             # previous message from another session, in a hand-off back
             # and forth, included).
@@ -1707,6 +1714,43 @@ def _resolve_pending_peer(session: str, scan: dict, info: dict) -> dict | None:
         return new
 
 
+def _this_absorption(cur: dict, absorbed) -> dict | None:
+    """The recorded origin of the pending message's own absorption into the
+    current turn (``{}`` when Claude Code recorded only its ``remove``),
+    or None when the transcript cannot show it is this message's: the turn
+    the scan reads may be the one before (this message's own entry not
+    written yet), and that turn may have taken in an earlier message of the
+    same text, from the same or another sender.
+
+    So it counts only when the turn shows more absorptions of the body
+    than the replaced turn had accounted for (its check and joins already
+    made, not those still waiting in the queue, whose absorption is this
+    one), and, when the attachments name verified senders, one of them is
+    the process the message names as its sender."""
+    if not isinstance(absorbed, dict):
+        return None
+    peer = cur.get("peer") if isinstance(cur.get("peer"), dict) else {}
+    sha = peer.get("body_sha256")
+    prior = cur.get(PRIOR_TURN) if isinstance(cur.get(PRIOR_TURN), dict) else {}
+    known = sum(1 for j in prior.get("joined_peers") or ()
+                if isinstance(j, dict) and j.get("body_sha256") == sha
+                and j.get("queued") is not True)
+    prior_peer = prior.get("peer")
+    if isinstance(prior_peer, dict) and prior_peer.get("body_sha256") == sha:
+        known += 1
+    if not isinstance(absorbed.get("count"), int) or absorbed["count"] <= known:
+        return None
+    named = [o for o in absorbed.get("origins") or ()
+             if isinstance(o, dict) and _as_int(o.get("verifiedPeerPid")) is not None]
+    if not named:
+        return {}
+    claimed = peer.get("claimed_pid")
+    for o in reversed(named):
+        if _as_int(o.get("verifiedPeerPid")) == claimed:
+            return o
+    return None
+
+
 def _absorbed_join(session: str, cur: dict, origin: dict, info: dict) -> dict:
     """:func:`_resolve_pending_peer` for a message the transcript shows
     absorbed into the current turn (*origin*: what Claude Code recorded for
@@ -1723,11 +1767,8 @@ def _absorbed_join(session: str, cur: dict, origin: dict, info: dict) -> dict:
     pid = _as_int(origin.get("verifiedPeerPid")) if isinstance(origin, dict) else None
     start = (_as_int(origin.get("verifiedPeerProcStart"))
              if isinstance(origin, dict) else None)
-    # A message the running turn already accounted for (a join while it
-    # was queued) is not claimed again.
-    receipts = ([] if prior_joined(cur, sha) is not None else
-                peer_auth.claim_receipts(sha, pid=pid, start=start,
-                                         exclude_session=session))
+    receipts = peer_auth.claim_receipts(sha, pid=pid, start=start,
+                                        exclude_session=session)
     new, rec = join_absorbed_peer(session, cur, receipts)
     write_merged_snapshot(session, new)
     status = rec.get("status")
@@ -1761,7 +1802,11 @@ def _peer_accounted(snap: dict, scan: dict) -> bool:
     if (isinstance(peer, dict) and peer.get("status") in ("verified", "unverified")
             and peer.get("body_sha256") == sha):
         return True
-    return any(j.get("body_sha256") == sha for j in joined)
+    # A record made while the message waited in the queue read its
+    # receipts without claiming them: its own turn claims them
+    # (:func:`_guard_peer_origin`).
+    return any(j.get("body_sha256") == sha and j.get("queued") is not True
+               for j in joined)
 
 
 def _accounted_shas(snap) -> set:
@@ -1830,11 +1875,27 @@ def _guard_peer_origin(session: str, snap, scan: dict) -> dict | None:
         return _narrow_to(session, [peer_floor_snapshot()], None, mark_peer=True)
     if origin == "peer" and not (isinstance(snap, dict) and _peer_accounted(snap, scan)):
         sha = _peer_sha(scan.get("entry_origin") or {})
+        if sha is not None and sha in _waiting_shas(snap):
+            return _own_turn_of_a_waiting_message(session, sha, scan)
         return _narrow_to(session, [peer_floor_snapshot()],
                           [{"body_sha256": sha, "status": "unverified",
                             "sender_session": None, "guard": True}],
                           mark_peer=True)
     return None
+
+
+def _named_sender(absorbed) -> tuple[int | None, int | None]:
+    """The verified sender process of a message taken into the turn, when
+    Claude Code recorded exactly one for its body (its ``queued_command``
+    attachments); else ``(None, None)``: its receipts are claimed by body
+    hash, as a join claims them."""
+    origins = (absorbed.get("origins") if isinstance(absorbed, dict) else None) or ()
+    pids = {(_as_int(o.get("verifiedPeerPid")), _as_int(o.get("verifiedPeerProcStart")))
+            for o in origins if isinstance(o, dict)
+            and _as_int(o.get("verifiedPeerPid")) is not None}
+    if len(pids) == 1:
+        return next(iter(pids))
+    return None, None
 
 
 def _waiting_shas(snap) -> set:
@@ -1845,6 +1906,46 @@ def _waiting_shas(snap) -> set:
     return {j["body_sha256"] for j in snap.get("joined_peers") or ()
             if isinstance(j, dict) and j.get("queued") is True
             and isinstance(j.get("body_sha256"), str)}
+
+
+def _own_turn_of_a_waiting_message(session: str, sha: str, scan: dict) -> dict:
+    """The governing prompt is a message from another session that narrowed
+    the turn before it while it waited in Claude Code's queue, run now as
+    a turn of its own with no UserPromptSubmit: the turn keeps that
+    narrowing, the message's receipts are claimed now from its verified
+    sender process (and narrow it too: the peer floor without one), and
+    its record is settled. Under the session's snapshot lock; without it,
+    or read-only, this call is decided on the peer floor and nothing is
+    claimed or written."""
+    entry = scan.get("entry_origin") or {}
+    pid = _as_int(entry.get("verifiedPeerPid"))
+    start = _as_int(entry.get("verifiedPeerProcStart"))
+    if _read_only():
+        new = narrowed_snapshot(read_snapshot(session), [peer_floor_snapshot()])
+        new["joined_from_peer"] = True
+        return new
+    with snapshot_lock(session, timeout=5.0) as held:
+        cur = read_snapshot(session)
+        if not held:
+            new = narrowed_snapshot(cur, [peer_floor_snapshot()])
+            new["verify_origin"] = True
+            return new
+        if sha not in _waiting_shas(cur):
+            return cur  # another call settled it meanwhile
+        receipts = (peer_auth.claim_receipts(sha, pid=pid, start=start,
+                                             exclude_session=session)
+                    if pid is not None else [])
+        rules, status = receipt_rules(session, receipts)
+        new = narrowed_snapshot(cur, [rules])
+        new["verify_origin"] = True
+        new["joined_from_peer"] = True
+        new["joined_peers"] = [
+            ({**{k: v for k, v in j.items() if k != "queued"},
+              **({} if status == "verified" else {"status": status})}
+             if isinstance(j, dict) and j.get("body_sha256") == sha else j)
+            for j in new.get("joined_peers") or ()]
+        write_merged_snapshot(session, new)
+        return new
 
 
 def _missed_joins(session: str, snap, scan: dict) -> dict | None:
@@ -1884,8 +1985,11 @@ def _missed_joins(session: str, snap, scan: dict) -> dict | None:
         rules_list: list[dict] = []
         record: list[dict] = []
         retired: set = set()
+        absorbed = scan.get("peer_absorbed") or {}
         for sha in dict.fromkeys(taken):
-            receipts = (peer_auth.claim_receipts(sha, exclude_session=session)
+            pid, start = _named_sender(absorbed.get(sha))
+            receipts = (peer_auth.claim_receipts(sha, pid=pid, start=start,
+                                                 exclude_session=session)
                         if sha else [])
             if sha in waiting:
                 # Narrowed while it waited; taken in now: its receipts are

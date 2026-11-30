@@ -434,3 +434,152 @@ def test_an_owner_message_never_widens_a_members_goal_continuation(tmp_path, run
     snap = ps.read_snapshot(R)
     assert snap["bypass_safety"] is False
     assert "Bash" in snap["deny_tools"]
+
+
+# ---- review 1: the backstop takes only this message's own absorption ---------------
+
+def _owner_message_absorbed_then_stop(tmp_path, run_hook):
+    """A typed turn took in an owner session's message, then ended."""
+    ps.write_merged_snapshot(R, kit.owner_snapshot())
+    entries = [kit.human_entry(TYPED), _tool_use()]
+    _ups(run_hook, _tx(tmp_path, entries[:1]), TYPED)
+    kit.put_receipt(kit.OWNER_RULES)
+    entries += [kit.enqueue(kit.BODY), kit.tool_result(), kit.absorbed(kit.BODY),
+                kit.queued_command(kit.BODY)]
+    t = _tx(tmp_path, entries)
+    assert _pre(run_hook, t, BASH) is None
+    _stop(run_hook, t)
+    assert not ps.turn_is_open(R)
+    return entries
+
+
+def test_an_earlier_absorption_of_the_same_text_proves_nothing(tmp_path, run_hook):
+    """A member session sends the same text as a fresh turn whose entry is
+    not written yet: the scan still reads the turn before, which took in
+    the owner's copy. That is not this message: it waits, then gets the
+    member's rights from its own receipt."""
+    entries = _owner_message_absorbed_then_stop(tmp_path, run_hook)
+    kit.put_receipt(kit.member_rules(), pid=777, start=1)
+    t = _tx(tmp_path, entries)
+    _ups(run_hook, t, kit.envelope_text(pid=777))
+    assert _pre(run_hook, t, BASH) == "soft"
+    assert ps.read_snapshot(R)["peer"]["status"] == "pending"
+    entries.append(kit.peer_entry(kit.BODY, pid=777, start=1))
+    t = _tx(tmp_path, entries)
+    assert _pre(run_hook, t, BASH) == "deny"
+    snap = ps.read_snapshot(R)
+    assert snap["bypass_safety"] is False and snap["peer"]["status"] == "verified"
+    assert _receipts_left() == 0
+
+
+def test_the_same_sender_sending_the_same_text_again_still_waits(tmp_path, run_hook):
+    """Same process, same text: the absorption the turn before already
+    accounted for is not this send's."""
+    entries = _owner_message_absorbed_then_stop(tmp_path, run_hook)
+    kit.put_receipt(kit.member_rules())
+    t = _tx(tmp_path, entries)
+    _ups(run_hook, t, kit.envelope_text())
+    assert _pre(run_hook, t, BASH) == "soft"
+
+
+def test_the_backstop_claims_a_receipt_read_while_the_message_waited(tmp_path, run_hook):
+    """The daemon read the receipt while the message was queued; the
+    backstop claims it when the message is taken in."""
+    t = _fresh_pickup_of_an_absorbed_message(tmp_path, run_hook)
+    snap = ps.read_snapshot(R)
+    prior = ps.narrowed_for_join(snap[ps.PRIOR_TURN], [dict(kit.OWNER_RULES)])
+    prior.update(joined_from_peer=True, joined_peers=[ps.joined_record(
+        SHA, "verified", [], ps.safety_rules(kit.OWNER_RULES), queued=True)])
+    snap[ps.PRIOR_TURN] = prior  # as the daemon's narrowing left the turn
+    ps.write_merged_snapshot(R, snap)
+    kit.put_receipt(kit.OWNER_RULES)
+    assert _pre(run_hook, t, BASH) is None
+    assert _receipts_left() == 0
+    assert all("queued" not in j for j in ps.read_snapshot(R)["joined_peers"])
+
+
+def test_a_waiting_messages_own_turn_claims_its_receipt(tmp_path, run_hook):
+    """Queued behind a turn (its receipt read), then run as a turn of its
+    own with no UserPromptSubmit: that turn claims the receipt from the
+    verified sender."""
+    ps.write_merged_snapshot(R, kit.owner_snapshot())
+    entries = _first_turn()
+    _ups(run_hook, _tx(tmp_path, entries[:1]), TYPED)
+    kit.put_receipt(kit.OWNER_RULES)
+    entries.append(kit.enqueue(kit.BODY))
+    assert _pre(run_hook, _tx(tmp_path, entries), BASH) is None
+    assert _receipts_left() == 1
+    entries += [{"type": "queue-operation", "operation": "dequeue"},
+                kit.peer_entry(kit.BODY)]
+    assert _pre(run_hook, _tx(tmp_path, entries), BASH) is None
+    assert _receipts_left() == 0
+    assert "queued" not in ps.read_snapshot(R)["joined_peers"][-1]
+
+
+def test_a_waiting_messages_own_turn_with_no_receipt_is_held(tmp_path, run_hook):
+    """Its receipt gone (or never from that process): the floor."""
+    ps.write_merged_snapshot(R, kit.owner_snapshot())
+    entries = _first_turn()
+    _ups(run_hook, _tx(tmp_path, entries[:1]), TYPED)
+    kit.put_receipt(kit.OWNER_RULES)
+    entries.append(kit.enqueue(kit.BODY))
+    _pre(run_hook, _tx(tmp_path, entries), BASH)
+    entries += [{"type": "queue-operation", "operation": "dequeue"},
+                kit.peer_entry(kit.BODY, pid=777, start=1)]
+    assert _pre(run_hook, _tx(tmp_path, entries), BASH) == "deny"
+    assert _receipts_left() == 1  # another process's receipt, left alone
+
+
+def test_a_missed_join_claims_only_the_named_senders_receipt(tmp_path, run_hook):
+    """The attachment names the verified sender: a receipt another process
+    wrote for the same text stays for that process's own message."""
+    ps.write_merged_snapshot(R, kit.owner_snapshot())
+    entries = _first_turn()
+    _ups(run_hook, _tx(tmp_path, entries[:1]), TYPED)
+    kit.put_receipt(kit.OWNER_RULES)
+    kit.put_receipt(kit.member_rules(), pid=777, start=1)
+    entries += _absorbed()
+    assert _pre(run_hook, _tx(tmp_path, entries), BASH) is None
+    left = list(peer_auth.store_dir().glob("*.json"))
+    assert len(left) == 1
+    assert json.loads(left[0].read_text())["chain"][0]["pid"] == 777
+
+
+def test_a_typed_placeholder_is_kept_when_the_scan_reads_no_typed_turn(tmp_path, run_hook):
+    """The snapshot says terminal but the transcript's governing prompt is
+    a Telegram one: the placeholder is not taken for "no rules", so the
+    message's rights cannot replace it."""
+    ps.write_merged_snapshot(R, {**ps.floor_snapshot(), "turn_origin": "terminal"})
+    kit.put_receipt(kit.OWNER_RULES)
+    entries = [kit.telegram_entry("work", "@user"), _tool_use(), *_absorbed()]
+    assert _pre(run_hook, _tx(tmp_path, entries), BASH) == "deny"
+    assert ps.read_snapshot(R)["bypass_safety"] is False
+
+
+def test_a_joins_record_is_no_proof_past_the_receipts_lifetime(tmp_path, run_hook, monkeypatch):
+    ps.write_merged_snapshot(R, kit.owner_snapshot())
+    entries = _first_turn()
+    _ups(run_hook, _tx(tmp_path, entries[:1]), TYPED)
+    kit.put_receipt(kit.OWNER_RULES)
+    entries += [kit.enqueue(kit.BODY), {"type": "queue-operation", "operation": "dequeue"}]
+    _pre(run_hook, _tx(tmp_path, entries), BASH)
+    assert _receipts_left() == 0
+    snap = ps.read_snapshot(R)
+    snap["joined_peers"][-1]["created"] -= peer_auth.RECEIPT_TTL_SECONDS + 60
+    ps.write_merged_snapshot(R, snap)
+    ps.clear_turn_open(R)
+    entries.append(kit.peer_entry(kit.BODY))
+    t = _tx(tmp_path, entries)
+    _ups(run_hook, t, kit.envelope_text())
+    assert _pre(run_hook, t, BASH) == "deny"
+    assert ps.read_snapshot(R)["peer"]["status"] == "unverified"
+
+
+def test_an_absorption_from_another_sender_is_not_this_messages(tmp_path, run_hook):
+    """The turn took in the same text from a process other than the one
+    this message names: that is not this message being absorbed."""
+    t = _fresh_pickup_of_an_absorbed_message(tmp_path, run_hook, pid=777, start=1)
+    kit.put_receipt(kit.OWNER_RULES, pid=777, start=1)
+    assert _pre(run_hook, t, BASH) == "soft"
+    assert ps.read_snapshot(R)["peer"]["status"] == "pending"
+    assert _receipts_left() == 1
