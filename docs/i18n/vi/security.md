@@ -1,6 +1,6 @@
 # Mô hình bảo mật
 
-<!-- i18n-source: docs/security.md @ b664aeaf -->
+<!-- i18n-source: docs/security.md @ 58081700 -->
 
 > Trang này được dịch từ tiếng Anh; nếu hai bản khác nhau, bản tiếng Anh là bản đúng. ([English](../../security.md))
 

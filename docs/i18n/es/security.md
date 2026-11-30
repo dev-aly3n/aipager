@@ -1,6 +1,6 @@
 # Modelo de seguridad
 
-<!-- i18n-source: docs/security.md @ b664aeaf -->
+<!-- i18n-source: docs/security.md @ 58081700 -->
 
 > Esta página es una traducción de la página en inglés; si no coinciden, la versión en inglés es la correcta. ([English](../../security.md))
 

@@ -2,7 +2,7 @@
 
 # مدل امنیتی
 
-<!-- i18n-source: docs/security.md @ b664aeaf -->
+<!-- i18n-source: docs/security.md @ 58081700 -->
 
 > این صفحه ترجمهٔ صفحهٔ انگلیسی است؛ اگر جایی با هم فرق داشتند، نسخهٔ انگلیسی درست است. ([English](../../security.md))
 

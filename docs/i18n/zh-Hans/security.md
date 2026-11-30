@@ -1,6 +1,6 @@
 # 安全模型
 
-<!-- i18n-source: docs/security.md @ b664aeaf -->
+<!-- i18n-source: docs/security.md @ 58081700 -->
 
 > 本页译自英文；如果两者不一致，以英文版为准。（[English](../../security.md)）
 
