@@ -225,6 +225,7 @@ function snap() {
     usageView: shown("view-usage"),
     gridView: shown("view-grid"),
     back: !!global.__backShown,
+    notice: byId["notice"] ? (byId["notice"].textContent || "") : "",
     body: body ? body.textContent : null,
     bodyInDom: body ? [...body.walk()].length : 0,
     fills, bars: bars.length,

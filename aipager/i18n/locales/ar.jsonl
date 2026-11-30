@@ -1571,6 +1571,8 @@
 {"k": "ui.update.updated", "src": "a56afb67", "v": "تم التحديث إلى {version}."}
 {"k": "ui.update.updated_readopted", "src": "4c3a19c7", "v": {"few": "تم التحديث إلى {version}، وأُعيد ربط {n} جلسات.", "many": "تم التحديث إلى {version}، وأُعيد ربط {n} جلسة.", "one": "تم التحديث إلى {version}، وأُعيد ربط جلسة واحدة.", "other": "تم التحديث إلى {version}، وأُعيد ربط {n} جلسة.", "two": "تم التحديث إلى {version}، وأُعيد ربط جلستين.", "zero": "تم التحديث إلى {version}، ولم تُربط أي جلسة من جديد."}}
 {"k": "ui.update.waiting_banner", "src": "a6d41f92", "v": "aipager {version} مثبت وينتظر إعادة التشغيل."}
+{"k": "ui.usage.admins_only", "src": "6c6deeff", "v": "لا يرى الاستخدام إلا مالك هذه الدردشة ومشرفوها."}
+{"k": "ui.usage.load_failed", "src": "dfb0ab46", "v": "تعذّر تحميل الاستخدام الآن."}
 {"k": "ui.waiting.asking", "src": "36f181a3", "v": "Claude يسألك"}
 {"k": "ui.waiting.permission", "src": "c1992204", "v": "Claude بحاجة إلى إذنك"}
 {"k": "ui.waiting.permission_open", "src": "1f475be8", "v": "يوجد طلب إذن مفتوح في الدردشة."}

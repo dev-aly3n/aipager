@@ -1571,6 +1571,8 @@
 {"k": "ui.update.updated", "src": "a56afb67", "v": "{version} 버전으로 업데이트했어요."}
 {"k": "ui.update.updated_readopted", "src": "4c3a19c7", "v": {"other": "{version} 버전으로 업데이트했어요. 세션 {n}개를 다시 연결했어요."}}
 {"k": "ui.update.waiting_banner", "src": "a6d41f92", "v": "aipager {version} 버전이 설치됐고 재시작을 기다리고 있어요."}
+{"k": "ui.usage.admins_only", "src": "6c6deeff", "v": "이 채팅의 소유자와 관리자만 사용량을 볼 수 있어요."}
+{"k": "ui.usage.load_failed", "src": "dfb0ab46", "v": "지금은 사용량을 불러올 수 없어요."}
 {"k": "ui.waiting.asking", "src": "36f181a3", "v": "Claude가 묻고 있어요"}
 {"k": "ui.waiting.permission", "src": "c1992204", "v": "Claude가 권한을 요청하고 있어요"}
 {"k": "ui.waiting.permission_open", "src": "1f475be8", "v": "채팅에 열린 권한 요청이 있어요."}

@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `model` and `effort` are now reserved session names; a session already named so keeps working, but `/model` and `/effort` no longer reach it as a shortcut.
 
 ### Fixed
+- The Mini App's Usage tab is now in the tab bar from the start, for everyone, so the tabs no longer jump when it appears. Someone who is not the owner or an admin of the chat sees a line saying only they can see usage, and when the numbers cannot be loaded the tab says so, with a Try again button.
 - A session started while another Claude Code was saving its settings no longer skips aipager's answers to Claude Code's start-up questions (trusting the folder, the API key, the first-run screens): aipager now reads a half-saved `~/.claude.json` again a moment later, as Claude Code itself does, instead of giving up on it.
 - A message from another session that arrives while a session's `/goal` keeps its turn going (or any other Stop hook does) now joins that turn with its sender's checked rights: before, aipager took it for a new turn, refused Claude's tool calls with "still checking who sent this message" several times, then held the turn to the strictest rules and stopped it, even for a message the owner's session sent.
 - An owner's Telegram message that arrives while a member's `/goal` keeps the member's turn going no longer gives that turn the owner's rights; it joins the turn, which keeps the stricter rules.

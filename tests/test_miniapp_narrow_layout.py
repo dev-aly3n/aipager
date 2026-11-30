@@ -76,8 +76,7 @@ def _rows() -> dict:
     # Two digits in the Sessions tab's badge and the header sentence.
     totals["waiting"] = 12
     return {"daemon": {"version": "1.6.0", "bot_username": "alice_bot", "uptime_seconds": 7200},
-            "totals": totals, "sessions": rows, "can_act": True,
-            "can_usage": True}
+            "totals": totals, "sessions": rows, "can_act": True}
 
 
 def _langs(only=None, page_fn=index_html) -> list[dict]:

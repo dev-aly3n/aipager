@@ -227,7 +227,8 @@ _TASKS_ADDED = {
 
 
 #: The Usage page (roadmap 8.131): the window cards and bars (on a meter
-#: track, amber near the limit), the 7-day chart and the token tables (one
+#: track, amber near the limit), the Try again button under a failed load,
+#: the 7-day chart and the token tables (one
 #: column set, rows are subgrids); after ``.updates-again``.
 _USAGE_ADDED = {
     ("", ".updates-again"): [
@@ -235,6 +236,7 @@ _USAGE_ADDED = {
         ["", ".usage-name", [["font-weight", "600"], ["margin-bottom", "var(--s2)"], ["margin-left", "0"], ["margin-right", "0"], ["margin-top", "0"]]],
         ["", ".usage-line", [["font-size", "var(--fs-sm)"], ["line-height", "var(--lh-sm)"], ["margin-bottom", "var(--s1)"], ["margin-left", "0"], ["margin-right", "0"], ["margin-top", "var(--s2)"]]],
         ["", ".usage-sub", [["color", "var(--ink-3)"], ["font-size", "13px"], ["line-height", "18px"], ["margin-bottom", "0"], ["margin-left", "0"], ["margin-right", "0"], ["margin-top", "var(--s1)"]]],
+        ["", ".usage-retry", [["margin-top", "var(--s3)"]]],
         ["", ".ubar", [["background", "var(--meter-track)"], ["block-size", "8px"], ["border-radius", "var(--r-pill)"], ["overflow", "hidden"]]],
         ["", ".ubar-fill", [["background", "var(--accent)"], ["block-size", "100%"], ["border-radius", "var(--r-pill)"], ["inline-size", "calc(var(--pct, 0) * 1%)"]]],
         ["", ".ubar-fill.is-near", [["background", "var(--lamp-need)"]]],
@@ -276,15 +278,14 @@ _ROOT_ADDED = {
 }
 
 
-#: The Usage tab (roadmap 8.131): three tabs fit 320px in every language
-#: (a size smaller, a long label may break); after the tab's own rule.
+#: The Usage tab (roadmap 8.131): three tabs, always, fit 320px in every
+#: language (a long label may break); after the tab's own rule.
 _USAGE_TAB_ADDED = {
     ("", ".tabbar-btn"): [
         ["", ".tabbar-btn", [["min-width", "0"], ["padding-bottom", "0"], ["padding-left", "2px"],
                              ["padding-right", "2px"], ["padding-top", "0"]]],
         ["", ".tabbar-label", [["hyphens", "auto"], ["line-height", "18px"], ["min-width", "0"],
                                ["overflow-wrap", "anywhere"], ["text-align", "center"]]],
-        ["", ".tabbar:has(> #maintab-usage:not([hidden])) .tabbar-btn", [["font-size", "14px"]]],
     ],
 }
 

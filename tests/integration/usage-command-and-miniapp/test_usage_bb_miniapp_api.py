@@ -1,5 +1,4 @@
-"""GET /api/usage and ``can_usage`` in /api/sessions, through the real
-Mini App app (design.md Success criteria 15 and 17; entrypoints.md "HTTP
+"""GET /api/usage, through the real Mini App app (design.md Success criteria 15 and 17; entrypoints.md "HTTP
 routes").
 
 Partitions over the caller (owner, admin of the chosen chat, admin
@@ -43,10 +42,6 @@ def world(make_bot, tmp_path, h):
 def _usage(h, bot, run_async, user, scope=None, hdrs=None):
     return h.get(bot, run_async, "/api/usage",
                  hdrs if hdrs is not None else h.headers(user, scope=scope))
-
-
-def _sessions(h, bot, run_async, user, scope=None):
-    return h.get(bot, run_async, "/api/sessions", h.headers(user, scope=scope))
 
 
 # ---- 401 / 403 -----------------------------------------------------------------------
@@ -227,29 +222,3 @@ def _keys(obj):
 def test_no_cost_field_in_the_body(h, world, run_async):
     _s, body = _usage(h, world, run_async, h.OWNER, h.OWNER)
     assert [k for k in _keys(body) if "cost" in k.lower() or "usd" in k.lower()] == []
-
-
-# ---- can_usage in /api/sessions ------------------------------------------------------------------
-
-@pytest.mark.parametrize("who, scope, expected", [
-    ("OWNER", "OWNER", True), ("OWNER", "GROUP", True), ("ADMIN", "GROUP", True),
-    ("USER", "GROUP", False), ("RO", "GROUP", False)],
-    ids=["owner-dm", "owner-group", "admin", "user", "read_only"])
-def test_can_usage_follows_the_role(h, world, run_async, who, scope, expected):
-    status, body = _sessions(h, world, run_async, getattr(h, who), getattr(h, scope))
-    assert (status, body.get("can_usage")) == (200, expected)
-
-
-def test_can_usage_in_personal_mode(h, make_bot, run_async):
-    status, body = _sessions(h, make_bot("personal"), run_async, h.OWNER)
-    assert (status, body.get("can_usage")) == (200, True)
-
-
-def test_can_usage_agrees_with_the_route(h, world, run_async):
-    """The hint never says yes where the route says no, for each caller."""
-    pairs = []
-    for who, scope in ((h.OWNER, h.OWNER), (h.ADMIN, h.GROUP), (h.USER, h.GROUP),
-                       (h.RO, h.GROUP)):
-        can = _sessions(h, world, run_async, who, scope)[1].get("can_usage")
-        pairs.append((can, _usage(h, world, run_async, who, scope)[0] == 200))
-    assert all(a == b for a, b in pairs)

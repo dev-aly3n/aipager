@@ -220,7 +220,10 @@ function measure([ellipsisOk, neverCut]) {
         await page.goto("http://miniapp.test/", { waitUntil: "domcontentloaded" });
         await page.waitForSelector("#sessions .tile-busy", { timeout: 20000 });
         await page.waitForFunction((c) => document.documentElement.lang === c, L.code, { timeout: 20000 });
-        await page.waitForFunction(() => !document.getElementById("maintab-usage").hidden, null, { timeout: 20000 });
+        // The Usage tab is in the bar for everyone (the grid below says
+        // nothing about it): three tabs are the only layout to measure.
+        if (await page.evaluate(() => document.getElementById("maintab-usage").hidden))
+          result.errors.push(L.code + ": the Usage tab is not in the tab bar");
         for (const width of CFG.widths) {
           await page.setViewportSize({ width, height: 900 });
           await page.evaluate(() => document.fonts.ready);

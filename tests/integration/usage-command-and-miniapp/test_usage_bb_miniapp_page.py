@@ -3,7 +3,8 @@ Success criterion 17; entrypoints.md "Mini App (page)").
 
 ``usage_page.js`` runs the page GET / serves in a small DOM shim; the
 /api/sessions and /api/usage answers are the real server's bodies for the
-caller. Partitions: a caller with ``can_usage`` true vs false; a reading
+caller. Partitions: an admin vs a plain member (the tab shows to both;
+the member's /api/usage is a 403 and the tab says why); a reading
 with an ok window vs a reset window; the Usage tab and back to Sessions. Error guessing: markup in a
 model id must stay text; a failed fetch must not throw."""
 
@@ -84,9 +85,21 @@ def test_the_usage_tab_shows_for_an_admin(owner_run):
     assert owner_run()["snaps"]["home"]["usageTabShown"] is True
 
 
-def test_the_usage_tab_is_hidden_for_a_plain_member(node_bin, tmp_path, h, world, run_async):
+ADMINS_ONLY = "Only the owner and admins of this chat can see usage."
+LOAD_FAILED = "Usage could not be loaded right now."
+
+
+def test_the_usage_tab_shows_for_a_plain_member(node_bin, tmp_path, h, world, run_async):
     out = _run(node_bin, tmp_path, h, world, run_async, h.USER, h.GROUP, OPEN[:2])
-    assert out["snaps"]["home"]["usageTabShown"] is False
+    assert out["snaps"]["home"]["usageTabShown"] is True
+
+
+def test_a_plain_member_sees_why_in_the_tab(node_bin, tmp_path, h, world, run_async):
+    """The real server's 403 for a member: the tab stays open with the
+    owner-and-admins line, no numbers and no notice."""
+    out = _run(node_bin, tmp_path, h, world, run_async, h.USER, h.GROUP, OPEN)["snaps"]["open"]
+    assert (out["usageView"], out["usageTabActive"], out["body"], out["fills"],
+            out["notice"]) == (True, True, ADMINS_ONLY, [], "")
 
 
 def test_the_page_is_hidden_before_opening(owner_run):
@@ -187,12 +200,18 @@ def test_a_403_never_throws(owner_run):
     assert out["errors"] == []
 
 
-def test_a_403_hides_the_tab_and_returns_to_sessions(owner_run):
+def test_a_403_stays_on_the_tab_with_the_line(owner_run):
     out = owner_run(usage_answer={"status": 403, "body": {"error": "forbidden"}})["snaps"]["open"]
-    assert (out["usageTabShown"], out["gridView"], out["usageView"],
-            out["sessionsTabActive"]) == (False, True, False, True)
+    assert (out["usageTabShown"], out["gridView"], out["usageView"], out["usageTabActive"],
+            out["body"], out["notice"]) == (True, False, True, True, ADMINS_ONLY, "")
 
 
-def test_a_failed_fetch_returns_to_sessions_and_keeps_the_tab(owner_run):
+def test_a_failed_fetch_stays_on_the_tab_with_try_again(owner_run):
     out = owner_run(usage_answer="reject")["snaps"]["open"]
-    assert (out["usageTabShown"], out["gridView"], out["sessionsTabActive"]) == (True, True, True)
+    assert (out["usageTabShown"], out["gridView"], out["usageView"], out["body"],
+            out["notice"]) == (True, False, True, LOAD_FAILED + "Try again", "")
+
+
+def test_a_server_error_stays_on_the_tab_with_try_again(owner_run):
+    out = owner_run(usage_answer={"status": 500, "body": {}})["snaps"]["open"]
+    assert (out["usageView"], out["body"]) == (True, LOAD_FAILED + "Try again")

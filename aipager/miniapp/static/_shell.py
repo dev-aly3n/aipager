@@ -99,7 +99,7 @@ HTML_BODY = """\
 
 <nav class="tabbar" id="tabbar" aria-label="Sections" data-i18n-label="ui.shell.sections_aria">
   <button type="button" class="tabbar-btn is-active" id="maintab-sessions"><span class="tabbar-label" data-i18n="ui.tab.sessions">Sessions</span><span id="waiting-badge" class="badge" hidden></span></button>
-  <button type="button" class="tabbar-btn" id="maintab-usage" hidden><span class="tabbar-label" data-i18n="ui.tab.usage">Usage</span></button>
+  <button type="button" class="tabbar-btn" id="maintab-usage"><span class="tabbar-label" data-i18n="ui.tab.usage">Usage</span></button>
   <button type="button" class="tabbar-btn" id="maintab-settings"><span class="tabbar-label" data-i18n="ui.tab.settings">Settings</span></button>
 </nav>
 

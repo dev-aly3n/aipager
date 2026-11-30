@@ -923,14 +923,39 @@ if (SCENARIO === "usage_no_tokens") {
   USAGE_BODY.tokens = Object.assign({}, USAGE_BODY.tokens, { empty: "No tokens recorded yet." });
 }
 if (SCENARIO.indexOf("usage_") === 0) {
-  // usage_absent: an older or partial grid body without the field.
+  // usage_first_paint: an older daemon's grid that still says
+  // can_usage:false; the page reads nothing from it about the tab.
   FIXTURES["/api/sessions"] = gridOf([row("alpha", "idle")],
-    SCENARIO === "usage_absent" ? {} : { can_usage: SCENARIO !== "usage_hidden" });
+    SCENARIO === "usage_first_paint" ? { can_usage: false } : {});
   FIXTURES["/api/usage"] = USAGE_BODY;
 }
 if (SCENARIO === "usage_refused") {
   POST_STATUS_OVERRIDE = { path: "/api/usage", method: "GET", status: 403,
     body: { error: "forbidden" } };
+}
+if (SCENARIO === "usage_expired") {
+  POST_STATUS_OVERRIDE = { path: "/api/usage", method: "GET", status: 401,
+    body: { error: "unauthorized" } };
+}
+// usage_failed: the first GET /api/usage is a 500 and the next succeeds;
+// usage_offline: the network drops the first one. usage_timeout: the
+// first never answers at all (the page's own timer gives up on it).
+if (SCENARIO === "usage_failed" || SCENARIO === "usage_offline" || SCENARIO === "usage_timeout") {
+  const baseFetch = global.fetch;
+  let usageAsked = 0;
+  global.fetch = (url, opts) => {
+    if (url.split("?")[0] === "/api/usage" && usageAsked++ === 0) {
+      fetchCalls.push({ url, method: "GET", body: undefined,
+                        headers: (opts && opts.headers) || {} });
+      if (SCENARIO === "usage_offline") return Promise.reject(new TypeError("Failed to fetch"));
+      if (SCENARIO === "usage_timeout") {
+        return new Promise((res) => { global.__lateUsage = () => res({ ok: true, status: 200,
+          json: () => Promise.resolve(USAGE_BODY) }); });
+      }
+      return Promise.resolve({ ok: false, status: 500, json: () => Promise.resolve({}) });
+    }
+    return baseFetch(url, opts);
+  };
 }
 
 // ===== the chat switcher (roadmap 8.73) =================================
@@ -954,9 +979,10 @@ if (SCENARIO.indexOf("chats_") === 0) {
         current: CHAT_DM };
   // GET answers per chat. The DM's owner may update; in the group they may not.
   const PER_CHAT = {
-    // The viewer may read usage in the DM, not in the group.
-    "/api/sessions": { [CHAT_DM]: gridOf([row("mine", "idle")], { can_usage: true }),
-                       [CHAT_GROUP]: gridOf([row("grp", "busy")], { can_usage: false }) },
+    "/api/sessions": { [CHAT_DM]: gridOf([row("mine", "idle")]),
+                       [CHAT_GROUP]: gridOf([row("grp", "busy")]) },
+    // The viewer may read usage in the DM, not in the group (no body
+    // here, so the group's answer is a 403).
     "/api/usage": { [CHAT_DM]: USAGE_BODY },
     "/api/preferences": {
       [CHAT_DM]: { schema: SCHEMA, can_edit: true, can_update: true,
@@ -990,7 +1016,8 @@ if (SCENARIO.indexOf("chats_") === 0) {
                  chats_late_pref_write: "PUT /api/preferences/answer_length",
                  chats_late_pref_fail: "PUT /api/preferences/answer_length",
                  chats_late_check: "POST /api/update/check",
-                 chats_late_check_both: "POST /api/update/check" };
+                 chats_late_check_both: "POST /api/update/check",
+                 chats_usage_late: "/api/usage" };
   const stubFetch = global.fetch;
   global.fetch = (url, opts) => {
     const method = (opts && opts.method) || "GET";
@@ -1016,7 +1043,8 @@ if (SCENARIO.indexOf("chats_") === 0) {
       ? { ok: true, status: 200, json: () => Promise.resolve(body) }
       : failed ? { ok: false, status: 500, json: () => Promise.resolve({}) }
       : { ok: false, status: 403, json: () => Promise.resolve({ error: "forbidden" }) };
-    if (SCENARIO === "chats_usage_settings_race" && key === "/api/usage" && chat === CHAT_GROUP) {
+    if ((SCENARIO === "chats_usage_settings_race" || SCENARIO === "chats_usage_late_refusal")
+        && key === "/api/usage" && chat === CHAT_GROUP) {
       return new Promise((res) => { global.__held.push(() => res(resp)); });
     }
     if (HOLD[SCENARIO] === key && chat === CHAT_DM && !global.__heldOnce) {
@@ -3387,7 +3415,7 @@ function usageFetches() {
 function driveUsageOpen() {
   setTimeoutReal(() => {
     const tab = byId["maintab-usage"];
-    if (tab.hidden) fail("can_usage:true but the Usage tab is hidden");
+    if (tab.hidden) fail("the Usage tab is hidden");
     const before = usageFetches();
     tab.click();
     if (byId["view-usage"].hidden) fail("tapping Usage did not open the Usage page");
@@ -3537,8 +3565,116 @@ function driveUsageNoTokens() {
   }, 10);
 }
 
+// The shown text of the two lines the Usage tab can say instead of numbers.
+const USAGE_ADMINS_ONLY = "Only the owner and admins of this chat can see usage.";
+const USAGE_LOAD_FAILED = "Usage could not be loaded right now.";
+function usageRetry() { return usageNodes("usage-retry"); }
+// A line only the numbers carry (the DM's, in the chats_* scenarios).
+const DM_NUMBERS = "This week (all models): 42% used";
+
+function expectUsageTabOn(why) {
+  if (byId["view-usage"].hidden) fail(why + ": the Usage page is not on screen");
+  if (!byId["view-grid"].hidden) fail(why + ": the page went back to Sessions");
+  if (byId["maintab-usage"].hidden) fail(why + ": the Usage tab left the tab bar");
+  if (!byId["maintab-usage"].className.includes("is-active"))
+    fail(why + ": the Usage tab is not the active one");
+  if ((byId["notice"].textContent || "") !== "")
+    fail(why + ": a notice popped up: " + byId["notice"].textContent);
+  if ((byId["error"].textContent || "").indexOf("expired") !== -1) fail(why + ": the app expired");
+}
+
+// The tab is in the bar before the page has heard anything back, and a
+// grid that says can_usage:false leaves it there.
+function driveUsageFirstPaint() {
+  // Synchronous: the page script has run, no fetch has resolved yet.
+  if (byId["maintab-usage"].hidden) fail("the Usage tab is not in the first paint");
+  if (!fetchCalls.some(f => f.url === "/api/sessions")) fail("the grid was not asked for yet");
+  // renderGrid writes "@bot · v…" into the daemon line: not yet.
+  if (byId["daemon-line"].textContent.indexOf("@") !== -1)
+    fail("the grid answered before the first check");
+  setTimeoutReal(() => {
+    if (JSON.stringify(liveLabels()) !== '["alpha"]') fail("the grid did not load");
+    if (byId["daemon-line"].textContent.indexOf("@") === -1) fail("the daemon line never filled");
+    if (byId["maintab-usage"].hidden) fail("can_usage:false hid the Usage tab");
+    console.log("ok: the Usage tab is there from the first paint, whatever the grid says");
+    process.exit(0);
+  }, 10);
+}
+
+// A member: /api/usage refuses (403). The tab stays, open, with one calm
+// line and no Try again; no notice, no bounce, no expired app.
+function driveUsageRefused() {
+  setTimeoutReal(() => {
+    byId["maintab-usage"].click();
+    setTimeoutReal(() => {
+      expectUsageTabOn("a 403");
+      const text = byId["usage-body"].textContent;
+      if (text !== USAGE_ADMINS_ONLY) fail("a 403 shows " + JSON.stringify(text));
+      if (usageRetry().length) fail("a 403 offers Try again, which can only be refused again");
+      console.log("ok: usage 403 -> the tab stays with the owner-and-admins line, no notice");
+      process.exit(0);
+    }, 10);
+  }, 10);
+}
+
+// A 401 is still the app's expired sign-in (handleFetchError), not a line
+// with Try again: retrying cannot mint fresh initData.
+function driveUsageExpired() {
+  setTimeoutReal(() => {
+    byId["maintab-usage"].click();
+    setTimeoutReal(() => {
+      if (byId["conn-badge"].textContent !== "expired") fail("a 401 did not expire the app");
+      if (usageRetry().length) fail("a 401 offers Try again");
+      if (byId["usage-body"].textContent.indexOf(USAGE_LOAD_FAILED) !== -1)
+        fail("a 401 says the numbers could not be loaded");
+      console.log("ok: usage 401 -> the app's expired state, no Try again");
+      process.exit(0);
+    }, 10);
+  }, 10);
+}
+
+// A failed fetch (500, the network gone, no answer in time): the line and
+// Try again; Try again asks again and shows the numbers.
+function driveUsageFailed() {
+  setTimeoutReal(() => {
+    const before = usageFetches();
+    byId["maintab-usage"].click();
+    setTimeoutReal(() => {
+      if (SCENARIO === "usage_timeout") {
+        if (byId["usage-body"].textContent !== "Loading…")
+          fail("an unanswered fetch shows " + JSON.stringify(byId["usage-body"].textContent));
+        const timer = global.__timeouts.filter(t => t.ms === 30000);
+        if (timer.length !== 1) fail("no 30 s timer for the usage fetch: " +
+                                     JSON.stringify(global.__timeouts.map(t => t.ms)));
+        timer[0].f();
+      }
+      setTimeoutReal(() => {
+        expectUsageTabOn(SCENARIO);
+        if (byId["usage-body"].textContent.indexOf(USAGE_LOAD_FAILED) !== 0)
+          fail("a failed fetch shows " + JSON.stringify(byId["usage-body"].textContent));
+        const retry = usageRetry();
+        if (retry.length !== 1) fail("a failed fetch offers no Try again button");
+        if (retry[0].textContent !== "Try again") fail("the button says " + retry[0].textContent);
+        if (usageFetches() - before !== 1) fail("expected one GET /api/usage before the retry");
+        if (global.__lateUsage) global.__lateUsage();   // the timed-out answer, too late
+        retry[0].click();
+        setTimeoutReal(() => {
+          if (usageFetches() - before !== 2) fail("Try again did not ask again");
+          expectUsageTabOn("after Try again");
+          const text = byId["usage-body"].textContent;
+          if (text.indexOf(DM_NUMBERS) === -1) fail("Try again did not show the numbers: " + text);
+          if (text.indexOf(USAGE_LOAD_FAILED) !== -1) fail("the failure line stayed");
+          if (usageRetry().length) fail("Try again stayed under the numbers");
+          console.log("ok: " + SCENARIO + " -> the line and Try again, which shows the numbers");
+          process.exit(0);
+        }, 10);
+      }, 10);
+    }, 10);
+  }, 10);
+}
+
 // On the Usage tab, a chat switch whose /api/usage answer is slow, then a
-// tap on Settings: Settings asks the new chat itself and drops the tab.
+// tap on Settings: the late answer does not pull the page off Settings.
 function driveChatsUsageSettingsRace() {
   setTimeoutReal(() => {
     byId["maintab-usage"].click();
@@ -3547,11 +3683,12 @@ function driveChatsUsageSettingsRace() {
       byId["maintab-settings"].click();
       setTimeoutReal(() => {
         if (byId["view-settings"].hidden) fail("Settings did not open");
-        if (!byId["maintab-usage"].hidden) fail("Settings kept the DM's Usage tab in the group");
+        if (byId["maintab-usage"].hidden) fail("the Usage tab left the bar on Settings");
         global.__held.forEach(f => f());   // the late answer changes nothing
         setTimeoutReal(() => {
           if (byId["view-settings"].hidden) fail("the late usage answer left Settings");
-          console.log("ok: usage tab -> switch -> settings -> the tab follows the chat");
+          if ((byId["notice"].textContent || "") !== "") fail("the late answer popped a notice");
+          console.log("ok: usage tab -> switch -> settings -> a late answer stays off screen");
           process.exit(0);
         }, 10);
       }, 10);
@@ -3559,88 +3696,101 @@ function driveChatsUsageSettingsRace() {
   }, 10);
 }
 
-function driveUsageHidden() {
-  setTimeoutReal(() => {
-    if (!byId["maintab-usage"].hidden) fail("can_usage:false but the Usage tab shows");
-    console.log("ok: no can_usage -> no Usage tab");
-    process.exit(0);
-  }, 10);
-}
-
-function driveUsageRefused() {
-  setTimeoutReal(() => {
-    byId["maintab-usage"].click();
-    setTimeoutReal(() => {
-      if (byId["view-grid"].hidden) fail("a refused Usage page did not return to the grid");
-      if (!byId["maintab-usage"].hidden) fail("a refused Usage tab stayed in the tab bar");
-      if (!byId["maintab-sessions"].className.includes("is-active"))
-        fail("a refused Usage tab did not make Sessions active");
-      if (byId["notice"].textContent.indexOf("Couldn't complete that.") === -1)
-        fail("a refused Usage page said nothing: " + byId["notice"].textContent);
-      if ((byId["error"].textContent || "").indexOf("expired") !== -1)
-        fail("a 403 expired the whole app");
-      // The grid still says can_usage; the refusal outranks it.
-      if (!fetchCalls.some(f => f.url === "/api/sessions")) fail("Sessions did not poll");
-      console.log("ok: usage 403 -> tab gone, back to the grid with a notice, app not expired");
-      process.exit(0);
-    }, 10);
-  }, 10);
-}
-
-// On the Usage tab, the chat switcher moves to a chat where the viewer may
-// not read usage: the tab goes and the page is back on Sessions.
+// On the Usage tab in the DM (numbers), the chat switcher moves to a chat
+// where the viewer may not read usage: the group's own line, never the
+// DM's numbers; back in the DM the numbers again.
 function driveChatsUsage() {
   setTimeoutReal(() => {
-    if (byId["maintab-usage"].hidden) fail("the DM's admin has no Usage tab");
     byId["maintab-usage"].click();
     setTimeoutReal(() => {
-      if (byId["view-usage"].hidden) fail("the Usage tab did not open in the DM");
+      if (byId["usage-body"].textContent.indexOf(DM_NUMBERS) === -1)
+        fail("the DM's admin sees no numbers");
       chipNamed("team").click();
+      if (byId["usage-body"].textContent.indexOf(DM_NUMBERS) !== -1)
+        fail("the DM's numbers stayed on screen in the group");
       setTimeoutReal(() => {
         const calls = fetchCalls.filter(f => f.url.split("?")[0] === "/api/usage");
         if (scopeOf(calls[calls.length - 1]) !== CHAT_GROUP)
           fail("the switch did not ask the group for usage");
-        if (!byId["view-usage"].hidden) fail("the Usage page stayed open in the group");
-        if (byId["view-grid"].hidden) fail("the group did not land on Sessions");
-        if (!byId["maintab-usage"].hidden) fail("the Usage tab stayed for a plain member");
-        if (!byId["maintab-sessions"].className.includes("is-active"))
-          fail("Sessions is not the active tab after the fallback");
-        if (byId["notice"].textContent.indexOf("Couldn't complete that.") !== -1)
-          fail("the expected fallback after a chat switch showed an error");
+        expectUsageTabOn("the group");
+        if (byId["usage-body"].textContent !== USAGE_ADMINS_ONLY)
+          fail("the group shows " + JSON.stringify(byId["usage-body"].textContent));
+        chipNamed("owner DM").click();
         setTimeoutReal(() => {
-          if (JSON.stringify(liveLabels()) !== '["grp"]')
-            fail("the group grid did not load: " + JSON.stringify(liveLabels()));
-          if (!byId["maintab-usage"].hidden) fail("the group's grid brought the Usage tab back");
-          // The refusal belonged to the group: back in the DM the tab returns.
-          chipNamed("owner DM").click();
-          setTimeoutReal(() => {
-            if (byId["maintab-usage"].hidden) fail("the DM lost its Usage tab after the group");
-            console.log("ok: usage tab + chat without usage -> tab gone, back on Sessions");
-            process.exit(0);
-          }, 10);
+          expectUsageTabOn("back in the DM");
+          const text = byId["usage-body"].textContent;
+          if (text.indexOf(DM_NUMBERS) === -1) fail("back in the DM, no numbers: " + text);
+          if (text.indexOf(USAGE_ADMINS_ONLY) !== -1) fail("the group's line followed to the DM");
+          console.log("ok: usage tab + chat switch -> each chat's own answer, never the other's");
+          process.exit(0);
         }, 10);
       }, 10);
     }, 10);
   }, 10);
 }
 
-// On the Settings tab (no grid poll), a chat switch still decides the
-// Usage tab for the chat on screen, both ways.
-function driveChatsUsageSettings() {
+// The DM's first /api/usage answer is held; the viewer switches to the
+// group (403, its line) before it lands: the DM's numbers never show.
+function driveChatsUsageLate() {
   setTimeoutReal(() => {
-    if (byId["maintab-usage"].hidden) fail("the DM's admin has no Usage tab");
-    byId["maintab-settings"].click();
+    byId["maintab-usage"].click();         // the DM's answer is held
     chipNamed("team").click();
-    // At once, before any answer: the old chat's tab is not this one's.
-    if (!byId["maintab-usage"].hidden) fail("the switch kept the DM's Usage tab on screen");
     setTimeoutReal(() => {
-      if (byId["view-settings"].hidden) fail("the switch left the Settings tab");
-      if (!byId["maintab-usage"].hidden) fail("the DM's Usage tab stayed in the group");
+      if (byId["usage-body"].textContent !== USAGE_ADMINS_ONLY)
+        fail("the group shows " + JSON.stringify(byId["usage-body"].textContent));
+      global.__held.forEach(f => f());     // the DM's numbers, too late
+      setTimeoutReal(() => {
+        expectUsageTabOn("after the late answer");
+        const text = byId["usage-body"].textContent;
+        if (text.indexOf(DM_NUMBERS) !== -1) fail("the old chat's numbers showed in the group");
+        if (text !== USAGE_ADMINS_ONLY) fail("the group's line went: " + JSON.stringify(text));
+        console.log("ok: a late answer for the old chat never shows its numbers");
+        process.exit(0);
+      }, 10);
+    }, 10);
+  }, 10);
+}
+
+// The group's 403 is held; the viewer goes back to the DM, which shows
+// its numbers; the group's refusal then lands and changes nothing.
+function driveChatsUsageLateRefusal() {
+  setTimeoutReal(() => {
+    byId["maintab-usage"].click();
+    setTimeoutReal(() => {
+      chipNamed("team").click();           // the group's /api/usage is held
       chipNamed("owner DM").click();
       setTimeoutReal(() => {
-        if (byId["maintab-usage"].hidden) fail("back in the DM, Settings has no Usage tab");
+        if (byId["usage-body"].textContent.indexOf(DM_NUMBERS) === -1)
+          fail("the DM shows no numbers");
+        global.__held.forEach(f => f());   // the group's 403, too late
+        setTimeoutReal(() => {
+          expectUsageTabOn("after the late refusal");
+          const text = byId["usage-body"].textContent;
+          if (text.indexOf(USAGE_ADMINS_ONLY) !== -1) fail("the group's refusal replaced the DM's numbers");
+          if (text.indexOf(DM_NUMBERS) === -1) fail("the DM's numbers went: " + text);
+          console.log("ok: a late refusal for the old chat never shows its line");
+          process.exit(0);
+        }, 10);
+      }, 10);
+    }, 10);
+  }, 10);
+}
+
+// On the Settings tab, chat switches both ways leave the Usage tab in the
+// bar and Settings on screen.
+function driveChatsUsageSettings() {
+  setTimeoutReal(() => {
+    byId["maintab-settings"].click();
+    chipNamed("team").click();
+    if (byId["maintab-usage"].hidden) fail("the switch took the Usage tab away");
+    setTimeoutReal(() => {
+      if (byId["view-settings"].hidden) fail("the switch left the Settings tab");
+      if (byId["maintab-usage"].hidden) fail("the group took the Usage tab away");
+      chipNamed("owner DM").click();
+      setTimeoutReal(() => {
+        if (byId["maintab-usage"].hidden) fail("back in the DM, no Usage tab");
         if (byId["view-settings"].hidden) fail("the switch back left the Settings tab");
-        console.log("ok: settings tab + chat switch -> the Usage tab follows the chat");
+        console.log("ok: settings tab + chat switch -> the Usage tab stays in the bar");
         process.exit(0);
       }, 10);
     }, 10);
@@ -4660,8 +4810,14 @@ Object.assign(DRIVERS, {
   chats_storage_throws: driveChatsStorageThrows,
   chats_late: driveChatsLate,
   usage_open: driveUsageOpen,
-  usage_hidden: driveUsageHidden,
+  usage_first_paint: driveUsageFirstPaint,
   usage_refused: driveUsageRefused,
+  usage_failed: driveUsageFailed,
+  usage_expired: driveUsageExpired,
+  usage_offline: driveUsageFailed,
+  usage_timeout: driveUsageFailed,
+  chats_usage_late: driveChatsUsageLate,
+  chats_usage_late_refusal: driveChatsUsageLateRefusal,
   chats_usage: driveChatsUsage,
   chats_usage_settings: driveChatsUsageSettings,
   chats_usage_settings_race: driveChatsUsageSettingsRace,
@@ -4671,7 +4827,6 @@ Object.assign(DRIVERS, {
   usage_chart_today: driveUsageChartLabels,
   usage_chart_narrow: driveUsageChartLabels,
   usage_chart_resize: driveUsageChartResize,
-  usage_absent: driveUsageHidden,
 });
 // ---- the session page's Effort: the same dropdown as Model -------------
 function driveEffortPick() {
