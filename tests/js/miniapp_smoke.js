@@ -112,7 +112,8 @@ for (const m of page.matchAll(/getElementById\("([^"]+)"\)/g))
 global.document = {
   getElementById: (id) => byId[id] || (byId[id] = new El("div")),
   createElement: (t) => new El(t),
-  addEventListener: () => {},
+  // keydown is kept, so a scenario can press Escape for real.
+  addEventListener: (ev, fn) => { if (ev === "keydown") { global.__keydown = fn; } },
   querySelectorAll: () => [],
   visibilityState: "visible",
   documentElement: new El("html"),
@@ -225,7 +226,8 @@ global.setInterval = () => 0;
 // Recorded (never run): a scenario can assert what the page SCHEDULED,
 // e.g. the Updates block's 3 s poll.
 const timeoutCalls = [];
-global.setTimeout = (f, ms) => { timeoutCalls.push(ms); return 0; };
+global.__timeouts = [];
+global.setTimeout = (f, ms) => { timeoutCalls.push(ms); global.__timeouts.push({ f, ms }); return 0; };
 global.clearTimeout = () => {};
 global.clearInterval = () => {};
 global.Telegram = undefined;
@@ -1053,8 +1055,10 @@ if (SCENARIO.indexOf("ns_") === 0) {
     if (path === "/api/new-session-defaults/apply") {
       fetchCalls.push({ url, method: (opts && opts.method) || "GET", body: opts && opts.body,
                         headers: (opts && opts.headers) || {} });
+      const failed = SCENARIO === "ns_apply_fails";
       return new Promise((res) => global.__nsHeld.push(() => res({
-        ok: true, status: 200, json: () => Promise.resolve(APPLY) })));
+        ok: !failed, status: failed ? 500 : 200,
+        json: () => Promise.resolve(failed ? { error: "x" } : APPLY) })));
     }
     return baseFetch(url, opts);
   };
@@ -4777,7 +4781,8 @@ function driveNsEffortAlso() {
       if (!byId["confirm-actions"].hidden) fail("buttons stay while the switch is in flight");
       global.__back();
       byId["overlay"].click();
-      if (!dialogOpen()) fail("Back or the backdrop closed the dialog mid-switch");
+      global.__keydown({ key: "Escape" });
+      if (!dialogOpen()) fail("Back, Escape or the backdrop closed the dialog mid-switch");
       global.__nsHeld.shift()();
       setTimeoutReal(() => {
         if (!dialogOpen()) fail("the report did not show in the dialog");
@@ -4862,8 +4867,40 @@ function driveNsSaveThenLeave() {
   });
 }
 
+// A switch that takes unusually long gets a Close; a failed one closes.
+function driveNsApplyEnds(slow) {
+  nsSettings(() => {
+    nsPick("Effort", "high");
+    setTimeoutReal(() => {
+      byId["confirm-ok"].click();             // Also: the apply is held
+      if (!dialogOpen() || !byId["confirm-actions"].hidden) fail("no applying step");
+      if (slow) {
+        const later = global.__timeouts.filter((t) => t.ms >= 30000);
+        if (later.length !== 1) fail("no slow-switch timer: " +
+                                     JSON.stringify(global.__timeouts.map((t) => t.ms)));
+        later[0].f();
+        if (!dialogOpen() || byId["confirm-actions"].hidden || byId["confirm-ok"].hidden
+            || byId["confirm-ok"].textContent !== "Close")
+          fail("a slow switch offers no Close");
+        global.__back();
+        if (dialogOpen()) fail("Back does not close a slow switch's dialog");
+      }
+      global.__nsHeld.shift()();
+      setTimeoutReal(() => {
+        if (dialogOpen()) fail(slow ? "the report reopened a dialog that was closed"
+                                    : "a failed switch left the dialog open");
+        console.log(slow ? "ok: slow switch -> Close -> closed, the late report stays out"
+                         : "ok: failed switch -> dialog closed");
+        process.exit(0);
+      }, 20);
+    }, 20);
+  });
+}
+
 Object.assign(DRIVERS, {
   ns_effort_dropdown: driveNsEffortDropdown,
+  ns_apply_slow: () => driveNsApplyEnds(true),
+  ns_apply_fails: () => driveNsApplyEnds(false),
   ns_save_then_leave: driveNsSaveThenLeave,
   ns_effort_also: driveNsEffortAlso,
   ns_model_warn: driveNsModelWarn,

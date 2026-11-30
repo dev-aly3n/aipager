@@ -1374,7 +1374,8 @@ APP_JS = r"""
       options: effortOptions(),
       current: data.effort || "",
       ltr: true,
-      valueText: sw ? t("ui.effort.switching") : (data.effort || "-"),
+      valueText: sw ? t("ui.effort.switching")
+        : (data.effort ? effortShown(data.effort) : "-"),
       disabled: !state.available || !!sw,
       onPick: function (level) {
         if (level === (data.effort || "")) { return; }
@@ -2294,6 +2295,8 @@ APP_JS = r"""
 
   function openDetail(label) {
     diffOpen = false;
+    openGroups["session-model"] = false;
+    openGroups["session-effort"] = false;
     timelineOpen = false;
     lastDiffData = null;
     // Navigating to a (possibly different) session must never carry an
@@ -2802,11 +2805,16 @@ APP_JS = r"""
       return;
     }
     if (o.stage === "applying") {
+      // The switch is in flight: Back, Escape and the backdrop wait for
+      // it. Only when it takes unusually long does a Close come back (the
+      // sessions still switch; the chat shows what happened to each).
       openConfirm({
         title: t("ui.ns.applying"),
-        noButtons: true,
-        // The switch is in flight: Back and the backdrop wait for it.
-        onCancel: function () { /* stays open until the report */ }
+        noButtons: !o.slow,
+        confirmLabel: t("ui.btn.close"),
+        okClass: "",
+        noCancel: true,
+        onCancel: o.slow ? null : function () { /* stays open until the report */ }
       });
       return;
     }
@@ -2865,6 +2873,9 @@ APP_JS = r"""
     });
   }
 
+  // How long the switch may take before the dialog offers Close anyway.
+  var NS_APPLY_SLOW_MS = 60000;
+
   var nsSeq = 0;
   function saveNewSessionDefault(field, value) {
     if (!nsData || (nsData[field] || "") === value) { return; }
@@ -2914,6 +2925,12 @@ APP_JS = r"""
     var o = nsOffer;
     o.stage = "applying";
     renderNsModal();
+    setTimeout(function () {
+      if (nsOffer === o && o.stage === "applying") {
+        o.slow = true;
+        renderNsModal();
+      }
+    }, NS_APPLY_SLOW_MS);
     var epoch = chatEpoch;
     fetch("/api/new-session-defaults/apply", {
       method: "POST",
@@ -4495,6 +4512,7 @@ APP_JS = r"""
       ltr: true,
       rerender: renderNewForm,
       onPick: function (level) {
+        if (level === (newState.effort || "auto")) { return; }
         newState.effort = level === "auto" ? "" : level;
         newState.effortPicked = true;
         renderNewForm();
@@ -5000,7 +5018,8 @@ APP_JS = r"""
     }
   });
   document.addEventListener("keydown", function (e) {
-    if (overlayCloser && e && e.key === "Escape") { closeOverlay(); }
+    // The open layer's own close: the running-sessions dialog decides.
+    if (overlayCloser && e && e.key === "Escape") { overlayCloser(); }
   });
   document.getElementById("maintab-sessions")
     .addEventListener("click", function () { setMainTab("sessions"); });

@@ -2608,6 +2608,8 @@ _NS_SCENARIOS = {
     "ns_back_warning": "ok: back on the warning -> closed, nothing switched",
     "ns_cancel_warning": "ok: cancel on the warning -> closed, nothing switched",
     "ns_save_then_leave": "ok: save -> leave Settings -> no dialog",
+    "ns_apply_slow": "ok: slow switch -> Close -> closed, the late report stays out",
+    "ns_apply_fails": "ok: failed switch -> dialog closed",
 }
 
 
@@ -2616,7 +2618,8 @@ def test_new_sessions_dropdown_and_dialog(node_bin, tmp_path, scenario):
     """Effort is the Model dropdown (Default, then low..max); after a save
     with sessions running, the question opens in the confirm dialog; for
     the model, "Also" goes through the red warning before the apply carries
-    confirm_reread; the switch in flight ignores Back and the backdrop; the
+    confirm_reread; the switch in flight ignores Back, Escape and the
+    backdrop (a Close comes back only when it takes unusually long); the
     report shows in the dialog; Back, the backdrop or Cancel on the question
     or the warning switches nothing, and a redraw never brings it back."""
     from aipager.miniapp.static import INDEX_HTML
