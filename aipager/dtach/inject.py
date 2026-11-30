@@ -524,7 +524,9 @@ async def _record_dialog(session: str) -> bool:
     try:
         return bool(await _record_probe(session))
     except Exception:  # noqa: BLE001 - fail closed
-        log.warning("record probe failed for %s", session, exc_info=True)
+        # Every typed message to the session is held while this lasts:
+        # loud, so a probe that keeps failing is seen.
+        log.error("record probe failed for %s: nothing typed", session, exc_info=True)
         return True
 
 
@@ -865,6 +867,12 @@ async def send_text_and_enter(session: str, text: str) -> bool | _SendStopped:
             if not await _await_quiet_gate(session, renew=True):
                 log.info("Not typing into %s: a dialog is open", session)
                 return DIALOG_BEFORE_TYPING
+            # Claude Code's own record before anything is written (a wipe
+            # included), so a dialog it shows is not taken for one this
+            # write opened (term_dialog's write stamp).
+            if await _record_dialog(session):
+                log.info("Not typing into %s: its record shows a dialog", session)
+                return DIALOG_BEFORE_TYPING
             _note_write(session)
             if not await _wipe_stopped_text(session, sock):
                 return False
@@ -881,10 +889,6 @@ async def send_text_and_enter(session: str, text: str) -> bool | _SendStopped:
                         log.info("Not typing into %s: a dialog is open", session)
                         return DIALOG_BEFORE_TYPING
                     return _stopped_while_typing(session, typed)
-                if not i and await _record_dialog(session):
-                    ok = False
-                    log.info("Not typing into %s: its record shows a dialog", session)
-                    return DIALOG_BEFORE_TYPING
                 ok, _ = await _run([_DTACH, "-p", sock], stdin=piece.encode())
                 if not ok:
                     return False

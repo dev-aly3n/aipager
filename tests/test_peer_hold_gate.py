@@ -250,6 +250,20 @@ def test_record_probe_true_before_first_piece_types_nothing(w, monkeypatch):
     assert w.writes == []
 
 
+def test_record_probe_before_any_write_no_wipe_no_write_stamp(w, monkeypatch):
+    """G13d: the record is read before anything is written: a pending wipe
+    is not typed into the dialog, and no write is stamped (so the dialog
+    is not taken for one aipager's own write opened)."""
+    _probe(monkeypatch, [True])
+    inject.request_wipe(NAME, 5)
+    before = inject.last_write_at(NAME)
+    got = w.run_async(inject.send_text_and_enter(NAME, "hello there"))
+    assert got is inject.DIALOG_BEFORE_TYPING
+    assert w.writes == []
+    assert inject.last_write_at(NAME) == before
+    assert inject._PENDING_WIPE.get(NAME) == 5
+
+
 def test_record_probe_raising_writes_no_enter(w, monkeypatch):
     _probe(monkeypatch, [RuntimeError("unreadable")])
     got = w.run_async(inject.send_text_and_enter(NAME, "hello there"))
