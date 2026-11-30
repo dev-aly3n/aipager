@@ -174,6 +174,10 @@ def enqueue_line(at):
 def test_find_released_line(tmp_path):
     path = write(tmp_path / "t.jsonl", held_line(AT), released_line(AT + 0.8))
     assert peer_hold.find_released(path, AT) is True
+    several = {**released_line(AT + 0.8),
+               "content": "Released 2 held cross-session messages to Claude's queue."}
+    path = write(tmp_path / "t2.jsonl", held_line(AT), several)
+    assert peer_hold.find_released(path, AT) is True
 
 
 def test_find_released_enqueue(tmp_path):
@@ -189,8 +193,11 @@ def test_find_released_not_an_earlier_opening(tmp_path):
 
 def test_find_released_needs_the_right_line(tmp_path):
     other = {"type": "user", "content": "Released 3 things", "timestamp": stamp(AT + 1)}
+    # A system line that releases something else is not the held message's.
+    not_held = {"type": "system", "subtype": "informational",
+                "content": "Released 1 queued prompt to Claude.", "timestamp": stamp(AT + 1)}
     dequeue = {**enqueue_line(AT + 1), "operation": "dequeue"}
-    path = write(tmp_path / "t.jsonl", held_line(AT), other, dequeue)
+    path = write(tmp_path / "t.jsonl", held_line(AT), other, dequeue, not_held)
     assert peer_hold.find_released(path, AT) is False
     assert peer_hold.find_released("", AT) is False
     assert peer_hold.find_released(path, None) is False

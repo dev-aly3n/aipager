@@ -49,6 +49,9 @@ HELD_LINE_PREFIX = _SP.join(("Held", "peer", "message"))
 #: queue ("Released 1 held cross-session message to Claude's queue (you
 #: approved it).").
 RELEASED_PREFIX = _SP.join(("Released", ""))
+#: ...and what makes it a held message's ("held cross-session message",
+#: or "messages" for several), not some other release.
+RELEASED_HELD = _SP + _SP.join(("held", "cross-session", "message"))
 #: The queued prompt a delivered message becomes (``queue-operation``
 #: enqueue content, and the UserPromptSubmit prompt).
 ENVELOPE_PREFIX = "<cross-session-message"
@@ -215,7 +218,8 @@ def find_released(transcript_path, status_at) -> bool:
             if not isinstance(content, str):
                 continue
             released = (entry.get("type") == "system"
-                        and content.startswith(RELEASED_PREFIX))
+                        and content.startswith(RELEASED_PREFIX)
+                        and RELEASED_HELD in content)
             queued = (entry.get("type") == "queue-operation"
                       and entry.get("operation") == "enqueue"
                       and content.startswith(ENVELOPE_PREFIX))
