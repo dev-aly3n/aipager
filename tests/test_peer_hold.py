@@ -74,12 +74,12 @@ def test_parse_held_line_full():
 def test_parse_held_line_no_name():
     got = peer_hold.parse_held_line(held_content(name=None))
     assert got == {"address": "uds:/tmp/cc-socks/4200.sock", "verified_pid": 4200,
-                   "preview": "peer body one"}
+                   "claimed_name": "", "preview": "peer body one"}
 
 
 def test_parse_held_line_no_pid():
     got = peer_hold.parse_held_line(held_content(pid=None))
-    assert "verified_pid" not in got
+    assert got["verified_pid"] is None
     assert got["claimed_name"] == "proj-fb"
     assert got["address"] == "uds:/tmp/cc-socks/4200.sock"
 
@@ -115,7 +115,10 @@ def test_parse_held_line_not_one(content):
 
 
 def test_parse_held_line_bare_prefix_is_empty():
-    assert peer_hold.parse_held_line("Held peer message") == {}
+    """Every key is there, empty, when the line has none of them
+    (entrypoints.md)."""
+    assert peer_hold.parse_held_line("Held peer message") == {
+        "address": "", "verified_pid": None, "claimed_name": "", "preview": ""}
 
 
 # ---- find_held: the window --------------------------------------------------------

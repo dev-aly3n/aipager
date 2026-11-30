@@ -103,13 +103,15 @@ def _cap(text: str, limit: int) -> str:
 
 
 def parse_held_line(content) -> dict | None:
-    """What a held line's *content* says: ``address``, ``verified_pid``
-    (int), ``claimed_name`` and ``preview``, each only when the line has
-    it. None when *content* is not a held line. Never raises."""
+    """What a held line's *content* says: always the four keys
+    ``address``, ``verified_pid`` (int, or None), ``claimed_name`` and
+    ``preview`` ("" when the line does not have it). None when *content*
+    is not a held line. Never raises."""
     try:
         if not isinstance(content, str) or not content.startswith(HELD_LINE_PREFIX):
             return None
-        out: dict = {}
+        out: dict = {"address": "", "verified_pid": None,
+                     "claimed_name": "", "preview": ""}
         head = content
         start = content.find(_PREVIEW_OPEN)
         if start >= 0:
@@ -156,7 +158,7 @@ def find_held(transcript_path, status_at) -> dict | None:
     """The newest held line in *transcript_path* whose timestamp is within
     [:data:`HELD_LINE_BEFORE` before, :data:`HELD_LINE_AFTER` after]
     *status_at* (the opening's record time, wall seconds), parsed
-    (:func:`parse_held_line`; possibly an empty dict). None when there is
+    (:func:`parse_held_line`; its fields may all be empty). None when there is
     none, no transcript or no status time. Never raises."""
     at = _number(status_at)
     if not transcript_path or at is None:
