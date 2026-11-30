@@ -213,7 +213,7 @@ def _torn_reads(monkeypatch, path, torn: list[bytes]) -> dict:
         return real_read(p)
 
     monkeypatch.setattr(claude_bootstrap, "_read_bytes", _read_bytes)
-    monkeypatch.setattr(claude_bootstrap, "_sleep", seen["waits"].append)
+    monkeypatch.setattr(claude_paths, "_sleep", seen["waits"].append)
     return seen
 
 
@@ -286,6 +286,46 @@ def test_already_trusted_reads_a_half_written_file_again(claude_json, tmp_path,
     paths = claude_paths.locate({"HOME": str(Path.home())}, cwd=folder)
 
     assert claude_bootstrap._already_trusted(folder, paths) is True
+    assert seen["waits"] == [claude_bootstrap.TORN_READ_WAITS[0]]
+
+
+def test_settings_read_again_when_half_saved_and_blank_at_once(tmp_path, monkeypatch):
+    """claude_paths.read_settings (the session environment, the default
+    model, the wired hooks): bytes that do not parse are read again on
+    Claude Code's schedule; a blank file is {} at once, with no wait."""
+    path = tmp_path / "settings.json"
+    path.write_text('{"model": "opus"}')
+    waits: list = []
+    monkeypatch.setattr(claude_paths, "_sleep", waits.append)
+    reads = [b'{"mod', b'{"model": "op']
+    real = Path.read_bytes
+    monkeypatch.setattr(Path, "read_bytes",
+                        lambda self: reads.pop(0) if reads and self == path else real(self))
+
+    assert claude_paths.read_settings(path) == {"model": "opus"}
+    assert waits == list(claude_paths.TORN_READ_WAITS[:1])
+
+    blank = tmp_path / "settings.local.json"
+    blank.write_text("  \n")
+    waits.clear()
+    assert claude_paths.read_settings(blank) == {}
+    assert waits == []
+
+
+def test_a_legacy_blank_read_of_a_full_file_is_read_again(tmp_path, monkeypatch):
+    """The legacy .config.json reads as {} only when it really is empty: a
+    blank read of a file whose stamp says it holds bytes is torn."""
+    path = tmp_path / ".config.json"
+    _write(path, {"oauthAccount": {"x": 1}, "projects": {}})
+    seen = _torn_reads(monkeypatch, path, [b""])
+
+    def change(data):
+        data.setdefault("projects", {})["/srv"] = {"hasTrustDialogAccepted": True}
+        return True
+
+    assert claude_bootstrap._update_json(path, change, empty_ok=True) is True
+    data = json.loads(path.read_text())
+    assert data["oauthAccount"] == {"x": 1}          # never replaced by a near-empty file
     assert seen["waits"] == [claude_bootstrap.TORN_READ_WAITS[0]]
 
 

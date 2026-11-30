@@ -536,6 +536,23 @@ def test_refused_key_strands_sessions(home, case, want):
     assert claude_bootstrap.refused_key_strands_sessions(env) is want
 
 
+def test_refused_key_check_reads_a_half_saved_file_again(home, monkeypatch):
+    """Doctor's check: a torn read of a file that refused the key (another
+    Claude Code mid-save) is read again, not taken for "not refused"."""
+    from aipager import claude_paths
+    _write(home["claude_json"],
+           {"customApiKeyResponses": {"approved": [], "rejected": [TAIL]}})
+    torn = [b'{"customApiKeyResp']
+    real = claude_bootstrap._read_bytes
+    waits: list = []
+    monkeypatch.setattr(claude_bootstrap, "_read_bytes",
+                        lambda p: torn.pop(0) if torn else real(p))
+    monkeypatch.setattr(claude_paths, "_sleep", waits.append)
+
+    assert claude_bootstrap.refused_key_strands_sessions({"ANTHROPIC_API_KEY": KEY}) is True
+    assert waits == [claude_paths.TORN_READ_WAITS[0]]
+
+
 # ---- launch_session ---------------------------------------------------------------
 
 def _spawn_recorder(monkeypatch, seen: dict, claude_json: Path):

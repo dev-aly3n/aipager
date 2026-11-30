@@ -52,7 +52,6 @@ import shutil
 import stat
 import sys
 import tempfile
-import time
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -147,33 +146,9 @@ _MODEL_SWITCH_HOOK_TIMEOUT_SECONDS = 5
 UPDATE_TRIES = 3
 
 
-#: Waits (seconds) before reading again a file that does not parse:
-#: Claude Code's own schedule for its config (2.1.328 and 2.1.332 re-read
-#: after 50, 150 and 450 ms, and 2.1.332 names the half-written read it
-#: guards against). Another Claude Code mid-save leaves ~/.claude.json
-#: cut short, blank or holding NUL bytes for a moment; a later read
-#: parses. A file still broken after the last wait is left as it is.
-TORN_READ_WAITS = (0.05, 0.15, 0.45)
-
-
-def _sleep(seconds: float) -> None:
-    """``time.sleep`` (a seam: a test records the waits instead)."""
-    time.sleep(seconds)
-
-
-def _load_settled(path: Path, read) -> object:
-    """``read()`` parsed as JSON, read again on :data:`TORN_READ_WAITS`
-    while it does not parse. Raises the last ``ValueError`` (or the
-    ``OSError`` of a read) when it never does."""
-    for wait in (*TORN_READ_WAITS, None):
-        try:
-            return json.loads(read())
-        except ValueError:
-            if wait is None:
-                raise
-            log.debug("claude bootstrap: %s did not parse - reading it again", path)
-            _sleep(wait)
-    raise AssertionError("unreachable")
+#: Claude Code's schedule for reading a config again that does not parse
+#: (:data:`aipager.claude_paths.TORN_READ_WAITS`).
+TORN_READ_WAITS = claude_paths.TORN_READ_WAITS
 
 
 def _stamp(path: Path) -> tuple[int, int, int] | None:
@@ -216,7 +191,9 @@ def _update_json(path: Path, change, *, empty_ok: bool = False) -> bool:
     replace, else it is read again, at most :data:`UPDATE_TRIES` times,
     then left as it is: a change of Claude's is never lost to ours. A
     read that does not parse (another Claude Code mid-save) is read again
-    on :data:`TORN_READ_WAITS` before the file counts as broken. Claude
+    on :data:`TORN_READ_WAITS` before the file counts as broken (a file
+    that stays broken costs its caller, the daemon's loop at a session
+    start included, those 0.65 s; Claude Code itself pays the same). Claude
     Code may hold ``<file>.lock`` (proper-lockfile, behind a server flag in
     2.1.328 to 2.1.332) while it saves; aipager does not take it, the
     unchanged-file check above keeps Claude's change. A symlinked file (a dotfile manager's) is written where it points,
@@ -246,7 +223,13 @@ def _update_json(path: Path, change, *, empty_ok: bool = False) -> bool:
                     # rather than give up on it as broken.
                     changed += 1
                     continue
-                data = {} if empty_ok and raw == b"" else json.loads(raw.decode("utf-8"))
+                # A 0-byte legacy file is {} (Claude Code uses it so); empty
+                # bytes from a file whose stamp says it holds some are a
+                # torn read, as any other that does not parse.
+                if empty_ok and raw == b"" and before[1] == 0:
+                    data = {}
+                else:
+                    data = json.loads(raw.decode("utf-8"))
         except ValueError as e:
             # Cut short, blank or NUL bytes while another Claude Code saves
             # it: read it again on Claude Code's own schedule. Still broken
@@ -254,7 +237,7 @@ def _update_json(path: Path, change, *, empty_ok: bool = False) -> bool:
             # the whole config).
             if torn < len(TORN_READ_WAITS):
                 log.debug("claude bootstrap: %s did not parse - reading it again", path)
-                _sleep(TORN_READ_WAITS[torn])
+                claude_paths._sleep(TORN_READ_WAITS[torn])
                 torn += 1
                 continue
             log.warning("claude bootstrap: %s is not readable JSON (%s) - left as it is",
@@ -331,8 +314,7 @@ def _already_trusted(folder: str, paths: claude_paths.ClaudePaths) -> bool:
     """*folder* or a folder above it is trusted in Claude Code's global
     config (read only; an unreadable file counts as not trusted)."""
     try:
-        data = _load_settled(paths.global_config,
-                             lambda: _read_bytes(paths.global_config))
+        data = claude_paths.load_settled(lambda: _read_bytes(paths.global_config))
     except (OSError, ValueError):
         return False
     projects = data.get("projects") if isinstance(data, dict) else None
@@ -667,8 +649,7 @@ def refused_key_strands_sessions(env: Mapping[str, str]) -> bool:
         cred = _session_credential(env)
         if not cred.key:
             return False
-        data = _load_settled(cred.paths.global_config,
-                             lambda: _read_bytes(cred.paths.global_config))
+        data = claude_paths.load_settled(lambda: _read_bytes(cred.paths.global_config))
         if not isinstance(data, dict) or _key_state(data, cred.key) != "rejected":
             return False
         other = _other_login(data, cred.run_env, cred.layers, cred.paths)

@@ -41,6 +41,7 @@ import json
 import os
 import stat
 import sys
+import time
 import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -136,11 +137,48 @@ def _home_from(value: str, cwd: str | None) -> tuple[Path, bool]:
     return Path(os.path.join(_base(cwd), value)), True
 
 
+#: Waits (seconds) before reading again a file that does not parse:
+#: Claude Code's own schedule for its config (2.1.328 and 2.1.332 re-read
+#: after 50, 150 and 450 ms, and 2.1.332 names the half-written read it
+#: guards against). Another Claude Code mid-save leaves a file cut short,
+#: blank or holding NUL bytes for a moment; a later read parses. Still
+#: broken after the last wait: broken.
+TORN_READ_WAITS = (0.05, 0.15, 0.45)
+
+
+def _sleep(seconds: float) -> None:
+    """``time.sleep`` (a seam: a test records the waits instead)."""
+    time.sleep(seconds)
+
+
+def load_settled(read) -> object:
+    """``read()`` (bytes) parsed as JSON, read again after each of
+    :data:`TORN_READ_WAITS` while it does not parse. Raises the last
+    ``ValueError`` (or a read's ``OSError``, at once) when it never does."""
+    for wait in (*TORN_READ_WAITS, None):
+        try:
+            return json.loads(read())
+        except ValueError:
+            if wait is None:
+                raise
+            _sleep(wait)
+    raise AssertionError("unreachable")
+
+
 def read_settings(path: Path) -> dict:
     """The JSON object in *path*, or ``{}`` when it is missing, unreadable,
-    not JSON or not an object."""
+    not JSON or not an object. Bytes that do not parse are read again on
+    :data:`TORN_READ_WAITS` first (a Claude Code mid-save); a blank file is
+    ``{}`` at once, as before (an empty settings file at rest is common and
+    every session start reads several)."""
     try:
-        data = json.loads(Path(path).read_bytes())
+        raw = Path(path).read_bytes()
+        if not raw.strip():
+            return {}
+        try:
+            data = json.loads(raw)
+        except ValueError:
+            data = load_settled(Path(path).read_bytes)
     except (OSError, ValueError, RecursionError):
         return {}
     return data if isinstance(data, dict) else {}

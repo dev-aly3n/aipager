@@ -391,7 +391,7 @@ def _isolate_home_paths(tmp_path, monkeypatch):
     monkeypatch.setattr(import_module("aipager.claude_bootstrap"), "_WIRED", {})
     # A config file that does not parse is read again after real waits
     # (TORN_READ_WAITS, 0.65 s in all): no test waits for them.
-    monkeypatch.setattr(import_module("aipager.claude_bootstrap"), "_sleep", lambda s: None)
+    monkeypatch.setattr(import_module("aipager.claude_paths"), "_sleep", lambda s: None)
     return originals
 
 
