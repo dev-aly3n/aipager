@@ -465,24 +465,45 @@ def _assistant_message(entry) -> dict | None:
     return message if isinstance(message, dict) else None
 
 
+def _result_ids(entry) -> set[str]:
+    """The ``tool_use_id`` of every ``tool_result`` block of a ``user``
+    transcript entry (empty for any other line)."""
+    if not isinstance(entry, dict) or entry.get("type") != "user":
+        return set()
+    message = entry.get("message")
+    content = message.get("content") if isinstance(message, dict) else None
+    if not isinstance(content, list):
+        return set()
+    return {block["tool_use_id"] for block in content
+            if isinstance(block, dict) and block.get("type") == "tool_result"
+            and isinstance(block.get("tool_use_id"), str) and block["tool_use_id"]}
+
+
 def _extract_pending_tool(transcript_path: str) -> dict | None:
-    """Read the last lines of the transcript to find the pending tool_use."""
+    """Read the last lines of the transcript to find the pending tool_use:
+    the newest one whose result is not there yet. A call's result is
+    always written after it, so one whose result is in a later line of
+    the same window has finished and is no prompt's."""
     try:
         lines = Path(transcript_path).read_text(errors="replace").strip().splitlines()
     except OSError:
         return None
 
+    finished: set[str] = set()
     for line in reversed(lines[-10:]):
         try:
             entry = json.loads(line)
         except (ValueError, RecursionError):  # not JSON, or too deep to read
             continue
+        finished |= _result_ids(entry)
         message = _assistant_message(entry)
         content = message.get("content") if message is not None else None
         if not isinstance(content, list):
             continue
         for block in reversed(content):
             if not isinstance(block, dict) or block.get("type") != "tool_use":
+                continue
+            if isinstance(block.get("id"), str) and block["id"] in finished:
                 continue
             name = block.get("name", "")
             inp = block.get("input", {})
