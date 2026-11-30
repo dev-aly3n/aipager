@@ -522,12 +522,11 @@ def test_en_script_built_text_equals_the_base_page(en):
     # mode, before the folder; nothing else the script builds changed.
     at = want["detail"].index("Directory")
     want["detail"][at:at] = ["Mode", "💬 Ask mode"]
-    # Model and effort (2026-11-28) added the Effort control under the
-    # running session's Model control (no level heard yet: "-"); nothing
-    # else the script builds changed.
+    # Model and effort (2026-11-28) added the Effort dropdown under the
+    # running session's Model control, closed (no level heard yet: "-");
+    # nothing else the script builds changed.
     at = want["detail"].index("Message layout")
-    want["detail"][at:at] = ["Effort", "-", "low", "medium", "high", "xhigh", "max",
-                             "Default", "Faster", "Smarter"]
+    want["detail"][at:at] = ["Effort", "-"]
     assert {v: _dynamic(en[v])["texts"] for v in ("grid", "detail")} == want
 
 
