@@ -514,7 +514,7 @@ def test_the_harness_detects_a_backdrop_that_confirms(node_bin, tmp_path):
     from aipager.miniapp.static import SOURCE_INDEX_HTML
 
     broken = SOURCE_INDEX_HTML.replace(
-        'document.getElementById("overlay").addEventListener("click", closeOverlay);',
+        'document.getElementById("overlay").addEventListener("click", dismissOverlay);',
         'document.getElementById("overlay").addEventListener("click", onConfirmTap);', 1,
     )
     assert broken != SOURCE_INDEX_HTML, "backdrop wiring not found — page changed shape"
@@ -2589,3 +2589,57 @@ def test_the_usage_harness_detects_a_broken_page(node_bin, tmp_path, old, new, s
     assert proc.returncode != 0, (
         f"harness passed a page with {old!r} broken\nstdout: {proc.stdout}"
     )
+
+
+# ===== Settings -> New sessions: effort dropdown + running-sessions dialog ==
+# The operator asked for a confirmation dialog and for Effort to be the same
+# dropdown as Model (2026-11-29): an in-page card and a segmented control
+# shipped instead.
+
+_NS_SCENARIOS = {
+    "ns_effort_dropdown": "ok: effort -> the Model dropdown, Default then low..max",
+    "ns_effort_also": "ok: effort high -> dialog -> Also -> apply (no re-read) -> "
+                      "Back held -> report -> Close",
+    "ns_model_warn": "ok: model Opus -> dialog -> Also -> warning -> Switch -> apply "
+                     "(confirm_reread)",
+    "ns_back_question": "ok: back on the question -> closed, nothing switched",
+    "ns_backdrop_question": "ok: backdrop on the question -> closed, nothing switched",
+    "ns_cancel_question": "ok: cancel on the question -> closed, nothing switched",
+    "ns_back_warning": "ok: back on the warning -> closed, nothing switched",
+    "ns_cancel_warning": "ok: cancel on the warning -> closed, nothing switched",
+    "ns_save_then_leave": "ok: save -> leave Settings -> no dialog",
+    "ns_apply_slow": "ok: slow switch -> Close -> closed, the late report stays out",
+    "ns_apply_fails": "ok: failed switch -> dialog closed",
+    "ns_new_form_shown_level": "ok: new form -> tap the shown Default -> the chat's effort "
+                               "high still applies",
+}
+
+
+@pytest.mark.parametrize("scenario", sorted(_NS_SCENARIOS))
+def test_new_sessions_dropdown_and_dialog(node_bin, tmp_path, scenario):
+    """Effort is the Model dropdown (Default, then low..max); after a save
+    with sessions running, the question opens in the confirm dialog; for
+    the model, "Also" goes through the red warning before the apply carries
+    confirm_reread; the switch in flight ignores Back, Escape and the
+    backdrop (a Close comes back only when it takes unusually long); the
+    report shows in the dialog; Back, the backdrop or Cancel on the question
+    or the warning switches nothing, and a redraw never brings it back."""
+    from aipager.miniapp.static import INDEX_HTML
+
+    proc = _drive_controls(node_bin, tmp_path, INDEX_HTML, scenario)
+    assert proc.returncode == 0, (
+        f"{scenario} failed:\nstdout: {proc.stdout}\nstderr: {proc.stderr}")
+    assert _NS_SCENARIOS[scenario] in proc.stdout, proc.stdout
+
+
+def test_a_sessions_effort_is_the_model_dropdown(node_bin, tmp_path):
+    """The session page's Effort is the same dropdown as its Model: the
+    current level in the header, Default then low..max as rows, a tap posts
+    that level to the session's effort route. No segmented control."""
+    from aipager.miniapp.static import INDEX_HTML
+
+    proc = _drive_controls(node_bin, tmp_path, INDEX_HTML, "effort_pick")
+    assert proc.returncode == 0, (
+        f"effort_pick failed:\nstdout: {proc.stdout}\nstderr: {proc.stderr}")
+    assert "ok: session effort -> dropdown -> high -> POST /api/sessions/dev/effort" \
+        in proc.stdout, proc.stdout

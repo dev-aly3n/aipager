@@ -307,32 +307,33 @@ def without_appearance_section(texts: list) -> list:
     return texts[:i] + texts[j:]
 
 
-#: Model and effort (2026-11-28) on the page: an Effort control (a heading,
-#: its value, the segmented row of Claude Code's five levels and Default,
-#: Faster and Smarter at its ends) on the new-session form's More options,
-#: and a New sessions section on the Settings tab (its heading, intro, the
-#: model group and that control, then the read-only note where the chat is
-#: read-only). See :func:`without_model_effort_page`.
-_EFFORT_CONTROL_TAIL = ("@aria-label=Effort", "low", "medium", "high", "xhigh", "max",
-                        "Default", "Faster", "Smarter")
+#: Model and effort (2026-11-28) on the page: an Effort dropdown (the
+#: Model's kind; closed it shows its heading and value, Default) on the
+#: new-session form's More options, and a New sessions section on the
+#: Settings tab (its heading, intro, the Model dropdown and its value, the
+#: Effort dropdown, then the read-only note where the chat is read-only).
+#: See :func:`without_model_effort_page`.
+_EFFORT_CONTROL = ("Effort", "Default")
 _NS_SECTION_HEAD = ("New sessions", "What a new session in this chat starts with.", "Model")
 
 
 def without_model_effort_page(texts: list) -> list:
-    """*texts* (a page screen's) without the Effort controls and the New
+    """*texts* (a page screen's) without the Effort dropdowns and the New
     sessions section, each of which must be exactly as described above."""
     out = list(texts)
-    while "@aria-label=Effort" in out:
-        j = out.index("@aria-label=Effort")
-        i = j - 2
-        assert out[i] == "Effort", out[i:j + 9]
-        assert tuple(out[j:j + len(_EFFORT_CONTROL_TAIL)]) == _EFFORT_CONTROL_TAIL, out[j:j + 9]
-        end = j + len(_EFFORT_CONTROL_TAIL)
+    n = len(_EFFORT_CONTROL)
+    i = 0
+    while i <= len(out) - n:
+        if tuple(out[i:i + n]) != _EFFORT_CONTROL:
+            i += 1
+            continue
+        start, end = i, i + n
         if i >= 4 and tuple(out[i - 4:i - 1]) == _NS_SECTION_HEAD:
-            i -= 4                  # the section's heading, intro, Model and its value
+            start = i - 4           # the section's heading, intro, Model and its value
             if out[end:end + 1] == [_READ_ONLY_NOTE]:
                 end += 1
-        out = out[:i] + out[end:]
+        out = out[:start] + out[end:]
+        i = start
     return out
 
 

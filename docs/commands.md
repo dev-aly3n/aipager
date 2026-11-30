@@ -257,7 +257,7 @@ A live session's page has a **Model** control showing the model the session repo
 
 ### Changing a running session's effort
 
-Claude Code's effort level (its `/effort`) decides how much Claude thinks before it answers: `low` is the fastest, `max` the smartest, and each model has a default of its own. A live session's effort is in the chat (`/effort`, or `⋮` → `🧠 Model and effort` → `⚡ Effort ›`) and on its Mini App page (an **Effort** row of `low` `medium` `high` `xhigh` `max` and **Default**, with Faster and Smarter at its ends). Picking a level types exactly `/effort <level>` into the session (`/effort auto` for the default), with the same rule on who may do it as the model (anyone who can prompt the session), and shows the level the session then reports.
+Claude Code's effort level (its `/effort`) decides how much Claude thinks before it answers: `low` is the fastest, `max` the smartest, and each model has a default of its own. A live session's effort is in the chat (`/effort`, or `⋮` → `🧠 Model and effort` → `⚡ Effort ›`) and on its Mini App page (an **Effort** dropdown like the model's: **Default**, then `low` `medium` `high` `xhigh` `max`). Picking a level types exactly `/effort <level>` into the session (`/effort auto` for the default), with the same rule on who may do it as the model (anyone who can prompt the session), and shows the level the session then reports.
 
 - **Only while the session is idle**, not while Claude is working or a
   prompt is open, as for the model. A change made then applies from the
@@ -313,7 +313,8 @@ sessions too`.
   of tokens`) with the cheaper way: in each session send `/compact`
   first, then switch its model from `⋮` → `🧠 Model and effort`. Only
   `⚠️ Switch 2 sessions` (red) on that warning switches them; the Mini
-  App shows the same warning on the page. The confirm works for the
+  App shows the question, this warning and the result in a dialog over
+  the page. The confirm works for the
   person who saved, while they still may change the chat's settings, for
   10 minutes, and while the default is still the one they saved.
 - **The effort changes at once** after `🔁`, with no warning: on the
