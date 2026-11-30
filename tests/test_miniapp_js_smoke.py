@@ -2610,6 +2610,8 @@ _NS_SCENARIOS = {
     "ns_save_then_leave": "ok: save -> leave Settings -> no dialog",
     "ns_apply_slow": "ok: slow switch -> Close -> closed, the late report stays out",
     "ns_apply_fails": "ok: failed switch -> dialog closed",
+    "ns_new_form_shown_level": "ok: new form -> tap the shown Default -> the chat's effort "
+                               "high still applies",
 }
 
 

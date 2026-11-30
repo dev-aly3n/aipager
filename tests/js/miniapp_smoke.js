@@ -4867,6 +4867,30 @@ function driveNsSaveThenLeave() {
   });
 }
 
+// The new-session form: a tap on the level already shown is no choice, so
+// the chat's effort for new sessions still arrives with the options.
+function driveNewFormShownLevel() {
+  FIXTURES["/api/session-options"] = Object.assign({}, FIXTURES["/api/session-options"],
+                                                   { default_effort: "high" });
+  // The form's text fields (this shim's elements carry no value by default).
+  ["new-name", "new-model-name", "new-folder-name"].forEach((id) => { byId[id].value = ""; });
+  api.openNewSession();
+  const host = byId["new-effort"];
+  if (!host.children.length) fail("no Effort dropdown on the new-session form");
+  host.children[0].children[0].click();         // open it before the options land
+  const row = byId["new-effort"].children[0].children[1].children
+    .find((r) => r.children[0].textContent === "Default");
+  if (!row) fail("no Default row on the new-session form");
+  row.click();                                   // the level already shown
+  setTimeoutReal(() => {
+    const head = byId["new-effort"].children[0].children[0].textContent;
+    if (head.indexOf("high") === -1)
+      fail("a tap on the shown level kept the chat's effort out: " + JSON.stringify(head));
+    console.log("ok: new form -> tap the shown Default -> the chat's effort high still applies");
+    process.exit(0);
+  }, 20);
+}
+
 // A switch that takes unusually long gets a Close; a failed one closes.
 function driveNsApplyEnds(slow) {
   nsSettings(() => {
@@ -4899,6 +4923,7 @@ function driveNsApplyEnds(slow) {
 
 Object.assign(DRIVERS, {
   ns_effort_dropdown: driveNsEffortDropdown,
+  ns_new_form_shown_level: driveNewFormShownLevel,
   ns_apply_slow: () => driveNsApplyEnds(true),
   ns_apply_fails: () => driveNsApplyEnds(false),
   ns_save_then_leave: driveNsSaveThenLeave,
