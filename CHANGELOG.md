@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - After you change the model or effort for new sessions while sessions run, aipager asks "New sessions only" or "Switch running sessions too". For the model it first warns that every running conversation is read again without the prompt cache (a lot of tokens) and suggests `/compact` and a per-session switch instead; then it switches each session the usual way and lists what happened to each one. The Mini App's Settings tab has the same New sessions section, with Model and Effort dropdowns, and shows the question, the warning and the report in a dialog over the page.
 - `model` and `effort` are now reserved session names; a session already named so keeps working, but `/model` and `/effort` no longer reach it as a shortcut.
 
+### Fixed
+- A session started while another Claude Code was saving its settings no longer skips aipager's answers to Claude Code's start-up questions (trusting the folder, the API key, the first-run screens): aipager now reads a half-saved `~/.claude.json` again a moment later, as Claude Code itself does, instead of giving up on it.
+
 ## [1.7.1] - 2026-11-29
 
 ### Fixed
