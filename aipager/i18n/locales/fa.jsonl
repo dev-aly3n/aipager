@@ -1571,6 +1571,8 @@
 {"k": "ui.update.updated", "src": "a56afb67", "v": "به {version} آپدیت شد."}
 {"k": "ui.update.updated_readopted", "src": "4c3a19c7", "v": {"one": "به {version} آپدیت شد و {n} سشن دوباره وصل شد.", "other": "به {version} آپدیت شد و {n} سشن دوباره وصل شد."}}
 {"k": "ui.update.waiting_banner", "src": "a6d41f92", "v": "aipager {version} نصب شده و منتظر ری‌استارت است."}
+{"k": "ui.usage.admins_only", "src": "6c6deeff", "v": "فقط مالک و ادمین‌های این چت می‌توانند مصرف را ببینند."}
+{"k": "ui.usage.load_failed", "src": "dfb0ab46", "v": "مصرف الان لود نشد."}
 {"k": "ui.waiting.asking", "src": "36f181a3", "v": "Claude از شما می‌پرسد"}
 {"k": "ui.waiting.permission", "src": "c1992204", "v": "Claude اجازهٔ شما را می‌خواهد"}
 {"k": "ui.waiting.permission_open", "src": "1f475be8", "v": "یک درخواست اجازه در چت باز است."}

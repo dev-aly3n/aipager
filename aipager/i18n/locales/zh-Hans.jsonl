@@ -1571,6 +1571,8 @@
 {"k": "ui.update.updated", "src": "a56afb67", "v": "已更新到 {version}。"}
 {"k": "ui.update.updated_readopted", "src": "4c3a19c7", "v": {"other": "已更新到 {version}，重新连接了 {n} 个会话。"}}
 {"k": "ui.update.waiting_banner", "src": "a6d41f92", "v": "aipager {version} 已安装，正在等待重启。"}
+{"k": "ui.usage.admins_only", "src": "6c6deeff", "v": "只有这个聊天的所有者和管理员可以查看用量。"}
+{"k": "ui.usage.load_failed", "src": "dfb0ab46", "v": "暂时无法加载用量。"}
 {"k": "ui.waiting.asking", "src": "36f181a3", "v": "Claude 在问你"}
 {"k": "ui.waiting.permission", "src": "c1992204", "v": "Claude 需要你授予权限"}
 {"k": "ui.waiting.permission_open", "src": "1f475be8", "v": "聊天中有一个打开的权限请求。"}

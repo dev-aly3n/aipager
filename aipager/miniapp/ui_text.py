@@ -77,9 +77,18 @@ SHELL_SECTIONS_ARIA = Msg("ui.shell.sections_aria", "Sections",
                           note="Mini App: screen-reader name of the tab bar")
 TAB_SESSIONS = Msg("ui.tab.sessions", "Sessions", note="Mini App tab")
 # Plan limits and tokens (roadmap 8.131): the page's sentences come
-# rendered from GET /api/usage; only its tab label lives here.
+# rendered from GET /api/usage; only its tab label and the two lines
+# shown in place of the numbers live here.
 TAB_USAGE = Msg("ui.tab.usage", "Usage",
-                note="Mini App tab: the plan limits and tokens page, shown to admins")
+                note="Mini App tab: the plan limits and tokens page; the tab shows to"
+                     " everyone, the numbers only to the owner and admins")
+USAGE_ADMINS_ONLY = Msg("ui.usage.admins_only",
+                        "Only the owner and admins of this chat can see usage.",
+                        note="Mini App Usage tab, in place of the numbers: the viewer is a"
+                             " member of this chat but not its owner or an admin")
+USAGE_LOAD_FAILED = Msg("ui.usage.load_failed", "Usage could not be loaded right now.",
+                        note="Mini App Usage tab, above a Try again button: aipager did"
+                             " not answer or answered with an error")
 TAB_SETTINGS = Msg("ui.tab.settings", "Settings", note="Mini App tab")
 SHELL_NEW_SESSION_ARIA = Msg("ui.shell.new_session_aria", "New session",
                              note="Mini App: screen-reader name of the + button")

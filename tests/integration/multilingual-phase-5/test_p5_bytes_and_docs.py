@@ -115,11 +115,31 @@ CREATE_FOLDER_CSS = {".prefix-input", ".prefix-go", ".prefix-go:disabled",
                      ".primary.tonal", ".reveal-action", ".reveal-note.is-live:empty"}
 
 
+#: The tab bar always has three tabs since the Usage tab shows to everyone
+#: (2026-11-30): the tab's base size is the three-tab 14px, where 15px was
+#: the two-tab size. Only that one value of that one rule.
+TAB_SIZE_CSS = ("", ".tabbar-btn", "font-size", "15px", "14px")
+
+
+def _tab_size_as_base(rows):
+    ctx, sel, prop, old, new = TAB_SIZE_CSS
+    return [[c, s, [[k, old if (c, s, k, v) == (ctx, sel, prop, new) else v] for k, v in props]]
+            for c, s, props in rows]
+
+
 def test_the_english_css_changed_only_where_create_folder_did():
     rel = "tests/golden/miniapp_css_ltr.json"
-    base, cur = json.loads(at_base(rel)), json.loads(now(rel))
+    base, cur = json.loads(at_base(rel)), _tab_size_as_base(json.loads(now(rel)))
     assert [r for r in base if r[1] not in CREATE_FOLDER_CSS] == \
         [r for r in cur if r[1] not in CREATE_FOLDER_CSS]
+
+
+def test_the_tab_size_is_the_one_tab_bar_change():
+    """Guard the allowance above: the golden's base tab rule (the first
+    of that selector) holds the 14px."""
+    ctx, sel, prop, _old, new = TAB_SIZE_CSS
+    rows = json.loads(now("tests/golden/miniapp_css_ltr.json"))
+    assert [dict(p).get(prop) for c, s, p in rows if (c, s) == (ctx, sel)][0] == new
 
 
 #: Page screens that show the folder picker: its "+" (read out as "Create
@@ -129,19 +149,34 @@ CREATE_FOLDER_PAGE_SCREENS = {"new.folder", "new.folder_busy", "new.folder_faile
                               "new.folder_unreachable", "new.full"}
 
 
+def without_usage_tab(items: list) -> list:
+    """*items* without the tab bar's "Usage": the tab shows to everyone
+    from the first paint since 2026-11-30, between Sessions (and its
+    count) and Settings, so every screen with the tab bar gained it."""
+    out = list(items)
+    if "@aria-label=Sections" in out:
+        start = out.index("@aria-label=Sections")
+        for i in range(start, min(start + 5, len(out))):
+            if out[i] == "Usage":
+                del out[i]
+                break
+    return out
+
+
 def test_the_english_page_changed_only_where_three_modes_did():
     """The page golden: the three permission modes (2026-10-11) changed
     the screens with a mode on them, Create folder (2026-10-12) the folder
     picker's, the quiet Updates card (2026-10-15) the Settings tab's, the
     Appearance section (2026-10-15) was added to the Settings tab, Claude
-    Code background jobs (2026-10-24) added their own screens, and nothing
-    else."""
+    Code background jobs (2026-10-24) added their own screens, the Usage
+    tab (2026-11-30) joined every tab bar, and nothing else."""
     rel = "tests/golden/miniapp_page_english.json"
     base, cur = json.loads(at_base(rel)), json.loads(now(rel))
     old = {s[0]: s for s in base["screens"]}
     # Model and effort (2026-11-28) added an Effort control to the new
     # session form and a New sessions section to Settings, and only those.
-    new = {s[0]: [s[0], without_appearance_section(without_model_effort_page(s[1]))]
+    new = {s[0]: [s[0], without_usage_tab(
+               without_appearance_section(without_model_effort_page(s[1])))]
            for s in cur["screens"]}
     changed = {k for k in set(old) | set(new) if old.get(k) != new.get(k)}
     allowed = (THREE_MODES_PAGE_SCREENS | CREATE_FOLDER_PAGE_SCREENS
@@ -151,6 +186,7 @@ def test_the_english_page_changed_only_where_three_modes_did():
     assert not BG_JOBS_PAGE_SCREENS & set(old)
     for k in changed & UPDATES_CARD_PAGE_SCREENS:
         assert updates_card_change_only(old[k][1], new[k][1]), k
+    cur = dict(cur, no_init=without_usage_tab(cur["no_init"]))
     assert {k: v for k, v in base.items() if k not in ("screens", "calls")} == \
         {k: v for k, v in cur.items() if k not in ("screens", "calls")}
 

@@ -1571,6 +1571,8 @@
 {"k": "ui.update.updated", "src": "a56afb67", "v": "Оновлено до {version}."}
 {"k": "ui.update.updated_readopted", "src": "4c3a19c7", "v": {"few": "Оновлено до {version}; знову підключено {n} сесії.", "many": "Оновлено до {version}; знову підключено {n} сесій.", "one": "Оновлено до {version}; знову підключено {n} сесію.", "other": "Оновлено до {version}; знову підключено {n} сесії."}}
 {"k": "ui.update.waiting_banner", "src": "a6d41f92", "v": "aipager {version} встановлено, він чекає на перезапуск."}
+{"k": "ui.usage.admins_only", "src": "6c6deeff", "v": "Використання можуть переглядати лише власник і адміни цього чату."}
+{"k": "ui.usage.load_failed", "src": "dfb0ab46", "v": "Зараз не вдалося завантажити використання."}
 {"k": "ui.waiting.asking", "src": "36f181a3", "v": "Claude тебе питає"}
 {"k": "ui.waiting.permission", "src": "c1992204", "v": "Claude потрібен твій дозвіл"}
 {"k": "ui.waiting.permission_open", "src": "1f475be8", "v": "У чаті відкрито запит на дозвіл."}

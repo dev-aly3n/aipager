@@ -330,16 +330,15 @@ CSS = """
     gap: var(--s2);
     min-height: 44px;
     border-radius: 13px;
-    font-size: 15px;
+    font-size: 14px;
     font-weight: 600;
     color: var(--ink-2);
     transition: background var(--t-base) var(--ease), color var(--t-base) var(--ease);
   }
-  /* Three tabs (Usage shown) at 320px: long labels (ru, uk) take a size
-     smaller and may break onto a second line, never past the bar. */
+  /* Three tabs at 320px: long labels (ru, uk) may break onto a second
+     line, never past the bar. */
   .tabbar-btn { min-width: 0; padding: 0 2px; }
   .tabbar-label { min-width: 0; line-height: 18px; text-align: center; overflow-wrap: anywhere; hyphens: auto; }
-  .tabbar:has(> #maintab-usage:not([hidden])) .tabbar-btn { font-size: 14px; }
   /* A count on a narrow tab ("Sessions 12" at 320px) goes under the
      label rather than breaking the word. */
   .tabbar-btn { flex-wrap: wrap; column-gap: var(--s2); row-gap: 0; }
@@ -1511,6 +1510,7 @@ CSS = """
   .usage-name { margin: 0 0 var(--s2); font-weight: 600; }
   .usage-line { margin: var(--s2) 0 var(--s1); font-size: var(--fs-sm); line-height: var(--lh-sm); }
   .usage-sub { margin: var(--s1) 0 0; font-size: 13px; line-height: 18px; color: var(--ink-3); }
+  .usage-retry { margin-top: var(--s3); }
   .ubar { block-size: 8px; border-radius: var(--r-pill); background: var(--meter-track); overflow: hidden; }
   .ubar-fill { block-size: 100%; inline-size: calc(var(--pct, 0) * 1%); border-radius: var(--r-pill); background: var(--accent); }
   /* 90% and over: the amber the page uses for "needs you". */

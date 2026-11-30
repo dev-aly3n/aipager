@@ -1571,6 +1571,8 @@
 {"k": "ui.update.updated", "src": "a56afb67", "v": "Diperbarui ke {version}."}
 {"k": "ui.update.updated_readopted", "src": "4c3a19c7", "v": {"other": "Diperbarui ke {version}, {n} sesi tersambung lagi."}}
 {"k": "ui.update.waiting_banner", "src": "a6d41f92", "v": "aipager {version} sudah terpasang dan menunggu dimulai ulang."}
+{"k": "ui.usage.admins_only", "src": "6c6deeff", "v": "Hanya pemilik dan admin chat ini yang bisa melihat pemakaian."}
+{"k": "ui.usage.load_failed", "src": "dfb0ab46", "v": "Pemakaian belum bisa dimuat sekarang."}
 {"k": "ui.waiting.asking", "src": "36f181a3", "v": "Claude sedang bertanya kepadamu"}
 {"k": "ui.waiting.permission", "src": "c1992204", "v": "Claude butuh izinmu"}
 {"k": "ui.waiting.permission_open", "src": "1f475be8", "v": "Ada permintaan izin yang terbuka di chat."}

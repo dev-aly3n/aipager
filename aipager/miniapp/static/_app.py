@@ -797,9 +797,6 @@ APP_JS = r"""
     sessions.forEach(function (s) { lastSessionsByLabel[s.label] = s; });
     pulseForStatusChanges(sessions);
 
-    // The Usage tab (8.131): a hint only, /api/usage enforces the rule.
-    syncUsageTab(data.can_usage === true);
-
     var sig = gridSignature(data);
     if (sig === gridSig) { return; }     // nothing on screen would change
     gridSig = sig;
@@ -3440,6 +3437,7 @@ APP_JS = r"""
   // from GET /api/usage (the daemon's clock, the viewer's language), so
   // the page only lays it out, with textContent.
   var usageSeq = 0;
+  var USAGE_TIMEOUT_MS = 30000;
 
   function usageText(host, cls, text, tag) {
     if (!text) { return null; }
@@ -3598,17 +3596,37 @@ APP_JS = r"""
     usageText(host, "sect-note", tok.note);
   }
 
-  // quiet: a chat switch landed here, so a 403 is the expected way out
-  // (the new chat's viewer may not read usage), not a failure to report.
-  function openUsage(quiet) {
+  // The Usage tab is there for everyone: /api/usage alone decides who
+  // reads numbers. A 403 (not the owner or an admin here) and a failed
+  // fetch both stay on the tab with a line saying so, never a notice.
+  function usageMessage(key, retry) {
+    var host = document.getElementById("usage-body");
+    host.innerHTML = "";
+    usageText(host, "sect-note usage-msg", t(key));
+    if (retry) {
+      var btn = host.appendChild(make("button", "primary tonal usage-retry"));
+      btn.textContent = t("ui.btn.try_again");
+      btn.addEventListener("click", function () { openUsage(); });
+    }
+  }
+
+  function openUsage() {
     var host = document.getElementById("usage-body");
     host.innerHTML = "";
     usageText(host, "sect-note", t("ui.shell.loading"));
     showView("usage");
     var seq = ++usageSeq;
     var stale = function () { return seq !== usageSeq || currentView.type !== "usage"; };
-    fetch("/api/usage", { cache: "no-store", headers: authHeaders() })
-      .then(function (res) {
+    // A server that never answers (or stalls mid-body) ends as a failure
+    // too (a line and Try again), not as Loading forever.
+    var ctl = typeof AbortController === "function" ? new AbortController() : null;
+    new Promise(function (resolve, reject) {
+      var timer = setTimeout(function () {
+        if (ctl) { try { ctl.abort(); } catch (e) { /* gone */ } }
+        reject(new Error("timeout"));
+      }, USAGE_TIMEOUT_MS);
+      fetch("/api/usage", { cache: "no-store", headers: authHeaders(),
+                            signal: ctl ? ctl.signal : undefined }).then(function (res) {
         if (res.status === 401) {
           var authErr = new Error("auth");
           authErr.authFailed = true;
@@ -3620,7 +3638,9 @@ APP_JS = r"""
           throw httpErr;
         }
         return res.json();
-      })
+      }).then(function (d) { clearTimeout(timer); resolve(d); },
+              function (e) { clearTimeout(timer); reject(e); });
+    })
       .then(function (d) {
         if (stale()) { return; }
         if ((d && d.ui) || L.code !== "en") { setUi(d && d.ui); }
@@ -3628,16 +3648,10 @@ APP_JS = r"""
       }, function (err) {
         if (stale()) { return; }
         if (err && err.authFailed) { handleFetchError(err); return; }
-        // Not an admin here any more (403): the tab goes too. Or the
-        // server is away. Either way back to Sessions (never showGrid,
-        // which reopens the Usage tab).
-        var denied = !!(err && err.httpStatus === 403);
-        if (!(quiet && denied)) { showNotice(t("ui.action.failed"), "err"); }
-        if (denied) {
-          usageDenied = true;
-          syncUsageTab(false);           // hides the tab, back to Sessions
+        if (err && err.httpStatus === 403) {
+          usageMessage("ui.usage.admins_only", false);
         } else {
-          setMainTab("sessions");
+          usageMessage("ui.usage.load_failed", true);   // away, 5xx, bad body
         }
       });
   }
@@ -4959,24 +4973,10 @@ APP_JS = r"""
       showView("settings");
       updatesAutoWanted = true;                 // opening Settings checks for updates
       loadSettings();
-      refreshUsageHint();                       // Settings polls no grid
     } else {
       showView("grid");
       pollTick();
     }
-  }
-
-  // A 403 from /api/usage outranks the grid's hint until the chat changes,
-  // so the tab cannot come back only to be refused again.
-  var usageDenied = false;
-
-  // The Usage tab shows only to someone who may read usage in the chat on
-  // screen. Losing the right while on it (another chat, a role change)
-  // takes the viewer back to Sessions.
-  function syncUsageTab(can) {
-    if (usageDenied) { can = false; }
-    document.getElementById("maintab-usage").hidden = !can;
-    if (!can && mainTab === "usage") { setMainTab("sessions"); }
   }
 
   if (tg && tg.BackButton) {
@@ -5163,20 +5163,6 @@ APP_JS = r"""
     newState.modePicked = false;
     hideUpdates();
     hideReport();
-    usageDenied = false;
-    // The old chat's Usage tab is not this chat's: hidden until this
-    // chat's grid (or its /api/usage, when on that tab) says otherwise.
-    if (mainTab !== "usage") { document.getElementById("maintab-usage").hidden = true; }
-  }
-
-  // The Usage tab's hint for the chat on screen when no grid poll runs
-  // (the Settings tab): one /api/sessions read, for its can_usage only.
-  function refreshUsageHint() {
-    var epoch = chatEpoch;
-    apiFetch("/api/sessions").then(function (data) {
-      if (epoch !== chatEpoch) { return; }
-      syncUsageTab(!!data && data.can_usage === true);
-    }, function () { /* the tab stays hidden: fail closed */ });
   }
 
   function refreshChatView() {
@@ -5184,10 +5170,9 @@ APP_JS = r"""
     if (mainTab === "settings") {
       showView("settings");
       loadSettings();
-      refreshUsageHint();
     } else if (mainTab === "usage") {
-      showGridSkeleton();   // the old chat's tiles go, should a 403 land on Sessions
-      openUsage(true);      // the new chat's numbers, or a 403 back to Sessions
+      showGridSkeleton();   // the old chat's tiles go before Sessions is opened
+      openUsage();          // the new chat's numbers, or its own line
     } else {
       showView("grid");
       showGridSkeleton();

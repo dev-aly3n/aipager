@@ -2442,18 +2442,27 @@ def test_the_report_harness_detects_a_broken_page(node_bin, tmp_path):
 
 @pytest.mark.parametrize("scenario, expected", [
     ("usage_open", "ok: usage tab -> bars, tables, no Back, Sessions and back again"),
-    ("usage_hidden", "ok: no can_usage -> no Usage tab"),
-    ("usage_refused", "ok: usage 403 -> tab gone, back to the grid with a notice, app not expired"),
-    ("chats_usage", "ok: usage tab + chat without usage -> tab gone, back on Sessions"),
-    ("chats_usage_settings", "ok: settings tab + chat switch -> the Usage tab follows the chat"),
-    ("usage_absent", "ok: no can_usage -> no Usage tab"),
+    ("usage_first_paint",
+     "ok: the Usage tab is there from the first paint, whatever the grid says"),
+    ("usage_refused", "ok: usage 403 -> the tab stays with the owner-and-admins line, no notice"),
+    ("usage_expired", "ok: usage 401 -> the app's expired state, no Try again"),
+    ("usage_failed", "ok: usage_failed -> the line and Try again, which shows the numbers"),
+    ("usage_offline", "ok: usage_offline -> the line and Try again, which shows the numbers"),
+    ("usage_timeout", "ok: usage_timeout -> the line and Try again, which shows the numbers"),
+    ("usage_body_stall",
+     "ok: usage_body_stall -> the line and Try again, which shows the numbers"),
+    ("chats_usage", "ok: usage tab + chat switch -> each chat's own answer, never the other's"),
+    ("chats_usage_late", "ok: a late answer for the old chat never shows its numbers"),
+    ("chats_usage_late_refusal", "ok: a late refusal for the old chat never shows its line"),
+    ("chats_usage_settings", "ok: settings tab + chat switch -> the Usage tab stays in the bar"),
     ("usage_no_tokens", "ok: no tokens -> no chart"),
     ("usage_near_flag", "ok: the server's near flag decides the amber bar"),
     ("usage_chart_fits", "ok: chart labels usage_chart_fits"),
     ("usage_chart_today", "ok: chart labels usage_chart_today"),
     ("usage_chart_narrow", "ok: chart labels usage_chart_narrow"),
     ("usage_chart_resize", "ok: chart labels follow a resize"),
-    ("chats_usage_settings_race", "ok: usage tab -> switch -> settings -> the tab follows the chat"),
+    ("chats_usage_settings_race",
+     "ok: usage tab -> switch -> settings -> a late answer is dropped"),
 ])
 def test_usage_page_scenarios(node_bin, tmp_path, scenario, expected):
     from aipager.miniapp.static import INDEX_HTML
@@ -2465,53 +2474,74 @@ def test_usage_page_scenarios(node_bin, tmp_path, scenario, expected):
 
 _USAGE_MUTANTS = [
     pytest.param(
-        '    document.getElementById("maintab-usage").hidden = !can;',
-        '    document.getElementById("maintab-usage").hidden = false;',
-        "usage_hidden", id="tab-follows-can-usage"),
+        '<button type="button" class="tabbar-btn" id="maintab-usage">',
+        '<button type="button" class="tabbar-btn" id="maintab-usage" hidden>',
+        "usage_first_paint", id="the-tab-is-in-the-first-paint"),
     pytest.param(
-        '    if (!can && mainTab === "usage") { setMainTab("sessions"); }',
+        '<button type="button" class="tabbar-btn" id="maintab-usage">',
+        '<button type="button" class="tabbar-btn" id="maintab-usage" hidden>',
+        "usage_refused", id="a-member-has-the-tab"),
+    pytest.param(
+        '          usageMessage("ui.usage.admins_only", false);',
+        '          usageMessage("ui.usage.load_failed", true);',
+        "usage_refused", id="403-says-owner-and-admins"),
+    pytest.param(
+        '          usageMessage("ui.usage.admins_only", false);',
+        '          setMainTab("sessions");',
+        "usage_refused", id="403-stays-on-the-tab"),
+    pytest.param(
+        '          usageMessage("ui.usage.admins_only", false);',
+        '          usageMessage("ui.usage.admins_only", false); showNotice(t("ui.action.failed"), "err");',
+        "usage_refused", id="403-pops-no-notice"),
+    pytest.param(
+        '          usageMessage("ui.usage.load_failed", true);   // away, 5xx, bad body',
+        '          usageMessage("ui.usage.load_failed", false);',
+        "usage_failed", id="a-failure-offers-try-again"),
+    pytest.param(
+        '          usageMessage("ui.usage.load_failed", true);   // away, 5xx, bad body',
+        '          usageMessage("ui.usage.admins_only", true);',
+        "usage_offline", id="a-dropped-network-says-not-loaded"),
+    pytest.param(
+        '      btn.addEventListener("click", function () { openUsage(); });',
         "",
-        "chats_usage", id="lost-usage-falls-back-to-sessions"),
+        "usage_failed", id="try-again-asks-again"),
+    pytest.param(
+        '        reject(new Error("timeout"));\n      }, USAGE_TIMEOUT_MS);',
+        '      }, USAGE_TIMEOUT_MS);',
+        "usage_timeout", id="no-answer-ends-as-a-failure"),
+    pytest.param(
+        "        return res.json();\n      }).then(function (d) { clearTimeout(timer); resolve(d); },",
+        "        clearTimeout(timer);\n        return res.json();\n"
+        "      }).then(function (d) { clearTimeout(timer); resolve(d); },",
+        "usage_body_stall", id="a-stalled-body-ends-as-a-failure"),
+    pytest.param(
+        "        if (stale()) { return; }\n        if ((d && d.ui)",
+        "        if ((d && d.ui)",
+        "chats_usage_late", id="a-late-answer-for-the-old-chat-is-dropped"),
+    pytest.param(
+        '    var stale = function () { return seq !== usageSeq || currentView.type !== "usage"; };',
+        "    var stale = function () { return seq !== usageSeq; };",
+        "chats_usage_settings_race", id="a-late-answer-off-the-tab-is-dropped"),
+    pytest.param(
+        "        if (stale()) { return; }\n        if (err && err.authFailed)",
+        "        if (err && err.authFailed)",
+        "chats_usage_late_refusal", id="a-late-refusal-for-the-old-chat-is-dropped"),
+    pytest.param(
+        "    host.innerHTML = \"\";\n    usageText(host, \"sect-note\", t(\"ui.shell.loading\"));",
+        "    usageText(host, \"sect-note\", t(\"ui.shell.loading\"));",
+        "chats_usage", id="a-switch-clears-the-old-chats-numbers"),
     pytest.param(
         '    usage:    { section: "view-usage",    topLevel: true,  polls: null }',
         '    usage:    { section: "view-usage",    topLevel: false, polls: null }',
         "usage_open", id="usage-tab-is-top-level"),
     pytest.param(
-        '      openUsage(true);      // the new chat\'s numbers, or a 403 back to Sessions',
+        '      openUsage();          // the new chat\'s numbers, or its own line',
         '      showView("grid"); pollTick();',
         "chats_usage", id="chat-switch-rechecks-usage"),
-    pytest.param(
-        "        if (denied) {",
-        "        if (false) {",
-        "usage_refused", id="403-hides-the-tab"),
-    pytest.param(
-        "    if (usageDenied) { can = false; }",
-        "",
-        "usage_refused", id="403-outranks-the-grid-hint"),
-    pytest.param(
-        "    syncUsageTab(data.can_usage === true);",
-        "    syncUsageTab(data.can_usage !== false);",
-        "usage_absent", id="no-field-no-tab"),
     pytest.param(
         '    if (mainTab === "usage") { openUsage(); return; }\n',
         "",
         "usage_open", id="showgrid-keeps-the-usage-tab"),
-    pytest.param(
-        "        if (!(quiet && denied)) {",
-        "        if (true) {",
-        "chats_usage", id="no-error-for-a-switch-fallback"),
-    pytest.param(
-        '    if (mainTab !== "usage") { document.getElementById("maintab-usage").hidden = true; }',
-        "",
-        "chats_usage_settings", id="a-switch-hides-the-old-chats-tab"),
-    pytest.param(
-        "      loadSettings();\n      refreshUsageHint();\n",
-        "      loadSettings();\n",
-        "chats_usage_settings", id="settings-switch-asks-the-new-chat"),
-    pytest.param(
-        "      refreshUsageHint();                       // Settings polls no grid\n",
-        "",
-        "chats_usage_settings_race", id="opening-settings-asks-for-the-tab"),
     pytest.param(
         '            var fill = make("div", w.near ? "ubar-fill is-near" : "ubar-fill");',
         '            var fill = make("div", "ubar-fill");',
@@ -2561,10 +2591,6 @@ _USAGE_MUTANTS = [
         "",
         "usage_chart_resize", id="a-refit-starts-from-the-first-texts"),
     pytest.param(
-        "    hideReport();\n    usageDenied = false;\n",
-        "    hideReport();\n",
-        "chats_usage", id="a-chat-switch-forgets-the-403"),
-    pytest.param(
         '          if (w.state !== "reset") {',
         "          if (true) {",
         "usage_open", id="no-bar-for-a-reset-window"),
@@ -2576,6 +2602,11 @@ _USAGE_MUTANTS = [
         "        if (res.status === 401) {",
         "        if (res.status === 401 || res.status === 403) {",
         "usage_refused", id="403-does-not-expire"),
+    pytest.param(
+        "        if (err && err.authFailed) { handleFetchError(err); return; }\n"
+        "        if (err && err.httpStatus === 403) {",
+        "        if (err && err.httpStatus === 403) {",
+        "usage_expired", id="401-expires-the-app"),
 ]
 
 

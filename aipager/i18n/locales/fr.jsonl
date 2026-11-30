@@ -1571,6 +1571,8 @@
 {"k": "ui.update.updated", "src": "a56afb67", "v": "Mis à jour vers {version}."}
 {"k": "ui.update.updated_readopted", "src": "4c3a19c7", "v": {"many": "Mis à jour vers {version} ; {n} sessions se sont reconnectées.", "one": "Mis à jour vers {version} ; {n} session s'est reconnectée.", "other": "Mis à jour vers {version} ; {n} sessions se sont reconnectées."}}
 {"k": "ui.update.waiting_banner", "src": "a6d41f92", "v": "aipager {version} est installé et attend un redémarrage."}
+{"k": "ui.usage.admins_only", "src": "6c6deeff", "v": "Seuls le propriétaire et les admins de cette discussion peuvent voir l'utilisation."}
+{"k": "ui.usage.load_failed", "src": "dfb0ab46", "v": "Impossible de charger l'utilisation pour le moment."}
 {"k": "ui.waiting.asking", "src": "36f181a3", "v": "Claude vous pose une question"}
 {"k": "ui.waiting.permission", "src": "c1992204", "v": "Claude a besoin de votre autorisation"}
 {"k": "ui.waiting.permission_open", "src": "1f475be8", "v": "Une demande d'autorisation est ouverte dans la discussion."}

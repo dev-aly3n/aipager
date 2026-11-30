@@ -1571,6 +1571,8 @@
 {"k": "ui.update.updated", "src": "a56afb67", "v": "Aggiornato a {version}."}
 {"k": "ui.update.updated_readopted", "src": "4c3a19c7", "v": {"many": "Aggiornato alla {version}; {n} sessioni sono state ricollegate.", "one": "Aggiornato alla {version}; {n} sessione è stata ricollegata.", "other": "Aggiornato alla {version}; {n} sessioni sono state ricollegate."}}
 {"k": "ui.update.waiting_banner", "src": "a6d41f92", "v": "aipager {version} è installato e aspetta un riavvio."}
+{"k": "ui.usage.admins_only", "src": "6c6deeff", "v": "Solo il proprietario e gli admin di questa chat possono vedere l'utilizzo."}
+{"k": "ui.usage.load_failed", "src": "dfb0ab46", "v": "Al momento non è stato possibile caricare l'utilizzo."}
 {"k": "ui.waiting.asking", "src": "36f181a3", "v": "Claude ti sta chiedendo"}
 {"k": "ui.waiting.permission", "src": "c1992204", "v": "Claude ha bisogno del tuo permesso"}
 {"k": "ui.waiting.permission_open", "src": "1f475be8", "v": "C'è una richiesta di permesso aperta nella chat."}

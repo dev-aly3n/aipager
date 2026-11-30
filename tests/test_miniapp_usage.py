@@ -115,8 +115,10 @@ def test_the_view_follows_the_viewers_language(bot, run_async):
     assert body["ui"]["code"] == "ru"
 
 
-@pytest.mark.parametrize("user,expected", [(OWNER, True), (ADMIN, True), (USER, False)])
-def test_sessions_carry_the_usage_hint(bot, run_async, user, expected):
+@pytest.mark.parametrize("user", [OWNER, ADMIN, USER])
+def test_sessions_carry_no_usage_hint(bot, run_async, user):
+    """The Usage tab shows to everyone; /api/usage alone decides who reads
+    numbers, so the grid no longer works out a hint every poll."""
     status, body = _get(bot, run_async, "/api/sessions", _hdr(user, GROUP))
     assert status == 200
-    assert body["can_usage"] is expected
+    assert "can_usage" not in body
