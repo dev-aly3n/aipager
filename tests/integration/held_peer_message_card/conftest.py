@@ -196,8 +196,15 @@ class PeerWorld(World):
                   message=message)
 
     def scan(self):
+        # Every session the test left live has its dtach socket (a real
+        # sender session does); the monitor ends any session whose socket
+        # is missing, so listing only the receiver would end the sender.
+        from aipager.state import Status
+        names = [NAME] + [n for n, s in self.bot.registry.all_sessions().items()
+                          if n != NAME and s.status is not Status.GONE]
+
         async def live():
-            return [NAME]
+            return names
         self.mp.setattr("aipager.dtach.inject.list_sessions", live)
         self.run(self.monitor._scan())
 
