@@ -804,3 +804,15 @@ def test_a_turn_end_with_no_turn_marked_still_settles(tmp_path, run_hook):
     _stop(run_hook, _tx(tmp_path, entries))
     assert _receipts_left() == 0
     assert "queued" not in ps.read_snapshot(R)["joined_peers"][-1]
+
+
+def test_a_new_conversation_settles_nothing(tmp_path, run_hook):
+    """A SessionStart is no turn end: its (new, empty) transcript says
+    nothing about the queue, so a waiting message keeps its receipt."""
+    entries = _waiting_read(tmp_path, run_hook)
+    ps.clear_turn_open(R)
+    _tx(tmp_path, entries[:-2])  # the old transcript: the message still waits
+    run_hook({"hook_event_name": "SessionStart", "source": "clear",
+              "transcript_path": _tx(tmp_path, [], "new.jsonl"), "session_id": "s2"})
+    assert _receipts_left() == 1
+    assert ps.read_snapshot(R)["joined_peers"][-1]["queued"] is True
