@@ -316,6 +316,24 @@ def test_press_keys_in_dialog_refuses_gated_and_unknown(w):
     assert w.writes == [DOWN, ENTER]
 
 
+def test_deliver_waits_the_gap_between_down_and_enter(w):
+    """Live: Claude Code needs the redraw after the Down before the Enter
+    picks the focused row. The gap (through the ``_key_gap_sleep`` seam)
+    sits between the two writes, once."""
+    events = []
+
+    async def gap(seconds):
+        events.append(("gap", seconds))
+    w.mp.setattr(inject, "_key_gap_sleep", gap)
+    w.on_write = lambda data: events.append(("write", data))
+
+    async def yes():
+        return True
+    assert w.run_async(inject.press_keys_in_dialog(NAME, ("Down", "Enter"), yes)) == 2
+    assert events == [("write", DOWN), ("gap", inject.DIALOG_KEY_GAP), ("write", ENTER)]
+    assert inject.DIALOG_KEY_GAP == 0.2
+
+
 def test_press_keys_in_dialog_check_raising_is_closed(w):
     async def boom():
         raise RuntimeError("record unreadable")

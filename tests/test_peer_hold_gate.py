@@ -164,6 +164,102 @@ def test_mid_turn_hold_released_after_close_not_backstop(w, mk_update):
     assert w.sess.status is Status.BUSY
 
 
+def _held_mid_turn(w, mk_update) -> float:
+    """Claude works; a permission dialog no hook tells of is on record and
+    a Telegram message is held for it. Returns the dialog's status time."""
+    w.busy()
+    w.busy_record(ago=5.0)
+    at = w.perm_waiting(ago=1.0)
+    w.scan()
+    w.send(mk_update, "racetext", msg_id=41)
+    assert w.typed() == [] and w.sess.terminal_dialog_open()
+    return at
+
+
+def test_mid_turn_hold_kept_while_record_still_waiting(w, mk_update):
+    """G11c: the dialog gave way to a newer one Claude Code's record still
+    shows (a panel, which a busy session does not watch): what was held
+    stays held, however long, while the record says waiting."""
+    _held_mid_turn(w, mk_update)
+    w.clock.advance(1.0)
+    w.waiting(ago=0.0)                       # "dialog open", a newer status time
+    w.scan()
+    w.clock.advance(term_dialog.ANSWER_SETTLE_SECONDS + 0.5)
+    w.scan()
+    assert w.bodies() == []
+    # Control: the record moves on and it goes.
+    w.clock.advance(1.0)
+    w.busy_record()
+    w.scan()
+    assert w.bodies() == ["racetext"]
+
+
+def test_mid_turn_hold_kept_while_record_older_than_dialog(w, mk_update):
+    """G11d: a record not newer than the dialog (written before it, read
+    late) does not say Claude moved past it: nothing is released on it."""
+    at = _held_mid_turn(w, mk_update)
+    # A hook-told prompt closes the opening; answered, Claude works again.
+    w.sess.pending_permission = {"tool_info": {"name": "Bash"}}
+    w.scan()
+    assert not w.sess.terminal_dialog_open()
+    w.sess.pending_permission = None
+    w.record(status="busy", statusUpdatedAt=int((at - 2.0) * 1000))
+    w.clock.advance(term_dialog.ANSWER_SETTLE_SECONDS + 0.5)
+    w.scan()
+    assert w.bodies() == []
+    w.busy_record()
+    w.scan()
+    assert w.bodies() == ["racetext"]
+
+
+def test_busy_panel_after_mid_turn_opening_opens_nothing(w, mk_update):
+    """G8b: a mid-turn opening gives way to a busy session's "dialog open"
+    record (an open panel): closed, and no opening for the panel (a busy
+    session's panel is not a dialog aipager holds messages for)."""
+    _held_mid_turn(w, mk_update)
+    w.clock.advance(1.0)
+    w.waiting(ago=0.0)
+    w.scan()
+    assert w.sess.term_dialog is None
+
+
+# ---- the turn ends under the dialog (live, 2.1.328: the record keeps its status time) ----------
+
+def test_turn_end_keeps_the_peer_opening_and_its_card(w):
+    """Live (release harness phase 5): the turn's Stop leaves Claude Code's
+    record as it was (waiting, "permission prompt", the draw's status
+    time). The opening and its card stay; Deliver still works."""
+    cur = w.peer_open(busy=True)
+    w.bot.registry.transition(NAME, Status.IDLE)
+    w.scan()
+    w.clock.advance(10.0)
+    w.scan()
+    assert w.sess.term_dialog is cur
+    w.flush()
+    assert w.edits() == []
+    w.closes_on(ENTER, deliver=True)
+    w.ptap("pdlv")
+    w.flush()
+    assert w.edits()[-1]["text"] == EN.html(card.CLOSED_DELIVERED, session=LABEL)
+
+
+def test_turn_end_before_notice_still_sends_the_card(w):
+    """Live, the other order: Stop came before the Notification. The
+    opening seen mid-turn is the one the notice names."""
+    w.busy()
+    w.busy_record(ago=5.0)
+    at = w.perm_waiting(ago=1.0)
+    w.held(at=at + 0.01)
+    w.scan()
+    cur = w.sess.term_dialog
+    w.bot.registry.transition(NAME, Status.IDLE)
+    w.scan()
+    assert w.sess.term_dialog is cur
+    w.run_async(w.bot.notify(w.sess, "peer_hold", {}))
+    assert w.sess.term_dialog is cur and cur["kind"] == term_dialog.PEER_MESSAGE
+    assert len([m for m in w.sent() if m.get("reply_markup") is not None]) == 1
+
+
 # ---- G12, G32: the look right before typing ---------------------------------------------------
 
 def _count_fresh(monkeypatch):
