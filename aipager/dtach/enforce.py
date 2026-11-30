@@ -1723,10 +1723,11 @@ def _this_absorption(cur: dict, absorbed) -> dict | None:
     same text, from the same or another sender.
 
     So it counts only when the turn shows more absorptions of the body
-    than the replaced turn had joined (not counting a record of a message
-    still waiting in the queue, whose absorption is this one: a waiting
-    message taken in is settled at its pick-up or by the next tool call's
-    check), and, when the attachments name verified senders, one of them is
+    than the replaced turn had accounted for: its own check of the same
+    text and its joins, not counting a record of a message still waiting in
+    the queue, whose absorption is this one (a waiting message taken in is
+    settled at its pick-up, by the next tool call's check, or at the turn's
+    end), and, when the attachments name verified senders, one of them is
     the process the message names as its sender."""
     if not isinstance(absorbed, dict):
         return None
@@ -1736,6 +1737,11 @@ def _this_absorption(cur: dict, absorbed) -> dict | None:
     known = sum(1 for j in prior.get("joined_peers") or ()
                 if isinstance(j, dict) and j.get("body_sha256") == sha
                 and j.get("queued") is not True)
+    prior_peer = prior.get("peer")
+    if isinstance(prior_peer, dict) and prior_peer.get("body_sha256") == sha:
+        # The replaced turn was this text's own check (resolved or still
+        # pending): its absorption is that message's, not this one's.
+        known += 1
     if not isinstance(absorbed.get("count"), int) or absorbed["count"] <= known:
         return None
     named = [o for o in absorbed.get("origins") or ()

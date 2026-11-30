@@ -1850,8 +1850,9 @@ def joined_record_for(snap, sha, pid, start) -> dict | None:
     message's own check then finds what the store holds, as before. Nor
     does one whose receipts would have expired by now (a record is never
     proof for longer than the receipt it stands for), and the records are
-    read only while the fresh check runs (``prior_turn`` goes with it), so
-    each is proof for the one turn that replaced the join's."""
+    read only while the fresh check runs (``prior_turn`` goes with it): a
+    record is proof only for the fresh turn that replaced the turn holding
+    it, never again after that check."""
     from aipager.peer_auth import (
         RECEIPT_TTL_SECONDS, chain_matches, well_formed_rules,
     )
@@ -2023,6 +2024,19 @@ def _join_peer(session_name: str, current, envelope: dict,
     merged["joined_from_peer"] = True
     merged["joined_peers"] = [*joined, joined_record(sha, status, receipts, rules)][-16:]
     return merged
+
+
+def has_waiting_records(session_name: str) -> bool:
+    """True when the session's snapshot holds a ``queued`` record (a
+    message that narrowed the turn while it waited in Claude Code's queue,
+    its receipts only read). Never raises."""
+    try:
+        snap = read_snapshot(session_name)
+        return isinstance(snap, dict) and any(
+            isinstance(j, dict) and j.get("queued") is True
+            for j in snap.get("joined_peers") or ())
+    except Exception:
+        return False
 
 
 def settle_taken_waiting(session_name: str, still_queued: list) -> None:

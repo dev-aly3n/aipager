@@ -499,10 +499,22 @@ def _end_turn(session: str, data: dict) -> None:
     if not session:
         return
     try:
-        from aipager.policy_snapshot import clear_turn_open, turn_is_open
+        from aipager.policy_snapshot import (
+            clear_turn_open, has_waiting_records, turn_is_open,
+        )
 
         if not turn_is_open(session):
-            return  # nothing to clear: skip the transcript read
+            # Nothing to clear: skip the transcript read, unless a message
+            # read while it waited in the queue may need settling (a turn
+            # that ran with no mark, e.g. one Claude Code began itself).
+            path = data.get("transcript_path")
+            if (data.get("hook_event_name") != "SessionStart"
+                    and isinstance(path, str) and path
+                    and has_waiting_records(session)):
+                from aipager.policy_snapshot import settle_taken_waiting
+                from aipager.transcript import read_still_queued
+                settle_taken_waiting(session, read_still_queued(path))
+            return
         if data.get("hook_event_name") == "SessionStart":
             if data.get("source") not in _NEW_CONVERSATION_SOURCES:
                 return

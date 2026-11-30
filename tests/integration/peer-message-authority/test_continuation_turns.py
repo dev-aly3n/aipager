@@ -706,3 +706,101 @@ def test_a_message_still_waiting_at_the_turn_end_keeps_its_receipt(tmp_path, run
     _stop(run_hook, _tx(tmp_path, entries))
     assert _receipts_left() == 1
     assert ps.read_snapshot(R)["joined_peers"][-1]["queued"] is True
+
+
+# ---- review 3 --------------------------------------------------------------------------
+
+def _said(text="noted"):
+    return {"type": "assistant", "message": {"role": "assistant",
+                                             "content": [{"type": "text", "text": text}]}}
+
+
+@pytest.mark.parametrize("tool_after", [False, True], ids=["unresolved", "resolved"])
+def test_a_resend_after_a_pending_check_of_the_same_text_waits(tmp_path, run_hook, tool_after):
+    """The /goal continuation took in X before any tool call marked the turn
+    open, so X's pick-up was fresh (its check pending). The same sender then
+    sends X again: the absorption the turn before shows is X's, not this
+    one's; it waits for its own entry and gets its own rights."""
+    entries = _typed_turn_then_goal(tmp_path, run_hook)
+    kit.put_receipt(kit.OWNER_RULES)
+    entries += [STOP_FEEDBACK, GOAL_STATUS, STOP_SUMMARY, kit.enqueue(kit.BODY),
+                kit.absorbed(kit.BODY), kit.queued_command(kit.BODY)]
+    _ups(run_hook, _tx(tmp_path, entries), kit.envelope_text())
+    if tool_after:
+        entries.append(_tool_use())
+        _pre(run_hook, _tx(tmp_path, entries), BASH)
+        entries.append(kit.tool_result())
+    entries.append(_said())
+    _stop(run_hook, _tx(tmp_path, entries))
+    kit.put_receipt(kit.OWNER_RULES)  # the second send
+    t = _tx(tmp_path, entries)
+    _ups(run_hook, t, kit.envelope_text())
+    assert ps.read_snapshot(R)["peer"]["status"] == "pending"
+    assert _pre(run_hook, t, BASH) == "soft"
+    entries.append(kit.peer_entry(kit.BODY))
+    assert _pre(run_hook, _tx(tmp_path, entries), BASH) is None
+
+
+def _waiting_read(tmp_path, run_hook):
+    """A typed turn; an owner session's message waits in the queue and the
+    daemon reads (does not claim) its receipt."""
+    ps.write_merged_snapshot(R, kit.owner_snapshot())
+    entries = _first_turn()
+    _ups(run_hook, _tx(tmp_path, entries[:1]), TYPED)
+    kit.put_receipt(kit.OWNER_RULES)
+    assert ps.narrow_for_peer_join(R, kit.enqueue(kit.BODY)["content"]) is True
+    assert ps.read_snapshot(R)["bypass_safety"] is True
+    return entries + [kit.enqueue(kit.BODY), kit.tool_result(), kit.absorbed(kit.BODY)]
+
+
+def _settle(how, run_hook, t):
+    if how == "pick-up":
+        _ups(run_hook, t, kit.envelope_text())
+    else:
+        _stop(run_hook, t)
+
+
+@pytest.mark.parametrize("how", ["pick-up", "stop"])
+def test_settling_narrows_by_every_receipt_claimed(tmp_path, run_hook, how):
+    """A second receipt for the same text appeared after the read (another
+    sender, a member): the claim takes it too, and it narrows the turn."""
+    entries = _waiting_read(tmp_path, run_hook)
+    kit.put_receipt(kit.member_rules(), pid=777, start=1)
+    _settle(how, run_hook, _tx(tmp_path, entries))
+    assert ps.read_snapshot(R)["bypass_safety"] is False
+    assert _receipts_left() == 0
+
+
+@pytest.mark.parametrize("how", ["pick-up", "stop"])
+def test_settling_never_takes_this_sessions_own_receipt(tmp_path, run_hook, how):
+    """The same text this session itself sent elsewhere: that receipt is
+    for the session it went to."""
+    entries = _waiting_read(tmp_path, run_hook)
+    kit.put_receipt(kit.OWNER_RULES, sender=R, pid=555, start=2)
+    _settle(how, run_hook, _tx(tmp_path, entries))
+    left = list(peer_auth.store_dir().glob("*.json"))
+    assert len(left) == 1
+    assert json.loads(left[0].read_text())["sender_session"] == R
+
+
+def test_the_turn_end_settles_nothing_while_the_lock_is_held(tmp_path, run_hook):
+    import fcntl
+    import os
+    entries = _waiting_read(tmp_path, run_hook)
+    fd = os.open(ps.lock_path(R), os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        _stop(run_hook, _tx(tmp_path, entries))
+    finally:
+        fcntl.flock(fd, fcntl.LOCK_UN)
+        os.close(fd)
+    assert _receipts_left() == 1
+    assert ps.read_snapshot(R)["joined_peers"][-1]["queued"] is True
+
+
+def test_a_turn_end_with_no_turn_marked_still_settles(tmp_path, run_hook):
+    entries = _waiting_read(tmp_path, run_hook)
+    ps.clear_turn_open(R)
+    _stop(run_hook, _tx(tmp_path, entries))
+    assert _receipts_left() == 0
+    assert "queued" not in ps.read_snapshot(R)["joined_peers"][-1]
