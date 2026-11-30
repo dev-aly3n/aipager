@@ -1983,7 +1983,13 @@ def _join_peer(session_name: str, current, envelope: dict,
     come from receipts for this body (claimed by body hash: joining can
     only narrow, so no sender process check is needed), else the peer
     floor. The same message delivered again (after a compact, C9) changes
-    nothing."""
+    nothing.
+
+    A message that narrowed the turn while it waited in Claude Code's
+    queue (a ``queued`` record: its receipts read, not claimed) is taken in
+    now (this hook fires as Claude Code absorbs it): its receipts are
+    claimed and narrow the turn too, and its record is settled, so a later
+    message of the same text is never taken for this one."""
     from aipager.peer_auth import body_sha256, claim_receipts
     cur = current if isinstance(current, dict) else {}
     body = envelope.get("body")
@@ -1994,7 +2000,17 @@ def _join_peer(session_name: str, current, envelope: dict,
     joined = cur.get("joined_peers") if isinstance(cur.get("joined_peers"), list) else []
     if sha and any(isinstance(j, dict) and j.get("body_sha256") == sha
                    for j in joined):
-        return dict(cur)
+        if not any(isinstance(j, dict) and j.get("body_sha256") == sha
+                   and j.get("queued") is True for j in joined):
+            return dict(cur)
+        receipts = claim_receipts(sha, exclude_session=session_name)
+        settled = (narrowed_snapshot(cur, [receipt_rules(session_name, receipts)[0]])
+                   if receipts else dict(cur))
+        settled["joined_peers"] = [
+            ({k: v for k, v in j.items() if k != "queued"}
+             if isinstance(j, dict) and j.get("body_sha256") == sha else j)
+            for j in joined]
+        return settled
     receipts = (claim_receipts(sha, exclude_session=session_name)
                 if sha else [])
     rules, status = receipt_rules(session_name, receipts)
@@ -2007,6 +2023,53 @@ def _join_peer(session_name: str, current, envelope: dict,
     merged["joined_from_peer"] = True
     merged["joined_peers"] = [*joined, joined_record(sha, status, receipts, rules)][-16:]
     return merged
+
+
+def settle_taken_waiting(session_name: str, still_queued: list) -> None:
+    """At a turn's end: every message that narrowed the turn while it waited
+    in Claude Code's queue (a ``queued`` record) and is no longer in it
+    (*still_queued*: the contents Claude Code still holds) was taken in,
+    by this turn or as the next one. Its receipts are claimed and its
+    record settled now, so a later message of the same text is never taken
+    for it. Only under the snapshot lock, if free at once; never raises."""
+    try:
+        from aipager.peer_auth import body_sha256, claim_receipts, parse_envelope
+        snap = read_snapshot(session_name)
+        if not isinstance(snap, dict) or not any(
+                isinstance(j, dict) and j.get("queued") is True
+                for j in snap.get("joined_peers") or ()):
+            return
+        waiting = set()
+        for content in still_queued:
+            env = parse_envelope(content)
+            if env is not None and isinstance(env.get("body"), str):
+                waiting.add(body_sha256(env["body"]))
+        with snapshot_lock(session_name, timeout=0) as held:
+            if not held:
+                return
+            cur = read_snapshot(session_name)
+            if not isinstance(cur, dict):
+                return
+            taken = {j["body_sha256"] for j in cur.get("joined_peers") or ()
+                     if isinstance(j, dict) and j.get("queued") is True
+                     and isinstance(j.get("body_sha256"), str)
+                     and j["body_sha256"] not in waiting}
+            if not taken:
+                return
+            rules = []
+            for sha in taken:
+                receipts = claim_receipts(sha, exclude_session=session_name)
+                if receipts:
+                    rules.append(receipt_rules(session_name, receipts)[0])
+            new = narrowed_snapshot(cur, rules) if rules else dict(cur)
+            new["joined_peers"] = [
+                ({k: v for k, v in j.items() if k != "queued"}
+                 if isinstance(j, dict) and j.get("body_sha256") in taken else j)
+                for j in cur.get("joined_peers") or ()]
+            write_merged_snapshot(session_name, new)
+    except Exception:
+        log.debug("settling waiting messages failed for %s", session_name,
+                  exc_info=True)
 
 
 def narrow_for_peer_join(session_name: str, content) -> bool:

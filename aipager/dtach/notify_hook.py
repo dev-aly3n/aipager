@@ -511,6 +511,10 @@ def _end_turn(session: str, data: dict) -> None:
             if isinstance(path, str) and path:
                 from aipager.transcript import read_still_queued
                 still = read_still_queued(path)
+                # A message that narrowed the turn while it waited and has
+                # been taken in since: its receipt is claimed now.
+                from aipager.policy_snapshot import settle_taken_waiting
+                settle_taken_waiting(session, still)
                 if any(isinstance(c, str) and "<cross-session-message" in c
                        for c in still):
                     # A message from another session runs as the next turn

@@ -583,3 +583,126 @@ def test_an_absorption_from_another_sender_is_not_this_messages(tmp_path, run_ho
     assert _pre(run_hook, t, BASH) == "soft"
     assert ps.read_snapshot(R)["peer"]["status"] == "pending"
     assert _receipts_left() == 1
+
+
+# ---- review 2: a message read while it waited is settled once taken in -------------
+
+def _member_turn_takes_in_a_waiting_message(tmp_path, run_hook, *, pick_up=True):
+    """A member's turn: an owner session's message waits in the queue (the
+    daemon reads its receipt), is taken in, and the turn ends with no tool
+    call after it."""
+    ps.write_merged_snapshot(R, {**ps.resolve_snapshot(kit.builtin_role("user"), None, None),
+                                 "turn_origin": "telegram"})
+    entries = [kit.telegram_entry("keep going", "@user"), _tool_use()]
+    ps.mark_turn_open(R)
+    kit.put_receipt(kit.OWNER_RULES)
+    entries.append(kit.enqueue(kit.BODY))
+    assert ps.narrow_for_peer_join(R, kit.enqueue(kit.BODY)["content"]) is True
+    entries += [kit.tool_result(), kit.absorbed(kit.BODY), kit.queued_command(kit.BODY)]
+    t = _tx(tmp_path, entries)
+    if pick_up:
+        notify_hook._match_and_promote(R, kit.envelope_text(), transcript_path=t)
+    _stop(run_hook, t)
+    return entries
+
+
+@pytest.mark.parametrize("pick_up", [True, False], ids=["at-its-pick-up", "at-the-stop"])
+def test_a_taken_in_waiting_message_is_settled(tmp_path, run_hook, pick_up):
+    _member_turn_takes_in_a_waiting_message(tmp_path, run_hook, pick_up=pick_up)
+    assert _receipts_left() == 0
+    assert all("queued" not in j for j in ps.read_snapshot(R)["joined_peers"])
+
+
+@pytest.mark.parametrize("pick_up", [True, False], ids=["at-its-pick-up", "at-the-stop"])
+def test_the_same_text_sent_again_after_a_settled_absorption_gets_its_own_rights(
+        tmp_path, run_hook, pick_up):
+    """Review 2: the owner session sends the same text again as a fresh
+    turn. The earlier, settled absorption is not this one: it waits for its
+    own entry, then runs with the owner's rights (no halt)."""
+    entries = _member_turn_takes_in_a_waiting_message(tmp_path, run_hook, pick_up=pick_up)
+    ps.clear_turn_open(R)
+    kit.put_receipt(kit.OWNER_RULES)
+    t = _tx(tmp_path, entries)
+    notify_hook._match_and_promote(R, kit.envelope_text(), transcript_path=t)
+    assert _pre(run_hook, t, BASH) == "soft"
+    entries.append(kit.peer_entry(kit.BODY))
+    assert _pre(run_hook, _tx(tmp_path, entries), BASH) is None
+
+
+def test_a_waiting_messages_own_turn_with_no_verified_sender_claims_nothing(tmp_path, run_hook):
+    """No verified sender pid on its entry: nothing proves who sent it, so
+    nothing is claimed (not even by its text) and the turn is held."""
+    ps.write_merged_snapshot(R, kit.owner_snapshot())
+    entries = _first_turn()
+    _ups(run_hook, _tx(tmp_path, entries[:1]), TYPED)
+    kit.put_receipt(kit.OWNER_RULES)
+    entries.append(kit.enqueue(kit.BODY))
+    _pre(run_hook, _tx(tmp_path, entries), BASH)
+    entries += [{"type": "queue-operation", "operation": "dequeue"},
+                kit.peer_entry(kit.BODY, pid=None, start=None)]
+    assert _pre(run_hook, _tx(tmp_path, entries), BASH) == "deny"
+    assert _receipts_left() == 1
+
+
+def _record_case(tmp_path, run_hook, *, created_shift=0.0, in_prior=True):
+    """A join claimed the message's receipt; the message then runs as a
+    fresh turn of its own. The record is moved or aged as asked."""
+    ps.write_merged_snapshot(R, kit.owner_snapshot())
+    entries = _first_turn()
+    _ups(run_hook, _tx(tmp_path, entries[:1]), TYPED)
+    kit.put_receipt(kit.OWNER_RULES)
+    entries += [kit.enqueue(kit.BODY), {"type": "queue-operation", "operation": "dequeue"}]
+    _pre(run_hook, _tx(tmp_path, entries), BASH)
+    assert _receipts_left() == 0
+    snap = ps.read_snapshot(R)
+    snap["joined_peers"][-1]["created"] += created_shift
+    ps.write_merged_snapshot(R, snap)
+    ps.clear_turn_open(R)
+    entries.append(kit.peer_entry(kit.BODY))
+    t = _tx(tmp_path, entries)
+    _ups(run_hook, t, kit.envelope_text())
+    if not in_prior:
+        snap = ps.read_snapshot(R)
+        snap["joined_peers"] = snap[ps.PRIOR_TURN].pop("joined_peers")
+        ps.write_merged_snapshot(R, snap)
+    return t
+
+
+def test_a_joins_record_from_the_future_is_no_proof(tmp_path, run_hook):
+    t = _record_case(tmp_path, run_hook, created_shift=3600.0)
+    assert _pre(run_hook, t, BASH) == "deny"
+
+
+def test_only_the_replaced_turns_records_are_proof(tmp_path, run_hook):
+    """A record anywhere else (not the turn this fresh check replaced) is
+    no proof for it."""
+    t = _record_case(tmp_path, run_hook, in_prior=False)
+    assert _pre(run_hook, t, BASH) == "deny"
+
+
+def test_a_waiting_message_taken_in_is_settled_at_its_pick_up(tmp_path, run_hook):
+    """Settled as Claude Code absorbs it (its UserPromptSubmit), before any
+    later turn end."""
+    ps.write_merged_snapshot(R, kit.owner_snapshot())
+    entries = _first_turn()
+    _ups(run_hook, _tx(tmp_path, entries[:1]), TYPED)
+    kit.put_receipt(kit.OWNER_RULES)
+    assert ps.narrow_for_peer_join(R, kit.enqueue(kit.BODY)["content"]) is True
+    assert _receipts_left() == 1
+    entries += [kit.enqueue(kit.BODY), kit.tool_result(), kit.absorbed(kit.BODY)]
+    _ups(run_hook, _tx(tmp_path, entries), kit.envelope_text())
+    assert _receipts_left() == 0
+    assert all("queued" not in j for j in ps.read_snapshot(R)["joined_peers"])
+    assert ps.read_snapshot(R)["bypass_safety"] is True
+
+
+def test_a_message_still_waiting_at_the_turn_end_keeps_its_receipt(tmp_path, run_hook):
+    ps.write_merged_snapshot(R, kit.owner_snapshot())
+    entries = _first_turn()
+    _ups(run_hook, _tx(tmp_path, entries[:1]), TYPED)
+    kit.put_receipt(kit.OWNER_RULES)
+    assert ps.narrow_for_peer_join(R, kit.enqueue(kit.BODY)["content"]) is True
+    entries.append(kit.enqueue(kit.BODY))
+    _stop(run_hook, _tx(tmp_path, entries))
+    assert _receipts_left() == 1
+    assert ps.read_snapshot(R)["joined_peers"][-1]["queued"] is True
