@@ -1003,3 +1003,25 @@ def test_resume_dialog_caps():
         assert resume_dialog.parse_verb(verb) is None
         assert resume_dialog.parse_verb(f"{verb}x5") is None
     assert resume_dialog.parse_verb("rdy_full") is None
+
+
+def test_peer_verbs_need_approve(gbot, reached, run_async):
+    """Claude Code's held message from another session: Deliver and
+    Decline answer a dialog Claude Code waits on, the same capability as
+    Allow and Deny; a read-only member's tap never reaches the handler."""
+    from aipager.bot import peer_hold_card
+    assert tap_gate.required_capability("claude-x", "pdlv3") is APPROVE
+    assert tap_gate.required_capability("claude-x", "pdcl12") is APPROVE
+    for verb in ("pdlv", "pdcl"):
+        assert peer_hold_card.parse_verb(f"{verb}5") == (verb, 5)
+        assert peer_hold_card.parse_verb(verb) is None
+        assert peer_hold_card.parse_verb(f"{verb}x5") is None
+    bot = gbot()
+    _session(bot)
+    u, q = _tap(GROUP, RO, f"{S}:pdlv7")
+    run_async(bot._handle_callback(u, MagicMock()))
+    assert reached == []
+    assert _answers(q) == [REFUSED]
+    u, q = _tap(GROUP, BOB, f"{S}:pdcl7")
+    run_async(bot._handle_callback(u, MagicMock()))
+    assert reached == [(S, "pdcl7")]
