@@ -330,6 +330,32 @@ def test_a_settings_file_left_invalid_costs_the_waits_once(tmp_path, monkeypatch
 
     path.write_text('{"model": "sonnet"}')               # fixed: read again
     assert claude_paths.read_settings(path) == {"model": "sonnet"}
+    assert os.fspath(path) not in claude_paths._BROKEN   # forgotten once valid
+
+
+def test_a_settings_file_fixed_during_the_waits_is_not_remembered_broken(
+        tmp_path, monkeypatch):
+    """The file is replaced with a valid one between the last failed read
+    and the check (an editor saving the fix): never remembered as broken,
+    so the next read sees it."""
+    path = tmp_path / "settings.json"
+    path.write_text('{"model": "opus",}')
+    monkeypatch.setattr(claude_paths, "_sleep", lambda s: None)
+    real_stamp = claude_paths._stamp
+    calls = {"n": 0}
+
+    def _stamp(p):
+        calls["n"] += 1
+        if calls["n"] == 2:                               # the check after the waits
+            tmp = tmp_path / "settings.json.new"
+            tmp.write_text('{"model": "sonnet"}')
+            os.replace(tmp, path)
+        return real_stamp(p)
+
+    monkeypatch.setattr(claude_paths, "_stamp", _stamp)
+    assert claude_paths.read_settings(path) == {}
+    assert os.fspath(path) not in claude_paths._BROKEN
+    assert claude_paths.read_settings(path) == {"model": "sonnet"}
 
 
 def test_a_blank_read_of_a_settings_file_with_bytes_is_read_again(tmp_path, monkeypatch):

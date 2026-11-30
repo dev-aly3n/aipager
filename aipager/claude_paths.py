@@ -138,14 +138,14 @@ def _home_from(value: str, cwd: str | None) -> tuple[Path, bool]:
     return Path(os.path.join(_base(cwd), value)), True
 
 
+_log = logging.getLogger(__name__)
+
 #: Waits (seconds) before reading again a file that does not parse:
 #: Claude Code's own schedule for its config (2.1.328 and 2.1.332 re-read
 #: after 50, 150 and 450 ms, and 2.1.332 names the half-written read it
 #: guards against). Another Claude Code mid-save leaves a file cut short,
 #: blank or holding NUL bytes for a moment; a later read parses. Still
 #: broken after the last wait: broken.
-_log = logging.getLogger(__name__)
-
 TORN_READ_WAITS = (0.05, 0.15, 0.45)
 
 
@@ -177,15 +177,16 @@ def load_settled(read, first: bytes | None = None) -> object:
 #: person left invalid (a trailing comma) would otherwise cost every read
 #: the waits, and the daemon reads settings on its loop at every session
 #: start and tick; Claude Code just ignores such a file.
-_BROKEN: dict[str, tuple[int, int, int]] = {}
+_BROKEN: dict[str, tuple[int, int, int, int]] = {}
 
 
-def _stamp(path) -> tuple[int, int, int] | None:
+def _stamp(path) -> tuple[int, int, int, int] | None:
+    """``(inode, size, mtime_ns, ctime_ns)`` of *path*, or None."""
     try:
         st = os.stat(path)
     except OSError:
         return None
-    return st.st_ino, st.st_size, st.st_mtime_ns
+    return st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns
 
 
 def read_settings(path: Path) -> dict:
@@ -208,9 +209,10 @@ def read_settings(path: Path) -> dict:
         try:
             data = load_settled(Path(path).read_bytes, first=raw)
         except ValueError:
-            stamp = _stamp(path)
-            if stamp is not None:
-                _BROKEN[key] = stamp
+            # Remembered only when the file is the one read at first: one
+            # replaced meanwhile (fixed in an editor) is not taken for broken.
+            if before is not None and _stamp(path) == before:
+                _BROKEN[key] = before
             return {}
         _BROKEN.pop(key, None)
     except (OSError, ValueError, RecursionError):
