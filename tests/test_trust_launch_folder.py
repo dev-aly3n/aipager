@@ -199,6 +199,198 @@ def test_a_read_torn_by_a_writer_is_read_again(claude_json, tmp_path, monkeypatc
     assert calls["n"] == 3   # the torn read, the read again, the check before the replace
 
 
+def _torn_reads(monkeypatch, path, torn: list[bytes]) -> dict:
+    """``_read_bytes`` gives *torn*, one per read, before the real bytes
+    (the file itself unchanged: another Claude Code mid-save, read while
+    its stamp held still), and the waits are recorded."""
+    seen = {"reads": 0, "waits": []}
+    real_read = claude_bootstrap._read_bytes
+
+    def _read_bytes(p):
+        seen["reads"] += 1
+        if torn and Path(p) == Path(os.path.realpath(path)):
+            return torn.pop(0)
+        return real_read(p)
+
+    monkeypatch.setattr(claude_bootstrap, "_read_bytes", _read_bytes)
+    monkeypatch.setattr(claude_paths, "_sleep", seen["waits"].append)
+    return seen
+
+
+@pytest.mark.parametrize("bad", [b'{"projects": {', b"", b"\x00" * 40],
+                         ids=["cut-short", "blank", "nul-bytes"])
+def test_a_half_written_read_is_read_again_on_claudes_schedule(
+        claude_json, tmp_path, monkeypatch, bad):
+    """Another Claude Code mid-save: the bytes read do not parse while the
+    file's stamp holds still. Read again after Claude Code's own waits,
+    then trusted; the file's other content kept."""
+    _write(claude_json, {"projects": {}, "oauthAccount": {"x": 1}})
+    seen = _torn_reads(monkeypatch, claude_json, [bad, bad])
+
+    assert claude_bootstrap.ensure_folder_trusted(str(tmp_path)) is True
+
+    data = json.loads(claude_json.read_text())
+    assert data["oauthAccount"] == {"x": 1}
+    assert data["projects"][str(tmp_path)]["hasTrustDialogAccepted"] is True
+    assert seen["waits"] == list(claude_bootstrap.TORN_READ_WAITS[:2])
+    assert _leftovers(claude_json) == []
+
+
+def test_a_file_that_stays_broken_is_left_untouched(claude_json, tmp_path, monkeypatch,
+                                                    caplog):
+    """Still not JSON after every wait: never written (a near-empty file
+    would replace Claude Code's whole config)."""
+    claude_json.write_text('{"oauthAccount": {"x": 1}, "projects": {')
+    before = claude_json.read_bytes()
+    seen = _torn_reads(monkeypatch, claude_json, [])
+
+    with caplog.at_level(logging.WARNING, logger="aipager.claude_bootstrap"):
+        assert claude_bootstrap.ensure_folder_trusted(str(tmp_path)) is False
+
+    assert claude_json.read_bytes() == before
+    assert seen["waits"] == list(claude_bootstrap.TORN_READ_WAITS)
+    assert "not readable JSON" in caplog.text
+    assert _leftovers(claude_json) == []
+
+
+def test_torn_reads_and_changes_have_their_own_tries(claude_json, tmp_path, monkeypatch):
+    """A torn read does not use up the tries for a file that changed under
+    the update, nor the other way round: two torn reads, then a change
+    before the replace, still end trusted with Claude's change kept."""
+    _write(claude_json, {"projects": {}})
+    seen = _torn_reads(monkeypatch, claude_json, [b"{", b"{"])
+    calls = {"n": 0}
+
+    def _before_replace(path):
+        calls["n"] += 1
+        if calls["n"] <= claude_bootstrap.UPDATE_TRIES - 1:
+            _claude_writes(path, f"claudeWrite{calls['n']}")
+
+    monkeypatch.setattr(claude_bootstrap, "_before_replace", _before_replace)
+
+    assert claude_bootstrap.ensure_folder_trusted(str(tmp_path)) is True
+
+    data = json.loads(claude_json.read_text())
+    assert all(data[f"claudeWrite{n}"] for n in range(1, claude_bootstrap.UPDATE_TRIES))
+    assert data["projects"][str(tmp_path)]["hasTrustDialogAccepted"] is True
+    assert len(seen["waits"]) == 2
+
+
+def test_already_trusted_reads_a_half_written_file_again(claude_json, tmp_path,
+                                                         monkeypatch):
+    """The read-only trust check: a torn read of a file that trusts the
+    folder is read again, not taken for "not trusted"."""
+    folder = os.path.realpath(tmp_path)
+    _write(claude_json, {"projects": {folder: {"hasTrustDialogAccepted": True}}})
+    seen = _torn_reads(monkeypatch, claude_json, [b'{"proj'])
+    paths = claude_paths.locate({"HOME": str(Path.home())}, cwd=folder)
+
+    assert claude_bootstrap._already_trusted(folder, paths) is True
+    assert seen["waits"] == [claude_bootstrap.TORN_READ_WAITS[0]]
+
+
+def test_settings_read_again_when_half_saved_and_blank_at_once(tmp_path, monkeypatch):
+    """claude_paths.read_settings (the session environment, the default
+    model, the wired hooks): bytes that do not parse are read again on
+    Claude Code's schedule; a blank file is {} at once, with no wait."""
+    path = tmp_path / "settings.json"
+    path.write_text('{"model": "opus"}')
+    waits: list = []
+    monkeypatch.setattr(claude_paths, "_sleep", waits.append)
+    reads = [b'{"mod', b'{"model": "op']
+    real = Path.read_bytes
+    monkeypatch.setattr(Path, "read_bytes",
+                        lambda self: reads.pop(0) if reads and self == path else real(self))
+
+    assert claude_paths.read_settings(path) == {"model": "opus"}
+    assert waits == list(claude_paths.TORN_READ_WAITS[:2])
+
+    blank = tmp_path / "settings.local.json"
+    blank.write_text("  \n")
+    waits.clear()
+    assert claude_paths.read_settings(blank) == {}
+    assert waits == []
+
+
+def test_a_settings_file_left_invalid_costs_the_waits_once(tmp_path, monkeypatch):
+    """A settings file a person left invalid (a trailing comma), with
+    nothing writing it: the waits once, then {} at once until it changes.
+    The daemon reads settings on its loop at every session start."""
+    path = tmp_path / "settings.json"
+    path.write_text('{"model": "opus",}')
+    waits: list = []
+    monkeypatch.setattr(claude_paths, "_sleep", waits.append)
+
+    assert claude_paths.read_settings(path) == {}
+    assert waits == list(claude_paths.TORN_READ_WAITS)
+    waits.clear()
+    assert claude_paths.read_settings(path) == {}
+    assert claude_paths.read_settings(path) == {}
+    assert waits == []                                  # remembered while unchanged
+
+    path.write_text('{"model": "sonnet"}')               # fixed: read again
+    assert claude_paths.read_settings(path) == {"model": "sonnet"}
+    assert os.fspath(path) not in claude_paths._BROKEN   # forgotten once valid
+
+
+def test_a_settings_file_fixed_during_the_waits_is_not_remembered_broken(
+        tmp_path, monkeypatch):
+    """The file is replaced with a valid one between the last failed read
+    and the check (an editor saving the fix): never remembered as broken,
+    so the next read sees it."""
+    path = tmp_path / "settings.json"
+    path.write_text('{"model": "opus",}')
+    monkeypatch.setattr(claude_paths, "_sleep", lambda s: None)
+    real_stamp = claude_paths._stamp
+    calls = {"n": 0}
+
+    def _stamp(p):
+        calls["n"] += 1
+        if calls["n"] == 2:                               # the check after the waits
+            tmp = tmp_path / "settings.json.new"
+            tmp.write_text('{"model": "sonnet"}')
+            os.replace(tmp, path)
+        return real_stamp(p)
+
+    monkeypatch.setattr(claude_paths, "_stamp", _stamp)
+    assert claude_paths.read_settings(path) == {}
+    assert os.fspath(path) not in claude_paths._BROKEN
+    assert claude_paths.read_settings(path) == {"model": "sonnet"}
+
+
+def test_a_blank_read_of_a_settings_file_with_bytes_is_read_again(tmp_path, monkeypatch):
+    """Empty bytes from a file whose size says it holds some: a read caught
+    mid-save, read again (only a file blank on disk is {} at once)."""
+    path = tmp_path / "settings.json"
+    path.write_text('{"model": "opus"}')
+    waits: list = []
+    monkeypatch.setattr(claude_paths, "_sleep", waits.append)
+    reads = [b""]
+    real = Path.read_bytes
+    monkeypatch.setattr(Path, "read_bytes",
+                        lambda self: reads.pop(0) if reads and self == path else real(self))
+
+    assert claude_paths.read_settings(path) == {"model": "opus"}
+    assert waits == [claude_paths.TORN_READ_WAITS[0]]
+
+
+def test_a_legacy_blank_read_of_a_full_file_is_read_again(tmp_path, monkeypatch):
+    """The legacy .config.json reads as {} only when it really is empty: a
+    blank read of a file whose stamp says it holds bytes is torn."""
+    path = tmp_path / ".config.json"
+    _write(path, {"oauthAccount": {"x": 1}, "projects": {}})
+    seen = _torn_reads(monkeypatch, path, [b""])
+
+    def change(data):
+        data.setdefault("projects", {})["/srv"] = {"hasTrustDialogAccepted": True}
+        return True
+
+    assert claude_bootstrap._update_json(path, change, empty_ok=True) is True
+    data = json.loads(path.read_text())
+    assert data["oauthAccount"] == {"x": 1}          # never replaced by a near-empty file
+    assert seen["waits"] == [claude_bootstrap.TORN_READ_WAITS[0]]
+
+
 def test_a_file_that_keeps_changing_is_left_as_claude_wrote_it(
         claude_json, tmp_path, monkeypatch):
     _write(claude_json, {"projects": {}})

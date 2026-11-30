@@ -38,9 +38,11 @@ nothing here raises. Values may be secrets: never log them.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import stat
 import sys
+import time
 import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -136,11 +138,83 @@ def _home_from(value: str, cwd: str | None) -> tuple[Path, bool]:
     return Path(os.path.join(_base(cwd), value)), True
 
 
+_log = logging.getLogger(__name__)
+
+#: Waits (seconds) before reading again a file that does not parse:
+#: Claude Code's own schedule for its config (2.1.328 and 2.1.332 re-read
+#: after 50, 150 and 450 ms, and 2.1.332 names the half-written read it
+#: guards against). Another Claude Code mid-save leaves a file cut short,
+#: blank or holding NUL bytes for a moment; a later read parses. Still
+#: broken after the last wait: broken.
+TORN_READ_WAITS = (0.05, 0.15, 0.45)
+
+
+def _sleep(seconds: float) -> None:
+    """``time.sleep`` (a seam: a test records the waits instead)."""
+    time.sleep(seconds)
+
+
+def load_settled(read, first: bytes | None = None) -> object:
+    """JSON parsed from *first* (bytes already read), else ``read()``,
+    read again after each of :data:`TORN_READ_WAITS` while it does not
+    parse. Raises the last ``ValueError`` (or a read's ``OSError``, at once)
+    when it never does."""
+    raw = read() if first is None else first
+    for wait in (*TORN_READ_WAITS, None):
+        try:
+            return json.loads(raw)
+        except ValueError:
+            if wait is None:
+                raise
+            _log.debug("a Claude Code config read did not parse - reading it again")
+            _sleep(wait)
+            raw = read()
+    raise AssertionError("unreachable")
+
+
+#: Settings files that stayed broken after the waits, by path, with the
+#: stamp they had: read as ``{}`` at once until they change. A file a
+#: person left invalid (a trailing comma) would otherwise cost every read
+#: the waits, and the daemon reads settings on its loop at every session
+#: start and tick; Claude Code just ignores such a file.
+_BROKEN: dict[str, tuple[int, int, int, int]] = {}
+
+
+def _stamp(path) -> tuple[int, int, int, int] | None:
+    """``(inode, size, mtime_ns, ctime_ns)`` of *path*, or None."""
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    return st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns
+
+
 def read_settings(path: Path) -> dict:
     """The JSON object in *path*, or ``{}`` when it is missing, unreadable,
-    not JSON or not an object."""
+    not JSON or not an object. A read that does not parse (a Claude Code
+    mid-save: cut short, NUL bytes, or blank while the file holds bytes) is
+    read again on :data:`TORN_READ_WAITS` first; a file that is blank on
+    disk is ``{}`` at once, and one still broken after the waits is ``{}``
+    at once until it changes (:data:`_BROKEN`)."""
+    key = os.fspath(path)
     try:
-        data = json.loads(Path(path).read_bytes())
+        before = _stamp(path)
+        if before is not None and _BROKEN.get(key) == before:
+            return {}
+        raw = Path(path).read_bytes()
+        if not raw.strip() and (before is None or len(raw) == before[1]):
+            # Blank on disk (common at rest): nothing to wait for. Blank
+            # bytes from a file whose size says otherwise are a torn read.
+            return {}
+        try:
+            data = load_settled(Path(path).read_bytes, first=raw)
+        except ValueError:
+            # Remembered only when the file is the one read at first: one
+            # replaced meanwhile (fixed in an editor) is not taken for broken.
+            if before is not None and _stamp(path) == before:
+                _BROKEN[key] = before
+            return {}
+        _BROKEN.pop(key, None)
     except (OSError, ValueError, RecursionError):
         return {}
     return data if isinstance(data, dict) else {}
