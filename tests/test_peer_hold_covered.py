@@ -1,10 +1,16 @@
 """A held message from another session covered by a prompt a hook told of
 (drawn on top of it): its card closes as "covered", and when that prompt
-is answered and the held message's dialog is back (a new permission
-opening of the same claude, with a new status time and no held line of
-its own in the transcript), it is recognised again, with what the
-covered opening knew (sender, preview): by Claude Code's Notification,
-by a reworded one, or by the monitor's late look (review rev-iter1-002)."""
+is answered and Claude Code's Notification names the held message again
+(a new permission opening of the same claude, with a new status time and
+no held line of its own in the transcript), its card carries what the
+covered opening knew (sender, preview) (review rev-iter1-002).
+
+What was carried is content only (review rev-iter2-001): it never makes a
+dialog a held message on its own. The monitor's late look, a reworded or
+tool-naming Notification and a Telegram message meeting the opening go
+by a held line timed to that opening alone, so a tool's permission
+dialog seen without its hook never gets Deliver (Down, Enter: its second
+row, "don't ask again" or a mode switch)."""
 
 from __future__ import annotations
 
@@ -72,17 +78,46 @@ def test_covered_message_back_notice_card_has_its_content(w):
     assert "could not read" not in text
 
 
-def test_covered_message_back_late_look_sends_its_card(w):
-    """No Notification for the dialog that came back: the monitor's late
-    look recognises it from what the covered opening left."""
+def test_late_look_never_takes_the_carry_for_a_held_message(w):
+    """No Notification for the opening after the cover: the monitor's late
+    look finds no held line timed to it and leaves it unrecognised, the
+    carry notwithstanding (review rev-iter2-001)."""
     _cover_and_answer(w)
     _back(w)
     before = len(_cards(w))
-    w.clock.advance(peer_hold.PEER_LATE_AFTER)
+    for _ in range(peer_hold.PEER_LATE_TRIES + 1):
+        w.clock.advance(peer_hold.PEER_LATE_AFTER)
+        w.scan()
+    assert w.sess.term_dialog_covered is not None        # the carry was there
+    assert w.sess.term_dialog["kind"] == term_dialog.PERMISSION_UNKNOWN
+    assert len(_cards(w)) == before
+
+
+def test_hookless_tool_dialog_twenty_minutes_later_gets_no_card(w):
+    """Reviewer repro (a): the covered held message never came back; twenty
+    minutes later a tool's permission dialog is seen without its hook in
+    a new turn. No held-message card, and Deliver types nothing."""
+    _cover_and_answer(w)
+    w.busy_record(ago=0.0)
     w.scan()
-    assert w.sess.term_dialog["kind"] == term_dialog.PEER_MESSAGE
-    assert len(_cards(w)) == before + 1
-    assert BODY in _cards(w)[-1]["text"]
+    w.bot.registry.transition(NAME, Status.IDLE)
+    w.clock.advance(20 * 60)
+    w.busy()
+    w.busy_record(ago=2.0)
+    w.scan()
+    assert w.sess.term_dialog_covered is not None        # the carry is alive
+    before = len(_cards(w))
+    w.perm_waiting(ago=0.5)
+    w.scan()
+    epoch = w.sess.term_dialog["epoch"]
+    for _ in range(peer_hold.PEER_LATE_TRIES + 1):
+        w.clock.advance(peer_hold.PEER_LATE_AFTER)
+        w.scan()
+    assert w.sess.term_dialog["kind"] == term_dialog.PERMISSION_UNKNOWN
+    assert len(_cards(w)) == before
+    w.writes.clear()
+    w.ptap("pdlv", epoch=epoch)
+    assert w.writes == []
 
 
 def test_carry_cleared_once_recognised_again(w):
@@ -92,33 +127,32 @@ def test_carry_cleared_once_recognised_again(w):
     assert w.sess.term_dialog_covered is None
 
 
+def _notice_card_text(w) -> str:
+    w.run_async(w.bot.notify(w.sess, "peer_hold", {}))
+    return _cards(w)[-1]["text"]
+
+
 def test_carry_not_used_after_a_release(w):
     """The transcript shows a message released since the covered one drew:
-    the opening now on record is not taken for it."""
+    the card of the opening now on record does not show its content."""
     _cover_and_answer(w)
     w.released()
     _back(w)
-    w.clock.advance(peer_hold.PEER_LATE_AFTER)
-    w.scan()
-    assert w.sess.term_dialog["kind"] == term_dialog.PERMISSION_UNKNOWN
+    assert BODY not in _notice_card_text(w)
 
 
 def test_carry_not_used_for_another_claude(w):
     _cover_and_answer(w)
     w.sess.term_dialog_covered["pid"] = 999_999
     _back(w)
-    w.clock.advance(peer_hold.PEER_LATE_AFTER)
-    w.scan()
-    assert w.sess.term_dialog["kind"] == term_dialog.PERMISSION_UNKNOWN
+    assert BODY not in _notice_card_text(w)
 
 
 def test_carry_expires(w):
     _cover_and_answer(w)
     w.clock.advance(term_dialog.COVERED_CARRY_SECONDS + 1.0)
     _back(w)
-    w.clock.advance(peer_hold.PEER_LATE_AFTER)
-    w.scan()
-    assert w.sess.term_dialog["kind"] == term_dialog.PERMISSION_UNKNOWN
+    assert BODY not in _notice_card_text(w)
 
 
 def test_carry_ended_by_a_close_on_the_record(w):
@@ -133,15 +167,37 @@ def test_carry_ended_by_a_close_on_the_record(w):
     assert w.sess.term_dialog_covered is None
 
 
-def test_carry_survives_an_ordinary_prompt_before_its_hook(w):
+def test_carry_ended_by_an_ordinary_prompt_before_its_hook(w):
     """A tool's own permission dialog seen before its hook (closed when the
-    hook tells of it) does not end what was carried."""
+    hook tells of it) was the first opening after the cover: what was
+    carried ends with it."""
     _cover_and_answer(w)
     _back(w)
     w.sess.pending_permission = {"tool_info": {"name": "Read"}}
     w.scan()
     assert not w.sess.terminal_dialog_open()
-    assert w.sess.term_dialog_covered is not None
+    assert w.sess.term_dialog_covered is None
+
+
+def test_message_meeting_the_opening_after_cover_sends_no_card(w, mk_update):
+    """Review rev-iter2-002: a Telegram message meets the opening after the
+    cover (a tool's prompt before its hook): no held-message card from
+    the carry; when the hook then tells of the prompt, nothing closes as
+    "covered" and the carry does not start over."""
+    _cover_and_answer(w)
+    _back(w)
+    before = len(_cards(w))
+    w.send(mk_update, "hello there", msg_id=11)
+    assert len(_cards(w)) == before
+    assert w.sess.term_dialog["kind"] == term_dialog.PERMISSION_UNKNOWN
+    w.sess.pending_permission = {"tool_info": {"name": "Read"}}
+    w.bot.registry.transition(NAME, Status.INTERACTIVE)
+    edits = len(w.edits())
+    w.scan()
+    w.flush()
+    assert len(w.edits()) == edits
+    assert w.sess.term_dialog_covered is None
+    assert w.typed() == []
 
 
 def test_carry_only_for_a_held_message(w):
@@ -161,19 +217,47 @@ def test_carry_ended_with_the_session(w):
     assert w.sess.term_dialog_covered is None
 
 
-def test_reworded_notice_recognises_it_back(w, run_async):
-    """Claude Code's notice reworded: the hook still takes the held-message
-    path for the dialog that came back, never the generic card."""
-    _cover_and_answer(w)
-    _back(w)
+def _notice_events(w, run_async, message: str) -> list[str]:
     notify_fn = AsyncMock()
     recv = hr.HookReceiver(w.bot.registry, notify_fn)
     run_async(recv._on_datagram(json.dumps({
         "hook_event_name": "Notification", "notification_type": "permission_prompt",
         "session": NAME, "transcript_path": str(w.tpath),
-        "message": "A held message waits for you"}).encode()))
-    assert [c.args[1] for c in notify_fn.await_args_list] == ["peer_hold"]
-    assert w.sess.status is Status.BUSY
+        "message": message}).encode()))
+    return [c.args[1] for c in notify_fn.await_args_list]
+
+
+def test_reworded_notice_does_not_take_the_carry(w, run_async):
+    """A reworded notice for the opening after the cover, with no held line
+    timed to it: the generic prompt, never the held-message path."""
+    _cover_and_answer(w)
+    _back(w)
+    assert w.sess.term_dialog_covered is not None
+    events = _notice_events(w, run_async, "A held message waits for you")
+    assert "peer_hold" not in events
+    assert "permission_prompt" in events
+
+
+def test_tool_notice_after_cover_takes_the_generic_prompt(w, run_async):
+    """Reviewer repro (b): "Claude needs your permission to use Bash" for
+    the opening after the cover is a tool's prompt: the generic card."""
+    _cover_and_answer(w)
+    _back(w)
+    assert w.sess.term_dialog_covered is not None
+    events = _notice_events(w, run_async, "Claude needs your permission to use Bash")
+    assert events == ["permission_prompt"]
+    assert w.sess.status is Status.INTERACTIVE
+
+
+def test_reworded_notice_with_its_own_held_line_still_recognised(w, run_async):
+    """Control: a reworded notice for an opening with a held line timed to
+    it takes the held-message path."""
+    w.busy()
+    w.busy_record(ago=5.0)
+    at = w.perm_waiting(ago=1.0)
+    w.held(at=at + 0.01)
+    w.scan()
+    assert _notice_events(w, run_async, "A held message waits for you") == ["peer_hold"]
 
 
 def test_held_or_carried_prefers_its_own_line(tmp_path):
@@ -209,3 +293,63 @@ def test_carried_only_for_an_unrecognised_permission_opening(w):
         w.sess, {"kind": term_dialog.PERMISSION_UNKNOWN, "pid": pid}, now) is not None
     for kind in (term_dialog.OTHER, term_dialog.RESUME_UNSURE, term_dialog.PEER_MESSAGE):
         assert term_dialog.carried_peer(w.sess, {"kind": kind, "pid": pid}, now) is None
+
+
+# ---- the carry never applies where a hook told of a prompt ---------------------------------
+
+def _first_opening(w) -> dict:
+    _cover_and_answer(w)
+    return _back(w)
+
+
+def test_carried_peer_given_to_the_first_opening(w):
+    """Control for the three refusals below."""
+    cur = _first_opening(w)
+    assert term_dialog.carried_peer(w.sess, cur, term_dialog._now_mono()) is not None
+
+
+def test_carried_peer_refused_when_a_prompt_hook_marked_the_opening(w):
+    cur = _first_opening(w)
+    term_dialog.note_prompt_hook(w.sess)
+    assert term_dialog.carried_peer(w.sess, cur, term_dialog._now_mono()) is None
+
+
+def test_carried_peer_refused_while_a_permission_is_pending(w):
+    cur = _first_opening(w)
+    w.sess.pending_permission = {"tool_info": {"name": "Bash"}}
+    assert term_dialog.carried_peer(w.sess, cur, term_dialog._now_mono()) is None
+
+
+def test_carried_peer_refused_while_interactive(w):
+    cur = _first_opening(w)
+    w.bot.registry.transition(NAME, Status.INTERACTIVE)
+    assert term_dialog.carried_peer(w.sess, cur, term_dialog._now_mono()) is None
+
+
+def test_permission_request_marks_the_opening(w, run_async):
+    """A PermissionRequest that arrives while the opening is on record marks
+    it as that prompt's own; answered before any look closed the opening,
+    the exact notice that follows gets no carried content."""
+    cur = _first_opening(w)
+    recv = hr.HookReceiver(w.bot.registry, AsyncMock())
+    run_async(recv._on_datagram(json.dumps({
+        "hook_event_name": "PermissionRequest", "session": NAME,
+        "transcript_path": str(w.tpath), "tool_name": "Bash",
+        "tool_input": {"command": "make"}}).encode()))
+    assert cur.get("prompt_hook") is True
+    # Answered from its card at once: the session works again, the
+    # opening still on aipager's books.
+    w.sess.pending_permission = None
+    w.sess.extra_prompts = []
+    w.bot.registry.transition(NAME, Status.BUSY)
+    assert w.sess.term_dialog is cur
+    assert BODY not in _notice_card_text(w)
+
+
+def test_message_meeting_the_opening_reads_no_carry(w):
+    """read_content gives the carried content only when asked to (the
+    notice path); a message meeting the opening never asks."""
+    cur = _first_opening(w)
+    assert w.run_async(card.read_content(w.sess, cur)) is None
+    got = w.run_async(card.read_content(w.sess, cur, carry=True))
+    assert got is not None and got.get("preview") == BODY

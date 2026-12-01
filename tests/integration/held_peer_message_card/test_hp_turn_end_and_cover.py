@@ -2,8 +2,10 @@
 and 5, "Risks"): the turn ends while the dialog is still up (Claude Code
 keeps the record's waiting status and status time through Stop, so the
 card, its buttons and the hold survive); a held message covered by a hook
-prompt comes back as a new opening and gets a new card; a Held line with
-no fields still parses to every documented key."""
+prompt comes back as a new opening and gets a new card when Claude Code's
+Notification names it (never from what the covered one left alone,
+iteration 3); a Held line with no fields still parses to every documented
+key."""
 
 from __future__ import annotations
 
@@ -188,15 +190,17 @@ def test_covered_message_back_old_card_types_nothing(pw):
     assert pw.keys() == []
 
 
-def test_covered_message_back_late_recognition_sends_card(pw):
-    """design.md Risks: a covered message that reappears without a fresh
-    recognisable notice is found by late recognition."""
+def test_covered_message_back_without_notice_sends_no_card(pw):
+    """design.md Risks (iteration 3): a covered message that reappears
+    without a fresh recognisable notice and no held line timed to it is
+    not recognised: what the covered one left is no evidence."""
     _covered_then_back(pw, notice=False)
     for _ in range(8):
         pw.clock.advance(2)
         _keep_record(pw)
         pw.scan()
-    assert len(pw.cards()) == 2
+    assert len(pw.cards()) == 1
+    assert pw.keys() == []
 
 
 def test_covered_message_back_session_status_not_interactive(pw):
