@@ -278,11 +278,12 @@ def card_text(tr, bot: "TelegramBot", sess, peer: dict | None) -> str:
 
 # -- content ----------------------------------------------------------------------
 
-async def read_content(sess, cur: dict) -> dict | None:
+async def read_content(sess, cur: dict, *, carry: bool = False) -> dict | None:
     """What the transcript says of the held message of opening *cur*
-    (:func:`aipager.peer_hold.find_held`), or what a covered held message
-    of the same claude left (:func:`aipager.term_dialog.carried_peer`),
-    read up to
+    (:func:`aipager.peer_hold.find_held`), or, with *carry* (only for an
+    opening Claude Code's own Notification named), what a covered held
+    message of the same claude left
+    (:func:`aipager.term_dialog.carried_peer`), read up to
     :data:`~aipager.peer_hold.PEER_CONTENT_TRIES` times
     :data:`~aipager.peer_hold.PEER_CONTENT_POLL` apart (it may not be on
     disk yet). None when not found or the opening closed meanwhile."""
@@ -292,9 +293,11 @@ async def read_content(sess, cur: dict) -> dict | None:
             await session_ops._sleep(peer_hold.PEER_CONTENT_POLL)
         if sess.term_dialog is not cur:
             return None
+        carried = (term_dialog.carried_peer(sess, cur, term_dialog._now_mono())
+                   if carry else None)
         found = await claude_jobs.off_loop(
             peer_hold.held_or_carried, sess.transcript_path, cur.get("status_at"),
-            term_dialog.carried_peer(sess, cur, term_dialog._now_mono()))
+            carried)
         if found is not None:
             return found
     return None
@@ -353,11 +356,14 @@ async def ensure_card(bot: "TelegramBot", sess, *, reply_to: int | None = None) 
 
 async def _recognise(sess, cur: dict, content: dict | None) -> bool:
     """Make opening *cur* the held message (with *content*, else what the
-    transcript says). True when it is one now."""
+    transcript says, or what a covered held message left: only
+    :func:`on_notice` calls this, for an opening Claude Code's own
+    Notification or a held line timed to it named). True when it is one
+    now."""
     if cur.get("kind") == term_dialog.PEER_MESSAGE:
         return True
     if not isinstance(content, dict):
-        content = await read_content(sess, cur)
+        content = await read_content(sess, cur, carry=True)
     if sess.term_dialog is not cur:
         return False
     term_dialog.mark_peer(sess, cur, content or {})
@@ -388,8 +394,9 @@ async def on_notice(bot: "TelegramBot", sess, context: dict) -> None:
 
 async def on_message_held(bot: "TelegramBot", update, sess) -> bool:
     """A message was held for an opening of a permission dialog no hook
-    tells of: when the transcript shows it is the held message, its card
-    goes out now (as a reply to that message when it came from the
+    tells of: when the transcript shows it is the held message (a held
+    line timed to it; never what a covered one left, which is no evidence
+    that this dialog is one), its card goes out now (as a reply to that message when it came from the
     session's chat). True: the per-person "answer it first" notice goes
     out (under the card when there is one)."""
     cur = sess.term_dialog

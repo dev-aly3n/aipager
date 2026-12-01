@@ -1095,9 +1095,11 @@ class HookReceiver:
         (:func:`aipager.peer_hold.is_peer_notice`), or, should Claude Code
         reword it, an open opening of a permission dialog no hook told of
         (``term_dialog.PERMISSION_UNKNOWN``) whose time matches a held line
-        in the transcript, or that a held message covered by a hook-told
-        prompt may have come back as (``term_dialog.carried_peer``).
-        Never raises."""
+        in the transcript. What a covered held message left
+        (``term_dialog.carried_peer``) never counts: a tool's prompt seen
+        without its PermissionRequest ("Claude needs your permission to
+        use Bash") would get Deliver, whose Down, Enter picks its second
+        row. Never raises."""
         from aipager import claude_jobs, peer_hold, term_dialog  # daemon side
 
         if peer_hold.is_peer_notice(message):
@@ -1108,8 +1110,7 @@ class HookReceiver:
                     or not transcript_path):
                 return False
             found = await claude_jobs.off_loop(
-                peer_hold.held_or_carried, transcript_path, cur.get("status_at"),
-                term_dialog.carried_peer(sess, cur, term_dialog._now_mono()))
+                peer_hold.find_held, transcript_path, cur.get("status_at"))
             return found is not None and sess.term_dialog is cur
         except Exception:  # noqa: BLE001 - the generic prompt then
             log.debug("[%s] held message check failed", sess.label, exc_info=True)
@@ -1142,7 +1143,11 @@ class HookReceiver:
         tool's name: a main-loop Bash prompt in Full access or Auto may be
         Claude Code's risky-rm ask, which opens on top (roadmap 8.128,
         ``prompt_stack.countdown_candidate``)."""
+        from aipager import term_dialog  # daemon side
         sess = self.registry.get_or_create(session_name)
+        # The permission dialog on record (if aipager saw it before this
+        # hook) is this prompt's: never a covered held message back.
+        term_dialog.note_prompt_hook(sess)
         now = time.monotonic()
         order = None
         if isinstance(tool_info, dict):

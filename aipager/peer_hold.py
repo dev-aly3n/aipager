@@ -239,7 +239,11 @@ def held_or_carried(transcript_path, status_at, carried) -> dict | None:
     from a held message a hook-told prompt covered
     (:func:`aipager.term_dialog.carried_peer`; its ``peer``, possibly
     empty), unless the transcript shows a message released since that
-    one drew. None when neither. Never raises."""
+    one drew. None when neither. Never raises.
+
+    Content only: pass *carried* only for an opening already known to be
+    a held message by Claude Code's own Notification text. A result here
+    is never on its own a reason to take an opening for one."""
     found = find_held(transcript_path, status_at)
     if found is not None or not isinstance(carried, dict):
         return found

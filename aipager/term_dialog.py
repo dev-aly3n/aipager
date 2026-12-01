@@ -131,10 +131,11 @@ ANSWER_SETTLE_SECONDS = 2.0
 #: Held messages go after this long from the close even when the session
 #: never settled in a way the record or a hook shows.
 AFTER_ANSWER_MAX_WAIT = 180.0
-#: A held message from another session covered by a prompt a hook told
-#: of (drawn on top of it) is recognised again in a later permission
-#: opening of the same claude for this long (Claude Code's receipt for a
-#: held message waits up to an hour).
+#: What a held message from another session covered by a prompt a hook
+#: told of (drawn on top of it) knew (sender, preview) is kept for the
+#: next permission opening of the same claude for at most this long
+#: (Claude Code's receipt for a held message waits up to an hour). It
+#: never makes an opening a held message (:func:`carried_peer`).
 COVERED_CARRY_SECONDS = 3600.0
 #: How often the record is read while a message waits after a resume.
 FRESH_POLL_SECONDS = 0.25
@@ -272,15 +273,17 @@ def close(sess, now_mono: float, outcome: str = "", *, covered: bool = False) ->
 
     *covered*: a prompt a hook told of took it over (it may come back
     when that prompt is answered): a held message's content is carried
-    to the next permission opening (:func:`carried_peer`). Any other
-    close ends what was carried."""
+    to the next opening (:func:`carried_peer`). Any other close (an
+    opening answered, or an unrecognised one a hook told of) ends what
+    was carried: only the first opening after the covering prompt may
+    be that message back."""
     cur = sess.term_dialog
     if cur is None:
         return
     sess.term_dialog = None
-    if not covered:
+    if not covered or cur.get("kind") != PEER_MESSAGE:
         sess.term_dialog_covered = None
-    elif cur.get("kind") == PEER_MESSAGE:
+    else:
         sess.term_dialog_covered = {
             "pid": cur.get("pid"), "status_at": cur.get("status_at"),
             "peer": dict(cur.get("peer") or {}), "since": now_mono,
@@ -464,13 +467,31 @@ def mark_peer(sess, cur: dict, content: dict | None) -> None:
     sess.term_dialog_covered = None
 
 
+def note_prompt_hook(sess) -> None:
+    """A hook told of a prompt (a PermissionRequest, a question, the
+    generic Notification): the opening on record, when one is, has had
+    a hook of its own, so it is never taken for a covered held message
+    back (:func:`carried_peer`), even before a look closes it."""
+    cur = getattr(sess, "term_dialog", None)
+    if isinstance(cur, dict):
+        cur["prompt_hook"] = True
+
+
 def carried_peer(sess, cur: dict | None, now_mono: float) -> dict | None:
     """What a held message covered by a hook-told prompt left
-    (``{"pid", "status_at", "peer", "since"}``, :func:`close`) when the
-    opening *cur* may be that message back: an unrecognised permission
-    opening (:data:`PERMISSION_UNKNOWN`) of the same claude, within
+    (``{"pid", "status_at", "peer", "since"}``, :func:`close`) for the
+    opening *cur*: an unrecognised permission opening
+    (:data:`PERMISSION_UNKNOWN`) of the same claude, the first opening
+    since the cover (any close ends the carry), with no prompt a hook
+    tells of now or told of while it was open, within
     :data:`COVERED_CARRY_SECONDS`. None otherwise (an expired carry is
-    dropped)."""
+    dropped).
+
+    Content only: the caller must already know *cur* is a held message
+    by the same evidence as a first one (Claude Code's own Notification
+    text). The carry never makes a dialog a held message on its own:
+    Deliver types Down, Enter, which in a tool's permission dialog picks
+    its second row ("don't ask again", or a mode switch)."""
     carry = getattr(sess, "term_dialog_covered", None)
     if not isinstance(carry, dict) or not isinstance(cur, dict):
         return None
@@ -478,6 +499,10 @@ def carried_peer(sess, cur: dict | None, now_mono: float) -> dict | None:
         sess.term_dialog_covered = None
         return None
     if cur.get("kind") != PERMISSION_UNKNOWN or cur.get("pid") != carry.get("pid"):
+        return None
+    from aipager.state import Status
+    if (cur.get("prompt_hook") or explained_by_hooks(sess)
+            or sess.status is Status.INTERACTIVE):
         return None
     return carry
 
