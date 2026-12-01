@@ -74,7 +74,7 @@ def test_hookless_tool_dialog_later_old_card_types_nothing(pw):
     _covered(pw)
     _tool_dialog_later(pw)
     _late_looks(pw)
-    pw.tap("Deliver", card=pw.cards()[0])
+    pw.tap("Deliver", card=pw.cards()[-1])
     assert pw.keys() == []
 
 
@@ -97,7 +97,7 @@ def test_tool_notice_after_cover_types_no_keys(pw):
     _tool_dialog_later(pw)
     pw.notice(BASH_NOTICE)
     _late_looks(pw)
-    pw.tap("Deliver", card=pw.cards()[0])
+    pw.tap("Deliver", card=pw.cards()[-1])
     assert ENTER not in pw.keys()
     assert pw.keys() == []
 

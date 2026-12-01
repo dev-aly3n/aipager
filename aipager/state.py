@@ -1009,8 +1009,9 @@ class TrackedSession:
     term_dialog_settle: dict | None = None
     term_dialog_closing: list = field(default_factory=list, repr=False)
     # A held message from another session whose opening a hook-told prompt
-    # covered (drawn on top of it): its pid, status time and content, so
-    # the opening it comes back as is recognised (term_dialog.carried_peer).
+    # covered (drawn on top of it): its pid, status time and content. It
+    # only fills in the sender and preview of a returning opening that
+    # Claude Code's exact notice already recognised (term_dialog.carried_peer).
     term_dialog_covered: dict | None = None
     session_start_at: dict = field(default_factory=dict, repr=False)
     # Guards the idle-recovery fallback's own INFO log (session_monitor.py)
