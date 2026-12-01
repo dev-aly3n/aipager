@@ -600,6 +600,24 @@
 {"k": "outbox.failed.refused", "src": "48720b69", "v": "⚠️ {name} tidak terkirim: Telegram menolaknya."}
 {"k": "outbox.failed.too_big", "src": "fe4835b7", "v": "⚠️ {name} tidak terkirim: ukurannya terlalu besar untuk Telegram."}
 {"k": "outbox.failed.unverified", "src": "5c4fdf00", "v": "⚠️ {name} tidak terkirim: aipager tidak bisa memastikan Claude mengirimnya di tugas ini."}
+{"k": "peerhold.btn_decline", "src": "b59cf9ed", "v": "Tolak"}
+{"k": "peerhold.btn_deliver", "src": "dcac5d49", "v": "Teruskan"}
+{"k": "peerhold.card_title", "src": "abb3b3c2", "v": "📨 <b>{session}</b>: sesi Claude lain mengirim pesan, dan Claude Code menahannya sampai kamu meneruskan atau menolaknya."}
+{"k": "peerhold.closed_covered", "src": "04e7f795", "v": "<b>{session}</b>: ada permintaan lain yang terbuka di atas pesan dari sesi lain. Jawab keduanya di terminal."}
+{"k": "peerhold.closed_declined", "src": "6770bce3", "v": "🚫 <b>{session}</b>: pesan dari sesi lain ditolak, dan pengirimnya sudah diberi tahu."}
+{"k": "peerhold.closed_delivered", "src": "0096e5b1", "v": "✅ <b>{session}</b>: pesan dari sesi lain sudah diteruskan ke Claude."}
+{"k": "peerhold.closed_ended", "src": "5bbd67f3", "v": "<b>{session}</b>: sesi sudah berakhir sebelum pesan dari sesi lain dijawab."}
+{"k": "peerhold.closed_restarted", "src": "0a7ecb8e", "v": "<b>{session}</b>: sesi dimulai ulang sebelum pesan dari sesi lain dijawab."}
+{"k": "peerhold.closed_terminal", "src": "fd36a451", "v": "<b>{session}</b>: pesan dari sesi lain sudah dijawab di terminal."}
+{"k": "peerhold.closed_terminal_delivered", "src": "765e0cab", "v": "✅ <b>{session}</b>: pesan dari sesi lain sudah diteruskan dari terminal."}
+{"k": "peerhold.closed_unconfirmed", "src": "ef301693", "v": "<b>{session}</b>: “Teruskan” sudah ditekan, tapi aipager tidak bisa memastikan Claude menerima pesannya. Cek terminal."}
+{"k": "peerhold.from_address", "src": "7e4a8006", "v": "Alamat pengirimnya {address}."}
+{"k": "peerhold.from_claimed", "src": "f909b129", "v": "Pengirimnya menyebut dirinya {claimed} di Claude Code."}
+{"k": "peerhold.from_session", "src": "3be99ed2", "v": "Pesan ini dari sesi <b>{sender}</b>."}
+{"k": "peerhold.from_session_named", "src": "7c70232d", "v": "Pesan ini dari sesi <b>{sender}</b>, yang menyebut dirinya {claimed} di Claude Code."}
+{"k": "peerhold.hint", "src": "b863c51e", "v": "“Teruskan” memberikannya ke Claude sebagai pesan dari sesi itu. “Tolak” membuangnya, dan pengirimnya diberi tahu bahwa pesannya ditolak."}
+{"k": "peerhold.no_preview", "src": "44bc0b4c", "v": "aipager tidak bisa membaca isi pesannya. Claude Code menampilkannya di terminal."}
+{"k": "peerhold.preview", "src": "98a73f6e", "v": "Isinya:\n<blockquote expandable>{preview}</blockquote>"}
 {"k": "perm.bidi_warning", "src": "acae2a55", "v": "⚠️ Ini berisi karakter tersembunyi yang mengubah arah teks (ditampilkan sebagai ⟨U+...⟩). Yang dijalankan mungkin tidak sama dengan yang kamu lihat."}
 {"k": "perm.btn.allow", "src": "cf869136", "v": "✅ Izinkan"}
 {"k": "perm.btn.allow_always", "src": "10cbad11", "v": "🟢 Selalu izinkan"}
@@ -741,6 +759,7 @@
 {"k": "route.effort_other_sender", "src": "a836af7e", "v": "pesan anggota lain belum dibaca Claude - ganti effort setelah itu."}
 {"k": "route.ended_which", "src": "eb950d37", "v": "{session} sudah berakhir. Sesi yang mana?"}
 {"k": "route.file_no_session", "src": "c75d4fbf", "v": "⚠️ Aku tidak tahu file ini untuk sesi yang mana. Pilih satu dengan {command} atau dari papan ketik."}
+{"k": "route.held_peer_message", "src": "17037940", "v": "❓ Ada pesan dari sesi lain yang menunggu jawabanmu. Teruskan atau tolak dulu di atas, lalu pesan barumu langsung dikirim ke Claude."}
 {"k": "route.held_permission", "src": "bf26d315", "v": "❓ Claude masih menunggu jawabanmu untuk permintaan izin ini. Jawab dulu, lalu pesan barumu langsung dikirim ke Claude."}
 {"k": "route.held_question", "src": "36ea2c5c", "v": "❓ Claude masih menunggu jawabanmu untuk pertanyaan ini. Jawab dulu, lalu pesan barumu langsung dikirim ke Claude."}
 {"k": "route.held_resume_dialog", "src": "e5d3bcd9", "v": "❓ Claude Code sedang bertanya soal percakapan ini. Jawab dulu pertanyaan di atas, lalu pesan barumu langsung dikirim ke Claude."}
@@ -1076,6 +1095,12 @@
 {"k": "toast.outside_reads_typed_allow", "src": "2f2abf44", "v": "Kalau diketik sekarang, “Izinkan” akan terus mengizinkan setiap pembacaan di luar proyek, jadi jawab yang ini di terminal."}
 {"k": "toast.owner_card", "src": "80b06bcd", "v": "Ini kartu milik {owner}."}
 {"k": "toast.owner_card_send", "src": "7b051dc9", "v": "Ini kartu milik {owner}. Kirim {command} untuk kartumu sendiri."}
+{"k": "toast.peerhold_answering", "src": "c56122b3", "v": "Pesan ini sedang dijawab."}
+{"k": "toast.peerhold_closed", "src": "ec1c7d79", "v": "Pesan ini sudah tidak menunggu jawaban."}
+{"k": "toast.peerhold_declined", "src": "4ad14a8d", "v": "Ditolak di {session}."}
+{"k": "toast.peerhold_deliver_terminal", "src": "6a057f1e", "v": "Tidak bisa diteruskan dari sini. Teruskan di terminal, atau ketuk “Tolak”."}
+{"k": "toast.peerhold_delivered", "src": "f35a6d16", "v": "Diteruskan ke {session}."}
+{"k": "toast.peerhold_failed", "src": "5bb2383a", "v": "Gagal menjawab. Coba lagi, atau jawab di terminal."}
 {"k": "toast.perms_needs_admin", "src": "20f8f3e6", "v": "Mode Akses penuh khusus admin."}
 {"k": "toast.perms_restarting", "src": "2aa49458", "v": "{session} sedang dimulai ulang - ketuk lagi sebentar lagi"}
 {"k": "toast.perms_stale", "src": "4e34769b", "v": "Kartu ini sudah usang - tidak ada yang berubah"}
@@ -1189,6 +1214,7 @@
 {"k": "ui.answer.unreachable", "src": "f159beba", "v": "Tidak bisa terhubung ke server. Tidak ada yang dikirim."}
 {"k": "ui.beacon.asking", "src": "a9aba81f", "v": "Claude sedang menanyakan sesuatu kepadamu."}
 {"k": "ui.beacon.open_aria", "src": "6aebd26f", "v": "Buka {session}"}
+{"k": "ui.beacon.peer_message", "src": "2d88ee65", "v": "Sesi lain mengirim pesan yang perlu persetujuanmu."}
 {"k": "ui.beacon.wants_tool", "src": "66aba1cd", "v": "Claude ingin memakai alat."}
 {"k": "ui.btn.action.bringback", "src": "a6642b04", "v": "Kembalikan"}
 {"k": "ui.btn.action.clear", "src": "751e4570", "v": "Hapus percakapan"}
@@ -1309,8 +1335,10 @@
 {"k": "ui.empty.title", "src": "a44ee05c", "v": "Belum ada sesi."}
 {"k": "ui.grid.finished_n", "src": "8e06a605", "v": {"other": "Sudah berakhir ({n})"}}
 {"k": "ui.grid.needs_you", "src": "0d9d0df1", "v": "Menunggu jawabanmu"}
+{"k": "ui.kind.peer_message", "src": "68f4145f", "v": "Pesan"}
 {"k": "ui.kind.permission", "src": "17857134", "v": "Izin"}
 {"k": "ui.kind.question", "src": "002ff598", "v": "Pertanyaan"}
+{"k": "ui.kind_word.peer_message", "src": "94bf3fec", "v": "pesan dari sesi lain"}
 {"k": "ui.kind_word.permission", "src": "6d244f58", "v": "izin"}
 {"k": "ui.kind_word.question", "src": "3b2be2e2", "v": "pertanyaan"}
 {"k": "ui.menu.changed", "src": "512ec84b", "v": "Sesi ini sudah berubah. Buka lagi menunya."}
@@ -1574,6 +1602,8 @@
 {"k": "ui.usage.admins_only", "src": "6c6deeff", "v": "Hanya pemilik dan admin chat ini yang bisa melihat pemakaian."}
 {"k": "ui.usage.load_failed", "src": "dfb0ab46", "v": "Pemakaian belum bisa dimuat sekarang."}
 {"k": "ui.waiting.asking", "src": "36f181a3", "v": "Claude sedang bertanya kepadamu"}
+{"k": "ui.waiting.peer_message", "src": "1ad7a7e9", "v": "Pesan dari sesi lain"}
+{"k": "ui.waiting.peer_open", "src": "a5faa9b3", "v": "Teruskan atau tolak lewat kartunya di chat."}
 {"k": "ui.waiting.permission", "src": "c1992204", "v": "Claude butuh izinmu"}
 {"k": "ui.waiting.permission_open", "src": "1f475be8", "v": "Ada permintaan izin yang terbuka di chat."}
 {"k": "ui.waiting.question_open", "src": "3165c4fc", "v": "Ada pertanyaan yang terbuka di chat."}

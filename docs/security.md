@@ -1096,6 +1096,13 @@ message's: from who really sent it, never from what it says.
   never silently disappears: the sending session's chat when both
   sessions are in the same chat; otherwise only the owner, in private,
   and only when the owner (or the terminal) drove the sending turn.
+- **A held message waits for you.** When Claude Code holds a message from
+  a session in another permission mode, aipager shows it with Deliver and
+  Decline and never answers it by itself. A delivered message gets its
+  rights as above (a receipt lasts an hour, so one delivered later runs
+  restricted). The card names the sender as Claude Code reports it, plus
+  aipager's name for that session only when the kernel-verified process
+  matches one aipager runs.
 
 Known limits:
 
@@ -1159,8 +1166,8 @@ Known limits:
 - Claude Code can hold a message for approval in the receiving terminal
   (its `crossSessionInbound` setting, or when the two sessions run in
   different permission classes, e.g. Full access and Auto). aipager
-  cannot release such a message from Telegram; the receipt waits up to
-  an hour.
+  shows it with Deliver and Decline (above); the receipt waits up to an
+  hour, so a message delivered later than that runs restricted.
 
 ## Threat model summary
 

@@ -217,6 +217,12 @@ ALLOWED_VERB_JOINEDSTR_SIGNATURES = frozenset({
     "rdcont{epoch}",
     "rdresume{epoch}",
     "rdnew{epoch}",
+    # peer_hold_card.py's card for Claude Code's held message from another
+    # session: the same opening epoch (an int; parse_verb takes at most 12
+    # digits), never a session name: "_:sx:<idx>:pdlv" + 12 digits is ~29
+    # bytes.
+    "pdlv{epoch}",
+    "pdcl{epoch}",
     # model_effort.py's effort card: a level from EFFORT_BUTTON_LEVELS (at
     # most "xhigh") and the turn key; "_:sx:<idx>:effxhigh" + 16 digits is
     # ~36 bytes. Its model card: an index into MODEL_CHOICES (a short,

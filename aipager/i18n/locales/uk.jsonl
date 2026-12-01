@@ -600,6 +600,24 @@
 {"k": "outbox.failed.refused", "src": "48720b69", "v": "⚠️ Не вдалося надіслати {name}: Telegram не прийняв файл."}
 {"k": "outbox.failed.too_big", "src": "fe4835b7", "v": "⚠️ Не вдалося надіслати {name}: файл завеликий для Telegram."}
 {"k": "outbox.failed.unverified", "src": "5c4fdf00", "v": "⚠️ Не вдалося надіслати {name}: aipager не зміг підтвердити, що Claude надіслав цей файл у межах поточного завдання."}
+{"k": "peerhold.btn_decline", "src": "b59cf9ed", "v": "Відхилити"}
+{"k": "peerhold.btn_deliver", "src": "dcac5d49", "v": "Доставити"}
+{"k": "peerhold.card_title", "src": "abb3b3c2", "v": "📨 <b>{session}</b>: інша сесія Claude надіслала повідомлення, і Claude Code тримає його, доки ти не доставиш або не відхилиш його."}
+{"k": "peerhold.closed_covered", "src": "04e7f795", "v": "<b>{session}</b>: поверх повідомлення від іншої сесії відкрився інший запит. Дай відповідь на них у терміналі."}
+{"k": "peerhold.closed_declined", "src": "6770bce3", "v": "🚫 <b>{session}</b>: повідомлення від іншої сесії відхилено, відправник про це знає."}
+{"k": "peerhold.closed_delivered", "src": "0096e5b1", "v": "✅ <b>{session}</b>: повідомлення від іншої сесії доставлено Claude."}
+{"k": "peerhold.closed_ended", "src": "5bbd67f3", "v": "<b>{session}</b>: сесія завершилася раніше, ніж на повідомлення від іншої сесії відповіли."}
+{"k": "peerhold.closed_restarted", "src": "0a7ecb8e", "v": "<b>{session}</b>: сесію перезапустили раніше, ніж на повідомлення від іншої сесії відповіли."}
+{"k": "peerhold.closed_terminal", "src": "fd36a451", "v": "<b>{session}</b>: на повідомлення від іншої сесії відповіли в терміналі."}
+{"k": "peerhold.closed_terminal_delivered", "src": "765e0cab", "v": "✅ <b>{session}</b>: повідомлення від іншої сесії доставлено з термінала."}
+{"k": "peerhold.closed_unconfirmed", "src": "ef301693", "v": "<b>{session}</b>: «Доставити» натиснуто, але aipager не вдалося підтвердити, що Claude отримав повідомлення. Перевір термінал."}
+{"k": "peerhold.from_address", "src": "7e4a8006", "v": "Адреса відправника: {address}."}
+{"k": "peerhold.from_claimed", "src": "f909b129", "v": "Відправник у Claude Code називає себе {claimed}."}
+{"k": "peerhold.from_session", "src": "3be99ed2", "v": "Воно прийшло від сесії <b>{sender}</b>."}
+{"k": "peerhold.from_session_named", "src": "7c70232d", "v": "Воно прийшло від сесії <b>{sender}</b>, яка в Claude Code називає себе {claimed}."}
+{"k": "peerhold.hint", "src": "b863c51e", "v": "«Доставити» передає його Claude як повідомлення від тієї сесії. «Відхилити» відкидає його, і відправнику повідомляють, що його відхилено."}
+{"k": "peerhold.no_preview", "src": "44bc0b4c", "v": "aipager не вдалося прочитати саме повідомлення. Claude Code показує його в терміналі."}
+{"k": "peerhold.preview", "src": "98a73f6e", "v": "Текст:\n<blockquote expandable>{preview}</blockquote>"}
 {"k": "perm.bidi_warning", "src": "acae2a55", "v": "⚠️ Тут є приховані символи, що змінюють напрямок тексту (показані як ⟨U+...⟩). Виконатися може не те, що ти бачиш."}
 {"k": "perm.btn.allow", "src": "cf869136", "v": "✅ Дозволити"}
 {"k": "perm.btn.allow_always", "src": "10cbad11", "v": "🟢 Дозволяти завжди"}
@@ -741,6 +759,7 @@
 {"k": "route.effort_other_sender", "src": "a836af7e", "v": "в іншого учасника є повідомлення, яке Claude ще не забрав; зміни рівень зусиль після нього."}
 {"k": "route.ended_which", "src": "eb950d37", "v": "{session} завершена. Яка сесія?"}
 {"k": "route.file_no_session", "src": "c75d4fbf", "v": "⚠️ Не знаю, для якої сесії цей файл. Вибери її через {command} або на клавіатурі."}
+{"k": "route.held_peer_message", "src": "17037940", "v": "❓ Повідомлення від іншої сесії чекає на твою відповідь. Спершу достав або відхили його вище, і твоє нове повідомлення одразу піде до Claude."}
 {"k": "route.held_permission", "src": "bf26d315", "v": "❓ Claude досі чекає на твою відповідь на цей запит на дозвіл. Спершу дай відповідь, і твоє нове повідомлення одразу піде до Claude."}
 {"k": "route.held_question", "src": "36ea2c5c", "v": "❓ Claude досі чекає на твою відповідь на це питання. Спершу дай відповідь, і твоє нове повідомлення одразу піде до Claude."}
 {"k": "route.held_resume_dialog", "src": "e5d3bcd9", "v": "❓ Claude Code питає про цю розмову. Спершу дай відповідь на питання вище, і твоє нове повідомлення одразу піде до Claude."}
@@ -1076,6 +1095,12 @@
 {"k": "toast.outside_reads_typed_allow", "src": "2f2abf44", "v": "Якщо зараз ввести «Дозволити», буде дозволено всі читання поза проєктом, тож дай відповідь на цей запит у терміналі."}
 {"k": "toast.owner_card", "src": "80b06bcd", "v": "Це картка {owner}."}
 {"k": "toast.owner_card_send", "src": "7b051dc9", "v": "Це картка {owner}. Надішли {command}, щоб отримати свою."}
+{"k": "toast.peerhold_answering", "src": "c56122b3", "v": "На це повідомлення вже відповідають."}
+{"k": "toast.peerhold_closed", "src": "ec1c7d79", "v": "Це повідомлення вже не чекає на відповідь."}
+{"k": "toast.peerhold_declined", "src": "4ad14a8d", "v": "Відхилено в {session}."}
+{"k": "toast.peerhold_deliver_terminal", "src": "6a057f1e", "v": "Не вдалося доставити звідси. Достав його в терміналі або натисни «Відхилити»."}
+{"k": "toast.peerhold_delivered", "src": "f35a6d16", "v": "Доставлено в {session}."}
+{"k": "toast.peerhold_failed", "src": "5bb2383a", "v": "Не вдалося відповісти. Спробуй ще раз або дай відповідь у терміналі."}
 {"k": "toast.perms_needs_admin", "src": "20f8f3e6", "v": "Режим «Повний доступ» лише для адмінів."}
 {"k": "toast.perms_restarting", "src": "2aa49458", "v": "{session} саме перезапускається: натисни ще раз трохи згодом"}
 {"k": "toast.perms_stale", "src": "4e34769b", "v": "Ця картка застаріла: нічого не змінилося"}
@@ -1189,6 +1214,7 @@
 {"k": "ui.answer.unreachable", "src": "f159beba", "v": "Немає зв'язку із сервером. Нічого не надіслано."}
 {"k": "ui.beacon.asking", "src": "a9aba81f", "v": "Claude тебе про щось питає."}
 {"k": "ui.beacon.open_aria", "src": "6aebd26f", "v": "Відкрити {session}"}
+{"k": "ui.beacon.peer_message", "src": "2d88ee65", "v": "Інша сесія надіслала повідомлення, якому потрібне твоє схвалення."}
 {"k": "ui.beacon.wants_tool", "src": "66aba1cd", "v": "Claude хоче використати інструмент."}
 {"k": "ui.btn.action.bringback", "src": "a6642b04", "v": "Повернути"}
 {"k": "ui.btn.action.clear", "src": "751e4570", "v": "Очистити розмову"}
@@ -1309,8 +1335,10 @@
 {"k": "ui.empty.title", "src": "a44ee05c", "v": "Сесій поки немає."}
 {"k": "ui.grid.finished_n", "src": "8e06a605", "v": {"few": "Завершені ({n})", "many": "Завершені ({n})", "one": "Завершені ({n})", "other": "Завершені ({n})"}}
 {"k": "ui.grid.needs_you", "src": "0d9d0df1", "v": "Чекають на тебе"}
+{"k": "ui.kind.peer_message", "src": "68f4145f", "v": "Повідомлення"}
 {"k": "ui.kind.permission", "src": "17857134", "v": "Дозвіл"}
 {"k": "ui.kind.question", "src": "002ff598", "v": "Питання"}
+{"k": "ui.kind_word.peer_message", "src": "94bf3fec", "v": "повідомлення від іншої сесії"}
 {"k": "ui.kind_word.permission", "src": "6d244f58", "v": "дозвіл"}
 {"k": "ui.kind_word.question", "src": "3b2be2e2", "v": "питання"}
 {"k": "ui.menu.changed", "src": "512ec84b", "v": "Ця сесія змінилася. Відкрий меню знову."}
@@ -1574,6 +1602,8 @@
 {"k": "ui.usage.admins_only", "src": "6c6deeff", "v": "Використання можуть переглядати лише власник і адміни цього чату."}
 {"k": "ui.usage.load_failed", "src": "dfb0ab46", "v": "Зараз не вдалося завантажити використання."}
 {"k": "ui.waiting.asking", "src": "36f181a3", "v": "Claude тебе питає"}
+{"k": "ui.waiting.peer_message", "src": "1ad7a7e9", "v": "Повідомлення від іншої сесії"}
+{"k": "ui.waiting.peer_open", "src": "a5faa9b3", "v": "Достав або відхили його на картці в чаті."}
 {"k": "ui.waiting.permission", "src": "c1992204", "v": "Claude потрібен твій дозвіл"}
 {"k": "ui.waiting.permission_open", "src": "1f475be8", "v": "У чаті відкрито запит на дозвіл."}
 {"k": "ui.waiting.question_open", "src": "3165c4fc", "v": "У чаті відкрито питання."}

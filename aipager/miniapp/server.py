@@ -28,7 +28,7 @@ import re
 import time
 from typing import TYPE_CHECKING
 
-from aipager import perm_modes
+from aipager import perm_modes, term_dialog
 from aipager.i18n import Command, Msg
 from aipager.miniapp import chat_lines
 from aipager.miniapp.phrase import say
@@ -2267,7 +2267,9 @@ class MiniAppServer:
             log.info("miniapp: session answer rejected (429) — rate limited")
             return web.json_response({"error": "too_many_requests"}, status=429)
         tr = self._viewer_tr(request, user_id)
-        if sess.status != Status.INTERACTIVE:
+        if sess.status != Status.INTERACTIVE and not term_dialog.peer_waiting(sess):
+            # Not on a prompt, nor on Claude Code's held message from
+            # another session (its card is what "Answer in chat" re-sends).
             return web.json_response(_body(_ANSWER_NOT_WAITING_BODY, tr), status=409)
 
         # Every failure of the send answers JSON, never aiohttp's bare 500

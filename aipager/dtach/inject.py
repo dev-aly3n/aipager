@@ -498,6 +498,38 @@ def dialog_open(session: str) -> bool:
         return True
 
 
+async def _never_on_record(_session: str) -> bool:
+    return False
+
+
+# Whether Claude Code's own session record shows a dialog no hook tells of
+# in a session, read now (cli/daemon.py installs it): the held message
+# from another session draws mid-turn with no hook for six seconds, and an
+# Enter typed into it declines it and loses the message. Awaited under the
+# session's write lock before a prompt's first piece and before its Enter.
+_record_probe: Callable[[str], Awaitable[object]] = _never_on_record
+
+
+def set_record_probe(fn: Callable[[str], Awaitable[object]] | None) -> None:
+    """Install *fn* (async, session name -> the record shows a dialog?) as
+    the record probe; None puts back the default, which says none."""
+    global _record_probe
+    _record_probe = fn if fn is not None else _never_on_record
+
+
+async def _record_dialog(session: str) -> bool:
+    """Whether the record probe says a dialog is open in *session*. A
+    probe that raises counts as open (fail closed, like the dialog
+    probe)."""
+    try:
+        return bool(await _record_probe(session))
+    except Exception:  # noqa: BLE001 - fail closed
+        # Every typed message to the session is held while this lasts:
+        # loud, so a probe that keeps failing is seen.
+        log.error("record probe failed for %s: nothing typed", session, exc_info=True)
+        return True
+
+
 async def _await_chord(session: str) -> None:
     """Wait (at most ``_CHORD_WAIT_LIMIT``) while a send-now chord is being
     written to *session*, so no other write lands inside it."""
@@ -633,6 +665,10 @@ TYPE_CHUNK_GAP_SECONDS: float = 0.03
 #   and what was typed is wiped (Ctrl+U) before the next prompt goes in
 #   (DIALOG_WHILE_TYPING). Either way the caller holds the message for the
 #   dialog. No piece is a single character: a lone digit picks a row.
+# - Claude Code's own record of the session is read (the record probe)
+#   right before the first piece and right before the Enter: a dialog no
+#   hook tells of for seconds (the held message from another session, which
+#   draws mid-turn too) stops the prompt the same way.
 GATE_FRESH_SECONDS: float = 1.0
 GATE_WAIT_LIMIT_SECONDS: float = 1.5
 GATE_MIN_PASS_AGE: float = 0.3
@@ -831,6 +867,12 @@ async def send_text_and_enter(session: str, text: str) -> bool | _SendStopped:
             if not await _await_quiet_gate(session, renew=True):
                 log.info("Not typing into %s: a dialog is open", session)
                 return DIALOG_BEFORE_TYPING
+            # Claude Code's own record before anything is written (a wipe
+            # included), so a dialog it shows is not taken for one this
+            # write opened (term_dialog's write stamp).
+            if await _record_dialog(session):
+                log.info("Not typing into %s: its record shows a dialog", session)
+                return DIALOG_BEFORE_TYPING
             _note_write(session)
             if not await _wipe_stopped_text(session, sock):
                 return False
@@ -859,6 +901,11 @@ async def send_text_and_enter(session: str, text: str) -> bool | _SendStopped:
             if not await _await_quiet_gate(session, renew=True):
                 ok = False
                 return _stopped_while_typing(session, len(text))
+            # The Enter is what would answer a dialog drawn meanwhile (the
+            # held message's Deny row is focused): the record once more.
+            if await _record_dialog(session):
+                ok = False
+                return _stopped_while_typing(session, len(text))
             ok, _ = await _run([_DTACH, "-p", sock], stdin=b"\r")
     finally:
         _gate_finish(session, ok)
@@ -884,6 +931,8 @@ async def press_enter_gated(session: str) -> bool | _SendStopped:
             if _refuse_parked(session):
                 return False
             if not await _await_quiet_gate(session, renew=True):
+                return DIALOG_BEFORE_TYPING
+            if await _record_dialog(session):
                 return DIALOG_BEFORE_TYPING
             _note_write(session)
             ok, _ = await _run([_DTACH, "-p", sock], stdin=b"\r")
@@ -931,6 +980,58 @@ async def press_key_in_dialog(session: str, key: str,
     if ok:
         log.info("Sent keys %r → %s (dialog)", key, session)
     return ok
+
+
+#: The pause between two keys of one dialog answer
+#: (:func:`press_keys_in_dialog`): Claude Code redraws the focus after the
+#: first.
+DIALOG_KEY_GAP: float = 0.2
+
+
+async def press_keys_in_dialog(session: str, keys, still_open: Callable[[], Awaitable[bool]],
+                               gap: float = DIALOG_KEY_GAP) -> int:
+    """:func:`press_key_in_dialog` for an answer of several keys (the held
+    message's Deliver: Down, then Enter): all under ONE hold of the
+    session's write lock, so no other write lands between them, with
+    *still_open* awaited right before each key and *gap* seconds between
+    them. Stops at the first check that says closed (or raises), or a
+    failed write. Returns how many keys went out (0: none). Refuses every
+    key when one is not a dialog key (:data:`_GATED_KEYS` included)."""
+    keys = tuple(keys)
+    seqs = [KEYS.get(key) for key in keys]
+    if not keys or any(seq is None for seq in seqs) or any(k in _GATED_KEYS for k in keys):
+        log.warning("press_keys_in_dialog: %r are not all dialog keys; nothing sent to %s",
+                    keys, session)
+        return 0
+    if _refuse_parked(session):
+        return 0
+    await _await_chord(session)
+    sock = _sock_path(session)
+    sent = 0
+    async with _write_lock(session):
+        for i, (key, seq) in enumerate(zip(keys, seqs)):
+            if i:
+                await _key_gap_sleep(gap)
+            if _refuse_parked(session):
+                break
+            try:
+                still = bool(await still_open())
+            except Exception:  # noqa: BLE001 - fail closed: no key
+                log.warning("dialog check failed for %s: no key sent", session,
+                            exc_info=True)
+                still = False
+            if not still:
+                log.info("Not pressing %s in %s: the dialog is no longer open",
+                         key, session)
+                break
+            _note_write(session)
+            ok, _ = await _run([_DTACH, "-p", sock], stdin=seq.encode())
+            if not ok:
+                break
+            sent += 1
+    if sent:
+        log.info("Sent keys %r → %s (dialog)", keys[:sent], session)
+    return sent
 
 
 def request_wipe(session: str, chars: int) -> None:

@@ -1,6 +1,6 @@
 # Modèle de sécurité
 
-<!-- i18n-source: docs/security.md @ b664aeaf -->
+<!-- i18n-source: docs/security.md @ 58081700 -->
 
 > Cette page est une traduction de la page anglaise ; si les deux ne disent pas la même chose, c'est la version anglaise qui fait foi. ([English](../../security.md))
 
@@ -252,6 +252,7 @@ Claude Code permet à une session d'envoyer un message à une autre (son outil `
 - **Qui peut envoyer.** Les rôles restreints intégrés ne peuvent pas du tout utiliser SendMessage. Un rôle à qui une règle le donne ne peut écrire qu'aux sessions que fait tourner aipager (adressées comme `uds:…/<pid>.sock`) ; `aipager doctor` avertit pour un tel rôle.
 - **Les agents en arrière-plan gardent leurs propres droits.** Un agent garde les droits de la tâche qui l'a lancé (ou les droits plus stricts d'une tâche suivante), jamais les droits d'une tâche suivante qui en a davantage.
 - **Quand il est arrêté.** Si une tâche qu'une autre session a lancée est arrêtée par les règles de sécurité, la carte d'activité montre déjà qui l'a envoyée, la notification d'arrêt le dit, et la personne qui a confié la tâche est prévenue, pour qu'elle ne disparaisse jamais en silence : la discussion de la session qui l'a envoyée quand les deux sessions sont dans la même discussion ; sinon seulement le propriétaire, en privé, et seulement quand le propriétaire (ou le terminal) a piloté la tâche qui l'a envoyée.
+- **Un message retenu vous attend.** Quand Claude Code retient un message d'une session dans un autre mode d'autorisation, aipager l'affiche avec Transmettre et Refuser et n'y répond jamais de lui-même. Un message transmis reçoit ses droits comme ci-dessus (un reçu dure une heure, donc un message transmis plus tard tourne avec des droits restreints). La carte nomme l'expéditeur comme Claude Code l'indique, plus le nom qu'aipager donne à cette session seulement quand le processus vérifié par le noyau correspond à une session qu'aipager fait tourner.
 
 Limites connues :
 
@@ -267,7 +268,7 @@ Limites connues :
 - Un message programmé que Claude Code exécute juste après une autre tâche, sans événement de message à lui (depuis sa file), reçoit les droits les plus stricts entre les siens et ceux de la tâche qu'il suit (après une tâche tapée dans le terminal, exactement les siens).
 - Les premiers appels d'outil d'une tâche tapée dans le terminal peuvent être refusés jusqu'à ce que Claude Code ait écrit son message dans l'historique de la conversation (aipager lit jusque-là la tâche d'avant).
 - Un agent en arrière-plan lancé avec des droits plus étroits peut renvoyer du texte dans une tâche suivante du même travail, qui le lit avec les droits du travail, comme les autres notifications de tâche de Claude Code.
-- Claude Code peut retenir un message en attente d'approbation dans le terminal qui le reçoit (son réglage `crossSessionInbound`, ou quand les deux sessions tournent dans des classes d'autorisation différentes, par exemple le Mode Accès complet et le Mode Automatique). aipager ne peut pas libérer un tel message depuis Telegram ; le reçu attend jusqu'à une heure.
+- Claude Code peut retenir un message en attente d'approbation dans le terminal qui le reçoit (son réglage `crossSessionInbound`, ou quand les deux sessions tournent dans des classes d'autorisation différentes, par exemple le Mode Accès complet et le Mode Automatique). aipager l'affiche avec Transmettre et Refuser (ci-dessus) ; le reçu attend jusqu'à une heure, donc un message transmis plus tard tourne avec des droits restreints.
 
 ## <a id="threat-model-summary"></a>Résumé des menaces
 

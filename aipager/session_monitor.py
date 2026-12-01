@@ -14,7 +14,9 @@ import logging
 import os
 import time
 
-from aipager import claude_jobs, rm_countdown, statusline_file, term_dialog, usage_store
+from aipager import (
+    claude_jobs, peer_hold, rm_countdown, statusline_file, term_dialog, usage_store,
+)
 from aipager.dtach import bg_jobs
 from aipager.report import store as report_store
 from aipager.dtach import inject as dtach_inject
@@ -1195,7 +1197,42 @@ class SessionMonitor:
                 await self.notify_fn(sess, "term_dialog", {"change": change or "due"})
             except Exception:
                 log.warning("Failed to notify term_dialog for %s", name, exc_info=True)
+        await self._late_peer_hold(name, sess)
         self._schedule_card_check(name, sess)
+
+    async def _late_peer_hold(self, name: str, sess: TrackedSession) -> None:
+        """A permission dialog no hook told of, open for
+        :data:`peer_hold.PEER_LATE_AFTER` with no Notification naming it
+        (the daemon restarted after it, or Claude Code reworded the
+        notice): its transcript is looked at for the held message's line
+        timed to this opening, once per scan and at most
+        :data:`peer_hold.PEER_LATE_TRIES` times per opening; found, its
+        card goes out (``peer_hold``). What a covered held message left
+        (``term_dialog.carried_peer``) never counts here: it is no
+        evidence that this dialog is a held message."""
+        cur = sess.term_dialog
+        if cur is None or cur.get("kind") != term_dialog.PERMISSION_UNKNOWN:
+            return
+        tries = cur.get("late_tries") or 0
+        if (tries >= peer_hold.PEER_LATE_TRIES
+                or term_dialog._now_mono() - (cur.get("seen_at") or 0.0)
+                < peer_hold.PEER_LATE_AFTER):
+            return
+        cur["late_tries"] = tries + 1
+        try:
+            found = await claude_jobs.off_loop(
+                peer_hold.find_held, sess.transcript_path, cur.get("status_at"))
+        except Exception:
+            log.debug("[%s] held message late look failed", sess.label, exc_info=True)
+            return
+        if found is None or sess.term_dialog is not cur:
+            return
+        log.info("[%s] held message from another session found in the transcript",
+                 sess.label)
+        try:
+            await self.notify_fn(sess, "peer_hold", {"content": found})
+        except Exception:
+            log.warning("Failed to notify peer_hold for %s", name, exc_info=True)
 
     def _schedule_card_check(self, name: str, sess: TrackedSession) -> None:
         """When the open opening's card falls due before the next scan

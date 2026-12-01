@@ -158,6 +158,11 @@ NUMBERED_CAPS: tuple[tuple[str, Cap], ...] = (
     ("rdcont", APPROVE),
     ("rdresume", APPROVE),
     ("rdnew", PROMPT),
+    # Claude Code's held message from another session, keyed by the
+    # opening it was shown for: Deliver (Down, Enter) and Decline
+    # (Escape) answer a dialog Claude Code waits on, like Allow and Deny.
+    ("pdlv", APPROVE),
+    ("pdcl", APPROVE),
 )
 
 # Verb families by prefix (checked after the exact and numbered ones).

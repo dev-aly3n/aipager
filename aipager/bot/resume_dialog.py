@@ -18,7 +18,11 @@ One card per opening, in the session's own chat:
   input box, then ``/clear``; never a row pick, whose keys depend on a
   flag aipager cannot see);
 - any other dialog (``term_dialog.OTHER``): a note, no buttons, when a
-  message meets it or when aipager's own typing opened it.
+  message meets it or when aipager's own typing opened it;
+- a permission dialog no hook tells of (``term_dialog.PERMISSION_UNKNOWN``)
+  and Claude Code's held message from another session
+  (``term_dialog.PEER_MESSAGE``): handed to
+  :mod:`aipager.bot.peer_hold_card`, which gives the second its own card.
 
 Never "Don't ask me again": it writes Claude Code's global config. Every
 key goes through :func:`aipager.dtach.inject.press_key_in_dialog`, under
@@ -222,6 +226,8 @@ async def ensure_card(bot: "TelegramBot", sess, *, reply_to: int | None = None) 
     cur = sess.term_dialog
     if cur is None or cur.get("told") or bot._app is None:
         return
+    if cur.get("kind") in term_dialog.MID_TURN_KINDS:
+        return  # its own card (bot/peer_hold_card.py), or none
     cur["told"] = True  # claimed before the send's await
     kind = cur["kind"]
     chat = resolve_chat_id(sess)
@@ -277,6 +283,11 @@ async def on_message_held(bot: "TelegramBot", update, sess) -> bool:
     cur = sess.term_dialog
     if cur is None:
         return False
+    if cur.get("kind") in term_dialog.MID_TURN_KINDS:
+        # A permission dialog no hook tells of: the held message from
+        # another session gets its own card.
+        from aipager.bot import peer_hold_card  # local: import cycle
+        return await peer_hold_card.on_message_held(bot, update, sess)
     reply_to = None
     message = getattr(update, "message", None)
     if calling_chat_id(update) == resolve_chat_id_int(sess) and message is not None:
@@ -291,6 +302,14 @@ async def close_cards(bot: "TelegramBot", sess) -> None:
     records, sess.term_dialog_closing = list(sess.term_dialog_closing), []
     if not records or bot._app is None:
         return
+    peer = [rec for rec in records if rec.get("kind") == term_dialog.PEER_MESSAGE]
+    if peer:
+        # A held message's card: closed from its own module, which may
+        # first wait for the transcript to say whether it was delivered.
+        from aipager.bot import peer_hold_card  # local: import cycle
+        for rec in peer:
+            peer_hold_card.spawn_close(bot, sess, rec)
+        records = [rec for rec in records if rec.get("kind") != term_dialog.PEER_MESSAGE]
     tr = i18n.for_sess(sess)
     app = bot._app
     for rec in records:

@@ -1,6 +1,6 @@
 # Güvenlik modeli
 
-<!-- i18n-source: docs/security.md @ b664aeaf -->
+<!-- i18n-source: docs/security.md @ 58081700 -->
 
 > Bu sayfa İngilizceden çevrildi; ikisi birbirini tutmazsa İngilizce sürüm geçerlidir. ([English](../../security.md))
 
@@ -252,6 +252,7 @@ Claude Code, bir oturumun diğerine mesaj göndermesine izin verir (`SendMessage
 - **Kim gönderebilir.** Yerleşik kısıtlı roller SendMessage'ı hiç kullanamaz. Bir kuralın onu verdiği bir rol yalnızca aipager'ın başlattığı oturumlara yazabilir (`uds:…/<pid>.sock` olarak adreslenir); `aipager doctor` böyle bir rol için uyarır.
 - **Arka plan ajanları yetkilerini korur.** Bir ajan, onu başlatan görevin yetkilerini (ya da daha sonraki bir görevin daha sıkı yetkilerini) korur, asla daha fazla yetkisi olan daha sonraki bir görevin yetkilerini değil.
 - **Durdurulduğunda.** Başka bir oturumun başlattığı bir görevi güvenlik kuralları durdurursa çalışma kartı onu kimin gönderdiğini zaten gösterir, durdurma bildirimi bunu söyler ve görevi aktaran kişi de bunu öğrenir, böylece görev asla sessizce kaybolmaz: iki oturum da aynı sohbetteyse gönderen oturumun sohbeti; aksi halde yalnızca sahip, özel sohbette ve yalnızca gönderen görevi sahip (ya da terminal) yönettiyse.
+- **Bekletilen mesaj seni bekler.** Claude Code başka bir izin modundaki bir oturumdan gelen mesajı beklettiğinde, aipager onu Teslim et ve Reddet ile gösterir ve asla kendi başına yanıtlamaz. Teslim edilen mesaj, yukarıdaki gibi yetkilerini alır (makbuz bir saat geçerlidir, bu yüzden daha sonra teslim edilen bir mesaj kısıtlı çalışır). Kart, göndereni Claude Code'un bildirdiği gibi gösterir; aipager'ın o oturuma verdiği adı ise yalnızca çekirdeğin doğruladığı süreç aipager'ın çalıştırdığı bir oturumla eşleştiğinde ekler.
 
 Bilinen sınırlamalar:
 
@@ -267,7 +268,7 @@ Bilinen sınırlamalar:
 - Claude Code'un başka bir görevin hemen ardından kendi mesaj olayı olmadan (kendi kuyruğundan) çalıştırdığı zamanlanmış bir mesaj, kendi yetkilerinin ve ardından geldiği görevin yetkilerinin daha sıkı olanını alır (terminalde yazılmış bir görevden sonra tam olarak kendininkini).
 - Terminalde yazılan bir görevin ilk araç çağrıları, Claude Code onun mesajını konuşma geçmişine yazana kadar reddedilebilir (o zamana kadar aipager ondan önceki görevi okur).
 - Daha dar yetkilerle başlatılmış bir arka plan ajanı, aynı işin daha sonraki bir görevine, onu işin yetkileriyle okuyan bir metin döndürebilir; Claude Code'un diğer görev bildirimleri gibi.
-- Claude Code, alan terminalde onaylanana kadar bir mesajı bekletebilir (`crossSessionInbound` ayarı ya da iki oturum farklı izin sınıflarında çalıştığında, örneğin Tam erişim modu ile Otomatik mod). aipager böyle bir mesajı Telegram'dan serbest bırakamaz; makbuz bir saate kadar bekler.
+- Claude Code, alan terminalde onaylanana kadar bir mesajı bekletebilir (`crossSessionInbound` ayarı ya da iki oturum farklı izin sınıflarında çalıştığında, örneğin Tam erişim modu ile Otomatik mod). aipager onu Teslim et ve Reddet ile gösterir (yukarıda); makbuz bir saate kadar bekler, bu yüzden daha sonra teslim edilen bir mesaj kısıtlı çalışır.
 
 ## <a id="threat-model-summary"></a>Tehdit özeti
 

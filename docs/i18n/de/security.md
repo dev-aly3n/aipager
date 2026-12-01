@@ -1,6 +1,6 @@
 # Sicherheitsmodell
 
-<!-- i18n-source: docs/security.md @ b664aeaf -->
+<!-- i18n-source: docs/security.md @ 58081700 -->
 
 > Diese Seite ist eine Übersetzung der englischen Seite; wenn die beiden voneinander abweichen, gilt die englische Fassung. ([English](../../security.md))
 
@@ -252,6 +252,7 @@ Claude Code lässt eine Sitzung einer anderen eine Nachricht schicken (sein Tool
 - **Wer senden darf.** Die eingebauten eingeschränkten Rollen können SendMessage gar nicht nutzen. Eine Rolle, der eine Regel es gibt, kann nur an Sitzungen schreiben, die aipager ausführt (adressiert als `uds:…/<pid>.sock`); `aipager doctor` warnt bei einer solchen Rolle.
 - **Hintergrund-Agenten behalten ihre eigenen Rechte.** Ein Agent behält die Rechte der Aufgabe, die ihn gestartet hat (oder die strengeren Rechte einer späteren Aufgabe), nie die Rechte einer späteren Aufgabe, die mehr hat.
 - **Wenn sie gestoppt wird.** Wird eine Aufgabe, die eine andere Sitzung gestartet hat, von den Sicherheitsregeln gestoppt, zeigt die Arbeitskarte schon, wer sie geschickt hat, der Hinweis zum Stopp sagt es, und wer die Aufgabe übergeben hat, erfährt es, damit sie nie still verschwindet: der Chat der sendenden Sitzung, wenn beide Sitzungen im selben Chat sind; sonst nur der Besitzer, privat, und nur wenn der Besitzer (oder das Terminal) die sendende Aufgabe gesteuert hat.
+- **Eine zurückgehaltene Nachricht wartet auf dich.** Hält Claude Code eine Nachricht aus einer Sitzung in einem anderen Berechtigungsmodus zurück, zeigt aipager sie mit Zustellen und Ablehnen und beantwortet sie nie von selbst. Eine zugestellte Nachricht bekommt ihre Rechte wie oben (ein Beleg gilt eine Stunde, eine später zugestellte läuft also eingeschränkt). Die Karte nennt den Absender so, wie Claude Code ihn meldet, und dazu den Namen, den aipager dieser Sitzung gibt, nur wenn der vom Kernel geprüfte Prozess zu einer Sitzung passt, die aipager ausführt.
 
 Bekannte Grenzen:
 
@@ -267,7 +268,7 @@ Bekannte Grenzen:
 - Eine geplante Nachricht, die Claude Code direkt nach einer anderen Aufgabe ohne eigenes Nachrichtenereignis ausführt (aus seiner Warteschlange), bekommt das Strengere aus ihren eigenen Rechten und den Rechten der Aufgabe, der sie folgt (nach einer im Terminal getippten Aufgabe genau ihre eigenen).
 - Die ersten Tool-Aufrufe einer im Terminal getippten Aufgabe können abgelehnt werden, bis Claude Code ihre Nachricht in die gespeicherte Unterhaltung geschrieben hat (aipager liest bis dahin die Aufgabe davor).
 - Ein Hintergrund-Agent, der mit engeren Rechten gestartet wurde, kann Text in eine spätere Aufgabe desselben Auftrags zurückgeben, die ihn mit den Rechten des Auftrags liest, wie bei den anderen Aufgabenmeldungen von Claude Code.
-- Claude Code kann eine Nachricht im empfangenden Terminal zur Freigabe zurückhalten (seine Einstellung `crossSessionInbound`, oder wenn die beiden Sitzungen in verschiedenen Berechtigungsklassen laufen, zum Beispiel im Vollzugriff- und im Auto-Modus). aipager kann eine solche Nachricht nicht aus Telegram freigeben; der Beleg wartet bis zu einer Stunde.
+- Claude Code kann eine Nachricht im empfangenden Terminal zur Freigabe zurückhalten (seine Einstellung `crossSessionInbound`, oder wenn die beiden Sitzungen in verschiedenen Berechtigungsklassen laufen, zum Beispiel im Vollzugriff- und im Auto-Modus). aipager zeigt sie mit Zustellen und Ablehnen (siehe oben); der Beleg wartet bis zu einer Stunde, eine später zugestellte Nachricht läuft also eingeschränkt.
 
 ## <a id="threat-model-summary"></a>Zusammenfassung der Bedrohungen
 

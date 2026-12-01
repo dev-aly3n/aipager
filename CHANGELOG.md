@@ -22,6 +22,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A turn typed in the terminal that a message from another session joins without a prompt event of its own now runs with that message's rights (an owner's message keeps it unrestricted) instead of the strictest rules; and a second message no longer undoes the rules a first one brought.
 - A message that is still waiting in Claude Code's queue no longer uses up its sender's proof early: when it later runs as a turn of its own, that turn is still verified instead of running as "not verified".
 - `aipager session kill` no longer prints a warning with a traceback when one of the session's processes had already exited.
+- A message another Claude session sends, which Claude Code holds for approval, now gets its own card with the sender, a preview and Deliver and Decline buttons. Before, a generic permission card appeared whose Allow declined the message, and nothing could deliver it.
+- A Telegram message sent while such a held message waits, even while Claude is working, is now held until it is answered. Before, it answered the dialog as Decline and was lost.
+- Answering a held message no longer leaves the session showing as working.
+- A permission card no longer picks up a tool call that already finished.
+- The Mini App shows a session with a held message as waiting, with Answer in chat.
 
 ## [1.7.1] - 2026-11-29
 

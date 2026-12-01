@@ -989,7 +989,9 @@ class TrackedSession:
     # record by aipager/term_dialog.py (which owns these fields; this
     # module never imports it). ``term_dialog``: the opening on record
     # (its claude pid, status time, kind, card), None when none is open;
-    # what the typing probe reads (``terminal_dialog_open``).
+    # what the typing probe reads (``terminal_dialog_open``). Its kinds
+    # include a permission dialog no hook tells of and Claude Code's held
+    # message from another session, both also watched while a turn runs.
     # ``term_dialog_epoch``: counts openings, so a card's buttons act on
     # their own opening only. ``term_dialog_settle``: after a close, until
     # the session has settled and what was held for it may go (``since``
@@ -1006,6 +1008,11 @@ class TrackedSession:
     term_dialog_epoch: int = 0
     term_dialog_settle: dict | None = None
     term_dialog_closing: list = field(default_factory=list, repr=False)
+    # A held message from another session whose opening a hook-told prompt
+    # covered (drawn on top of it): its pid, status time and content. It
+    # only fills in the sender and preview of a returning opening that
+    # Claude Code's exact notice already recognised (term_dialog.carried_peer).
+    term_dialog_covered: dict | None = None
     session_start_at: dict = field(default_factory=dict, repr=False)
     # Guards the idle-recovery fallback's own INFO log (session_monitor.py)
     # so a tool/compaction that stands the recovery down for minutes logs
@@ -3582,10 +3589,16 @@ class TrackedSession:
         one."""
         cur = self.term_dialog
         self.term_dialog = None
+        self.term_dialog_covered = None
         if cur is not None and cur.get("card"):
+            # The same fields as term_dialog.closing_record (this module
+            # never imports it): a held message's card is closed from them.
             self.term_dialog_closing.append({
                 "epoch": cur.get("epoch"), "card": cur["card"],
-                "card_kind": cur.get("card_kind") or "card", "outcome": outcome})
+                "card_kind": cur.get("card_kind") or "card", "outcome": outcome,
+                "kind": cur.get("kind") or "", "status_at": cur.get("status_at"),
+                "answer": cur.get("answer") or "", "peer": cur.get("peer"),
+                "copies": list(cur.get("copies") or [])})
         settle = self.term_dialog_settle
         if settle is not None and settle.get("expect") == "clear" and outcome == "ended":
             return

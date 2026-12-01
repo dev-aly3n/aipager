@@ -465,24 +465,45 @@ def _assistant_message(entry) -> dict | None:
     return message if isinstance(message, dict) else None
 
 
+def _result_ids(entry) -> set[str]:
+    """The ``tool_use_id`` of every ``tool_result`` block of a ``user``
+    transcript entry (empty for any other line)."""
+    if not isinstance(entry, dict) or entry.get("type") != "user":
+        return set()
+    message = entry.get("message")
+    content = message.get("content") if isinstance(message, dict) else None
+    if not isinstance(content, list):
+        return set()
+    return {block["tool_use_id"] for block in content
+            if isinstance(block, dict) and block.get("type") == "tool_result"
+            and isinstance(block.get("tool_use_id"), str) and block["tool_use_id"]}
+
+
 def _extract_pending_tool(transcript_path: str) -> dict | None:
-    """Read the last lines of the transcript to find the pending tool_use."""
+    """Read the last lines of the transcript to find the pending tool_use:
+    the newest one whose result is not there yet. A call's result is
+    always written after it, so one whose result is in a later line of
+    the same window has finished and is no prompt's."""
     try:
         lines = Path(transcript_path).read_text(errors="replace").strip().splitlines()
     except OSError:
         return None
 
+    finished: set[str] = set()
     for line in reversed(lines[-10:]):
         try:
             entry = json.loads(line)
         except (ValueError, RecursionError):  # not JSON, or too deep to read
             continue
+        finished |= _result_ids(entry)
         message = _assistant_message(entry)
         content = message.get("content") if message is not None else None
         if not isinstance(content, list):
             continue
         for block in reversed(content):
             if not isinstance(block, dict) or block.get("type") != "tool_use":
+                continue
+            if isinstance(block.get("id"), str) and block["id"] in finished:
                 continue
             name = block.get("name", "")
             inp = block.get("input", {})
@@ -1068,6 +1089,33 @@ class HookReceiver:
             # Only this turn's hold (never a newer one's) is given up.
             sess.release_turn_state(held_turn)
 
+    async def _is_peer_hold(self, sess, message, transcript_path) -> bool:
+        """Whether a ``permission_prompt`` Notification is Claude Code's held
+        message from another session: its exact text
+        (:func:`aipager.peer_hold.is_peer_notice`), or, should Claude Code
+        reword it, an open opening of a permission dialog no hook told of
+        (``term_dialog.PERMISSION_UNKNOWN``) whose time matches a held line
+        in the transcript. What a covered held message left
+        (``term_dialog.carried_peer``) never counts: a tool's prompt seen
+        without its PermissionRequest ("Claude needs your permission to
+        use Bash") would get Deliver, whose Down, Enter picks its second
+        row. Never raises."""
+        from aipager import claude_jobs, peer_hold, term_dialog  # daemon side
+
+        if peer_hold.is_peer_notice(message):
+            return True
+        try:
+            cur = sess.term_dialog
+            if (cur is None or cur.get("kind") != term_dialog.PERMISSION_UNKNOWN
+                    or not transcript_path):
+                return False
+            found = await claude_jobs.off_loop(
+                peer_hold.find_held, transcript_path, cur.get("status_at"))
+            return found is not None and sess.term_dialog is cur
+        except Exception:  # noqa: BLE001 - the generic prompt then
+            log.debug("[%s] held message check failed", sess.label, exc_info=True)
+            return False
+
     async def _raise_prompt(self, session_name: str, tool_info: dict | None,
                             context: dict, *, source: str,
                             own_tool_use_id: str = "",
@@ -1095,7 +1143,11 @@ class HookReceiver:
         tool's name: a main-loop Bash prompt in Full access or Auto may be
         Claude Code's risky-rm ask, which opens on top (roadmap 8.128,
         ``prompt_stack.countdown_candidate``)."""
+        from aipager import term_dialog  # daemon side
         sess = self.registry.get_or_create(session_name)
+        # The permission dialog on record (if aipager saw it before this
+        # hook) is this prompt's: never a covered held message back.
+        term_dialog.note_prompt_hook(sess)
         now = time.monotonic()
         order = None
         if isinstance(tool_info, dict):
@@ -2100,6 +2152,18 @@ class HookReceiver:
                 # A refusal waiting for its dialog to be on top may type now.
                 await self.notify_fn(sess, "prompt_closed", {"inline_closed": False})
             return
+
+        elif event == "permission_prompt" and await self._is_peer_hold(
+                sess_ref, msg.get("message", ""), transcript_path):
+            # Claude Code's held message from another session (its own
+            # Notification text, compared never shown; or, for an opening
+            # no hook told of, its transcript line): a dialog no hook drew,
+            # answered from its own card (bot/peer_hold_card.py). Never the
+            # generic prompt: no transcript tool, no INTERACTIVE, so no turn
+            # rule can answer it and no Allow (whose Enter declines it).
+            log.info("[%s] held message from another session", sess_ref.label)
+            await self.notify_fn(sess_ref, "peer_hold",
+                                 {"transcript_path": transcript_path})
 
         elif event == "permission_prompt":
             # Fallback: Notification hook — only fires if PermissionRequest

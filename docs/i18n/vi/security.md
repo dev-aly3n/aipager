@@ -1,6 +1,6 @@
 # Mô hình bảo mật
 
-<!-- i18n-source: docs/security.md @ b664aeaf -->
+<!-- i18n-source: docs/security.md @ 58081700 -->
 
 > Trang này được dịch từ tiếng Anh; nếu hai bản khác nhau, bản tiếng Anh là bản đúng. ([English](../../security.md))
 
@@ -252,6 +252,7 @@ Claude Code cho phép một phiên gửi tin nhắn cho phiên khác (công cụ
 - **Ai được gửi.** Các vai trò bị giới hạn có sẵn hoàn toàn không dùng được SendMessage. Một vai trò được một quy tắc cho dùng nó chỉ có thể gửi tới các phiên do aipager chạy (được gọi bằng địa chỉ `uds:…/<pid>.sock`); `aipager doctor` cảnh báo về một vai trò như vậy.
 - **Agent chạy nền giữ quyền riêng của chúng.** Một agent giữ quyền của việc đã khởi động nó (hoặc quyền nghiêm hơn của một việc sau đó), không bao giờ là quyền của một việc sau có nhiều quyền hơn.
 - **Khi nó bị dừng.** Nếu một việc do phiên khác khởi động bị quy tắc an toàn dừng lại, thẻ làm việc vốn đã hiện ai gửi nó, thông báo dừng cũng nói vậy, và người đã giao việc được báo, để việc không bao giờ biến mất trong im lặng: chat của phiên gửi, khi cả hai phiên ở cùng một chat; nếu không thì chỉ chủ sở hữu, trong chat riêng, và chỉ khi chủ sở hữu (hoặc terminal) đã điều khiển việc gửi.
+- **Tin nhắn bị giữ chờ bạn.** Khi Claude Code giữ một tin nhắn từ phiên ở chế độ quyền khác, aipager hiển thị nó với Chuyển và Từ chối và không bao giờ tự trả lời. Tin nhắn được chuyển nhận quyền như ở trên (biên nhận có hiệu lực một giờ, nên tin nhắn được chuyển muộn hơn sẽ chạy với quyền hạn chế). Thẻ ghi bên gửi theo cách Claude Code báo, kèm tên aipager đặt cho phiên đó chỉ khi tiến trình được kernel xác minh khớp với một phiên aipager đang chạy.
 
 Giới hạn đã biết:
 
@@ -267,7 +268,7 @@ Giới hạn đã biết:
 - Một tin nhắn được lên lịch mà Claude Code chạy ngay sau một việc khác, không có sự kiện tin nhắn riêng (từ hàng đợi của nó), nhận quyền nghiêm hơn trong hai thứ: quyền của chính nó và quyền của việc mà nó nối theo (sau một việc gõ trong terminal thì đúng quyền của chính nó).
 - Những lần gọi công cụ đầu tiên của một việc gõ trong terminal có thể bị từ chối cho tới khi Claude Code đã ghi tin nhắn của nó vào cuộc trò chuyện đã lưu (cho tới lúc đó aipager đọc việc theo việc trước nó).
 - Một agent chạy nền được khởi động với quyền hẹp hơn có thể trả chữ về một việc sau của cùng công việc, việc đó đọc chữ với quyền của công việc, như với các thông báo tác vụ khác của Claude Code.
-- Claude Code có thể giữ một tin nhắn chờ duyệt trong terminal nhận (cài đặt `crossSessionInbound` của nó, hoặc khi hai phiên chạy ở các nhóm quyền khác nhau, ví dụ Chế độ Toàn quyền và Chế độ Auto). aipager không thể thả một tin nhắn như vậy từ Telegram; biên nhận chờ tối đa một giờ.
+- Claude Code có thể giữ một tin nhắn chờ duyệt trong terminal nhận (cài đặt `crossSessionInbound` của nó, hoặc khi hai phiên chạy ở các nhóm quyền khác nhau, ví dụ Chế độ Toàn quyền và Chế độ Auto). aipager hiển thị nó với Chuyển và Từ chối (xem ở trên); biên nhận chờ tối đa một giờ, nên tin nhắn được chuyển muộn hơn sẽ chạy với quyền hạn chế.
 
 ## <a id="threat-model-summary"></a>Tóm tắt các mối đe dọa
 

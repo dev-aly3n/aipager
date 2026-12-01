@@ -600,6 +600,24 @@
 {"k": "outbox.failed.refused", "src": "48720b69", "v": "⚠️ تعذّر إرسال {name}: رفضه Telegram."}
 {"k": "outbox.failed.too_big", "src": "fe4835b7", "v": "⚠️ تعذّر إرسال {name}: الملف أكبر مما يقبله Telegram."}
 {"k": "outbox.failed.unverified", "src": "5c4fdf00", "v": "⚠️ تعذّر إرسال {name}: لم يتمكن aipager من التأكد من أن Claude أرسله ضمن هذه المهمة."}
+{"k": "peerhold.btn_decline", "src": "b59cf9ed", "v": "رفض"}
+{"k": "peerhold.btn_deliver", "src": "dcac5d49", "v": "تسليم"}
+{"k": "peerhold.card_title", "src": "abb3b3c2", "v": "📨 <b>{session}</b>: أرسلت جلسة Claude أخرى رسالة، ويحتفظ بها Claude Code إلى حين تسليمها أو رفضها."}
+{"k": "peerhold.closed_covered", "src": "04e7f795", "v": "<b>{session}</b>: فُتح طلب آخر فوق الرسالة الواردة من جلسة أخرى. يمكنك الإجابة عنهما في الطرفية."}
+{"k": "peerhold.closed_declined", "src": "6770bce3", "v": "🚫 <b>{session}</b>: رُفضت الرسالة الواردة من جلسة أخرى، وأُبلغ المرسِل بذلك."}
+{"k": "peerhold.closed_delivered", "src": "0096e5b1", "v": "✅ <b>{session}</b>: سُلّمت الرسالة الواردة من جلسة أخرى إلى Claude."}
+{"k": "peerhold.closed_ended", "src": "5bbd67f3", "v": "<b>{session}</b>: انتهت الجلسة قبل الإجابة عن الرسالة الواردة من جلسة أخرى."}
+{"k": "peerhold.closed_restarted", "src": "0a7ecb8e", "v": "<b>{session}</b>: أُعيد تشغيل الجلسة قبل الإجابة عن الرسالة الواردة من جلسة أخرى."}
+{"k": "peerhold.closed_terminal", "src": "fd36a451", "v": "<b>{session}</b>: تمت الإجابة عن الرسالة الواردة من جلسة أخرى في الطرفية."}
+{"k": "peerhold.closed_terminal_delivered", "src": "765e0cab", "v": "✅ <b>{session}</b>: سُلّمت الرسالة الواردة من جلسة أخرى من الطرفية."}
+{"k": "peerhold.closed_unconfirmed", "src": "ef301693", "v": "<b>{session}</b>: ضُغط زر «تسليم»، لكن تعذّر على aipager التأكد من أن Claude تلقّى الرسالة. يمكنك التحقق من الطرفية."}
+{"k": "peerhold.from_address", "src": "7e4a8006", "v": "عنوان المرسِل هو {address}."}
+{"k": "peerhold.from_claimed", "src": "f909b129", "v": "يسمّي المرسِل نفسه {claimed} في Claude Code."}
+{"k": "peerhold.from_session", "src": "3be99ed2", "v": "وصلت من الجلسة <b>{sender}</b>."}
+{"k": "peerhold.from_session_named", "src": "7c70232d", "v": "وصلت من الجلسة <b>{sender}</b>، التي تسمّي نفسها {claimed} في Claude Code."}
+{"k": "peerhold.hint", "src": "b863c51e", "v": "«تسليم» يوصلها إلى Claude كرسالة من تلك الجلسة. «رفض» يحذفها، ويُبلَّغ المرسِل بأنها رُفضت."}
+{"k": "peerhold.no_preview", "src": "44bc0b4c", "v": "تعذّر على aipager قراءة نص الرسالة نفسها. يعرضها Claude Code في الطرفية."}
+{"k": "peerhold.preview", "src": "98a73f6e", "v": "نصّها:\n<blockquote expandable>{preview}</blockquote>"}
 {"k": "perm.bidi_warning", "src": "acae2a55", "v": "⚠️ في هذا النص حروف مخفية تغيّر اتجاه الكتابة (تظهر بالشكل ⟨U+...⟩). قد يُنفَّذ شيء غير ما يظهر هنا."}
 {"k": "perm.btn.allow", "src": "cf869136", "v": "✅ السماح"}
 {"k": "perm.btn.allow_always", "src": "10cbad11", "v": "🟢 السماح دائمًا"}
@@ -741,6 +759,7 @@
 {"k": "route.effort_other_sender", "src": "a836af7e", "v": "رسالة عضو آخر لم يأخذها Claude بعد - يمكنك تغيير مستوى التفكير بعدها."}
 {"k": "route.ended_which", "src": "eb950d37", "v": "انتهت {session}. أي جلسة؟"}
 {"k": "route.file_no_session", "src": "c75d4fbf", "v": "⚠️ لا أعرف لأي جلسة هذا الملف. يمكنك اختيار واحدة عبر {command} أو من لوحة المفاتيح."}
+{"k": "route.held_peer_message", "src": "17037940", "v": "❓ رسالة من جلسة أخرى بانتظار إجابتك. يمكنك تسليمها أو رفضها أعلاه أولًا، وبعدها مباشرة تصل رسالتك الجديدة إلى Claude."}
 {"k": "route.held_permission", "src": "bf26d315", "v": "❓ لا يزال Claude بانتظار إجابتك على طلب الإذن هذا. يمكنك الإجابة عنه أولًا، وبعدها مباشرة تصل رسالتك الجديدة إلى Claude."}
 {"k": "route.held_question", "src": "36ea2c5c", "v": "❓ لا يزال Claude بانتظار إجابتك على هذا السؤال. يمكنك الإجابة عنه أولًا، وبعدها مباشرة تصل رسالتك الجديدة إلى Claude."}
 {"k": "route.held_resume_dialog", "src": "e5d3bcd9", "v": "❓ يسأل Claude Code عن هذه المحادثة. يمكنك الإجابة عن السؤال أعلاه أولًا، وبعدها مباشرة تصل رسالتك الجديدة إلى Claude."}
@@ -1076,6 +1095,12 @@
 {"k": "toast.outside_reads_typed_allow", "src": "2f2abf44", "v": "لو كُتب «السماح» الآن لظل يسمح بكل قراءة خارج المشروع، فأجب عن هذا الطلب في الطرفية."}
 {"k": "toast.owner_card", "src": "80b06bcd", "v": "هذه بطاقة {owner}."}
 {"k": "toast.owner_card_send", "src": "7b051dc9", "v": "هذه بطاقة {owner}. يمكنك إرسال {command} للحصول على بطاقتك."}
+{"k": "toast.peerhold_answering", "src": "c56122b3", "v": "تجري الإجابة عن هذه الرسالة بالفعل."}
+{"k": "toast.peerhold_closed", "src": "ec1c7d79", "v": "لم تعد هذه الرسالة بانتظار إجابة."}
+{"k": "toast.peerhold_declined", "src": "4ad14a8d", "v": "رُفضت في {session}."}
+{"k": "toast.peerhold_deliver_terminal", "src": "6a057f1e", "v": "تعذّر التسليم من هنا. يمكنك تسليمها في الطرفية، أو الضغط على «رفض»."}
+{"k": "toast.peerhold_delivered", "src": "f35a6d16", "v": "سُلّمت إلى {session}."}
+{"k": "toast.peerhold_failed", "src": "5bb2383a", "v": "تعذّرت الإجابة. يمكنك المحاولة مرة أخرى، أو الإجابة في الطرفية."}
 {"k": "toast.perms_needs_admin", "src": "20f8f3e6", "v": "وضع الوصول الكامل للمشرفين فقط."}
 {"k": "toast.perms_restarting", "src": "2aa49458", "v": "{session} قيد إعادة التشغيل الآن - يمكنك الضغط مرة أخرى بعد قليل"}
 {"k": "toast.perms_stale", "src": "4e34769b", "v": "هذه البطاقة قديمة - لم يتغير شيء"}
@@ -1189,6 +1214,7 @@
 {"k": "ui.answer.unreachable", "src": "f159beba", "v": "تعذّر الاتصال بالخادم. لم يُرسل شيء."}
 {"k": "ui.beacon.asking", "src": "a9aba81f", "v": "Claude يسألك عن شيء."}
 {"k": "ui.beacon.open_aria", "src": "6aebd26f", "v": "فتح {session}"}
+{"k": "ui.beacon.peer_message", "src": "2d88ee65", "v": "أرسلت جلسة أخرى رسالة تحتاج إلى موافقتك."}
 {"k": "ui.beacon.wants_tool", "src": "66aba1cd", "v": "Claude يريد استخدام أداة."}
 {"k": "ui.btn.action.bringback", "src": "a6642b04", "v": "إعادتها"}
 {"k": "ui.btn.action.clear", "src": "751e4570", "v": "مسح المحادثة"}
@@ -1309,8 +1335,10 @@
 {"k": "ui.empty.title", "src": "a44ee05c", "v": "لا توجد جلسات بعد."}
 {"k": "ui.grid.finished_n", "src": "8e06a605", "v": {"few": "المنتهية ({n})", "many": "المنتهية ({n})", "one": "المنتهية ({n})", "other": "المنتهية ({n})", "two": "المنتهية ({n})", "zero": "المنتهية ({n})"}}
 {"k": "ui.grid.needs_you", "src": "0d9d0df1", "v": "بانتظارك"}
+{"k": "ui.kind.peer_message", "src": "68f4145f", "v": "رسالة"}
 {"k": "ui.kind.permission", "src": "17857134", "v": "إذن"}
 {"k": "ui.kind.question", "src": "002ff598", "v": "سؤال"}
+{"k": "ui.kind_word.peer_message", "src": "94bf3fec", "v": "رسالة من جلسة أخرى"}
 {"k": "ui.kind_word.permission", "src": "6d244f58", "v": "إذن"}
 {"k": "ui.kind_word.question", "src": "3b2be2e2", "v": "سؤال"}
 {"k": "ui.menu.changed", "src": "512ec84b", "v": "تغيرت هذه الجلسة. يمكنك فتح القائمة من جديد."}
@@ -1574,6 +1602,8 @@
 {"k": "ui.usage.admins_only", "src": "6c6deeff", "v": "لا يرى الاستخدام إلا مالك هذه الدردشة ومشرفوها."}
 {"k": "ui.usage.load_failed", "src": "dfb0ab46", "v": "تعذّر تحميل الاستخدام الآن."}
 {"k": "ui.waiting.asking", "src": "36f181a3", "v": "Claude يسألك"}
+{"k": "ui.waiting.peer_message", "src": "1ad7a7e9", "v": "رسالة من جلسة أخرى"}
+{"k": "ui.waiting.peer_open", "src": "a5faa9b3", "v": "يمكنك تسليمها أو رفضها من بطاقتها في الدردشة."}
 {"k": "ui.waiting.permission", "src": "c1992204", "v": "Claude بحاجة إلى إذنك"}
 {"k": "ui.waiting.permission_open", "src": "1f475be8", "v": "يوجد طلب إذن مفتوح في الدردشة."}
 {"k": "ui.waiting.question_open", "src": "3165c4fc", "v": "يوجد سؤال مفتوح في الدردشة."}
