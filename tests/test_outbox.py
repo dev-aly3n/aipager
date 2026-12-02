@@ -1649,3 +1649,18 @@ def test_a_reply_to_a_could_not_send_line_goes_to_its_session(home, tmp_path, ru
     run_async(ob.deliver(bot, pending, "x", i18n.get("en"), on_sent=seen.append))
     assert [c[0] for c in bot.calls] == ["send_message"]
     assert seen == [[101]]
+
+
+def test_a_mute_on_the_could_not_send_line_keeps_it_for_later(home, tmp_path, run_async):
+    from aipager import i18n
+    from aipager.bot.flood import FloodMuted
+    pending, _ = _pending(home, tmp_path, ["a.txt"])
+
+    class _Failing(_IdBot):
+        async def send_document(self, *a, **k):
+            raise RuntimeError("boom")
+
+        async def send_message(self, *a, **k):
+            raise FloodMuted(60, CHAT)
+    assert run_async(ob.deliver(_Failing(), pending, "x", i18n.get("en"))) is False
+    assert [f.name for f in pending.batches[0].failures] == ["a.txt"]
