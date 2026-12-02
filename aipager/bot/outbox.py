@@ -1466,6 +1466,17 @@ def _lock() -> asyncio.Lock:
     return _upload_lock
 
 
+def _report_sent(on_sent: Callable[[list[int]], None] | None, ids: list[int]) -> None:
+    """Hand *ids* to *on_sent*. Never raises: the send already happened, and
+    an error here would leave the file unsettled, so sent a second time."""
+    if on_sent is None or not ids:
+        return
+    try:
+        on_sent(ids)
+    except Exception:
+        log.warning("turn file ids not recorded", exc_info=True)
+
+
 async def deliver(bot, pending: Pending, label: str, tr, *,
                   on_sent: Callable[[list[int]], None] | None = None) -> bool:
     """Send a turn's files (*pending*), then one line per file that could
@@ -1504,11 +1515,7 @@ async def deliver(bot, pending: Pending, label: str, tr, *,
                         log.info("turn files held: chat %s is flood-muted",
                                  pending.chat_id)
                         return False
-                    if on_sent is not None and sent:
-                        try:
-                            on_sent(sent)
-                        except Exception:
-                            log.warning("turn file ids not recorded", exc_info=True)
+                    _report_sent(on_sent, sent)
                     for it in planned.items:
                         log.info("turn file sent: %s (%s, %d bytes)", it.name,
                                  planned.method, it.size)
@@ -1521,11 +1528,12 @@ async def deliver(bot, pending: Pending, label: str, tr, *,
             while batch.failures:
                 failure = batch.failures[0]
                 try:
-                    await bot.send_message(
+                    line = await bot.send_message(
                         pending.chat_id, failed_line(tr, failure),
                         disable_notification=True,
                         reply_to_message_id=pending.anchor or None,
                         allow_sending_without_reply=True)
+                    _report_sent(on_sent, _message_ids(line))
                 except FloodMuted:
                     return False
                 except Exception:

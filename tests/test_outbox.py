@@ -1560,18 +1560,6 @@ def test_deliver_reports_every_sent_id(home, tmp_path, run_async):
     assert seen == [[101, 102, 103], [104]]
 
 
-def test_deliver_reports_nothing_for_a_failed_send(home, tmp_path, run_async):
-    from aipager import i18n
-    pending, _ = _pending(home, tmp_path, ["a.txt"])
-
-    class _Failing(_IdBot):
-        async def send_document(self, *a, **k):
-            raise RuntimeError("boom")
-    seen = []
-    run_async(ob.deliver(_Failing(), pending, "x", i18n.get("en"), on_sent=seen.append))
-    assert seen == []
-
-
 def test_a_mute_after_a_send_reports_only_what_went(home, tmp_path, run_async):
     from aipager import i18n
     from aipager.bot.flood import FloodMuted
@@ -1632,3 +1620,32 @@ def test_a_reply_to_the_answer_attachment_goes_to_its_session(mk_bot):
     assert bot.registry.get_session_by_msg(555, CHAT) is files
     assert bot.registry.last_active_session == other.name
     bot._track_attachment(files, None)  # a send that returned nothing
+
+
+def test_a_failing_id_record_still_settles_each_file_once(home, tmp_path, run_async):
+    """The ids are recorded after Telegram took the file: an error there
+    must not leave the file unsettled, to be sent a second time."""
+    from aipager import i18n
+    pending, items = _pending(home, tmp_path, ["a.png", "b.txt"])
+
+    def boom(ids):
+        raise RuntimeError("registry down")
+    bot = _IdBot()
+    assert run_async(ob.deliver(bot, pending, "x", i18n.get("en"), on_sent=boom)) is True
+    assert [c[0] for c in bot.calls] == ["send_photo", "send_document"]
+    assert pending.batches == []
+    assert not any(it.path.exists() for it in items)
+
+
+def test_a_reply_to_a_could_not_send_line_goes_to_its_session(home, tmp_path, run_async):
+    from aipager import i18n
+    pending, _ = _pending(home, tmp_path, ["a.txt"])
+
+    class _Failing(_IdBot):
+        async def send_document(self, *a, **k):
+            raise RuntimeError("boom")
+    bot = _Failing()
+    seen = []
+    run_async(ob.deliver(bot, pending, "x", i18n.get("en"), on_sent=seen.append))
+    assert [c[0] for c in bot.calls] == ["send_message"]
+    assert seen == [[101]]
