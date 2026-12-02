@@ -777,7 +777,9 @@ def test_an_album_names_each_file_it_uploads(tmp_path, run_async, methods):
              for i, m in enumerate(methods)]
     planned = ob.Planned(method=ob.METHOD_MEDIA_GROUP, items=items, caption="💬 x\ncap")
     bot, wire = _wire_bot()
-    assert run_async(ob.send_planned(bot, CHAT, planned, 42)) is True
+    # One message per file, so a reply to any of them finds the session.
+    assert run_async(ob.send_planned(bot, CHAT, planned, 42)) == list(
+        range(1, len(items) + 1))
     [(endpoint, data)] = wire.seen
     assert endpoint == "sendMediaGroup"
     media = json.loads(data.json_parameters["media"])
@@ -801,7 +803,7 @@ def test_a_single_file_uploads_under_its_own_field(tmp_path, run_async, method, 
     item = _real_item(tmp_path, f"a.{method}", method, b"the file itself")
     planned = ob.Planned(method=method, items=[item], caption="💬 x")
     bot, wire = _wire_bot()
-    assert run_async(ob.send_planned(bot, CHAT, planned, 42)) is True
+    assert run_async(ob.send_planned(bot, CHAT, planned, 42)) == [1]
     [(sent_to, data)] = wire.seen
     assert sent_to == endpoint
     assert data.multipart_data[method][:2] == (f"a.{method}", b"the file itself")
@@ -1504,3 +1506,161 @@ def test_a_held_answer_that_lands_is_remembered():
                          prompt_id=21, batches=[], created=0.0))
     box.answer_landed("k", 777)
     assert box.answer_for("s", 21) == 777
+
+
+# ---- a reply to a session's file goes to that session ---------------------------------
+
+class _Sent:
+    def __init__(self, message_id):
+        self.message_id = message_id
+
+
+class _IdBot(_Bot):
+    """Answers each send with messages, ids counting up from 100."""
+
+    def __init__(self):
+        super().__init__()
+        self.next_id = 100
+
+    def _take(self):
+        self.next_id += 1
+        return _Sent(self.next_id)
+
+    def __getattr__(self, name):
+        if name.startswith("_"):
+            raise AttributeError(name)
+
+        async def _m(*args, **kw):
+            self.calls.append((name, args, kw))
+            if name == "send_media_group":
+                return tuple(self._take() for _ in kw["media"])
+            return self._take()
+        return _m
+
+
+def test_a_muted_send_returns_none(run_async, tmp_path):
+    from aipager.bot.flood import FloodMuted
+
+    class _Muting:
+        async def send_photo(self, *a, **k):
+            raise FloodMuted(60, CHAT)
+    item = _real_item(tmp_path, "a.png", "photo", b"x")
+    planned = ob.Planned(method="photo", items=[item], caption="💬 x")
+    assert run_async(ob.send_planned(_Muting(), CHAT, planned, None)) is None
+
+
+def test_deliver_reports_every_sent_id(home, tmp_path, run_async):
+    from aipager import i18n
+    pending, _ = _pending(home, tmp_path, ["a.png", "b.png", "c.png", "d.txt"])
+    seen = []
+    bot = _IdBot()
+    assert run_async(ob.deliver(bot, pending, "x", i18n.get("en"),
+                                on_sent=seen.append)) is True
+    assert [c[0] for c in bot.calls] == ["send_media_group", "send_document"]
+    assert seen == [[101, 102, 103], [104]]
+
+
+def test_a_mute_after_a_send_reports_only_what_went(home, tmp_path, run_async):
+    from aipager import i18n
+    from aipager.bot.flood import FloodMuted
+    pending, _ = _pending(home, tmp_path, ["a.png", "b.txt"])
+
+    class _Muting(_IdBot):
+        async def send_document(self, *a, **k):
+            raise FloodMuted(60, CHAT)
+    seen = []
+    assert run_async(ob.deliver(_Muting(), pending, "x", i18n.get("en"),
+                                on_sent=seen.append)) is False
+    assert seen == [[101]]
+
+
+def _two_sessions(mk_bot):
+    from aipager.state import Status, TrackedSession
+    bot = mk_bot()
+    files = TrackedSession(name="claude-files", label="files", status=Status.IDLE)
+    other = TrackedSession(name="claude-other", label="other", status=Status.IDLE)
+    for sess in (files, other):
+        sess.scope_chat_id = CHAT
+        bot.registry._sessions[sess.name] = sess
+    bot.registry.last_active_session = other.name
+    return bot, files, other
+
+
+def test_a_reply_to_any_file_of_an_album_goes_to_its_session(home, tmp_path, run_async,
+                                                             mk_bot):
+    """Live 2026-12-01/02: a reply to the 2nd file of a session's album (no
+    caption to guess from) went to the chat's last active session."""
+    bot, files, other = _two_sessions(mk_bot)
+    bot._app.bot = _IdBot()
+    pending, _ = _pending(home, tmp_path, ["a.png", "b.png", "c.png"])
+    pending.session = files.name
+    assert run_async(bot._send_turn_files(files, pending)) is True
+    for msg_id in (101, 102, 103):
+        reply_to = _Sent(msg_id)
+        reply_to.text = reply_to.caption = None
+        assert bot._resolve_reply_target(reply_to, CHAT) is files
+    # Another chat's message with the same id is not this session's.
+    assert bot.registry.get_session_by_msg(102, CHAT + 1) is None
+
+
+def test_a_sent_file_leaves_the_chats_target_alone(home, tmp_path, run_async, mk_bot):
+    """A file can land late (behind a mute or a held answer): the chat's
+    next plain message still goes where the user last sent one."""
+    bot, files, other = _two_sessions(mk_bot)
+    bot._app.bot = _IdBot()
+    pending, _ = _pending(home, tmp_path, ["a.txt"])
+    assert run_async(bot._send_turn_files(files, pending)) is True
+    assert bot.registry.last_active_session == other.name
+    assert files.last_msg_id != 101
+
+
+def test_a_reply_to_the_answer_attachment_goes_to_its_session(mk_bot):
+    bot, files, other = _two_sessions(mk_bot)
+    bot._track_attachment(files, _Sent(555))
+    assert bot.registry.get_session_by_msg(555, CHAT) is files
+    assert bot.registry.last_active_session == other.name
+    bot._track_attachment(files, None)  # a send that returned nothing
+
+
+def test_a_failing_id_record_still_settles_each_file_once(home, tmp_path, run_async):
+    """The ids are recorded after Telegram took the file: an error there
+    must not leave the file unsettled, to be sent a second time."""
+    from aipager import i18n
+    pending, items = _pending(home, tmp_path, ["a.png", "b.txt"])
+
+    def boom(ids):
+        raise RuntimeError("registry down")
+    bot = _IdBot()
+    assert run_async(ob.deliver(bot, pending, "x", i18n.get("en"), on_sent=boom)) is True
+    assert [c[0] for c in bot.calls] == ["send_photo", "send_document"]
+    assert pending.batches == []
+    assert not any(it.path.exists() for it in items)
+
+
+def test_a_reply_to_a_could_not_send_line_goes_to_its_session(home, tmp_path, run_async):
+    from aipager import i18n
+    pending, _ = _pending(home, tmp_path, ["a.txt"])
+
+    class _Failing(_IdBot):
+        async def send_document(self, *a, **k):
+            raise RuntimeError("boom")
+    bot = _Failing()
+    seen = []
+    run_async(ob.deliver(bot, pending, "x", i18n.get("en"), on_sent=seen.append))
+    assert [c[0] for c in bot.calls] == ["send_message"]
+    assert seen == [[101]]
+
+
+def test_a_mute_on_the_could_not_send_line_keeps_it_for_later(home, tmp_path, run_async):
+    from aipager import i18n
+    from aipager.bot.flood import FloodMuted
+    pending, _ = _pending(home, tmp_path, ["a.txt"])
+
+    class _Failing(_IdBot):
+        async def send_document(self, *a, **k):
+            raise RuntimeError("boom")
+
+        async def send_message(self, *a, **k):
+            raise FloodMuted(60, CHAT)
+    assert run_async(ob.deliver(_Failing(), pending, "x", i18n.get("en"))) is False
+    assert [f.name for f in pending.batches[0].failures] == ["a.txt"]

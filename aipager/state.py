@@ -4867,6 +4867,16 @@ class SessionRegistry:
             sess.last_msg_id = msg_id
         self._dirty = True
 
+    def track_reply_target(self, msg_id: int, session_name: str, chat_id: int) -> None:
+        """Make a session's message a reply target, and nothing more: unlike
+        :meth:`track_message` the chat's target and the session's
+        ``last_msg_id`` stay as they are. For the files and attachments a
+        session sends, which can land late (held behind a flood mute or an
+        answer) and must not take the chat's next message from a session
+        addressed meanwhile."""
+        self._msg_map[(chat_id, msg_id)] = session_name
+        self._dirty = True
+
     def get_session_by_msg(self, msg_id: int, chat_id: int) -> TrackedSession | None:
         """Find session that owns a Telegram message, scoped to ``chat_id``.
 

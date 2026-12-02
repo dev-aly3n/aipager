@@ -966,6 +966,8 @@ def test_an_overflowing_interim_and_the_final_answer_both_stay_visible(
     assert upload.mimetype == "text/markdown"
     # The file is the interim answer itself, byte for byte.
     assert upload.input_file_content == big_interim.encode("utf-8")
+    # A reply to the attachment goes to its session.
+    assert {v for (_, m), v in bot.registry._msg_map.items() if m == 9109} == {sess.name}
 
 
 def _drive_plain_turn(bot, recv, run_async, tp, answer, n_tools=0, commentary=None):
@@ -1025,6 +1027,8 @@ def test_full_log_attached_when_final_card_hid_rows(
     assert docs[0]["filename"] == f"{SESSION}_full_log.md"
     assert docs[0]["upload_name"] == f"{SESSION}_full_log.md"
     assert docs[0]["mimetype"] == "text/markdown"
+    # A reply to the attachment goes to its session.
+    assert {v for (_, m), v in bot.registry._msg_map.items() if m == 9200} == {SESSION}
     body = docs[0]["content"]
     assert "NARRATIVE-BLOCK" in body
     assert "-399" in body          # every tool row, even hidden ones

@@ -560,6 +560,57 @@ def test_another_bots_name_is_not_dropped(hbot, mk_update, run_async):
     assert any("x1@otherbot" in r for r in _replies(u))
 
 
+# ---- a label ends at any whitespace, a line break included ---------------------------
+
+def test_label_then_line_break_sends_the_whole_prompt(hbot, mk_update, run_async):
+    """Live 2026-12-02: "/3d" + a new line + the prompt took "3d\n<first
+    word>" as the label (Unknown session) and dropped that word."""
+    run_async(hbot._handle_message(
+        _as_mock_update(mk_update, _msg("/x2\nfix the tests\nthen run them")), MagicMock()))
+    assert _injected(hbot) == ("x2", "fix the tests\nthen run them")
+
+
+def test_label_then_tab_sends(hbot, mk_update, run_async):
+    run_async(hbot._handle_message(
+        _as_mock_update(mk_update, _msg("/x2\tfix it")), MagicMock()))
+    assert _injected(hbot) == ("x2", "fix it")
+
+
+def test_label_with_our_name_then_line_break_sends(hbot, mk_update, run_async):
+    run_async(hbot._handle_message(
+        _as_mock_update(mk_update, _msg("/x2@aipagerbot\nfix it now")), MagicMock()))
+    assert _injected(hbot) == ("x2", "fix it now")
+
+
+def test_label_then_line_break_without_a_space_is_not_a_switch(hbot, mk_update, run_async):
+    """With no space at all the whole text was taken as a bare label."""
+    hbot._switch_session = AsyncMock()
+    run_async(hbot._handle_message(
+        _as_mock_update(mk_update, _msg("/x2\nhello")), MagicMock()))
+    hbot._switch_session.assert_not_awaited()
+    assert _injected(hbot) == ("x2", "hello")
+
+
+def test_label_then_line_break_stop_stops(hbot, mk_update, run_async):
+    hbot._stop_by_label = AsyncMock()
+    run_async(hbot._handle_message(
+        _as_mock_update(mk_update, _msg("/x1\nstop")), MagicMock()))
+    hbot._stop_by_label.assert_awaited_once()
+    assert hbot._stop_by_label.await_args.args[1] == "x1"
+
+
+def test_label_then_line_break_effort_is_the_effort_switch(hbot, mk_update, run_async,
+                                                           monkeypatch):
+    from aipager.bot import model_effort
+    seen = AsyncMock()
+    monkeypatch.setattr(model_effort, "effort_for_label", seen)
+    run_async(hbot._handle_message(
+        _as_mock_update(mk_update, _msg("/x1\n/effort high")), MagicMock()))
+    seen.assert_awaited_once()
+    assert seen.await_args.args[2:] == ("x1", "high")
+    hbot._inject_prompt.assert_not_awaited()
+
+
 def test_caption_label_with_our_name():
     split = handlers._split_caption_target
     assert split("/x1@aipagerbot compare", BOT_NAME) == ("x1", "compare")
