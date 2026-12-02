@@ -2311,13 +2311,26 @@ class NotifyMixin:
                     tool_use_id=batch.tool_use_id))
         return out
 
+    def _track_attachment(self, sess: TrackedSession, sent) -> None:
+        """A reply to a document the session's answer or card came with
+        (its full text, its full log) goes to that session."""
+        msg_id = getattr(sent, "message_id", None)
+        if isinstance(msg_id, int):
+            self.registry.track_reply_target(
+                msg_id, sess.name, resolve_chat_id_int(sess) or 0)
+
     async def _send_turn_files(self, sess: TrackedSession, pending) -> bool:
         from aipager.bot import outbox
         if not self._app:
             outbox.OUTBOX.requeue_front(pending)
             return False
+        registry = self.registry
+
+        def on_sent(ids: list[int]) -> None:
+            for msg_id in ids:
+                registry.track_reply_target(msg_id, sess.name, pending.chat_id)
         done = await outbox.deliver(self._app.bot, pending, sess.label,
-                                    i18n.for_sess(sess))
+                                    i18n.for_sess(sess), on_sent=on_sent)
         if not done:
             outbox.OUTBOX.requeue_front(pending)
         return done
@@ -2539,12 +2552,13 @@ class NotifyMixin:
             # a hook carried is far below Telegram's document limit.
             try:
                 filename = f"{label}_answer.md"
-                await self._app.bot.send_document(
+                doc = await self._app.bot.send_document(
                     resolve_chat_id(sess),
                     document=document_upload(content.encode("utf-8"), filename),
                     filename=filename,
                     reply_to_message_id=msg_id or None,
                 )
+                self._track_attachment(sess, doc)
             except Exception:
                 log.warning("[%s] job interim attachment failed", label,
                             exc_info=True)
@@ -5138,12 +5152,13 @@ class NotifyMixin:
                     else:
                         try:
                             filename = f"{label}_full_log.md"
-                            await bot.send_document(
+                            doc = await bot.send_document(
                                 resolve_chat_id(sess),
                                 document=document_upload(content_bytes, filename),
                                 filename=filename,
                                 reply_to_message_id=msg_id or None,
                             )
+                            self._track_attachment(sess, doc)
                             # The one positive trace of the attachment (the
                             # live e2e suite's oracle): a held or refused
                             # send raises instead of returning.

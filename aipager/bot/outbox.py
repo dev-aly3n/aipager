@@ -1412,10 +1412,20 @@ def send_kwargs(anchor: int | None) -> dict:
             "read_timeout": FILE_SEND_READ_TIMEOUT}
 
 
+def _message_ids(result) -> list[int]:
+    """The message ids in what a send returned: one ``Message``, or an
+    album's sequence of them. Anything else (a test double) gives none."""
+    found = result if isinstance(result, (list, tuple)) else [result]
+    return [mid for mid in (getattr(m, "message_id", None) for m in found)
+            if isinstance(mid, int)]
+
+
 async def send_planned(bot, chat_id: int, planned: Planned,
-                       anchor: int | None) -> bool:
-    """One Telegram send. False when the chat is flood-muted (nothing was
-    sent: the caller keeps the files); any other error is raised."""
+                       anchor: int | None) -> list[int] | None:
+    """One Telegram send. The ids of the messages it made (an album makes
+    one per file), so a reply to any of them can find the session; None
+    when the chat is flood-muted (nothing was sent: the caller keeps the
+    files). Any other error is raised."""
     kw = send_kwargs(anchor)
     item = planned.items[0]
     cap = planned.caption or None
@@ -1423,22 +1433,25 @@ async def send_planned(bot, chat_id: int, planned: Planned,
         if planned.method == METHOD_MEDIA_GROUP:
             media = [_input_media(it, cap if i == 0 else None)
                      for i, it in enumerate(planned.items)]
-            await bot.send_media_group(chat_id, media=media, **kw)
+            result = await bot.send_media_group(chat_id, media=media, **kw)
         elif planned.method == media_kind.METHOD_PHOTO:
-            await bot.send_photo(chat_id, photo=_input_file(item), caption=cap, **kw)
+            result = await bot.send_photo(chat_id, photo=_input_file(item),
+                                          caption=cap, **kw)
         elif planned.method == media_kind.METHOD_VIDEO:
-            await bot.send_video(chat_id, video=_input_file(item), caption=cap, **kw)
+            result = await bot.send_video(chat_id, video=_input_file(item),
+                                          caption=cap, **kw)
         elif planned.method == media_kind.METHOD_ANIMATION:
-            await bot.send_animation(chat_id, animation=_input_file(item),
-                                     caption=cap, **kw)
+            result = await bot.send_animation(chat_id, animation=_input_file(item),
+                                              caption=cap, **kw)
         elif planned.method == media_kind.METHOD_AUDIO:
-            await bot.send_audio(chat_id, audio=_input_file(item), caption=cap, **kw)
+            result = await bot.send_audio(chat_id, audio=_input_file(item),
+                                          caption=cap, **kw)
         else:
-            await bot.send_document(chat_id, document=_input_file(item),
-                                    caption=cap, **kw)
+            result = await bot.send_document(chat_id, document=_input_file(item),
+                                             caption=cap, **kw)
     except FloodMuted:
-        return False
-    return True
+        return None
+    return _message_ids(result)
 
 
 _upload_lock: asyncio.Lock | None = None
@@ -1453,11 +1466,13 @@ def _lock() -> asyncio.Lock:
     return _upload_lock
 
 
-async def deliver(bot, pending: Pending, label: str, tr) -> bool:
+async def deliver(bot, pending: Pending, label: str, tr, *,
+                  on_sent: Callable[[list[int]], None] | None = None) -> bool:
     """Send a turn's files (*pending*), then one line per file that could
     not be sent. True when everything is done; False when a flood mute
     stopped it, with what is left still in *pending* (the caller queues
-    it again). Each file is audited and its copy deleted once settled."""
+    it again). Each file is audited and its copy deleted once settled.
+    *on_sent* gets the message ids of each send that went out."""
     async with _lock():
         while pending.batches:
             batch = pending.batches[0]
@@ -1485,10 +1500,15 @@ async def deliver(bot, pending: Pending, label: str, tr) -> bool:
                         batch.failures.append(Failure(it.name, it.size, cause))
                         audit_file(pending.audit, ACTION_FAILED, it.name, it.size, cause)
                 else:
-                    if not sent:
+                    if sent is None:
                         log.info("turn files held: chat %s is flood-muted",
                                  pending.chat_id)
                         return False
+                    if on_sent is not None and sent:
+                        try:
+                            on_sent(sent)
+                        except Exception:
+                            log.warning("turn file ids not recorded", exc_info=True)
                     for it in planned.items:
                         log.info("turn file sent: %s (%s, %d bytes)", it.name,
                                  planned.method, it.size)

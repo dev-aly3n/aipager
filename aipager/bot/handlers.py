@@ -2557,9 +2557,11 @@ class CommandHandlersMixin:
                 await self._send_command(update, payload)
             return
 
-        # /<label> <prompt> — direct send
-        if text.startswith("/") and " " in text:
-            parts = text.split(" ", 1)
+        # /<label> <prompt> — direct send. The label ends at any
+        # whitespace, a line break included ("/x1\nfix it"), the way a
+        # caption's does (_split_caption_target).
+        parts = text.split(None, 1) if text.startswith("/") else []
+        if len(parts) == 2:
             # `/x1@thisbot fix it`: group clients add the bot's name (8.85).
             target_label = group_intake.drop_own_suffix(parts[0][1:], own_name)
             prompt_text = parts[1].strip()
@@ -2580,7 +2582,7 @@ class CommandHandlersMixin:
                 return
 
         # Bare /<label> — switch active session (e.g. keyboard tap)
-        if text.startswith("/") and " " not in text:
+        if len(parts) == 1:
             target_label = group_intake.drop_own_suffix(text[1:], own_name)
             if target_label and target_label not in ("status", "stop", "kill"):
                 await self._switch_session(update, target_label)

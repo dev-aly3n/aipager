@@ -3676,7 +3676,7 @@ class AnimationMixin:
                 )
                 return
             filename = f"{label}_full_log.md"
-            await self._app.bot.send_document(
+            doc = await self._app.bot.send_document(
                 resolve_chat_id(sess),
                 document=document_upload(content_bytes, filename),
                 filename=filename,
@@ -3688,6 +3688,7 @@ class AnimationMixin:
                 # being replaced.
                 rate_limit_args=_rl_args(priority=PRIORITY_ORNAMENT),
             )
+            self._track_attachment(sess, doc)
         except Exception:
             log.info("[%s] superseded card %s: full-log attachment failed",
                      label, old_msg_id, exc_info=True)

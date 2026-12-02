@@ -610,6 +610,8 @@ def test_reclaim_truncated_card_attaches_full_log_under_old_card(
     doc_kw = seen[1][1]
     assert doc_kw["filename"] == "jim_full_log.md"
     assert doc_kw["reply_to_message_id"] == 99
+    # A reply to the attachment goes to its session.
+    assert {v for (_, m), v in bot.registry._msg_map.items() if m == 43} == {sess.name}
     assert doc_kw["document"].filename == "jim_full_log.md"
     assert doc_kw["document"].mimetype == "text/markdown"
     body = doc_kw["document"].input_file_content.decode("utf-8")
