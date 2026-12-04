@@ -11,6 +11,7 @@ carries the resolved rule sets + the owner bypass flag.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import logging
 import os
@@ -311,10 +312,28 @@ def _strictest_rules(rules: list[dict]) -> dict:
 _TOOL_USE_ID_RE = re.compile(r"<tool-use-id>\s*([A-Za-z0-9_-]{1,59})\s*</tool-use-id>")
 
 
-def _tool_use_ids(prompt) -> list[str]:
-    """The ``<tool-use-id>`` values a task notification names (the call that
-    launched the background task it reports on)."""
-    return _TOOL_USE_ID_RE.findall(prompt) if isinstance(prompt, str) else []
+def _header_tool_use_id(prompt) -> str | None:
+    """The ``<tool-use-id>`` in a task notification's header (before its
+    ``<summary>`` / ``<result>``): the call that launched the task it
+    reports on. Never one quoted in its summary or result, which carry the
+    task's own output."""
+    if not isinstance(prompt, str):
+        return None
+    end = len(prompt)
+    for tag in ("<summary>", "<result>"):
+        i = prompt.find(tag)
+        if i != -1:
+            end = min(end, i)
+    m = _TOOL_USE_ID_RE.search(prompt, 0, end)
+    return m.group(1) if m else None
+
+
+def wake_sha(prompt) -> str | None:
+    """The fingerprint of a wake-up's text: ``enforce`` anchors its turn on
+    the transcript row with exactly this text."""
+    if not isinstance(prompt, str) or not prompt:
+        return None
+    return hashlib.sha256(prompt.encode("utf-8", "surrogatepass")).hexdigest()
 
 
 def _names_a_task(prompt) -> bool:
@@ -351,7 +370,7 @@ def self_woken_snapshot(session_name: str, current, turn_start_size,
       recorded).
     - A background task's notification (``<task-id>``/``<tool-use-id>``):
       never more than the turn that launched it. With its launch rights
-      pinned (:func:`task_pin_key`), the strictest of those and the own
+      pinned (:func:`task_pin_key`, by the id in its header), the strictest of those and the own
       rights (when recorded); with none (launched before they were
       recorded, or the pin expired), the strictest of the own rights (else
       the floor) and the snapshot it found (*current*).
@@ -364,15 +383,13 @@ def self_woken_snapshot(session_name: str, current, turn_start_size,
     own = read_own_rights(session_name)
     own_rules = _own_rights_rules(own)
     if _names_a_task(prompt):
-        pins = []
-        for tid in _tool_use_ids(prompt):
-            pin = read_pin(session_name, task_pin_key(tid))
-            if pin is not None:
-                rules = pin.get("rules") if isinstance(pin, dict) else None
-                pins.append(safety_rules(rules) if _well_formed_rules(rules)
-                            else safety_rules(peer_floor_snapshot()))
-        if pins:
-            parts = pins + ([own_rules] if own_rules is not None else [])
+        tid = _header_tool_use_id(prompt)
+        pin = read_pin(session_name, task_pin_key(tid)) if tid else None
+        if pin is not None:
+            rules = pin.get("rules") if isinstance(pin, dict) else None
+            launched = (safety_rules(rules) if _well_formed_rules(rules)
+                        else safety_rules(peer_floor_snapshot()))
+            parts = [launched] + ([own_rules] if own_rules is not None else [])
         else:
             found = (safety_rules(current) if isinstance(current, dict)
                      else safety_rules(floor_snapshot()))
@@ -393,6 +410,9 @@ def self_woken_snapshot(session_name: str, current, turn_start_size,
                            for a in own["authors"]]
     snap["turn_origin"] = "self"
     snap["verify_origin"] = True
+    sha = wake_sha(prompt)
+    if sha is not None:
+        snap["wake_sha"] = sha
     if isinstance(turn_start_size, int) and not isinstance(turn_start_size, bool):
         snap["turn_start_size"] = turn_start_size
     snap["style_text"] = (current.get("style_text") or ""
@@ -1931,7 +1951,7 @@ PEER_STATE_FIELDS = ("peer", "pending_joins", "joined_peers",
 #: own bytes and a bare /loop's rights, once adopted, are merged with
 #: every message that joined it meanwhile (``loop_joins``).
 SCHEDULED_STATE_FIELDS = ("scheduled", "turn_start_size", "loop_rules",
-                          "loop_joins", "loop_waited")
+                          "loop_joins", "loop_waited", "wake_sha")
 
 
 def peer_floor_snapshot() -> dict:

@@ -728,55 +728,6 @@ def _settle_turn(data: dict, udp) -> None:
         print(json.dumps({"continue": False, "stopReason": HALTED_STOP_REASON}))
 
 
-#: How far back from the transcript's end :func:`_prompt_row_start` looks.
-_PROMPT_ROW_TAIL = 8 * 1024 * 1024
-
-
-def _row_text(content):
-    if isinstance(content, str):
-        return content
-    if isinstance(content, list):
-        return "".join(b.get("text", "") for b in content
-                       if isinstance(b, dict) and b.get("type") == "text"
-                       and isinstance(b.get("text"), str))
-    return None
-
-
-def _prompt_row_start(transcript_path, prompt: str) -> int | None:
-    """Where the turn this prompt starts begins in the transcript. Claude
-    Code writes a wake-up's row after its UserPromptSubmit and before the
-    turn's first tool call (measured, 2.1.336): the file's size now. Should
-    the row already be there, the start of the newest user row whose text
-    is *prompt*. ``enforce`` holds the turn to the peer floor when its own
-    bytes do not hold that row (:func:`aipager.dtach.enforce._self_view`),
-    so a start past it fails closed. None when the file cannot be read."""
-    try:
-        with open(transcript_path, "rb") as fh:
-            size = fh.seek(0, os.SEEK_END)
-            begin = max(0, size - _PROMPT_ROW_TAIL)
-            fh.seek(begin)
-            data = fh.read()
-    except (OSError, TypeError, ValueError):
-        return None
-    if begin:
-        cut = data.find(b"\n") + 1
-        data, begin = data[cut:], begin + cut
-    found = None
-    pos = 0
-    for raw in data.split(b"\n"):
-        if b'"user"' in raw:
-            try:
-                entry = json.loads(raw)
-            except (ValueError, RecursionError):
-                entry = None
-            if (isinstance(entry, dict) and entry.get("type") == "user"
-                    and isinstance(entry.get("message"), dict)
-                    and _row_text(entry["message"].get("content")) == prompt):
-                found = begin + pos
-        pos += len(raw) + 1
-    return found if found is not None else size
-
-
 def _start_self_woken_turn(session: str, transcript_path, prompt: str) -> bool:
     """A ``<task-notification>`` prompt with no job of *session* running
     (no turn-open mark, the last turn end settled): write the self-woken
@@ -796,7 +747,15 @@ def _start_self_woken_turn(session: str, transcript_path, prompt: str) -> bool:
     )
     if turn_is_open(session) or turn_ended_lately(session):
         return False
-    start = _prompt_row_start(transcript_path, prompt)
+    # Claude Code writes this prompt's row after this hook and before the
+    # turn's first tool call (measured, 2.1.336): the turn starts here.
+    # ``enforce`` holds it to the peer floor unless its own bytes hold a row
+    # with exactly this text (``wake_sha``), so an earlier wake-up of the
+    # same text never anchors it.
+    try:
+        start = os.stat(transcript_path).st_size
+    except (OSError, TypeError, ValueError):
+        start = None
     with snapshot_lock(session, timeout=PICKUP_LOCK_SECONDS) as held:
         if held:
             snap = self_woken_snapshot(session, read_snapshot(session), start,
@@ -889,12 +848,16 @@ _BACKGROUND_TOOLS = frozenset({"Agent", "Task", "Monitor"})
 
 
 def _launches_background_task(data: dict) -> bool:
-    """A main-thread call that starts background work: a tool that runs in
-    the background by itself, or any call with ``run_in_background``."""
+    """A main-thread call that starts (or can become) background work: a
+    tool that runs in the background by itself, any Bash call, or any call
+    with ``run_in_background``."""
     if data.get("agent_id"):
         return False
     tool_input = data.get("tool_input") if isinstance(data.get("tool_input"), dict) else {}
+    # Every Bash call: one already running can be moved to the background
+    # (ctrl+b) and then reports with a task notification of its own.
     return (data.get("tool_name") in _BACKGROUND_TOOLS
+            or data.get("tool_name") == "Bash"
             or tool_input.get("run_in_background") is True)
 
 

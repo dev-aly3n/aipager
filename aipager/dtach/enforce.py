@@ -12,6 +12,7 @@ turns its result into a Claude Code deny decision + a daemon notify.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import time
@@ -485,7 +486,7 @@ def _foreign_input_near_end(path: str | None) -> bool:
 TURN_READ_MAX = 8 * 1024 * 1024
 
 
-def _turn_region(path: str | None, start, note_bodies=()) -> dict | None:
+def _turn_region(path: str | None, start, note_bodies=(), wake_sha=None) -> dict | None:
     """What the transcript holds since byte *start*: the turn's own
     entries, read forward, for a turn a scheduled prompt may have started
     (its pick-up recorded where it began). One boundary for everything:
@@ -554,9 +555,12 @@ def _turn_region(path: str | None, start, note_bodies=()) -> dict | None:
                 out["blocked"] = True
             continue
         kind, origin = _origin_kind(entry)
-        if (kind == "task-notification"
-                or _user_text(entry).lstrip().startswith(_TASK_NOTIFICATION_PREFIX)):
-            out["woke"] = True  # a wake-up's own row (_self_view)
+        if (isinstance(wake_sha, str)
+                and (kind == "task-notification"
+                     or _user_text(entry).lstrip().startswith(_TASK_NOTIFICATION_PREFIX))
+                and hashlib.sha256(_user_text(entry).encode("utf-8", "surrogatepass"))
+                .hexdigest() == wake_sha):
+            out["woke"] = True  # this wake-up's own row (_self_view)
         if _own_agent(origin):
             continue
         if kind == "peer":
@@ -716,7 +720,8 @@ def _self_view(early, path, bodies):
     outside (the peer floor). None when it is not such a turn."""
     if not (isinstance(early, dict) and early.get("turn_origin") == "self"):
         return None
-    region = _turn_region(path, early.get("turn_start_size"), bodies)
+    sha = early.get("wake_sha")
+    region = _turn_region(path, early.get("turn_start_size"), bodies, sha)
     waited = 0.0
     while (region is not None and not region["woke"]
            and waited < SELF_ROW_WAIT_SECONDS):
@@ -725,7 +730,7 @@ def _self_view(early, path, bodies):
         # starts): wait for it a moment before holding the turn to the floor.
         _self_row_wait()
         waited += SELF_ROW_WAIT_STEP
-        region = _turn_region(path, early.get("turn_start_size"), bodies)
+        region = _turn_region(path, early.get("turn_start_size"), bodies, sha)
     if region is None or not region["woke"]:
         # Its own bytes cannot be read, or they do not hold the row of the
         # prompt that started it (written before the first tool call), so
