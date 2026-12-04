@@ -8,6 +8,7 @@ with real bash's verdict, so no test here runs bash.
 
 from __future__ import annotations
 
+import gc
 import json
 import time
 from pathlib import Path
@@ -566,13 +567,21 @@ def test_segment_flags_are_shared_by_a_commands_words(monkeypatch):
 
 
 def _walk_seconds(segments: int) -> float:
-    """The fastest of five reads of a path *segments* long."""
+    """The fastest of five reads of a path *segments* long, with the
+    garbage collector paused: late in a full run one collection of the
+    whole heap took seconds on CI and failed the old clock limit."""
     path = "~/.config/" + "a/" * segments + "x"
     best = float("inf")
-    for _ in range(5):
-        start = time.perf_counter()
-        assert g._walk(path, False) == g.CLEAR
-        best = min(best, time.perf_counter() - start)
+    was_on = gc.isenabled()
+    gc.disable()
+    try:
+        for _ in range(5):
+            start = time.perf_counter()
+            assert g._walk(path, False) == g.CLEAR
+            best = min(best, time.perf_counter() - start)
+    finally:
+        if was_on:
+            gc.enable()
     return best
 
 
