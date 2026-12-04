@@ -176,6 +176,14 @@ def test_the_bar_follows_the_shown_percent(pct, filled):
     assert usage_cmd.usage_bar(round(max(0, pct))) == lines[i + 1]
 
 
+@pytest.mark.parametrize("shown,bar", [
+    pytest.param(-20, "\u25b1" * 10, id="minus_20"),
+    pytest.param(1000, "\u25b0" * 10, id="1000"),
+])
+def test_the_bar_stays_ten_cells_outside_the_range(shown, bar):
+    assert usage_cmd.usage_bar(shown) == bar
+
+
 def test_a_reset_window_has_no_bar():
     reading = _reading({"seven_day": Window(97, int(NOW) - 1),
                         "five_hour": Window(12, int(NOW) + 600)})
