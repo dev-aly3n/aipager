@@ -1220,3 +1220,18 @@ def test_a_task_pair_quoted_in_a_result_lends_no_rights(tmp_path, run_hook):
     snap = ps.read_snapshot(R)
     assert snap["bypass_safety"] is False
     assert "Bash" in snap["deny_tools"]
+
+
+# ---- review 5 ------------------------------------------------------------------------------
+
+def test_an_unpinned_report_with_no_own_rights_gets_the_floor(tmp_path, run_hook):
+    """Review 5 (001): a session whose turns so far were all another
+    session's (a wide snapshot, no own rights recorded) wakes on a report
+    aipager never pinned: the floor, never the snapshot's rights."""
+    ps.write_merged_snapshot(R, kit.owner_snapshot())
+    assert ps.read_own_rights(R) is None
+    text, row = _shell_done("toolu_neverpinned")
+    _ups(run_hook, _tx(tmp_path, [kit.telegram_entry("x")]), text)
+    snap = ps.read_snapshot(R)
+    assert snap["bypass_safety"] is False
+    assert "Bash" in snap["deny_tools"]
