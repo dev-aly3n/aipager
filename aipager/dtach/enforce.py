@@ -703,7 +703,9 @@ def _self_view(early, path, bodies):
     if not (isinstance(early, dict) and early.get("turn_origin") == "self"):
         return None
     region = _turn_region(path, early.get("turn_start_size"), bodies)
-    if region is None:
+    if region is None or early.get("self_unanchored") is True:
+        # Its own bytes cannot be read, or they do not hold the row of the
+        # prompt that started it (so where that came from is unknown).
         scan = {"origin": "telegram", "entry_origin": {}, "peer_enqueues": [],
                 "peer_queued": [], "peer_absorbed": {}, "untrusted": True,
                 "blocked": _turn_already_blocked(path)}
@@ -2307,9 +2309,10 @@ def _decide(data: dict):
     if scan["origin"] == "terminal" and not joined and not peerish:
         current = dict(peer_auth.UNRESTRICTED_RULES)  # terminal users are unrestricted
         if (not read_only and not agent_id and isinstance(snap, dict)
-                and snap.get("turn_origin") == "terminal"):
-            # A turn typed in the terminal: the rights a turn the session
-            # wakes itself for later gets.
+                and snap.get("turn_origin") == "terminal"
+                and _typed_by_a_person(path)):
+            # A turn a person typed in the terminal: the rights a turn the
+            # session wakes itself for later gets.
             try:
                 record_own_terminal(session)
             except Exception:
@@ -2464,6 +2467,71 @@ def deny_decision_json(reason: str) -> str:
 # A turn's end (the hook's Stop / StopFailure)
 # ---------------------------------------------------------------------------
 
+#: How far back :func:`_typed_by_a_person` reads (a longer turn's prompt is
+#: read at its first tool calls, while the turn is still short).
+TYPED_TAIL_BYTES = 1024 * 1024
+
+
+def _typed_by_a_person(path) -> bool:
+    """The prompt that governs the turn in *path* was typed (in the
+    terminal: ``enforce`` already read it as markerless and local), not
+    started by Claude Code itself: its row says ``promptSource: "typed"``
+    when Claude Code records one, and no ``agents_killed`` line (the kill
+    chord, after which Claude Code wakes itself with a plain prompt,
+    roadmap 8.121) lies between it and the prompt before it. False when it
+    cannot be told (the stricter answer: no terminal rights are
+    recorded)."""
+    if not path:
+        return False
+    try:
+        seen_prompt = False
+        read = 0
+        for raw in _iter_raw_lines_reversed(path):
+            read += len(raw) + 1
+            if read > TYPED_TAIL_BYTES:
+                return False
+            if not raw.strip():
+                continue
+            if seen_prompt and b'"agents_killed"' in raw:
+                try:
+                    e = json.loads(raw)
+                except (ValueError, RecursionError):
+                    e = None
+                if (isinstance(e, dict) and e.get("type") == "system"
+                        and e.get("subtype") == "agents_killed"):
+                    return False
+                continue
+            if b'"user"' not in raw and b'"assistant"' not in raw:
+                continue
+            try:
+                entry = json.loads(raw)
+            except (ValueError, RecursionError):
+                continue
+            if not isinstance(entry, dict):
+                continue
+            if seen_prompt:
+                if entry.get("type") == "assistant":
+                    return True  # the turn before it: no kill chord between
+                if (entry.get("type") == "user" and not _is_tool_result(entry)
+                        and not _is_injected(entry)):
+                    return True
+                continue
+            if entry.get("type") != "user" or _is_tool_result(entry):
+                continue
+            kind, origin = _origin_kind(entry)
+            if _own_agent(origin) or kind == "task-notification" or _is_injected(entry):
+                continue
+            if _user_text(entry).lstrip().startswith(_TASK_NOTIFICATION_PREFIX):
+                continue
+            source = entry.get("promptSource")
+            if source is not None and source != "typed":
+                return False
+            seen_prompt = True
+        return seen_prompt
+    except (OSError, ValueError):
+        return False
+
+
 def settle_pending_peer(data: dict) -> dict | None:
     """At a turn's end: a message from another session started the turn
     and its sender was never checked (the turn ran no tool call, so step 0
@@ -2483,6 +2551,10 @@ def settle_pending_peer(data: dict) -> dict | None:
                 and snap["peer"].get("status") == "pending"):
             return None
         path = data.get("transcript_path")
+        if _still_queued(path, snap["peer"].get("body_sha256")):
+            # Still waiting in Claude Code's queue: it runs next, and its
+            # own turn checks it (its row is not written yet).
+            return None
         scan = _classify_turn(path, ())
         scan["origin"] = _origin_from_transcript(path, ())
         info: dict = {}
@@ -2490,6 +2562,18 @@ def settle_pending_peer(data: dict) -> dict | None:
         return info.get("peer_resolved")
     except Exception:
         return None
+
+
+def _still_queued(path, sha) -> bool:
+    if not isinstance(sha, str) or not path:
+        return False
+    from aipager.transcript import read_still_queued
+    for content in read_still_queued(path):
+        env = peer_auth.parse_envelope(content) if isinstance(content, str) else None
+        if env is not None and isinstance(env.get("body"), str) \
+                and peer_auth.body_sha256(env["body"]) == sha:
+            return True
+    return False
 
 
 def turn_halted(data: dict) -> bool:
@@ -2512,6 +2596,15 @@ def turn_halted(data: dict) -> bool:
             region = _turn_region(path, snap.get("turn_start_size"))
             if region is not None:
                 return region["blocked"] is True
+        bodies = (snap.get("note_bodies")
+                  if snap.get("scope_mode") is True else None)
+        origin = _origin_from_transcript(path, bodies or ())
+        joined = (snap.get("joined_from_telegram") is True
+                  or snap.get("scheduled") is True)
+        peerish = bool(snap.get("turn_origin") == "peer" or snap.get("peer")
+                       or snap.get("joined_from_peer") or snap.get("joined_peers"))
+        if origin == "terminal" and not joined and not peerish:
+            return False  # a turn typed in the terminal: never halted (decide)
         peer = snap.get("peer")
         sha = peer.get("body_sha256") if isinstance(peer, dict) else None
         if isinstance(sha, str):

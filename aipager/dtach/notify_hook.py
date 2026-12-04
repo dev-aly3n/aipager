@@ -728,17 +728,32 @@ def _settle_turn(data: dict, udp) -> None:
         print(json.dumps({"continue": False, "stopReason": HALTED_STOP_REASON}))
 
 
-#: How far back from the transcript's end :func:`_prompt_row_start` looks.
-_PROMPT_ROW_TAIL = 256 * 1024
+#: How far back from the transcript's end :func:`_prompt_row_start` looks:
+#: as far as ``enforce`` reads a turn's own bytes. A prompt row longer than
+#: that is not found, and its turn is held to the peer floor.
+_PROMPT_ROW_TAIL = 8 * 1024 * 1024
+
+#: Claude Code writes a queued prompt's row ~25 ms before its
+#: UserPromptSubmit (measured, 2.1.334/2.1.336); in case it lags, the
+#: search is tried this many more times, this far apart.
+_PROMPT_ROW_RETRIES = 2
+_PROMPT_ROW_RETRY_SECONDS = 0.15
 
 
-def _prompt_row_start(transcript_path, prompt: str) -> int | None:
-    """Where the turn this prompt starts begins in the transcript: the
-    start of the newest user row whose text is *prompt* (Claude Code writes
-    a queued prompt's row just before its UserPromptSubmit, measured on
-    2.1.334/2.1.336), so the turn's own bytes include the row that says
-    where the prompt came from. Not written yet: the file's size (the row
-    comes after it). None when the file cannot be read."""
+def _row_text(content):
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return "".join(b.get("text", "") for b in content
+                       if isinstance(b, dict) and b.get("type") == "text"
+                       and isinstance(b.get("text"), str))
+    return None
+
+
+def _find_prompt_row(transcript_path, prompt: str) -> tuple[int | None, bool]:
+    """``(offset, found)``: the start of the newest user row whose text is
+    *prompt* within the last :data:`_PROMPT_ROW_TAIL` bytes, or the file's
+    size and False. ``(None, False)`` when the file cannot be read."""
     try:
         with open(transcript_path, "rb") as fh:
             size = fh.seek(0, os.SEEK_END)
@@ -746,7 +761,7 @@ def _prompt_row_start(transcript_path, prompt: str) -> int | None:
             fh.seek(begin)
             data = fh.read()
     except (OSError, TypeError, ValueError):
-        return None
+        return None, False
     if begin:
         cut = data.find(b"\n") + 1
         data, begin = data[cut:], begin + cut
@@ -760,10 +775,27 @@ def _prompt_row_start(transcript_path, prompt: str) -> int | None:
                 entry = None
             if (isinstance(entry, dict) and entry.get("type") == "user"
                     and isinstance(entry.get("message"), dict)
-                    and entry["message"].get("content") == prompt):
+                    and _row_text(entry["message"].get("content")) == prompt):
                 found = begin + pos
         pos += len(raw) + 1
-    return found if found is not None else size
+    return (found, True) if found is not None else (size, False)
+
+
+def _prompt_row_start(transcript_path, prompt: str) -> tuple[int | None, bool]:
+    """Where the turn this prompt starts begins in the transcript, and
+    whether that is its own row: the start of the newest user row whose
+    text is *prompt* (Claude Code writes a queued prompt's row before its
+    UserPromptSubmit), so the turn's own bytes include the row that says
+    where the prompt came from (``enforce`` reads a relayed one as input
+    from outside). Not found after a short wait: the file's size and
+    False, and the turn is held to the peer floor (its origin cannot be
+    read). ``(None, False)`` when the file cannot be read."""
+    for attempt in range(_PROMPT_ROW_RETRIES + 1):
+        start, found = _find_prompt_row(transcript_path, prompt)
+        if found or start is None or attempt == _PROMPT_ROW_RETRIES:
+            return start, found
+        time.sleep(_PROMPT_ROW_RETRY_SECONDS)
+    return None, False
 
 
 def _start_self_woken_turn(session: str, transcript_path, prompt: str) -> bool:
@@ -772,8 +804,8 @@ def _start_self_woken_turn(session: str, transcript_path, prompt: str) -> bool:
     turn's snapshot (:func:`aipager.policy_snapshot.self_woken_snapshot`)
     and return True. With a job running: False, nothing written (the
     job's snapshot stays). Without the lock: the floor, as a failed
-    pick-up writes. An error propagates to the caller, which keeps the
-    turn marked for an origin check."""
+    pick-up writes. An error propagates to the caller (which has already
+    marked the turn for an origin check)."""
     from aipager.policy_snapshot import (
         floor_snapshot,
         read_snapshot,
@@ -785,10 +817,11 @@ def _start_self_woken_turn(session: str, transcript_path, prompt: str) -> bool:
     )
     if turn_is_open(session) or turn_ended_lately(session):
         return False
-    start = _prompt_row_start(transcript_path, prompt)
+    start, anchored = _prompt_row_start(transcript_path, prompt)
     with snapshot_lock(session, timeout=PICKUP_LOCK_SECONDS) as held:
         if held:
-            snap = self_woken_snapshot(session, read_snapshot(session), start)
+            snap = self_woken_snapshot(session, read_snapshot(session), start,
+                                       prompt, anchored=anchored)
         else:
             snap = floor_snapshot()
             snap["turn_origin"] = "self"
@@ -869,6 +902,35 @@ def _drop_send_receipt(data: dict) -> None:
     chain = peer_auth.sender_chain(session)
     if chain:
         peer_auth.drop_receipts(peer_auth.body_sha256(message), chain)
+
+
+#: Tools whose call starts work that reports back later with a
+#: ``<task-notification>`` naming the call (``<tool-use-id>``).
+_BACKGROUND_TOOLS = frozenset({"Agent", "Task", "Monitor"})
+
+
+def _launches_background_task(data: dict) -> bool:
+    """A main-thread call that starts background work: a tool that runs in
+    the background by itself, or any call with ``run_in_background``."""
+    if data.get("agent_id"):
+        return False
+    tool_input = data.get("tool_input") if isinstance(data.get("tool_input"), dict) else {}
+    return (data.get("tool_name") in _BACKGROUND_TOOLS
+            or tool_input.get("run_in_background") is True)
+
+
+def _pin_task(data: dict, rules: dict) -> None:
+    """Pin the rights this call was allowed under to the background task it
+    starts, keyed by its tool_use_id (its notification names it), for a
+    turn that notification starts after the job ended
+    (:func:`aipager.policy_snapshot.self_woken_snapshot`)."""
+    from aipager import peer_auth
+    from aipager.policy_snapshot import task_pin_key, write_pin
+    key = task_pin_key(data.get("tool_use_id"))
+    session = data.get("session", "") or ""
+    if key is None or not session:
+        return
+    write_pin(session, key, {"rules": peer_auth.rules_of(rules), "at": time.time()})
 
 
 def _pin_agent(data: dict) -> None:
@@ -1327,14 +1389,25 @@ def _run(session: str, cap_slot: list, worker: dict | None = None) -> None:
             # With no job running (no turn-open mark, the last turn end
             # settled) it is a turn of its own: a /goal check-in, the
             # goal's retry, a background task of an ended job finishing.
-            # It runs with the session's own rights, never the turn's
+            # It runs with the session's own rights (a background task's
+            # never more than the turn that launched it), never the turn's
             # before (a message from another session whose check never ran,
             # 2026-12-03), from its own bytes (``enforce``).
             try:
-                from aipager.policy_snapshot import mark_turn_open
+                _mark_verify_origin(submit_session)
+            except MemoryError:
+                raise
+            except Exception as e:
+                _debug(f"origin-check mark error: {e}")
+            try:
                 _start_self_woken_turn(submit_session, data.get("transcript_path"),
                                        prompt_text)
-                _mark_verify_origin(submit_session)
+            except MemoryError:
+                raise
+            except Exception as e:
+                _debug(f"self-woken turn error (the snapshot stays, checked): {e}")
+            try:
+                from aipager.policy_snapshot import mark_turn_open
                 mark_turn_open(submit_session)
             except MemoryError:
                 raise
@@ -1466,6 +1539,15 @@ def _run(session: str, cap_slot: list, worker: dict | None = None) -> None:
                         raise
                     except Exception as e:
                         _debug(f"scheduled prompt record failed: {e}")
+                if rules is not None and _launches_background_task(data):
+                    # Its notification may wake the session after this job
+                    # ended: never with more rights than this call had.
+                    try:
+                        _pin_task(data, rules)
+                    except MemoryError:
+                        raise
+                    except Exception as e:
+                        _debug(f"background task pin failed: {e}")
             if info.get("peer_resolved"):
                 try:
                     _udp({"hook_event_name": "peer_resolved",
