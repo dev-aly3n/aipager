@@ -48,7 +48,7 @@
  "aipager/dtach/inject.py": 32,
  "aipager/dtach/launcher.py": 56,
  "aipager/dtach/model_switch_marker.py": 1,
- "aipager/dtach/notify_hook.py": 4,
+ "aipager/dtach/notify_hook.py": 5,
  "aipager/dtach/redraw.py": 3,
  "aipager/dtach/statusline_notify.py": 2,
  "aipager/errors.py": 15,

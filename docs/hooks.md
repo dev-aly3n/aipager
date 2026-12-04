@@ -139,8 +139,22 @@ datagram) before it forwards the event. It then prints extra context for
 Claude when there is any: the reply style chosen in `/settings`, and,
 for a reply to an older message, what that message said and when. A
 `<task-notification>` prompt (Claude waking itself when a background
-agent or command finishes) is the same job going on: it matches no
-note and keeps the turn's rules.
+agent or command finishes) is the same job going on while that job's
+work still runs: it matches no note and keeps the turn's rules. With no
+job running (a `/goal` check-in, the goal's retry after a failed turn, a
+command of an ended job finishing) it starts a turn of its own with the
+session's own rights: those of the last message from Telegram it ran (a
+member's stay a member's), or unrestricted after a turn a person typed in
+the terminal, never those of a message from another session; before any,
+the strictest rules. A background command's or agent's report gets no
+more than the turn that started it (the hook records that when it allows
+the call, for every Bash call and every agent or monitor it starts; live
+reload narrows it like a scheduled prompt). A report aipager has no such
+record for (an MCP task, a remote agent, a command a subagent started)
+gets the strictest of the own rights and the rules the session had when
+it woke. Only that turn's part of the transcript counts for it, so a
+block in an earlier turn does not halt it, and a turn whose own row is
+not there (nor written within two seconds) gets the strictest rules.
 
 The daemon marks the session working, opens the busy card if none is up
 (a message sent from Telegram has one already), and turns the 👀 on the
@@ -279,7 +293,12 @@ status and the answer ends with a live status of that work: what each
 agent is doing and how many of the job's shells run (see
 [commands → agents still running](commands.md#agents-still-running-when-the-answer-goes-out)).
 The hook clears the turn's open mark first, unless Claude still holds a
-queued message that becomes the next turn at once.
+queued message that becomes the next turn at once. A message from
+another session that started the turn and was answered without a tool
+call has its sender checked here, while its proof is fresh. When the
+turn was halted by the safety policy, the hook answers
+`{"continue": false}`: a Stop hook that would send it back (a `/goal`
+not met yet) cannot, and the goal stays set for the next message.
 
 ### `StopFailure`
 

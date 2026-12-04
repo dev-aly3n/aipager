@@ -12,8 +12,10 @@ turns its result into a Claude Code deny decision + a daemon notify.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import time
 import re
 from pathlib import Path
 from typing import Iterator
@@ -39,6 +41,7 @@ from aipager.policy_snapshot import (
     read_pin,
     read_snapshot,
     receipt_rules,
+    record_own_terminal,
     reply_context_path,
     safety_floor_lists,
     safety_rules,
@@ -483,7 +486,7 @@ def _foreign_input_near_end(path: str | None) -> bool:
 TURN_READ_MAX = 8 * 1024 * 1024
 
 
-def _turn_region(path: str | None, start, note_bodies=()) -> dict | None:
+def _turn_region(path: str | None, start, note_bodies=(), wake_sha=None) -> dict | None:
     """What the transcript holds since byte *start*: the turn's own
     entries, read forward, for a turn a scheduled prompt may have started
     (its pick-up recorded where it began). One boundary for everything:
@@ -530,7 +533,7 @@ def _turn_region(path: str | None, start, note_bodies=()) -> dict | None:
         return None
     out = {"fire": False, "fires": [], "first": None, "prompt": None,
            "outside": False, "untrusted": False, "peer_enqueues": [],
-           "blocked": False}
+           "blocked": False, "woke": False}
     ops: list[dict] = []
     for raw in data.split(b"\n"):
         if not raw.strip():
@@ -552,6 +555,12 @@ def _turn_region(path: str | None, start, note_bodies=()) -> dict | None:
                 out["blocked"] = True
             continue
         kind, origin = _origin_kind(entry)
+        if (isinstance(wake_sha, str)
+                and (kind == "task-notification"
+                     or _user_text(entry).lstrip().startswith(_TASK_NOTIFICATION_PREFIX))
+                and hashlib.sha256(_user_text(entry).encode("utf-8", "surrogatepass"))
+                .hexdigest() == wake_sha):
+            out["woke"] = True  # this wake-up's own row (_self_view)
         if _own_agent(origin):
             continue
         if kind == "peer":
@@ -687,6 +696,114 @@ def _scheduled_view(session: str, early, path, bodies, *, adopt: bool):
             "untrusted": region["untrusted"] or region["outside"],
             "blocked": region["blocked"]}
     return scan, snap, waiting
+
+
+#: How long :func:`_self_view` waits for a wake-up's own row to be written.
+SELF_ROW_WAIT_SECONDS = 2.0
+SELF_ROW_WAIT_STEP = 0.05
+
+
+def _self_row_wait() -> None:
+    """One step of :func:`_self_view`'s wait (a seam for the tests)."""
+    time.sleep(SELF_ROW_WAIT_STEP)
+
+
+#: How far before a self-woken turn's start :func:`_own_row_before` looks.
+OWN_ROW_BEFORE_BYTES = 1024 * 1024
+
+
+def _own_row_before(path, start, sha) -> int | None:
+    """The offset of the user row whose text hashes to *sha* when it is the
+    last user row before *start* and no assistant row lies between it and
+    *start*; else None. Never raises."""
+    if (not path or not isinstance(sha, str) or not isinstance(start, int)
+            or isinstance(start, bool) or start <= 0):
+        return None
+    try:
+        with open(path, "rb") as fh:
+            begin = max(0, start - OWN_ROW_BEFORE_BYTES)
+            fh.seek(begin)
+            data = fh.read(start - begin)
+    except (OSError, ValueError):
+        return None
+    if begin:
+        cut = data.find(b"\n") + 1
+        data, begin = data[cut:], begin + cut
+    lines = data.split(b"\n")
+    pos = begin + len(data)
+    for raw in reversed(lines):
+        pos -= len(raw)
+        here = pos
+        pos -= 1  # the newline before it
+        if not raw.strip():
+            continue
+        if b'"assistant"' not in raw and b'"user"' not in raw:
+            continue
+        try:
+            entry = json.loads(raw)
+        except (ValueError, RecursionError):
+            return None
+        if not isinstance(entry, dict):
+            return None
+        if entry.get("type") == "assistant":
+            return None
+        if entry.get("type") != "user":
+            continue
+        if _is_tool_result(entry):
+            return None
+        text = _user_text(entry)
+        if hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest() == sha:
+            return here
+        return None
+    return None
+
+
+def _self_view(early, path, bodies):
+    """For a turn Claude Code started by itself with no job of the session
+    running (a ``turn_origin: "self"`` snapshot, written by the hook with
+    the session's own rights): ``(scan, snapshot, False)`` read from the
+    turn's own bytes (:func:`_turn_region`, since the start the pick-up
+    recorded), never from the turns before it. What came into it from
+    outside narrows it as in any turn (a message from another session, a
+    channel push, a relayed notification, the one that started it
+    included); a block counts only inside it. Unreadable: as input from
+    outside (the peer floor). None when it is not such a turn."""
+    if not (isinstance(early, dict) and early.get("turn_origin") == "self"):
+        return None
+    sha = early.get("wake_sha")
+    region = _turn_region(path, early.get("turn_start_size"), bodies, sha)
+    if region is not None and not region["woke"]:
+        # Should Claude Code write the row before the prompt hook (not seen
+        # on 2.1.336): the row with this text right before the start, with
+        # nothing of a turn (an assistant row) between, never an earlier
+        # wake-up of the same text. Tried before waiting for it.
+        before = _own_row_before(path, early.get("turn_start_size"), sha)
+        if before is not None:
+            region = _turn_region(path, before, bodies, sha)
+    waited = 0.0
+    while (region is not None and not region["woke"]
+           and waited < SELF_ROW_WAIT_SECONDS):
+        # Claude Code writes the wake-up's row around the turn's first tool
+        # call (measured, 2.1.336: before it, or just after this hook
+        # starts): wait for it a moment before holding the turn to the floor.
+        _self_row_wait()
+        waited += SELF_ROW_WAIT_STEP
+        region = _turn_region(path, early.get("turn_start_size"), bodies, sha)
+    if region is None or not region["woke"]:
+        # Its own bytes cannot be read, or they do not hold the row of the
+        # prompt that started it (written before the first tool call), so
+        # where that came from cannot be read.
+        scan = {"origin": "telegram", "entry_origin": {}, "peer_enqueues": [],
+                "peer_queued": [], "peer_absorbed": {}, "untrusted": True,
+                "blocked": _turn_already_blocked(path)}
+        return scan, early, False
+    scan = {"origin": "telegram", "entry_origin": {},
+            "peer_enqueues": list(region["peer_enqueues"]),
+            "peer_queued": list(region["peer_queued"]),
+            "peer_absorbed": dict(region["peer_absorbed"]),
+            "untrusted": region["untrusted"] or region["outside"],
+            "blocked": region["blocked"]}
+    return scan, early, False
 
 
 def _strictest(rules: list[dict]) -> dict:
@@ -1610,7 +1727,8 @@ def _driver_of(receipts: list[dict]) -> dict:
 PEER_WAIT_CALLS = 8
 
 
-def _resolve_pending_peer(session: str, scan: dict, info: dict) -> dict | None:
+def _resolve_pending_peer(session: str, scan: dict, info: dict, *,
+                          at_stop: bool = False) -> dict | None:
     """Step 0: verify the sender of the message that started this turn and
     give the turn exactly its rights. Under the session's snapshot lock,
     so a message joining meanwhile is either already kept apart in
@@ -1621,7 +1739,8 @@ def _resolve_pending_peer(session: str, scan: dict, info: dict) -> dict | None:
     The transcript may not show the message yet (Claude Code writes it
     lazily): then this call is decided under the peer floor, a refusal is
     soft (``info["peer_waiting"]``), and the check waits, for at most
-    :data:`PEER_WAIT_CALLS` calls.
+    :data:`PEER_WAIT_CALLS` calls. *at_stop* (the turn's Stop): no wait, the
+    transcript is all there is.
 
     It may never show it as a turn's prompt: Claude Code absorbed it into
     a turn it was running with no UserPromptSubmit (a /goal continuation),
@@ -1656,7 +1775,7 @@ def _resolve_pending_peer(session: str, scan: dict, info: dict) -> dict | None:
             # previous message from another session, in a hand-off back
             # and forth, included).
             waited = peer.get("waited") if isinstance(peer.get("waited"), int) else 0
-            if waited + 1 < PEER_WAIT_CALLS:
+            if not at_stop and waited + 1 < PEER_WAIT_CALLS:
                 new = dict(cur)
                 new["peer"] = {**peer, "waited": waited + 1}
                 write_merged_snapshot(session, new)
@@ -2082,6 +2201,8 @@ def turn_rules(data: dict) -> dict:
                   if snap is not None and snap.get("scope_mode") is True else None)
         view = _scheduled_view(session, snap, data.get("transcript_path"),
                                bodies or (), adopt=False)
+        if view is None:
+            view = _self_view(snap, data.get("transcript_path"), bodies or ())
         unreadable = view is _UNREADABLE
         if view is not None and not unreadable:
             # A scheduled prompt's turn: its own rights (the floor while a
@@ -2217,6 +2338,10 @@ def _decide(data: dict):
     # a cron): read from its own bytes, whatever the turns before it were.
     read_only = _read_only()
     view = _scheduled_view(session, early, path, bodies or (), adopt=not read_only)
+    if view is None:
+        # A turn Claude Code woke itself for with no job running: the
+        # session's own rights, read from its own bytes.
+        view = _self_view(early, path, bodies or ())
     unreadable = view is _UNREADABLE
     from_view = view is not None and not unreadable
     if from_view:
@@ -2270,6 +2395,15 @@ def _decide(data: dict):
         or snap.get("joined_from_peer") or snap.get("joined_peers"))
     if scan["origin"] == "terminal" and not joined and not peerish:
         current = dict(peer_auth.UNRESTRICTED_RULES)  # terminal users are unrestricted
+        if (not read_only and not agent_id and isinstance(snap, dict)
+                and snap.get("turn_origin") == "terminal"
+                and _typed_by_a_person(path)):
+            # A turn a person typed in the terminal: the rights a turn the
+            # session wakes itself for later gets.
+            try:
+                record_own_terminal(session)
+            except Exception:
+                pass
     else:
         if snap is early and not from_view:
             # The old second read, kept as it was: a snapshot that cannot
@@ -2414,3 +2548,154 @@ def deny_decision_json(reason: str) -> str:
             "permissionDecisionReason": f"aipager safety policy: {reason}",
         }
     })
+
+
+# ---------------------------------------------------------------------------
+# A turn's end (the hook's Stop / StopFailure)
+# ---------------------------------------------------------------------------
+
+#: How far back :func:`_typed_by_a_person` reads (a longer turn's prompt is
+#: read at its first tool calls, while the turn is still short).
+TYPED_TAIL_BYTES = 1024 * 1024
+
+
+def _typed_by_a_person(path) -> bool:
+    """The prompt that governs the turn in *path* was typed (in the
+    terminal: ``enforce`` already read it as markerless and local), not
+    started by Claude Code itself: its row says ``promptSource: "typed"``
+    when Claude Code records one, and no ``agents_killed`` line (the kill
+    chord, after which Claude Code wakes itself with a plain prompt,
+    roadmap 8.121) lies between it and the prompt before it. False when it
+    cannot be told (the stricter answer: no terminal rights are
+    recorded)."""
+    if not path:
+        return False
+    try:
+        seen_prompt = False
+        read = 0
+        for raw in _iter_raw_lines_reversed(path):
+            read += len(raw) + 1
+            if read > TYPED_TAIL_BYTES:
+                return False
+            if not raw.strip():
+                continue
+            if seen_prompt and b'"agents_killed"' in raw:
+                try:
+                    e = json.loads(raw)
+                except (ValueError, RecursionError):
+                    e = None
+                if (isinstance(e, dict) and e.get("type") == "system"
+                        and e.get("subtype") == "agents_killed"):
+                    return False
+                continue
+            if b'"user"' not in raw and b'"assistant"' not in raw:
+                continue
+            try:
+                entry = json.loads(raw)
+            except (ValueError, RecursionError):
+                continue
+            if not isinstance(entry, dict):
+                continue
+            if seen_prompt:
+                if entry.get("type") == "assistant":
+                    return True  # the turn before it: no kill chord between
+                if (entry.get("type") == "user" and not _is_tool_result(entry)
+                        and not _is_injected(entry)):
+                    return True
+                continue
+            if entry.get("type") != "user" or _is_tool_result(entry):
+                continue
+            kind, origin = _origin_kind(entry)
+            if _own_agent(origin) or kind == "task-notification" or _is_injected(entry):
+                continue
+            if _user_text(entry).lstrip().startswith(_TASK_NOTIFICATION_PREFIX):
+                continue
+            source = entry.get("promptSource")
+            if source is not None and source != "typed":
+                return False
+            seen_prompt = True
+        return seen_prompt
+    except (OSError, ValueError):
+        return False
+
+
+def settle_pending_peer(data: dict) -> dict | None:
+    """At a turn's end: a message from another session started the turn
+    and its sender was never checked (the turn ran no tool call, so step 0
+    never ran). Check it now, as the first tool call would have, but with
+    no wait: the transcript is all there is (Claude Code writes it before
+    the Stop hook runs). Not found: unverified. Returns the
+    ``peer_resolved`` report for the daemon, or None (nothing pending, no
+    lock, an error). Never raises.
+
+    Without this a text-only answer left the check pending in the
+    snapshot, and whatever next ran on that snapshot ran the check then,
+    after the sender's receipt had expired (2026-12-03)."""
+    try:
+        session = data.get("session", "") or ""
+        snap = _readable_snapshot(session)
+        if not (isinstance(snap, dict) and isinstance(snap.get("peer"), dict)
+                and snap["peer"].get("status") == "pending"):
+            return None
+        path = data.get("transcript_path")
+        if _still_queued(path, snap["peer"].get("body_sha256")):
+            # Still waiting in Claude Code's queue: it runs next, and its
+            # own turn checks it (its row is not written yet).
+            return None
+        scan = _classify_turn(path, ())
+        scan["origin"] = _origin_from_transcript(path, ())
+        info: dict = {}
+        _resolve_pending_peer(session, scan, info, at_stop=True)
+        return info.get("peer_resolved")
+    except Exception:
+        return None
+
+
+def _still_queued(path, sha) -> bool:
+    if not isinstance(sha, str) or not path:
+        return False
+    from aipager.transcript import read_still_queued
+    for content in read_still_queued(path):
+        env = peer_auth.parse_envelope(content) if isinstance(content, str) else None
+        if env is not None and isinstance(env.get("body"), str) \
+                and peer_auth.body_sha256(env["body"]) == sha:
+            return True
+    return False
+
+
+def turn_halted(data: dict) -> bool:
+    """At a turn's Stop: True when the turn is halted, i.e. its next tool
+    call would be refused as :func:`_sticky_halt` refuses it (a tool call
+    of this turn was already blocked, and its rights are not the owner's
+    bypass). Read only; never raises (False on any error: the turn ends or
+    goes on exactly as before)."""
+    try:
+        session = data.get("session", "") or ""
+        snap = _readable_snapshot(session)
+        if not isinstance(snap, dict):
+            return False
+        rules = safety_rules(snap)
+        if rules.get("bypass_safety") is True and rules.get("root") is None:
+            return False
+        path = data.get("transcript_path")
+        if (snap.get("turn_origin") == "self" or snap.get("scheduled") is True
+                or "loop_rules" in snap):
+            region = _turn_region(path, snap.get("turn_start_size"))
+            if region is not None:
+                return region["blocked"] is True
+        bodies = (snap.get("note_bodies")
+                  if snap.get("scope_mode") is True else None)
+        origin = _origin_from_transcript(path, bodies or ())
+        joined = (snap.get("joined_from_telegram") is True
+                  or snap.get("scheduled") is True)
+        peerish = bool(snap.get("turn_origin") == "peer" or snap.get("peer")
+                       or snap.get("joined_from_peer") or snap.get("joined_peers"))
+        if origin == "terminal" and not joined and not peerish:
+            return False  # a turn typed in the terminal: never halted (decide)
+        peer = snap.get("peer")
+        sha = peer.get("body_sha256") if isinstance(peer, dict) else None
+        if isinstance(sha, str):
+            return _turn_already_blocked(path, sha)
+        return _turn_already_blocked(path)
+    except Exception:
+        return False

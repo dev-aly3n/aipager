@@ -11,9 +11,11 @@ carries the resolved rule sets + the owner bypass flag.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import logging
 import os
+import re
 import secrets
 import stat
 import time
@@ -116,11 +118,377 @@ def mark_turn_open(session_name: str) -> None:
 
 
 def clear_turn_open(session_name: str) -> None:
-    """Record that no turn is running in *session_name* (best-effort)."""
+    """Record that no turn is running in *session_name* (best-effort).
+    When a turn was open, also when it ended (:func:`turn_ended_lately`)."""
     try:
-        turn_open_path(session_name).unlink(missing_ok=True)
+        turn_open_path(session_name).unlink()
+    except OSError:
+        return  # none was open (or it cannot be told): no turn end to record
+    try:
+        tmp = notes_dir(session_name) / (TURN_ENDED_FILE + ".tmp")
+        tmp.write_text(repr(time.time()), encoding="utf-8")
+        os.replace(tmp, notes_dir(session_name) / TURN_ENDED_FILE)
+    except OSError:
+        log.debug("could not record the turn end of %s", session_name,
+                  exc_info=True)
+
+
+#: When the last open turn was cleared (:func:`clear_turn_open`). Not a note.
+TURN_ENDED_FILE = "turn-ended"
+
+#: A ``<task-notification>`` prompt this soon after a turn end may still be
+#: its job's: the daemon marks a job's turn open again at its interim Stop
+#: (``notify._handle_job_interim``) only once that Stop's datagram is
+#: handled, after this hook cleared the mark. Inside the window the wake-up
+#: is taken as the job's, as before (its snapshot); after it, a missing
+#: mark means no job runs.
+SELF_WAKE_SETTLE_SECONDS = 10.0
+
+
+def turn_ended_lately(session_name: str) -> bool:
+    """True when the last turn end was less than
+    :data:`SELF_WAKE_SETTLE_SECONDS` ago, or when it cannot be read (the
+    stricter answer: the job's snapshot)."""
+    try:
+        raw = (notes_dir(session_name) / TURN_ENDED_FILE).read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return False
+    except (OSError, ValueError):
+        return True
+    try:
+        ended = float(raw)
+    except ValueError:
+        return True
+    return time.time() - ended < SELF_WAKE_SETTLE_SECONDS
+
+
+# ---------------------------------------------------------------------------
+# The session's own rights (a self-woken turn's).
+#
+# A turn Claude Code starts by itself when no job of the session is running
+# (a /goal check-in, the goal's retry after a failed turn, a background task
+# of an ended job finishing) runs with the rights of the session's last own
+# prompt: a Telegram message's (their merge, with who sent it) or the
+# terminal's. Never the rights of a message from another session, a
+# scheduled prompt or an earlier self-woken turn: those never write it. A
+# Telegram message joining a running turn narrows it. Live reload narrows
+# it as it narrows scheduled prompts (:func:`narrow_own_rights`). Kept
+# beside the snapshot (under the protected ``/tmp/claude-policy-*`` floor
+# path) so no snapshot writer has to carry it; gone with the session.
+# ---------------------------------------------------------------------------
+
+def own_rights_path(session_name: str) -> Path:
+    return snapshot_path(session_name).with_suffix(".own")
+
+
+def read_own_rights(session_name: str) -> dict | None:
+    """``{"terminal": True}``, ``{"rules": ..., "authors": [...]}`` or None
+    (none recorded, unreadable or malformed)."""
+    try:
+        data = json.loads(own_rights_path(session_name).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    if data == {"terminal": True}:
+        return data
+    rules = data.get("rules")
+    authors = data.get("authors")
+    if not isinstance(rules, dict) or not isinstance(authors, list):
+        return None
+    for f in _LIST_FIELDS:
+        v = rules.get(f)
+        if v is not None and not (isinstance(v, list)
+                                  and all(isinstance(x, str) for x in v)):
+            return None
+    return {"rules": safety_rules(rules),
+            "authors": [a for a in authors if _is_author(a)][:8]}
+
+
+def _is_author(a) -> bool:
+    return isinstance(a, int) and not isinstance(a, bool)
+
+
+def write_own_rights(session_name: str, value: dict) -> None:
+    """Best-effort atomic write (0600)."""
+    path = own_rights_path(session_name)
+    try:
+        tmp = path.with_suffix(f".own.{os.getpid()}.tmp")
+        tmp.write_text(json.dumps(value), encoding="utf-8")
+        try:
+            os.chmod(tmp, 0o600)
+        except OSError:
+            pass
+        os.replace(tmp, path)
+    except OSError:
+        log.debug("could not write the own rights of %s", session_name,
+                  exc_info=True)
+
+
+def record_own_prompt(session_name: str, consumed: list[dict], *,
+                      joining: bool) -> None:
+    """A Telegram message the session runs (*consumed*: its notes). A fresh
+    turn replaces the own rights with its messages' merge; a message
+    joining a running turn narrows them (never wider than either)."""
+    notes = [n for n in consumed if isinstance(n, dict)]
+    if not notes:
+        return
+    rules = safety_rules(merge_snapshots(notes))
+    authors = [a for a in (note_driver_id(n) for n in notes) if _is_author(a)]
+    if joining:
+        cur = read_own_rights(session_name)
+        if cur is None:
+            return  # nothing recorded: a self-woken turn gets the floor
+        if "rules" in cur:
+            rules = _strictest_rules([cur["rules"], rules])
+            authors = [*cur["authors"], *(a for a in authors if a not in cur["authors"])]
+        # a terminal's turn a message joined: the message's rights
+    write_own_rights(session_name, {"rules": rules, "authors": authors[:8]})
+
+
+def record_own_terminal(session_name: str) -> None:
+    """A turn typed in the terminal (``enforce`` read its origin and that
+    a person typed it). Under the snapshot lock, and only while the
+    snapshot is still that turn's alone: a Telegram message or a message
+    from another session that joined it meanwhile already narrowed the own
+    rights (:func:`record_own_prompt`), which this must not undo."""
+    with snapshot_lock(session_name, timeout=1.0) as held:
+        if not held:
+            return
+        snap = read_snapshot(session_name)
+        if not (isinstance(snap, dict) and snap.get("turn_origin") == "terminal"
+                and snap.get("joined_from_telegram") is not True
+                and not marked_for_peer(snap)):
+            return
+        if read_own_rights(session_name) != {"terminal": True}:
+            write_own_rights(session_name, {"terminal": True})
+
+
+def marked_for_peer(snap) -> bool:
+    """Something from another session is part of the turn *snap* is for."""
+    return isinstance(snap, dict) and bool(
+        snap.get("turn_origin") == "peer" or snap.get("peer")
+        or snap.get("joined_from_peer") or snap.get("joined_peers")
+        or snap.get("pending_joins"))
+
+
+def narrow_task_pins(session_name: str, rules_for) -> int:
+    """Live reload: hold every background task's launch rights (its pin,
+    :func:`task_pin_key`) to what the authors of the turn that launched it
+    may still do (*rules_for* as in :func:`narrow_triggers`). Returns how
+    many were narrowed. Never raises."""
+    d = pins_dir(session_name)
+    if _pins_dir_state(d) != "ours":
+        return 0
+    n = 0
+    try:
+        names = [f.name for f in d.iterdir()
+                 if f.name.startswith("task-") and f.name.endswith(".json")]
+    except OSError:
+        return 0
+    for name in names:
+        try:
+            key = name[:-len(".json")]
+            pin = read_pin(session_name, key)
+            if not isinstance(pin, dict):
+                continue
+            authors = [a for a in pin.get("authors") or () if _is_author(a)]
+            rules = pin.get("rules")
+            if not authors or not _well_formed_rules(rules):
+                continue
+            extra: list[dict] = []
+            for uid in authors:
+                r = rules_for(uid)
+                if r:
+                    extra += list(r)
+            if not extra:
+                continue
+            merged = _strictest_rules([safety_rules(rules), *extra])
+            if merged != safety_rules(rules):
+                write_pin(session_name, key, {**pin, "rules": merged})
+                n += 1
+        except Exception:
+            log.debug("could not narrow a task pin of %s", session_name,
+                      exc_info=True)
+    return n
+
+
+def narrow_own_rights(session_name: str, rules_for) -> bool:
+    """Live reload: hold the own rights to what their authors may still do
+    (*rules_for* as in :func:`narrow_triggers`). Never raises."""
+    try:
+        cur = read_own_rights(session_name)
+        if cur is None or "rules" not in cur:
+            return False
+        extra: list[dict] = []
+        for uid in cur["authors"]:
+            r = rules_for(uid)
+            if r:
+                extra += list(r)
+        if not extra:
+            return False
+        merged = _strictest_rules([cur["rules"], *extra])
+        if merged == cur["rules"]:
+            return False
+        write_own_rights(session_name, {"rules": merged, "authors": cur["authors"]})
+        return True
+    except Exception:
+        log.debug("could not narrow the own rights of %s", session_name,
+                  exc_info=True)
+        return False
+
+
+def clear_own_rights(session_name: str) -> None:
+    try:
+        own_rights_path(session_name).unlink(missing_ok=True)
     except OSError:
         pass
+
+
+def _strictest_rules(rules: list[dict]) -> dict:
+    return safety_rules(merge_snapshots(
+        [{**r, "queued_at": float("-inf")} for r in rules]))
+
+
+#: A task notification's header (2.1.334/2.1.336, shells and agents alike):
+#: ``<task-notification>``, its ``<task-id>``, then the ``<tool-use-id>`` of the
+#: call that launched it.
+_HEADER_TOOL_USE_ID_RE = re.compile(
+    r"\A\s*<task-notification>\s*<task-id>[^<]{0,128}</task-id>\s*"
+    r"<tool-use-id>\s*([A-Za-z0-9_-]{1,59})\s*</tool-use-id>")
+
+
+def _header_tool_use_id(prompt) -> str | None:
+    """The ``<tool-use-id>`` in a task notification's header (right after
+    its ``<task-id>``): the call that launched the task it reports on.
+    Never one quoted further on (its summary or result carry the task's
+    own output)."""
+    if not isinstance(prompt, str):
+        return None
+    m = _HEADER_TOOL_USE_ID_RE.match(prompt)
+    return m.group(1) if m else None
+
+
+def _task_blocks(prompt: str) -> list[str]:
+    """Each ``<task-notification>`` block of a wake-up prompt, from its
+    opening tag on."""
+    out = []
+    start = prompt.find("<task-notification>")
+    while start != -1:
+        nxt = prompt.find("<task-notification>", start + 1)
+        out.append(prompt[start:nxt if nxt != -1 else len(prompt)])
+        start = nxt
+    return out
+
+
+def wake_sha(prompt) -> str | None:
+    """The fingerprint of a wake-up's text: ``enforce`` anchors its turn on
+    the transcript row with exactly this text."""
+    if not isinstance(prompt, str) or not prompt:
+        return None
+    return hashlib.sha256(prompt.encode("utf-8", "surrogatepass")).hexdigest()
+
+
+def _names_a_task(prompt) -> bool:
+    """A notification about a background task (``<task-id>`` or
+    ``<tool-use-id>``), not Claude Code's own goal check-in or retry, which
+    names none."""
+    return isinstance(prompt, str) and ("<task-id>" in prompt or "<tool-use-id>" in prompt)
+
+
+def task_pin_key(tool_use_id) -> str | None:
+    """The pin name a background task's launch rights are kept under
+    (:func:`write_pin`), or None for an id that cannot be one."""
+    if not isinstance(tool_use_id, str) or not 0 < len(tool_use_id) <= 59:
+        return None
+    return f"task-{tool_use_id}"
+
+
+def _own_rights_rules(own) -> dict | None:
+    if own == {"terminal": True}:
+        from aipager.peer_auth import UNRESTRICTED_RULES
+        return dict(UNRESTRICTED_RULES)
+    if own is not None:
+        return dict(own["rules"])
+    return None
+
+
+def self_woken_snapshot(session_name: str, current, turn_start_size,
+                        prompt: str = "") -> dict:
+    """The snapshot of a turn Claude Code started by itself with no job of
+    the session running (``turn_origin: "self"``).
+
+    - A goal check-in or retry (names no background task): the session's
+      own rights (:func:`read_own_rights`; the floor when none are
+      recorded).
+    - Background tasks' notifications (``<task-id>``/``<tool-use-id>``,
+      one or several blocks): never more than any turn that launched one.
+      Each block's launch rights pinned (:func:`task_pin_key`, by the id in
+      its header) count, with the own rights (when recorded), strictest
+      wins; a block with none (launched before they were recorded, the pin
+      expired, a producer never pinned) adds the own rights (else the
+      floor) and the snapshot it found (*current*).
+
+    The effective floor lists are added unless the result bypasses it.
+    Nothing of the turn before is carried but its style text: no peer
+    check, no joins, no note bodies, no reply context. ``enforce`` decides
+    it from its own bytes since *turn_start_size*, narrowed by anything
+    from outside the session in them."""
+    own = read_own_rights(session_name)
+    own_rules = _own_rights_rules(own)
+    if _names_a_task(prompt):
+        # One wake-up can carry several notifications (agent_tree): every
+        # one counts, the strictest wins. A block that names no pinned task
+        # brings the fallback in. Text quoted in a result that looks like a
+        # block only adds terms, so it can only narrow.
+        parts: list[dict] = []
+        unpinned = False
+        blocks = _task_blocks(prompt)
+        for block in blocks:
+            tid = _header_tool_use_id(block)
+            pin = read_pin(session_name, task_pin_key(tid)) if tid else None
+            if pin is None:
+                unpinned = True
+                continue
+            rules = pin.get("rules") if isinstance(pin, dict) else None
+            parts.append(safety_rules(rules) if _well_formed_rules(rules)
+                         else safety_rules(peer_floor_snapshot()))
+        if unpinned or not blocks:
+            parts.append(safety_rules(current) if isinstance(current, dict)
+                         else safety_rules(floor_snapshot()))
+            if own_rules is None:
+                parts.append(safety_rules(floor_snapshot()))
+        if own_rules is not None:
+            parts.append(own_rules)
+        snap = _strictest_rules(parts) if len(parts) > 1 else dict(parts[0])
+    elif own_rules is not None:
+        snap = own_rules
+    else:
+        snap = floor_snapshot()
+    if snap.get("bypass_safety") is not True:
+        lists = safety_floor_lists()
+        for f in ("deny_paths_no_access", "deny_paths_no_write",
+                  "deny_bash_patterns"):
+            snap[f] = sorted(set(snap.get(f) or []) | set(lists[f]))
+    if own is not None and "authors" in own:
+        snap["drivers"] = [{"user_id": a, "label": "", "role": ""}
+                           for a in own["authors"]]
+    snap["turn_origin"] = "self"
+    snap["verify_origin"] = True
+    sha = wake_sha(prompt)
+    if sha is not None:
+        snap["wake_sha"] = sha
+    if isinstance(turn_start_size, int) and not isinstance(turn_start_size, bool):
+        snap["turn_start_size"] = turn_start_size
+    snap["style_text"] = (current.get("style_text") or ""
+                          if isinstance(current, dict) else "")
+    snap["reply_context"] = ""
+    return snap
+
+
+def _well_formed_rules(rules) -> bool:
+    from aipager.peer_auth import well_formed_rules
+    return well_formed_rules(rules)
 
 
 def turn_is_open(session_name: str) -> bool:
@@ -1004,10 +1372,11 @@ def clear_notes_dir(session_name: str, *, keep: Iterable[str | Path] = ()) -> in
     for p in entries:
         if p in kept:
             continue
-        if p.name == TURN_OPEN_FILE:
+        if p.name in (TURN_OPEN_FILE, TURN_ENDED_FILE):
             # Not a note: clearing the queue mid-turn must not make the
-            # running turn look over (roadmap 8.77). Session teardown
-            # clears it with clear_turn_open.
+            # running turn look over (roadmap 8.77), nor clearing it at a
+            # Stop forget when that turn ended (a wake-up right after it
+            # may still be its job's). Session teardown clears both.
             continue
         try:
             p.unlink()
@@ -1594,7 +1963,7 @@ def _join_running_turn(
                             or cur.get("scope_mode") is True)
     origin = cur.get("turn_origin")
     merged["turn_origin"] = origin if origin in (
-        "terminal", "telegram", "peer", "scheduled") else "telegram"
+        "terminal", "telegram", "peer", "scheduled", "self") else "telegram"
     merged["joined_from_telegram"] = (
         cur.get("joined_from_telegram") is True
         or any(n.get("scope_mode") is True for n in consumed)
@@ -1647,7 +2016,7 @@ PEER_STATE_FIELDS = ("peer", "pending_joins", "joined_peers",
 #: own bytes and a bare /loop's rights, once adopted, are merged with
 #: every message that joined it meanwhile (``loop_joins``).
 SCHEDULED_STATE_FIELDS = ("scheduled", "turn_start_size", "loop_rules",
-                          "loop_joins", "loop_waited")
+                          "loop_joins", "loop_waited", "wake_sha")
 
 
 def peer_floor_snapshot() -> dict:
@@ -2216,6 +2585,9 @@ class snapshot_lock:
 # turn (and a later, stricter turn still restricts it).
 
 PIN_TTL_SECONDS = 24 * 3600.0
+#: How often :func:`write_pin` purges expired pins, and its stamp file.
+PIN_PURGE_EVERY_SECONDS = 600.0
+PIN_PURGE_STAMP = "purged"
 _AGENT_ID_OK = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-")
 
 
@@ -2261,10 +2633,24 @@ def write_pin(session_name: str, agent_id, pin: dict) -> bool:
         if _pins_dir_state(d) != "ours":
             return False
         now = time.time()
-        for p in d.iterdir():
+        stamp = d / PIN_PURGE_STAMP
+        try:
+            due = now - stamp.stat().st_mtime > PIN_PURGE_EVERY_SECONDS
+        except OSError:
+            due = True
+        if due:
+            # At most every few minutes: every main-thread Bash call writes
+            # a pin (a task's launch rights), so a purge per write would
+            # cost each call a stat of the day's pins.
+            for p in d.iterdir():
+                try:
+                    if p.name != PIN_PURGE_STAMP and now - p.stat().st_mtime > PIN_TTL_SECONDS:
+                        p.unlink()
+                except OSError:
+                    pass
             try:
-                if now - p.stat().st_mtime > PIN_TTL_SECONDS:
-                    p.unlink()
+                stamp.touch()
+                os.utime(stamp, (now, now))
             except OSError:
                 pass
         path = d / name
@@ -2751,6 +3137,12 @@ def clear_session_files(session_name: str, *, keep_triggers: bool = False) -> No
     clear_reply_context_file(session_name)
     clear_notes_dir(session_name)
     clear_turn_open(session_name)
+    try:
+        # After clear_turn_open, which records the end of a turn it closes.
+        (notes_dir(session_name) / TURN_ENDED_FILE).unlink(missing_ok=True)
+    except OSError:
+        pass
+    clear_own_rights(session_name)
     clear_pins(session_name)
     if not keep_triggers:
         clear_triggers(session_name)

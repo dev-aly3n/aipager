@@ -329,6 +329,7 @@ def _match_and_promote(
         mark_turn_open,
         match_notes_for_prompt,
         note_driver_id,
+        record_own_prompt,
         snapshot_after_failure,
         snapshot_for_prompt,
         clear_verify_origin,
@@ -417,6 +418,11 @@ def _match_and_promote(
                 except (OSError, TypeError, ValueError):
                     pass
             write_merged_snapshot(session, merged)
+            if held and consumed and envelope is None and not drift:
+                # Telegram messages the session runs: the rights a turn it
+                # wakes itself for later gets (a fresh turn's replace them,
+                # a joining message's narrow them).
+                record_own_prompt(session, consumed, joining=turn_open)
             if not held or drift:
                 pass  # stays marked
             elif not turn_open:
@@ -678,6 +684,92 @@ def _foreign(worker: dict | None) -> bool:
 _CLAUDE_PID = re.compile(r"[0-9]{1,10}")
 
 
+#: Shown by Claude Code when aipager ends a halted turn at its Stop.
+HALTED_STOP_REASON = ("aipager: this turn was halted by the safety policy; "
+                      "it ends here until a new message")
+
+
+def _settle_turn(data: dict, udp) -> None:
+    """At a turn's Stop / StopFailure, before the turn-open mark goes:
+
+    - A message from another session started the turn and its sender was
+      never checked (the turn ran no tool): check it now, while its receipt
+      is fresh, so no later turn inherits a half-done check, and tell the
+      daemon who sent it.
+    - The turn was halted by the safety policy: answer
+      ``{"continue": false}``, so no Stop hook (a /goal not met yet) sends
+      it back to be refused again (2026-12-03: 39 rounds). The goal stays
+      set. A Stop only.
+
+    Never raises; prints nothing on any error."""
+    session = data.get("session", "") or ""
+    if not session or data.get("agent_id"):
+        return
+    try:
+        from aipager.dtach import enforce
+        resolved = enforce.settle_pending_peer(data)
+        if resolved:
+            udp({"hook_event_name": "peer_resolved", "session": session, **resolved})
+    except MemoryError:
+        raise
+    except Exception as e:
+        _debug(f"peer check at the turn end failed: {e}")
+    if data.get("hook_event_name") != "Stop":
+        return
+    try:
+        from aipager.dtach import enforce
+        halted = enforce.turn_halted(data)
+    except MemoryError:
+        raise
+    except Exception as e:
+        _debug(f"halt check at the turn end failed: {e}")
+        return
+    if halted:
+        print(json.dumps({"continue": False, "stopReason": HALTED_STOP_REASON}))
+
+
+def _start_self_woken_turn(session: str, transcript_path, prompt: str) -> bool:
+    """A ``<task-notification>`` prompt with no job of *session* running
+    (no turn-open mark, the last turn end settled): write the self-woken
+    turn's snapshot (:func:`aipager.policy_snapshot.self_woken_snapshot`)
+    and return True. With a job running: False, nothing written (the
+    job's snapshot stays). Without the lock: the floor, as a failed
+    pick-up writes. An error propagates to the caller (which has already
+    marked the turn for an origin check)."""
+    from aipager.policy_snapshot import (
+        floor_snapshot,
+        read_snapshot,
+        self_woken_snapshot,
+        snapshot_lock,
+        turn_ended_lately,
+        turn_is_open,
+        write_merged_snapshot,
+    )
+    if turn_is_open(session) or turn_ended_lately(session):
+        return False
+    # Claude Code writes this prompt's row after this hook and before the
+    # turn's first tool call (measured, 2.1.336): the turn starts here.
+    # ``enforce`` holds it to the peer floor unless its own bytes hold a row
+    # with exactly this text (``wake_sha``), so an earlier wake-up of the
+    # same text never anchors it.
+    try:
+        start = os.stat(transcript_path).st_size
+    except (OSError, TypeError, ValueError):
+        start = None
+    with snapshot_lock(session, timeout=PICKUP_LOCK_SECONDS) as held:
+        if held:
+            snap = self_woken_snapshot(session, read_snapshot(session), start,
+                                       prompt)
+        else:
+            snap = floor_snapshot()
+            snap["turn_origin"] = "self"
+            snap["verify_origin"] = True
+            if start is not None:
+                snap["turn_start_size"] = start
+        write_merged_snapshot(session, snap)
+    return True
+
+
 def _mark_verify_origin(session: str) -> None:
     """Mark *session*'s running job for an origin check (a continuation):
     a flag file beside the snapshot, which itself stays untouched (a
@@ -748,6 +840,43 @@ def _drop_send_receipt(data: dict) -> None:
     chain = peer_auth.sender_chain(session)
     if chain:
         peer_auth.drop_receipts(peer_auth.body_sha256(message), chain)
+
+
+#: Tools whose call starts work that reports back later with a
+#: ``<task-notification>`` naming the call (``<tool-use-id>``).
+_BACKGROUND_TOOLS = frozenset({"Agent", "Task", "Monitor"})
+
+
+def _launches_background_task(data: dict) -> bool:
+    """A main-thread call that starts (or can become) background work: a
+    tool that runs in the background by itself, any Bash call, or any call
+    with ``run_in_background``."""
+    if data.get("agent_id"):
+        return False
+    tool_input = data.get("tool_input") if isinstance(data.get("tool_input"), dict) else {}
+    # Every Bash call: one already running can be moved to the background
+    # (ctrl+b) and then reports with a task notification of its own.
+    return (data.get("tool_name") in _BACKGROUND_TOOLS
+            or data.get("tool_name") == "Bash"
+            or tool_input.get("run_in_background") is True)
+
+
+def _pin_task(data: dict, rules: dict, info: dict) -> None:
+    """Pin the rights this call was allowed under to the background task it
+    starts, keyed by its tool_use_id (its notification names it), for a
+    turn that notification starts after the job ended
+    (:func:`aipager.policy_snapshot.self_woken_snapshot`)."""
+    from aipager import peer_auth
+    from aipager.policy_snapshot import task_pin_key, write_pin
+    key = task_pin_key(data.get("tool_use_id"))
+    session = data.get("session", "") or ""
+    if key is None or not session:
+        return
+    snap = info.get("snapshot") if isinstance(info.get("snapshot"), dict) else {}
+    authors = [d.get("user_id") for d in snap.get("drivers") or ()
+               if isinstance(d, dict) and isinstance(d.get("user_id"), int)]
+    write_pin(session, key, {"rules": peer_auth.rules_of(rules), "at": time.time(),
+                             "authors": authors[:8]})
 
 
 def _pin_agent(data: dict) -> None:
@@ -1203,9 +1332,28 @@ def _run(session: str, cap_slot: list, worker: dict | None = None) -> None:
             # an origin check ("peer message authority", C1): Claude Code
             # also delivers another session's text as a task notification
             # (``peer-send-message``), which must not ride the job's rights.
+            # With no job running (no turn-open mark, the last turn end
+            # settled) it is a turn of its own: a /goal check-in, the
+            # goal's retry, a background task of an ended job finishing.
+            # It runs with the session's own rights (a background task's
+            # never more than the turn that launched it), never the turn's
+            # before (a message from another session whose check never ran,
+            # 2026-12-03), from its own bytes (``enforce``).
+            try:
+                _mark_verify_origin(submit_session)
+            except MemoryError:
+                raise
+            except Exception as e:
+                _debug(f"origin-check mark error: {e}")
+            try:
+                _start_self_woken_turn(submit_session, data.get("transcript_path"),
+                                       prompt_text)
+            except MemoryError:
+                raise
+            except Exception as e:
+                _debug(f"self-woken turn error (the snapshot stays, checked): {e}")
             try:
                 from aipager.policy_snapshot import mark_turn_open
-                _mark_verify_origin(submit_session)
                 mark_turn_open(submit_session)
             except MemoryError:
                 raise
@@ -1213,6 +1361,8 @@ def _run(session: str, cap_slot: list, worker: dict | None = None) -> None:
                 _debug(f"turn-open mark error: {e}")
         _udp(data)
     elif hook_event_name in ("Stop", "StopFailure", "SessionStart"):
+        if hook_event_name != "SessionStart":
+            _settle_turn(data, _udp)
         # Before the event reaches the daemon: its turn end may send the
         # next message at once, and that one starts a turn of its own.
         _end_turn(data.get("session", ""), data)
@@ -1335,6 +1485,15 @@ def _run(session: str, cap_slot: list, worker: dict | None = None) -> None:
                         raise
                     except Exception as e:
                         _debug(f"scheduled prompt record failed: {e}")
+                if rules is not None and _launches_background_task(data):
+                    # Its notification may wake the session after this job
+                    # ended: never with more rights than this call had.
+                    try:
+                        _pin_task(data, rules, info)
+                    except MemoryError:
+                        raise
+                    except Exception as e:
+                        _debug(f"background task pin failed: {e}")
             if info.get("peer_resolved"):
                 try:
                     _udp({"hook_event_name": "peer_resolved",

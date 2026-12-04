@@ -293,10 +293,14 @@ def test_hiva_continuation_never_touches_policy_snapshot(
     mk_bot, run_async, tmp_path, monkeypatch,
 ):
     """The notify_hook.py half of spec.md's safety leak (c): a
-    <task-notification> UserPromptSubmit must never call
-    _match_and_promote or rewrite the pinned policy snapshot."""
+    <task-notification> UserPromptSubmit of a running job (the daemon keeps
+    the job's turn marked open while its background agent runs) must never
+    call _match_and_promote or rewrite the pinned policy snapshot. With no
+    job running it starts a turn of its own (test_self_woken_turns.py)."""
     monkeypatch.setattr(ps, "snapshot_path", lambda n: tmp_path / f"{n}.json")
     monkeypatch.setattr(nh, "SOCKET_PATH", str(tmp_path / "nope.sock"))
+    monkeypatch.setattr(ps, "notes_dir", lambda n: tmp_path / f"notes-{n}")
+    ps.mark_turn_open(SESSION)  # the job's background agent still runs
 
     ps.write_merged_snapshot(SESSION, {
         "bypass_safety": False, "deny_tools": ["Bash"], "allow_tools": [],

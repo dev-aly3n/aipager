@@ -362,8 +362,9 @@ async def _drop_held(bot, sess, chat_id, old_scopes, new_scopes,
 def _narrow_turn(sess, chat_id, old_scopes, old_policy, new_scopes,
                  new_policy) -> None:
     from aipager.policy_snapshot import (
-        delete_notes, list_outstanding_notes, narrow_snapshot,
-        narrow_triggers, note_driver_id, read_snapshot,
+        delete_notes, list_outstanding_notes, narrow_own_rights,
+        narrow_snapshot, narrow_task_pins, narrow_triggers, note_driver_id,
+        read_snapshot,
     )
 
     def _rules(uid):
@@ -430,3 +431,12 @@ def _narrow_turn(sess, chat_id, old_scopes, old_policy, new_scopes,
     if narrow_triggers(sess.name, _rules):
         log.info("[%s] Live reload narrowed this session's scheduled "
                  "prompts", sess.label)
+    # The rights a turn the session wakes itself for gets (a /goal
+    # check-in, a timer): never more than whose prompt they came from may
+    # still have.
+    if narrow_own_rights(sess.name, _rules):
+        log.info("[%s] Live reload narrowed this session's own rights",
+                 sess.label)
+    if narrow_task_pins(sess.name, _rules):
+        log.info("[%s] Live reload narrowed this session's background tasks",
+                 sess.label)
