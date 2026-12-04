@@ -1,0 +1,670 @@
+"""Turns Claude Code wakes itself for when no job of the session is
+running: a /goal check-in, the goal's retry after a failed turn, a
+background shell of an ended job finishing.
+
+Reproduced live (a user's machine, Claude Code 2.1.334, 2026-12-03): an
+owner's session with a /goal answered a message from another session in
+text only (no tool call, so its sender check never ran). Its goal check-in
+came 1 h 40 min later as a ``<task-notification>`` prompt; aipager read it
+as the same job waking up, kept the message's half-done check, and ran it
+then: the sender's receipt had expired, the check said "unverified", the
+check-in's first Bash was refused and the session halted. The halt then
+held in the next wake-up (a background shell finishing), and the goal sent
+that turn back 39 times, each answer a Telegram message.
+
+Measured on 2.1.334 and 2.1.336 (sandbox, fake API): a goal check-in's row
+has origin ``{"kind": "task-notification"}`` and queueOrigin source
+``goal-checkin``; a background task's completion has origin producer
+``session-task`` and a runId; UserPromptSubmit fires for both with only
+the prompt text; a Stop hook answering ``{"continue": false}`` ends the
+turn and the goal does not send it back.
+
+Every step runs through the real hook body (``notify_hook._run``) or the
+real enforcement path. Nothing leaves the test's tmp folder.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+from aipager import peer_auth
+from aipager import policy_snapshot as ps
+from aipager.dtach import enforce, notify_hook
+
+
+def _kit():
+    name = "_peer_kit_pma"
+    if name not in sys.modules:
+        spec = importlib.util.spec_from_file_location(
+            name, Path(__file__).resolve().parent / "_peer_kit.py")
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules[name] = mod
+        spec.loader.exec_module(mod)
+    return sys.modules[name]
+
+
+kit = _kit()
+R = kit.RECEIVER
+BASH = ("Bash", {"command": "date -u; ps -eo pid,etimes,args"})
+RISKY = ("Bash", {"command": "rm -rf ~/x"})
+READ = ("Read", {"file_path": f"{kit.PROJECT}/a.txt"})
+
+GOAL = "manage the two sessions and send the daily brief"
+CHECKIN_TEXT = (
+    "<task-notification>\n<summary>Goal check-in: background work still "
+    "running</summary>\n</task-notification>\n<system-reminder>\n"
+    f"Goal check-in: «{GOAL}» is still active, and evaluation has "
+    "been deferred for 120 min because background work is still running:\n"
+    "- bmr8rucxu · shell · sleep 35762; echo DAILY BRIEF DUE\n"
+    "Check on their progress (e.g. read their output).\n</system-reminder>")
+SHELL_DONE_TEXT = (
+    "<task-notification>\n<task-id>bmr8rucxu</task-id>\n"
+    "<tool-use-id>toolu_016BH2PBxCyX5xmnDqsUjuot</tool-use-id>\n"
+    "<status>completed</status>\n<summary>Background command \"sleep until "
+    "the brief\" completed (exit code 0)</summary>\n</task-notification>")
+
+
+def _checkin_rows(text=CHECKIN_TEXT, origin=None, queue_origin=None):
+    """A goal check-in as Claude Code (2.1.334/2.1.336) writes it."""
+    return [
+        {"type": "queue-operation", "operation": "enqueue", "content": text},
+        {"type": "queue-operation", "operation": "dequeue"},
+        {"type": "user", "promptSource": "system",
+         "origin": origin or {"kind": "task-notification"},
+         "turnOrigin": "task_notification", "queuePriority": "later",
+         "queueOrigin": queue_origin or {"kind": "task-notification",
+                                         "source": "goal-checkin"},
+         "message": {"role": "user", "content": text}},
+    ]
+
+
+def _shell_done_rows():
+    return [
+        {"type": "queue-operation", "operation": "enqueue", "content": SHELL_DONE_TEXT},
+        {"type": "queue-operation", "operation": "dequeue"},
+        {"type": "user", "promptSource": "system", "turnOrigin": "task_notification",
+         "origin": {"kind": "task-notification", "producer": "session-task",
+                    "runId": "0mx6oau59-e0d9b20d"},
+         "message": {"role": "user", "content": SHELL_DONE_TEXT}},
+    ]
+
+
+def _peer_rows(body=kit.BODY):
+    """A message from another session run as a turn of its own (live:
+    enqueue, dequeue, then its prompt row)."""
+    return [kit.enqueue(body), {"type": "queue-operation", "operation": "dequeue"},
+            kit.peer_entry(body)]
+
+
+def _tool_use(name="Bash"):
+    return {"type": "assistant", "message": {"role": "assistant", "content": [
+        {"type": "tool_use", "id": "t1", "name": name, "input": {}}]}}
+
+
+def _text(text="ok"):
+    return {"type": "assistant", "message": {"role": "assistant",
+                                             "content": [{"type": "text", "text": text}]}}
+
+
+def _blocked():
+    return kit.tool_result(f"PreToolUse:Bash hook error: {enforce._BLOCK_MARKER}: "
+                           "Bash is in this role's deny_tools")
+
+
+def _tx(tmp_path, entries, name="t.jsonl"):
+    return kit.write_transcript(tmp_path / name, entries)
+
+
+def _answer(out: str):
+    """``None`` (allowed), ``"soft"`` or ``"deny"``."""
+    decision = None
+    for line in out.strip().splitlines():
+        hso = json.loads(line).get("hookSpecificOutput") or {}
+        if hso.get("permissionDecision") == "deny":
+            reason = hso.get("permissionDecisionReason", "")
+            decision = "deny" if reason.startswith(enforce._BLOCK_MARKER) else "soft"
+    return decision
+
+
+def _pre(run_hook, t, call):
+    tool, inp = call
+    return _answer(run_hook({"hook_event_name": "PreToolUse", "tool_name": tool,
+                             "tool_input": dict(inp), "transcript_path": t,
+                             "cwd": kit.PROJECT, "session_id": "s1"}))
+
+
+def _ups(run_hook, t, prompt):
+    return run_hook({"hook_event_name": "UserPromptSubmit", "prompt": prompt,
+                     "transcript_path": t, "cwd": kit.PROJECT, "session_id": "s1"})
+
+
+def _stop(run_hook, t, event="Stop"):
+    return run_hook({"hook_event_name": event, "transcript_path": t,
+                     "session_id": "s1", "stop_hook_active": False})
+
+
+def _owner_note(text):
+    return ps.write_note(R, kit.builtin_role("owner"), None, None,
+                         msg_id=11, chat_id=1, sender_key=(1, 1),
+                         author_user_id=1, body=f"[via Telegram · @owner]\n{text}",
+                         raw_text=text)
+
+
+def _member_note(text):
+    return ps.write_note(R, kit.builtin_role("user"), None, None,
+                         msg_id=12, chat_id=1, sender_key=(1, 7),
+                         author_user_id=7, body=f"[via Telegram · @alice]\n{text}",
+                         raw_text=text, scope_mode=True)
+
+
+def _expire_receipts():
+    for p in peer_auth.store_dir().glob("*.json"):
+        p.unlink()
+
+
+@pytest.fixture(autouse=True)
+def _no_settle_wait(monkeypatch):
+    """The turn end the self-woken turn follows is long past (the live case:
+    1 h 40 min)."""
+    monkeypatch.setattr(ps, "SELF_WAKE_SETTLE_SECONDS", 0.0, raising=False)
+
+
+def _owner_turn(tmp_path, run_hook, entries):
+    """An owner's Telegram turn that ran a tool and ended."""
+    _owner_note("go on with the plan")
+    entries += [kit.telegram_entry("go on with the plan")]
+    _ups(run_hook, _tx(tmp_path, entries), "[via Telegram · @owner]\ngo on with the plan")
+    entries += [_tool_use()]
+    assert _pre(run_hook, _tx(tmp_path, entries), BASH) is None
+    entries += [kit.tool_result("1"), _text("on it")]
+    _stop(run_hook, _tx(tmp_path, entries))
+    assert not ps.turn_is_open(R)
+    return entries
+
+
+def _peer_turn_answered_in_text(tmp_path, run_hook, entries):
+    """A message from another session (its sender genuine: a receipt
+    exists) that the session answered in text only, then its Stop."""
+    kit.put_receipt(kit.OWNER_RULES)
+    entries += _peer_rows()
+    _ups(run_hook, _tx(tmp_path, entries), kit.envelope_text())
+    assert ps.read_snapshot(R)["peer"]["status"] == "pending"
+    entries += [_text("the other session refused and ran nothing")]
+    out = _stop(run_hook, _tx(tmp_path, entries))
+    assert not ps.turn_is_open(R)
+    return entries, out
+
+
+# ---- the live case ----------------------------------------------------------------
+
+def test_a_goal_checkin_after_a_text_only_peer_turn_runs_with_the_owners_rights(
+        tmp_path, run_hook):
+    entries = _owner_turn(tmp_path, run_hook, [])
+    entries, _ = _peer_turn_answered_in_text(tmp_path, run_hook, entries)
+    _expire_receipts()  # 1 h 40 min later: the sender's receipt is gone
+    entries += _checkin_rows()
+    t = _tx(tmp_path, entries)
+    _ups(run_hook, t, CHECKIN_TEXT)
+    entries += [_tool_use()]
+    t = _tx(tmp_path, entries)
+    assert _pre(run_hook, t, BASH) is None
+    snap = ps.read_snapshot(R)
+    assert snap["bypass_safety"] is True
+    assert snap.get("turn_origin") == "self"
+    assert not snap.get("peer")
+
+
+def _member_turn(tmp_path, run_hook, entries):
+    """A member's Telegram turn that ended (a member may read files but not
+    run Bash)."""
+    _member_note("tidy the logs")
+    entries += [kit.telegram_entry("tidy the logs", who="@alice")]
+    _ups(run_hook, _tx(tmp_path, entries), "[via Telegram · @alice]\ntidy the logs")
+    entries += [_tool_use("Read")]
+    assert _pre(run_hook, _tx(tmp_path, entries), READ) is None
+    assert _pre(run_hook, _tx(tmp_path, entries), BASH) == "deny"
+    entries += [_blocked(), _text("done")]
+    _stop(run_hook, _tx(tmp_path, entries))
+    assert not ps.turn_is_open(R)
+    return entries
+
+
+def _halted_checkin(tmp_path, run_hook):
+    """A member's session; its check-in turn tries Bash, is refused, and
+    is halted for the rest of that turn."""
+    entries = _member_turn(tmp_path, run_hook, [])
+    entries += _checkin_rows()
+    _ups(run_hook, _tx(tmp_path, entries), CHECKIN_TEXT)
+    entries += [_tool_use()]
+    assert _pre(run_hook, _tx(tmp_path, entries), BASH) == "deny"
+    entries += [_blocked(), _tool_use("Read")]
+    assert _pre(run_hook, _tx(tmp_path, entries), READ) == "deny"  # halted
+    entries += [_blocked(), _text("blocked; waiting")]
+    return entries
+
+
+def test_the_halt_of_a_checkin_turn_does_not_hold_in_the_next_wake_up(tmp_path, run_hook):
+    """08:00: a background shell of an ended job finished; the block in
+    the 07:34 turn is that turn's, not this one's."""
+    entries = _halted_checkin(tmp_path, run_hook)
+    _stop(run_hook, _tx(tmp_path, entries))
+    entries += _shell_done_rows()
+    _ups(run_hook, _tx(tmp_path, entries), SHELL_DONE_TEXT)
+    entries += [_tool_use("Read")]
+    assert _pre(run_hook, _tx(tmp_path, entries), READ) is None
+
+
+def test_a_block_before_a_check_in_does_not_halt_it(tmp_path, run_hook):
+    entries = _member_turn(tmp_path, run_hook, [])  # its last call was refused
+    entries += _checkin_rows()
+    _ups(run_hook, _tx(tmp_path, entries), CHECKIN_TEXT)
+    entries += [_tool_use("Read")]
+    assert _pre(run_hook, _tx(tmp_path, entries), READ) is None
+
+
+def test_a_halted_turn_ends_at_its_stop(tmp_path, run_hook):
+    """A goal would send a halted turn back with every tool refused: the
+    Stop hook ends it instead (Claude Code: preventContinuation)."""
+    entries = _halted_checkin(tmp_path, run_hook)
+    out = _stop(run_hook, _tx(tmp_path, entries))
+    answer = json.loads(out.strip().splitlines()[-1])
+    assert answer["continue"] is False
+    assert answer["stopReason"]
+
+
+def test_a_clean_turn_stops_with_no_answer(tmp_path, run_hook):
+    entries = _owner_turn(tmp_path, run_hook, [])
+    entries += _checkin_rows()
+    _ups(run_hook, _tx(tmp_path, entries), CHECKIN_TEXT)
+    entries += [_tool_use(), kit.tool_result("1"), _text("fine")]
+    assert _stop(run_hook, _tx(tmp_path, entries)).strip() == ""
+
+
+def test_a_block_of_an_earlier_turn_does_not_end_a_clean_turn_at_its_stop(
+        tmp_path, run_hook):
+    entries = _halted_checkin(tmp_path, run_hook)
+    _stop(run_hook, _tx(tmp_path, entries))
+    entries += _shell_done_rows()
+    _ups(run_hook, _tx(tmp_path, entries), SHELL_DONE_TEXT)
+    entries += [_tool_use("Read"), kit.tool_result("1"), _text("done")]
+    assert _stop(run_hook, _tx(tmp_path, entries)).strip() == ""
+
+
+# ---- the sender check ends with its turn --------------------------------------------
+
+def test_a_text_only_peer_turn_settles_its_check_at_the_stop(tmp_path, run_hook):
+    entries = _owner_turn(tmp_path, run_hook, [])
+    _peer_turn_answered_in_text(tmp_path, run_hook, entries)
+    snap = ps.read_snapshot(R)
+    assert snap["peer"]["status"] == "verified"
+    assert snap["peer"]["sender_session"] == kit.SENDER
+
+
+def test_a_peer_turn_with_no_receipt_settles_unverified_at_the_stop(tmp_path, run_hook):
+    entries = _owner_turn(tmp_path, run_hook, [])
+    entries += _peer_rows()
+    _ups(run_hook, _tx(tmp_path, entries), kit.envelope_text())
+    entries += [_text("no")]
+    _stop(run_hook, _tx(tmp_path, entries))
+    snap = ps.read_snapshot(R)
+    assert snap["peer"]["status"] == "unverified"
+    assert snap["bypass_safety"] is not True
+
+
+# ---- whose rights a self-woken turn gets -------------------------------------------------
+
+def test_a_self_woken_turn_never_takes_a_peer_turns_rights(tmp_path, run_hook):
+    """The turn before was another session's message that could not be
+    proven: the check-in still runs with the session's own rights."""
+    entries = _owner_turn(tmp_path, run_hook, [])
+    entries += _peer_rows()
+    _ups(run_hook, _tx(tmp_path, entries), kit.envelope_text())
+    entries += [_text("no")]
+    _stop(run_hook, _tx(tmp_path, entries))
+    entries += _checkin_rows()
+    _ups(run_hook, _tx(tmp_path, entries), CHECKIN_TEXT)
+    entries += [_tool_use()]
+    assert _pre(run_hook, _tx(tmp_path, entries), BASH) is None
+
+
+def test_a_self_woken_turn_with_no_own_prompt_known_gets_the_floor(tmp_path, run_hook):
+    entries = _checkin_rows()
+    _ups(run_hook, _tx(tmp_path, entries), CHECKIN_TEXT)
+    entries += [_tool_use()]
+    assert _pre(run_hook, _tx(tmp_path, entries), RISKY) == "deny"
+    assert ps.read_snapshot(R).get("bypass_safety") is not True
+
+
+def test_a_members_session_wakes_with_the_members_rights(tmp_path, run_hook):
+    """Never wider than the person whose prompt the session last ran."""
+    _member_note("tidy the logs")
+    entries = [kit.telegram_entry("tidy the logs", who="@alice")]
+    _ups(run_hook, _tx(tmp_path, entries), "[via Telegram · @alice]\ntidy the logs")
+    members = ps.safety_rules(ps.read_snapshot(R))
+    assert members["bypass_safety"] is False
+    entries += [_text("done")]
+    _stop(run_hook, _tx(tmp_path, entries))
+    entries += _checkin_rows()
+    _ups(run_hook, _tx(tmp_path, entries), CHECKIN_TEXT)
+    snap = ps.read_snapshot(R)
+    assert snap.get("turn_origin") == "self"
+    assert ps.safety_rules(snap) == members
+
+
+def test_a_wake_up_while_a_job_runs_still_continues_the_job(tmp_path, run_hook):
+    """The turn-open mark (the daemon keeps it while a job's background
+    work runs): the job's own snapshot, as before."""
+    entries = _owner_turn(tmp_path, run_hook, [])
+    entries += _peer_rows()
+    _ups(run_hook, _tx(tmp_path, entries), kit.envelope_text())
+    entries += [_text("no")]
+    _stop(run_hook, _tx(tmp_path, entries))
+    ps.mark_turn_open(R)  # the daemon: the job's work still runs
+    entries += _shell_done_rows()
+    _ups(run_hook, _tx(tmp_path, entries), SHELL_DONE_TEXT)
+    snap = ps.read_snapshot(R)
+    assert snap.get("turn_origin") != "self"
+    entries += [_tool_use()]
+    assert _pre(run_hook, _tx(tmp_path, entries), BASH) == "deny"
+
+
+def test_a_wake_up_right_after_a_turn_end_still_continues(tmp_path, run_hook, monkeypatch):
+    """Inside the settle window the daemon may not have re-marked a job's
+    turn yet: the job's snapshot, never the session's own rights."""
+    monkeypatch.setattr(ps, "SELF_WAKE_SETTLE_SECONDS", 3600.0)
+    entries = _owner_turn(tmp_path, run_hook, [])
+    entries += _peer_rows()
+    _ups(run_hook, _tx(tmp_path, entries), kit.envelope_text())
+    entries += [_text("no")]
+    _stop(run_hook, _tx(tmp_path, entries))
+    entries += _shell_done_rows()
+    _ups(run_hook, _tx(tmp_path, entries), SHELL_DONE_TEXT)
+    assert ps.read_snapshot(R).get("turn_origin") != "self"
+
+
+def test_a_peer_message_in_a_self_woken_turn_narrows_it(tmp_path, run_hook):
+    entries = _owner_turn(tmp_path, run_hook, [])
+    entries += _checkin_rows()
+    _ups(run_hook, _tx(tmp_path, entries), CHECKIN_TEXT)
+    entries += [_tool_use(), kit.tool_result("1"), kit.enqueue(kit.BODY),
+                kit.absorbed(kit.BODY), kit.queued_command(kit.BODY), _tool_use()]
+    assert _pre(run_hook, _tx(tmp_path, entries), RISKY) == "deny"
+
+
+@pytest.mark.parametrize("subkind", ["peer-send-message", "session-inbox", "external-event"])
+def test_a_relayed_wake_up_gets_the_floor(tmp_path, run_hook, subkind):
+    entries = _owner_turn(tmp_path, run_hook, [])
+    entries += _checkin_rows(origin={"kind": "task-notification", "subkind": subkind},
+                             queue_origin={"kind": "task-notification"})
+    _ups(run_hook, _tx(tmp_path, entries), CHECKIN_TEXT)
+    entries += [_tool_use()]
+    assert _pre(run_hook, _tx(tmp_path, entries), RISKY) == "deny"
+
+
+def test_own_rights_are_never_taken_from_a_peer_turn(tmp_path, run_hook):
+    entries = _owner_turn(tmp_path, run_hook, [])
+    before = ps.read_own_rights(R)
+    kit.put_receipt(kit.member_rules())
+    entries += _peer_rows()
+    _ups(run_hook, _tx(tmp_path, entries), kit.envelope_text())
+    entries += [_tool_use()]
+    _pre(run_hook, _tx(tmp_path, entries), BASH)
+    entries += [kit.tool_result("1"), _text("ok")]
+    _stop(run_hook, _tx(tmp_path, entries))
+    assert ps.read_own_rights(R) == before
+    assert before["rules"]["bypass_safety"] is True
+
+
+def test_a_member_joining_narrows_own_rights(tmp_path, run_hook):
+    entries = _owner_turn(tmp_path, run_hook, [])
+    _owner_note("long job")
+    entries += [kit.telegram_entry("long job")]
+    _ups(run_hook, _tx(tmp_path, entries), "[via Telegram · @owner]\nlong job")
+    _member_note("and also this")
+    _ups(run_hook, _tx(tmp_path, entries), "[via Telegram · @alice]\nand also this")
+    assert ps.read_own_rights(R)["rules"]["bypass_safety"] is False
+
+
+def test_an_owner_joining_a_members_turn_never_widens_own_rights(tmp_path, run_hook):
+    _member_note("tidy the logs")
+    entries = [kit.telegram_entry("tidy the logs", who="@alice")]
+    _ups(run_hook, _tx(tmp_path, entries), "[via Telegram · @alice]\ntidy the logs")
+    _owner_note("and also this")
+    _ups(run_hook, _tx(tmp_path, entries), "[via Telegram · @owner]\nand also this")
+    own = ps.read_own_rights(R)
+    assert own["rules"]["bypass_safety"] is False
+    assert set(own["authors"]) == {7, 1}
+
+
+def test_a_typed_terminal_turn_is_recorded_as_own_rights(tmp_path, run_hook):
+    entries = [kit.human_entry("check the disk")]
+    _ups(run_hook, _tx(tmp_path, entries), "check the disk")
+    entries += [_tool_use()]
+    assert _pre(run_hook, _tx(tmp_path, entries), BASH) is None
+    assert ps.read_own_rights(R) == {"terminal": True}
+    entries += [kit.tool_result("1"), _text("ok")]
+    _stop(run_hook, _tx(tmp_path, entries))
+    entries += _checkin_rows()
+    _ups(run_hook, _tx(tmp_path, entries), CHECKIN_TEXT)
+    entries += [_tool_use()]
+    assert _pre(run_hook, _tx(tmp_path, entries), RISKY) is None
+
+
+# ---- own rights: live reload, the session's end ---------------------------------------
+
+def test_live_reload_narrows_the_own_rights_to_their_authors_new_rights(monkeypatch):
+    from aipager.bot import live_reload
+    from aipager.state import Status, TrackedSession
+    ps.write_own_rights(R, {"rules": kit.admin_rules(), "authors": [3]})
+    ro = [ps.safety_rules(ps.resolve_snapshot(kit.builtin_role("read_only"), None, None))]
+    monkeypatch.setattr(live_reload, "narrowed_rules",
+                        lambda *a: ro if a[-1] == 3 else None)
+    sess = TrackedSession(name=R, label="backend", status=Status.IDLE)
+    live_reload._narrow_turn(sess, -5, None, None, None, None)
+    assert "Bash" in ps.read_own_rights(R)["rules"]["deny_tools"]
+
+
+def test_live_reload_leaves_the_terminals_own_rights_alone():
+    ps.write_own_rights(R, {"terminal": True})
+    assert ps.narrow_own_rights(R, lambda uid: [kit.member_rules()]) is False
+    assert ps.read_own_rights(R) == {"terminal": True}
+
+
+def test_the_own_rights_go_with_the_session():
+    ps.write_own_rights(R, {"rules": dict(kit.OWNER_RULES), "authors": [1]})
+    ps.clear_session_files(R)
+    assert ps.read_own_rights(R) is None
+    assert not ps.own_rights_path(R).exists()
+
+
+@pytest.mark.parametrize("raw", ['{"rules": {"deny_tools": "Bash"}, "authors": []}',
+                                 '{"rules": {}, "authors": "x"}', '[]', 'nope',
+                                 '{"terminal": "yes"}'])
+def test_unreadable_own_rights_read_as_none(raw):
+    ps.own_rights_path(R).write_text(raw, encoding="utf-8")
+    assert ps.read_own_rights(R) is None
+
+
+# ---- the settle window -----------------------------------------------------------------
+
+def test_the_turn_end_is_recorded_only_when_a_turn_was_open():
+    ps.notes_dir(R).mkdir(parents=True, exist_ok=True)
+    ps.clear_turn_open(R)
+    assert not (ps.notes_dir(R) / ps.TURN_ENDED_FILE).exists()
+    ps.mark_turn_open(R)
+    ps.clear_turn_open(R)
+    assert (ps.notes_dir(R) / ps.TURN_ENDED_FILE).exists()
+
+
+def test_a_wake_up_inside_the_settle_window_is_the_jobs(monkeypatch):
+    monkeypatch.setattr(ps, "SELF_WAKE_SETTLE_SECONDS", 3600.0)
+    ps.mark_turn_open(R)
+    ps.clear_turn_open(R)
+    assert ps.turn_ended_lately(R) is True
+    monkeypatch.setattr(ps, "SELF_WAKE_SETTLE_SECONDS", 0.0)
+    assert ps.turn_ended_lately(R) is False
+
+
+def test_an_unreadable_turn_end_reads_as_recent():
+    ps.notes_dir(R).mkdir(parents=True, exist_ok=True)
+    (ps.notes_dir(R) / ps.TURN_ENDED_FILE).write_text("garbage", encoding="utf-8")
+    assert ps.turn_ended_lately(R) is True
+
+
+# ---- where a self-woken turn starts --------------------------------------------------------
+
+def test_the_turn_starts_at_its_own_prompt_row(tmp_path):
+    rows = [kit.telegram_entry("x"), _blocked()] + _checkin_rows()
+    t = _tx(tmp_path, rows)
+    start = notify_hook._prompt_row_start(t, CHECKIN_TEXT)
+    data = Path(t).read_bytes()
+    assert data[start:].startswith(b'{"type": "user", "promptSource": "system"')
+    assert enforce._BLOCK_MARKER.encode() not in data[start:]
+
+
+def test_a_prompt_row_not_written_yet_starts_at_the_end(tmp_path):
+    t = _tx(tmp_path, [kit.telegram_entry("x")])
+    assert notify_hook._prompt_row_start(t, CHECKIN_TEXT) == Path(t).stat().st_size
+
+
+def test_the_newest_of_two_equal_prompt_rows_starts_the_turn(tmp_path):
+    rows = _checkin_rows() + [_text("a")] + _checkin_rows()
+    t = _tx(tmp_path, rows)
+    start = notify_hook._prompt_row_start(t, CHECKIN_TEXT)
+    assert Path(t).read_bytes()[start:].count(b'"promptSource"') == 1
+
+
+# ---- the turn end tells the daemon who sent it ---------------------------------------------
+
+def test_the_check_at_the_stop_is_reported_to_the_daemon(tmp_path, run_hook, monkeypatch):
+    sent = []
+    monkeypatch.setattr(notify_hook, "_forward", lambda raw: sent.append(json.loads(raw)) or True)
+    entries = _owner_turn(tmp_path, run_hook, [])
+    sent.clear()
+    _peer_turn_answered_in_text(tmp_path, run_hook, entries)
+    resolved = [m for m in sent if m.get("hook_event_name") == "peer_resolved"]
+    assert len(resolved) == 1
+    assert resolved[0]["status"] == "verified"
+    assert resolved[0]["sender_session"] == kit.SENDER
+    stops = [i for i, m in enumerate(sent) if m.get("hook_event_name") == "Stop"]
+    assert sent.index(resolved[0]) < stops[-1]
+
+
+def test_an_agents_stop_settles_nothing(tmp_path, run_hook):
+    entries = _owner_turn(tmp_path, run_hook, [])
+    kit.put_receipt(kit.OWNER_RULES)
+    entries += _peer_rows()
+    _ups(run_hook, _tx(tmp_path, entries), kit.envelope_text())
+    run_hook({"hook_event_name": "Stop", "transcript_path": _tx(tmp_path, entries),
+              "session_id": "s1", "agent_id": "a1"})
+    assert ps.read_snapshot(R)["peer"]["status"] == "pending"
+
+
+def test_a_halted_turns_stop_failure_prints_nothing(tmp_path, run_hook):
+    """An API error ended it: no Stop hook runs after it to send it back."""
+    entries = _halted_checkin(tmp_path, run_hook)
+    assert _stop(run_hook, _tx(tmp_path, entries), event="StopFailure").strip() == ""
+
+
+def test_a_stop_failure_settles_the_check_but_never_answers(tmp_path, run_hook):
+    entries = _owner_turn(tmp_path, run_hook, [])
+    kit.put_receipt(kit.OWNER_RULES)
+    entries += _peer_rows() + [_text("x")]
+    _ups(run_hook, _tx(tmp_path, entries), kit.envelope_text())
+    out = _stop(run_hook, _tx(tmp_path, entries), event="StopFailure")
+    assert out.strip() == ""
+    assert ps.read_snapshot(R)["peer"]["status"] == "verified"
+
+
+# ---- a background agent launched in a self-woken turn ----------------------------------------
+
+def test_an_agent_launched_in_a_self_woken_turn_is_pinned_to_its_rights(tmp_path, run_hook):
+    """Read from the turn's own bytes too: the unproven message of the turn
+    before does not pin the agent to the strictest rules."""
+    entries = _owner_turn(tmp_path, run_hook, [])
+    entries += _peer_rows() + [_text("no")]
+    _ups(run_hook, _tx(tmp_path, entries[:-1]), kit.envelope_text())
+    _stop(run_hook, _tx(tmp_path, entries))
+    entries += _checkin_rows()
+    _ups(run_hook, _tx(tmp_path, entries), CHECKIN_TEXT)
+    rules = enforce.turn_rules({"session": R, "transcript_path": _tx(tmp_path, entries)})
+    assert rules["bypass_safety"] is True
+
+
+def test_an_agent_launched_in_a_members_self_woken_turn_gets_the_members_rights(
+        tmp_path, run_hook):
+    entries = _member_turn(tmp_path, run_hook, [])
+    entries += _checkin_rows()
+    _ups(run_hook, _tx(tmp_path, entries), CHECKIN_TEXT)
+    rules = enforce.turn_rules({"session": R, "transcript_path": _tx(tmp_path, entries)})
+    assert rules["bypass_safety"] is False
+    assert rules == ps.safety_rules(ps.read_snapshot(R))
+
+
+# ---- more edges ------------------------------------------------------------------------------
+
+def test_the_effective_floor_is_added_to_recorded_own_rights(monkeypatch):
+    """A record written before policy.yaml added a path still gets it."""
+    rules = kit.member_rules()
+    rules["deny_paths_no_access"] = []
+    ps.write_own_rights(R, {"rules": rules, "authors": [7]})
+    monkeypatch.setattr(ps, "safety_floor_lists", lambda policy=None: {
+        "deny_paths_no_access": ["/srv/secret/**"], "deny_paths_no_write": [],
+        "deny_bash_patterns": []})
+    snap = ps.self_woken_snapshot(R, None, 0)
+    assert "/srv/secret/**" in snap["deny_paths_no_access"]
+
+
+def test_a_check_whose_message_is_not_in_the_transcript_settles_unverified(
+        tmp_path, run_hook):
+    """At the Stop there is nothing more to wait for."""
+    entries = _owner_turn(tmp_path, run_hook, [])
+    kit.put_receipt(kit.OWNER_RULES)
+    _ups(run_hook, _tx(tmp_path, entries), kit.envelope_text())
+    assert ps.read_snapshot(R)["peer"]["status"] == "pending"
+    _stop(run_hook, _tx(tmp_path, entries + [_text("x")]))
+    assert ps.read_snapshot(R)["peer"]["status"] == "unverified"
+
+
+def test_an_owners_turn_with_a_block_in_it_is_not_ended_at_its_stop(tmp_path, run_hook):
+    """The owner's turn is never halted (enforce skips the sticky check for
+    the bypass), so its Stop is left alone."""
+    entries = _owner_turn(tmp_path, run_hook, [])
+    entries += _checkin_rows()
+    _ups(run_hook, _tx(tmp_path, entries), CHECKIN_TEXT)
+    entries += [_tool_use(), _blocked(), _text("x")]
+    assert _stop(run_hook, _tx(tmp_path, entries)).strip() == ""
+
+
+def test_a_telegram_message_joining_a_self_woken_turn_keeps_it_one(tmp_path, run_hook):
+    """The turn stays read from its own bytes: a block of the turn before
+    it still does not halt it."""
+    entries = _member_turn(tmp_path, run_hook, [])  # ends with a block
+    entries += _checkin_rows()
+    _ups(run_hook, _tx(tmp_path, entries), CHECKIN_TEXT)
+    _member_note("and this")
+    entries += [kit.telegram_entry("and this", who="@alice")]
+    _ups(run_hook, _tx(tmp_path, entries), "[via Telegram · @alice]\nand this")
+    assert ps.read_snapshot(R)["turn_origin"] == "self"
+    entries += [_tool_use("Read")]
+    assert _pre(run_hook, _tx(tmp_path, entries), READ) is None
+
+
+def test_an_agent_of_a_self_woken_turn_after_a_channel_push_gets_own_rights(
+        tmp_path, run_hook):
+    """The turn before was an MCP channel push (the strictest rules): an
+    agent launched in the check-in turn is pinned to that turn's own
+    rights, not to the push's."""
+    entries = _owner_turn(tmp_path, run_hook, [])
+    entries += [{"type": "user", "origin": {"kind": "channel", "server": "inbox"},
+                 "message": {"role": "user", "content": "<channel>ping</channel>"}},
+                _text("seen")]
+    entries += _checkin_rows()
+    _ups(run_hook, _tx(tmp_path, entries), CHECKIN_TEXT)
+    rules = enforce.turn_rules({"session": R, "transcript_path": _tx(tmp_path, entries)})
+    assert rules["bypass_safety"] is True

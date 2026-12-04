@@ -329,6 +329,7 @@ def _match_and_promote(
         mark_turn_open,
         match_notes_for_prompt,
         note_driver_id,
+        record_own_prompt,
         snapshot_after_failure,
         snapshot_for_prompt,
         clear_verify_origin,
@@ -417,6 +418,11 @@ def _match_and_promote(
                 except (OSError, TypeError, ValueError):
                     pass
             write_merged_snapshot(session, merged)
+            if held and consumed and envelope is None and not drift:
+                # Telegram messages the session runs: the rights a turn it
+                # wakes itself for later gets (a fresh turn's replace them,
+                # a joining message's narrow them).
+                record_own_prompt(session, consumed, joining=turn_open)
             if not held or drift:
                 pass  # stays marked
             elif not turn_open:
@@ -676,6 +682,121 @@ def _foreign(worker: dict | None) -> bool:
 
 #: ``CLAUDE_PID`` as the hook forwards it (``claude_pid``): digits only.
 _CLAUDE_PID = re.compile(r"[0-9]{1,10}")
+
+
+#: Shown by Claude Code when aipager ends a halted turn at its Stop.
+HALTED_STOP_REASON = ("aipager: this turn was halted by the safety policy; "
+                      "it ends here until a new message")
+
+
+def _settle_turn(data: dict, udp) -> None:
+    """At a turn's Stop / StopFailure, before the turn-open mark goes:
+
+    - A message from another session started the turn and its sender was
+      never checked (the turn ran no tool): check it now, while its receipt
+      is fresh, so no later turn inherits a half-done check, and tell the
+      daemon who sent it.
+    - The turn was halted by the safety policy: answer
+      ``{"continue": false}``, so no Stop hook (a /goal not met yet) sends
+      it back to be refused again (2026-12-03: 39 rounds). The goal stays
+      set. A Stop only.
+
+    Never raises; prints nothing on any error."""
+    session = data.get("session", "") or ""
+    if not session or data.get("agent_id"):
+        return
+    try:
+        from aipager.dtach import enforce
+        resolved = enforce.settle_pending_peer(data)
+        if resolved:
+            udp({"hook_event_name": "peer_resolved", "session": session, **resolved})
+    except MemoryError:
+        raise
+    except Exception as e:
+        _debug(f"peer check at the turn end failed: {e}")
+    if data.get("hook_event_name") != "Stop":
+        return
+    try:
+        from aipager.dtach import enforce
+        halted = enforce.turn_halted(data)
+    except MemoryError:
+        raise
+    except Exception as e:
+        _debug(f"halt check at the turn end failed: {e}")
+        return
+    if halted:
+        print(json.dumps({"continue": False, "stopReason": HALTED_STOP_REASON}))
+
+
+#: How far back from the transcript's end :func:`_prompt_row_start` looks.
+_PROMPT_ROW_TAIL = 256 * 1024
+
+
+def _prompt_row_start(transcript_path, prompt: str) -> int | None:
+    """Where the turn this prompt starts begins in the transcript: the
+    start of the newest user row whose text is *prompt* (Claude Code writes
+    a queued prompt's row just before its UserPromptSubmit, measured on
+    2.1.334/2.1.336), so the turn's own bytes include the row that says
+    where the prompt came from. Not written yet: the file's size (the row
+    comes after it). None when the file cannot be read."""
+    try:
+        with open(transcript_path, "rb") as fh:
+            size = fh.seek(0, os.SEEK_END)
+            begin = max(0, size - _PROMPT_ROW_TAIL)
+            fh.seek(begin)
+            data = fh.read()
+    except (OSError, TypeError, ValueError):
+        return None
+    if begin:
+        cut = data.find(b"\n") + 1
+        data, begin = data[cut:], begin + cut
+    found = None
+    pos = 0
+    for raw in data.split(b"\n"):
+        if b'"user"' in raw:
+            try:
+                entry = json.loads(raw)
+            except (ValueError, RecursionError):
+                entry = None
+            if (isinstance(entry, dict) and entry.get("type") == "user"
+                    and isinstance(entry.get("message"), dict)
+                    and entry["message"].get("content") == prompt):
+                found = begin + pos
+        pos += len(raw) + 1
+    return found if found is not None else size
+
+
+def _start_self_woken_turn(session: str, transcript_path, prompt: str) -> bool:
+    """A ``<task-notification>`` prompt with no job of *session* running
+    (no turn-open mark, the last turn end settled): write the self-woken
+    turn's snapshot (:func:`aipager.policy_snapshot.self_woken_snapshot`)
+    and return True. With a job running: False, nothing written (the
+    job's snapshot stays). Without the lock: the floor, as a failed
+    pick-up writes. An error propagates to the caller, which keeps the
+    turn marked for an origin check."""
+    from aipager.policy_snapshot import (
+        floor_snapshot,
+        read_snapshot,
+        self_woken_snapshot,
+        snapshot_lock,
+        turn_ended_lately,
+        turn_is_open,
+        write_merged_snapshot,
+    )
+    if turn_is_open(session) or turn_ended_lately(session):
+        return False
+    start = _prompt_row_start(transcript_path, prompt)
+    with snapshot_lock(session, timeout=PICKUP_LOCK_SECONDS) as held:
+        if held:
+            snap = self_woken_snapshot(session, read_snapshot(session), start)
+        else:
+            snap = floor_snapshot()
+            snap["turn_origin"] = "self"
+            snap["verify_origin"] = True
+            if start is not None:
+                snap["turn_start_size"] = start
+        write_merged_snapshot(session, snap)
+    return True
 
 
 def _mark_verify_origin(session: str) -> None:
@@ -1203,8 +1324,16 @@ def _run(session: str, cap_slot: list, worker: dict | None = None) -> None:
             # an origin check ("peer message authority", C1): Claude Code
             # also delivers another session's text as a task notification
             # (``peer-send-message``), which must not ride the job's rights.
+            # With no job running (no turn-open mark, the last turn end
+            # settled) it is a turn of its own: a /goal check-in, the
+            # goal's retry, a background task of an ended job finishing.
+            # It runs with the session's own rights, never the turn's
+            # before (a message from another session whose check never ran,
+            # 2026-12-03), from its own bytes (``enforce``).
             try:
                 from aipager.policy_snapshot import mark_turn_open
+                _start_self_woken_turn(submit_session, data.get("transcript_path"),
+                                       prompt_text)
                 _mark_verify_origin(submit_session)
                 mark_turn_open(submit_session)
             except MemoryError:
@@ -1213,6 +1342,8 @@ def _run(session: str, cap_slot: list, worker: dict | None = None) -> None:
                 _debug(f"turn-open mark error: {e}")
         _udp(data)
     elif hook_event_name in ("Stop", "StopFailure", "SessionStart"):
+        if hook_event_name != "SessionStart":
+            _settle_turn(data, _udp)
         # Before the event reaches the daemon: its turn end may send the
         # next message at once, and that one starts a turn of its own.
         _end_turn(data.get("session", ""), data)

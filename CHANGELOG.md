@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - A message that starts with `/<session>` and goes on on the next line (`/x1`, a line break, then the prompt) now reaches that session with the whole prompt. Before, aipager took the first word of the next line as part of the session name and answered "Unknown session".
 - A reply to a file a session sent (a photo, a document, any file of an album) now goes to that session. Before, a reply to an album's second or later file (which has no caption) went to the session last addressed in the chat. Replies to an answer's full text or full log attachment go to their session too.
+- A `/goal` check-in, the goal's retry after a failed turn, or a background command of an ended job finishing now runs with the session's own rights (those of its last Telegram message, or of the terminal). Before, it ran with the rights of whatever turn came before it, and after a message from another session that was answered in text only it ran as "not verified" and was halted.
+- A message from another session that a session answers without any tool call now has its sender checked when the turn ends, while its proof is fresh. Before, the check stayed open and ran later, when the proof had expired.
+- A halted turn no longer stays halted in the next turn Claude starts by itself, and a halted turn now ends at once instead of being sent back by `/goal` again and again (with a Telegram message each time).
 
 ## [1.8.0] - 2026-12-01
 

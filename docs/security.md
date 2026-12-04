@@ -755,7 +755,11 @@ spelling slips past the patterns. Halting the turn makes a first
 attempt costly; it does not make a pattern a boundary, since the
 first spelling tried may be the one that slips through. The cost of a
 false positive is one stopped turn, which is why the rules above are
-kept narrow.
+kept narrow. A halted turn also ends at its Stop: a `/goal` cannot send
+it back to be refused again. The halt holds through the turn's own
+background work and goal rounds, and ends with the turn: a turn Claude
+Code starts by itself later, with no job running (a goal check-in, a
+finished command of an ended job), starts clean.
 
 See [groups → how rules work](groups.md#how-rules-work) for the
 user-facing rules these notes carry.

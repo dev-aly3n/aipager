@@ -116,11 +116,211 @@ def mark_turn_open(session_name: str) -> None:
 
 
 def clear_turn_open(session_name: str) -> None:
-    """Record that no turn is running in *session_name* (best-effort)."""
+    """Record that no turn is running in *session_name* (best-effort).
+    When a turn was open, also when it ended (:func:`turn_ended_lately`)."""
     try:
-        turn_open_path(session_name).unlink(missing_ok=True)
+        turn_open_path(session_name).unlink()
+    except FileNotFoundError:
+        return
+    except OSError:
+        return
+    try:
+        tmp = notes_dir(session_name) / (TURN_ENDED_FILE + ".tmp")
+        tmp.write_text(repr(time.time()), encoding="utf-8")
+        os.replace(tmp, notes_dir(session_name) / TURN_ENDED_FILE)
+    except OSError:
+        log.debug("could not record the turn end of %s", session_name,
+                  exc_info=True)
+
+
+#: When the last open turn was cleared (:func:`clear_turn_open`). Not a note.
+TURN_ENDED_FILE = "turn-ended"
+
+#: A ``<task-notification>`` prompt this soon after a turn end may still be
+#: its job's: the daemon marks a job's turn open again at its interim Stop
+#: (``notify._handle_job_interim``) only once that Stop's datagram is
+#: handled, after this hook cleared the mark. Inside the window the wake-up
+#: is taken as the job's, as before (its snapshot); after it, a missing
+#: mark means no job runs.
+SELF_WAKE_SETTLE_SECONDS = 10.0
+
+
+def turn_ended_lately(session_name: str) -> bool:
+    """True when the last turn end was less than
+    :data:`SELF_WAKE_SETTLE_SECONDS` ago, or when it cannot be read (the
+    stricter answer: the job's snapshot)."""
+    try:
+        raw = (notes_dir(session_name) / TURN_ENDED_FILE).read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return False
+    except (OSError, ValueError):
+        return True
+    try:
+        ended = float(raw)
+    except ValueError:
+        return True
+    return time.time() - ended < SELF_WAKE_SETTLE_SECONDS
+
+
+# ---------------------------------------------------------------------------
+# The session's own rights (a self-woken turn's).
+#
+# A turn Claude Code starts by itself when no job of the session is running
+# (a /goal check-in, the goal's retry after a failed turn, a background task
+# of an ended job finishing) runs with the rights of the session's last own
+# prompt: a Telegram message's (their merge, with who sent it) or the
+# terminal's. Never the rights of a message from another session, a
+# scheduled prompt or an earlier self-woken turn: those never write it. A
+# Telegram message joining a running turn narrows it. Live reload narrows
+# it as it narrows scheduled prompts (:func:`narrow_own_rights`). Kept
+# beside the snapshot (under the protected ``/tmp/claude-policy-*`` floor
+# path) so no snapshot writer has to carry it; gone with the session.
+# ---------------------------------------------------------------------------
+
+def own_rights_path(session_name: str) -> Path:
+    return snapshot_path(session_name).with_suffix(".own")
+
+
+def read_own_rights(session_name: str) -> dict | None:
+    """``{"terminal": True}``, ``{"rules": ..., "authors": [...]}`` or None
+    (none recorded, unreadable or malformed)."""
+    try:
+        data = json.loads(own_rights_path(session_name).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    if data == {"terminal": True}:
+        return data
+    rules = data.get("rules")
+    authors = data.get("authors")
+    if not isinstance(rules, dict) or not isinstance(authors, list):
+        return None
+    for f in _LIST_FIELDS:
+        v = rules.get(f)
+        if v is not None and not (isinstance(v, list)
+                                  and all(isinstance(x, str) for x in v)):
+            return None
+    return {"rules": safety_rules(rules),
+            "authors": [a for a in authors if _is_author(a)][:8]}
+
+
+def _is_author(a) -> bool:
+    return isinstance(a, int) and not isinstance(a, bool)
+
+
+def write_own_rights(session_name: str, value: dict) -> None:
+    """Best-effort atomic write (0600)."""
+    path = own_rights_path(session_name)
+    try:
+        tmp = path.with_suffix(f".own.{os.getpid()}.tmp")
+        tmp.write_text(json.dumps(value), encoding="utf-8")
+        try:
+            os.chmod(tmp, 0o600)
+        except OSError:
+            pass
+        os.replace(tmp, path)
+    except OSError:
+        log.debug("could not write the own rights of %s", session_name,
+                  exc_info=True)
+
+
+def record_own_prompt(session_name: str, consumed: list[dict], *,
+                      joining: bool) -> None:
+    """A Telegram message the session runs (*consumed*: its notes). A fresh
+    turn replaces the own rights with its messages' merge; a message
+    joining a running turn narrows them (never wider than either)."""
+    notes = [n for n in consumed if isinstance(n, dict)]
+    if not notes:
+        return
+    rules = safety_rules(merge_snapshots(notes))
+    authors = [a for a in (note_driver_id(n) for n in notes) if _is_author(a)]
+    if joining:
+        cur = read_own_rights(session_name)
+        if cur is None:
+            return  # nothing recorded: a self-woken turn gets the floor
+        if "rules" in cur:
+            rules = _strictest_rules([cur["rules"], rules])
+            authors = [*cur["authors"], *(a for a in authors if a not in cur["authors"])]
+        # a terminal's turn a message joined: the message's rights
+    write_own_rights(session_name, {"rules": rules, "authors": authors[:8]})
+
+
+def record_own_terminal(session_name: str) -> None:
+    """A turn typed in the terminal (``enforce`` read its origin)."""
+    if read_own_rights(session_name) != {"terminal": True}:
+        write_own_rights(session_name, {"terminal": True})
+
+
+def narrow_own_rights(session_name: str, rules_for) -> bool:
+    """Live reload: hold the own rights to what their authors may still do
+    (*rules_for* as in :func:`narrow_triggers`). Never raises."""
+    try:
+        cur = read_own_rights(session_name)
+        if cur is None or "rules" not in cur:
+            return False
+        extra: list[dict] = []
+        for uid in cur["authors"]:
+            r = rules_for(uid)
+            if r:
+                extra += list(r)
+        if not extra:
+            return False
+        merged = _strictest_rules([cur["rules"], *extra])
+        if merged == cur["rules"]:
+            return False
+        write_own_rights(session_name, {"rules": merged, "authors": cur["authors"]})
+        return True
+    except Exception:
+        log.debug("could not narrow the own rights of %s", session_name,
+                  exc_info=True)
+        return False
+
+
+def clear_own_rights(session_name: str) -> None:
+    try:
+        own_rights_path(session_name).unlink(missing_ok=True)
     except OSError:
         pass
+
+
+def _strictest_rules(rules: list[dict]) -> dict:
+    return safety_rules(merge_snapshots(
+        [{**r, "queued_at": float("-inf")} for r in rules]))
+
+
+def self_woken_snapshot(session_name: str, current, turn_start_size) -> dict:
+    """The snapshot of a turn Claude Code started by itself with no job of
+    the session running (``turn_origin: "self"``): the session's own rights
+    (:func:`read_own_rights`; the floor when none are recorded), the
+    effective floor lists added unless they bypass it. Nothing of the turn
+    before is carried but its style text: no peer check, no joins, no
+    note bodies, no reply context. ``enforce`` decides it from its own
+    bytes since *turn_start_size*, narrowed by anything from outside the
+    session in them."""
+    own = read_own_rights(session_name)
+    if own == {"terminal": True}:
+        from aipager.peer_auth import UNRESTRICTED_RULES
+        snap = dict(UNRESTRICTED_RULES)
+    elif own is not None:
+        snap = dict(own["rules"])
+        if snap.get("bypass_safety") is not True:
+            lists = safety_floor_lists()
+            for f in ("deny_paths_no_access", "deny_paths_no_write",
+                      "deny_bash_patterns"):
+                snap[f] = sorted(set(snap.get(f) or []) | set(lists[f]))
+        snap["drivers"] = [{"user_id": a, "label": "", "role": ""}
+                           for a in own["authors"]]
+    else:
+        snap = floor_snapshot()
+    snap["turn_origin"] = "self"
+    snap["verify_origin"] = True
+    if isinstance(turn_start_size, int) and not isinstance(turn_start_size, bool):
+        snap["turn_start_size"] = turn_start_size
+    snap["style_text"] = (current.get("style_text") or ""
+                          if isinstance(current, dict) else "")
+    snap["reply_context"] = ""
+    return snap
 
 
 def turn_is_open(session_name: str) -> bool:
@@ -1594,7 +1794,7 @@ def _join_running_turn(
                             or cur.get("scope_mode") is True)
     origin = cur.get("turn_origin")
     merged["turn_origin"] = origin if origin in (
-        "terminal", "telegram", "peer", "scheduled") else "telegram"
+        "terminal", "telegram", "peer", "scheduled", "self") else "telegram"
     merged["joined_from_telegram"] = (
         cur.get("joined_from_telegram") is True
         or any(n.get("scope_mode") is True for n in consumed)
@@ -2751,6 +2951,7 @@ def clear_session_files(session_name: str, *, keep_triggers: bool = False) -> No
     clear_reply_context_file(session_name)
     clear_notes_dir(session_name)
     clear_turn_open(session_name)
+    clear_own_rights(session_name)
     clear_pins(session_name)
     if not keep_triggers:
         clear_triggers(session_name)
