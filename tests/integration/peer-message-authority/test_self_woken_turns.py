@@ -170,8 +170,9 @@ def _expire_receipts():
 @pytest.fixture(autouse=True)
 def _no_settle_wait(monkeypatch):
     """The turn end the self-woken turn follows is long past (the live case:
-    1 h 40 min)."""
+    1 h 40 min); a wake-up's row that is not there is not waited for."""
     monkeypatch.setattr(ps, "SELF_WAKE_SETTLE_SECONDS", 0.0, raising=False)
+    monkeypatch.setattr(enforce, "_self_row_wait", lambda: None)
 
 
 def _owner_turn(tmp_path, run_hook, entries):
@@ -521,23 +522,23 @@ def test_an_unreadable_turn_end_reads_as_recent():
 def test_the_turn_starts_at_its_own_prompt_row(tmp_path):
     rows = [kit.telegram_entry("x"), _blocked()] + _checkin_rows()
     t = _tx(tmp_path, rows)
-    start, found = notify_hook._prompt_row_start(t, CHECKIN_TEXT)
-    assert found is True
+    start = notify_hook._prompt_row_start(t, CHECKIN_TEXT)
     data = Path(t).read_bytes()
     assert data[start:].startswith(b'{"type": "user", "promptSource": "system"')
     assert enforce._BLOCK_MARKER.encode() not in data[start:]
 
 
-def test_a_prompt_row_not_found_starts_at_the_end_unanchored(tmp_path, monkeypatch):
-    monkeypatch.setattr(notify_hook, "_PROMPT_ROW_RETRY_SECONDS", 0.0)
+def test_a_prompt_row_not_written_yet_starts_at_the_end(tmp_path):
+    """Claude Code writes a wake-up's row after its UserPromptSubmit
+    (measured, 2.1.336)."""
     t = _tx(tmp_path, [kit.telegram_entry("x")])
-    assert notify_hook._prompt_row_start(t, CHECKIN_TEXT) == (Path(t).stat().st_size, False)
+    assert notify_hook._prompt_row_start(t, CHECKIN_TEXT) == Path(t).stat().st_size
 
 
 def test_the_newest_of_two_equal_prompt_rows_starts_the_turn(tmp_path):
     rows = _checkin_rows() + [_text("a")] + _checkin_rows()
     t = _tx(tmp_path, rows)
-    start, _ = notify_hook._prompt_row_start(t, CHECKIN_TEXT)
+    start = notify_hook._prompt_row_start(t, CHECKIN_TEXT)
     assert Path(t).read_bytes()[start:].count(b'"promptSource"') == 1
 
 
@@ -716,12 +717,45 @@ def test_a_long_relayed_wake_up_still_gets_the_floor(tmp_path, run_hook, size):
     assert _pre(run_hook, _tx(tmp_path, entries), RISKY) == "deny"
 
 
-def test_a_wake_up_whose_row_is_not_found_gets_the_floor(tmp_path, run_hook, monkeypatch):
-    monkeypatch.setattr(notify_hook, "_PROMPT_ROW_RETRY_SECONDS", 0.0)
+def test_a_wake_up_whose_row_is_written_after_its_prompt_hook_runs_free(tmp_path, run_hook):
+    """The order Claude Code 2.1.336 writes them in: the prompt hook, then
+    the row, then the first tool call."""
     entries = _terminal_own_then(tmp_path, run_hook)
-    _ups(run_hook, _tx(tmp_path, entries), CHECKIN_TEXT)  # no row for it
-    assert ps.read_snapshot(R)["self_unanchored"] is True
+    _ups(run_hook, _tx(tmp_path, entries), CHECKIN_TEXT)  # its row comes after
     entries += _checkin_rows() + [_tool_use()]
+    assert _pre(run_hook, _tx(tmp_path, entries), RISKY) is None
+
+
+def test_a_wake_up_whose_row_is_not_in_its_turn_gets_the_floor(tmp_path, run_hook):
+    entries = _terminal_own_then(tmp_path, run_hook)
+    _ups(run_hook, _tx(tmp_path, entries), CHECKIN_TEXT)
+    entries += [_tool_use()]  # no row of its own in the turn
+    assert _pre(run_hook, _tx(tmp_path, entries), RISKY) == "deny"
+
+
+def test_a_relayed_row_written_before_and_not_found_gets_the_floor(
+        tmp_path, run_hook, monkeypatch):
+    """Review 1 (001): a row the hook does not find (longer than what it
+    reads) is outside the turn's bytes: the turn holds no row of its own."""
+    monkeypatch.setattr(notify_hook, "_PROMPT_ROW_TAIL", 64)
+    entries = _terminal_own_then(tmp_path, run_hook)
+    entries += _checkin_rows(origin={"kind": "task-notification",
+                                     "subkind": "peer-send-message"},
+                             queue_origin={"kind": "task-notification"})
+    _ups(run_hook, _tx(tmp_path, entries), CHECKIN_TEXT)
+    entries += [_tool_use()]
+    assert _pre(run_hook, _tx(tmp_path, entries), RISKY) == "deny"
+
+
+@pytest.mark.parametrize("size", [1_000, 300_000], ids=["short", "long"])
+def test_a_relayed_wake_up_written_after_its_hook_gets_the_floor(tmp_path, run_hook, size):
+    entries = _terminal_own_then(tmp_path, run_hook)
+    text = "<task-notification>\n<summary>relay</summary>\n" + "x" * size + "\n</task-notification>"
+    _ups(run_hook, _tx(tmp_path, entries), text)
+    entries += _checkin_rows(text, origin={"kind": "task-notification",
+                                           "subkind": "peer-send-message"},
+                             queue_origin={"kind": "task-notification"})
+    entries += [_tool_use()]
     assert _pre(run_hook, _tx(tmp_path, entries), RISKY) == "deny"
 
 
@@ -729,7 +763,8 @@ def test_a_prompt_row_in_list_form_is_found(tmp_path):
     rows = _checkin_rows()
     rows[-1]["message"]["content"] = [{"type": "text", "text": CHECKIN_TEXT}]
     t = _tx(tmp_path, [kit.telegram_entry("x")] + rows)
-    assert notify_hook._prompt_row_start(t, CHECKIN_TEXT)[1] is True
+    start = notify_hook._prompt_row_start(t, CHECKIN_TEXT)
+    assert Path(t).read_bytes()[start:].startswith(b'{"type": "user"')
 
 
 def test_a_terminal_turn_quoting_the_marker_is_not_ended_at_its_stop(tmp_path, run_hook):
@@ -938,3 +973,29 @@ def test_the_session_teardown_leaves_no_turn_end_behind():
     ps.mark_turn_open(R)
     ps.clear_session_files(R)
     assert not ps.notes_dir(R).exists()
+
+
+def test_the_first_tool_call_waits_for_the_wake_ups_row(tmp_path, run_hook, monkeypatch):
+    """Live (2.1.336): the row can land just after the first PreToolUse
+    starts; the check waits for it instead of refusing the call."""
+    entries = _terminal_own_then(tmp_path, run_hook)
+    _ups(run_hook, _tx(tmp_path, entries), CHECKIN_TEXT)
+    t = _tx(tmp_path, entries + [_tool_use()])
+    later = entries + [_tool_use()] + _checkin_rows()
+    steps = []
+
+    def write_the_row():
+        steps.append(1)
+        kit.write_transcript(Path(t), later)
+    monkeypatch.setattr(enforce, "_self_row_wait", write_the_row)
+    assert _pre(run_hook, t, RISKY) is None
+    assert len(steps) == 1
+
+
+def test_the_wait_for_the_row_is_bounded(tmp_path, run_hook, monkeypatch):
+    entries = _terminal_own_then(tmp_path, run_hook)
+    _ups(run_hook, _tx(tmp_path, entries), CHECKIN_TEXT)
+    steps = []
+    monkeypatch.setattr(enforce, "_self_row_wait", lambda: steps.append(1))
+    assert _pre(run_hook, _tx(tmp_path, entries + [_tool_use()]), RISKY) == "deny"
+    assert len(steps) == round(enforce.SELF_ROW_WAIT_SECONDS / enforce.SELF_ROW_WAIT_STEP)

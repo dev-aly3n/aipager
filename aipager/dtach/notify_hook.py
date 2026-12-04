@@ -728,16 +728,8 @@ def _settle_turn(data: dict, udp) -> None:
         print(json.dumps({"continue": False, "stopReason": HALTED_STOP_REASON}))
 
 
-#: How far back from the transcript's end :func:`_prompt_row_start` looks:
-#: as far as ``enforce`` reads a turn's own bytes. A prompt row longer than
-#: that is not found, and its turn is held to the peer floor.
+#: How far back from the transcript's end :func:`_prompt_row_start` looks.
 _PROMPT_ROW_TAIL = 8 * 1024 * 1024
-
-#: Claude Code writes a queued prompt's row ~25 ms before its
-#: UserPromptSubmit (measured, 2.1.334/2.1.336); in case it lags, the
-#: search is tried this many more times, this far apart.
-_PROMPT_ROW_RETRIES = 2
-_PROMPT_ROW_RETRY_SECONDS = 0.15
 
 
 def _row_text(content):
@@ -750,10 +742,14 @@ def _row_text(content):
     return None
 
 
-def _find_prompt_row(transcript_path, prompt: str) -> tuple[int | None, bool]:
-    """``(offset, found)``: the start of the newest user row whose text is
-    *prompt* within the last :data:`_PROMPT_ROW_TAIL` bytes, or the file's
-    size and False. ``(None, False)`` when the file cannot be read."""
+def _prompt_row_start(transcript_path, prompt: str) -> int | None:
+    """Where the turn this prompt starts begins in the transcript. Claude
+    Code writes a wake-up's row after its UserPromptSubmit and before the
+    turn's first tool call (measured, 2.1.336): the file's size now. Should
+    the row already be there, the start of the newest user row whose text
+    is *prompt*. ``enforce`` holds the turn to the peer floor when its own
+    bytes do not hold that row (:func:`aipager.dtach.enforce._self_view`),
+    so a start past it fails closed. None when the file cannot be read."""
     try:
         with open(transcript_path, "rb") as fh:
             size = fh.seek(0, os.SEEK_END)
@@ -761,7 +757,7 @@ def _find_prompt_row(transcript_path, prompt: str) -> tuple[int | None, bool]:
             fh.seek(begin)
             data = fh.read()
     except (OSError, TypeError, ValueError):
-        return None, False
+        return None
     if begin:
         cut = data.find(b"\n") + 1
         data, begin = data[cut:], begin + cut
@@ -778,24 +774,7 @@ def _find_prompt_row(transcript_path, prompt: str) -> tuple[int | None, bool]:
                     and _row_text(entry["message"].get("content")) == prompt):
                 found = begin + pos
         pos += len(raw) + 1
-    return (found, True) if found is not None else (size, False)
-
-
-def _prompt_row_start(transcript_path, prompt: str) -> tuple[int | None, bool]:
-    """Where the turn this prompt starts begins in the transcript, and
-    whether that is its own row: the start of the newest user row whose
-    text is *prompt* (Claude Code writes a queued prompt's row before its
-    UserPromptSubmit), so the turn's own bytes include the row that says
-    where the prompt came from (``enforce`` reads a relayed one as input
-    from outside). Not found after a short wait: the file's size and
-    False, and the turn is held to the peer floor (its origin cannot be
-    read). ``(None, False)`` when the file cannot be read."""
-    for attempt in range(_PROMPT_ROW_RETRIES + 1):
-        start, found = _find_prompt_row(transcript_path, prompt)
-        if found or start is None or attempt == _PROMPT_ROW_RETRIES:
-            return start, found
-        time.sleep(_PROMPT_ROW_RETRY_SECONDS)
-    return None, False
+    return found if found is not None else size
 
 
 def _start_self_woken_turn(session: str, transcript_path, prompt: str) -> bool:
@@ -817,11 +796,11 @@ def _start_self_woken_turn(session: str, transcript_path, prompt: str) -> bool:
     )
     if turn_is_open(session) or turn_ended_lately(session):
         return False
-    start, anchored = _prompt_row_start(transcript_path, prompt)
+    start = _prompt_row_start(transcript_path, prompt)
     with snapshot_lock(session, timeout=PICKUP_LOCK_SECONDS) as held:
         if held:
             snap = self_woken_snapshot(session, read_snapshot(session), start,
-                                       prompt, anchored=anchored)
+                                       prompt)
         else:
             snap = floor_snapshot()
             snap["turn_origin"] = "self"

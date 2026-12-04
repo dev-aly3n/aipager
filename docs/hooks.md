@@ -144,10 +144,13 @@ work still runs: it matches no note and keeps the turn's rules. With no
 job running (a `/goal` check-in, the goal's retry after a failed turn, a
 command of an ended job finishing) it starts a turn of its own with the
 session's own rights: those of the last message from Telegram it ran (a
-member's stay a member's), or unrestricted after a turn typed in the
-terminal, never those of a message from another session; before any,
-the strictest rules. Only that turn's part of the transcript counts for
-it, so a block in an earlier turn does not halt it.
+member's stay a member's), or unrestricted after a turn a person typed in
+the terminal, never those of a message from another session; before any,
+the strictest rules. A background command's or agent's report gets no
+more than the turn that started it (the hook records that when it allows
+the call). Only that turn's part of the transcript counts for it, so a
+block in an earlier turn does not halt it, and a turn whose own row is
+not there (nor written within two seconds) gets the strictest rules.
 
 The daemon marks the session working, opens the busy card if none is up
 (a message sent from Telegram has one already), and turns the 👀 on the

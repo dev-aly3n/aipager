@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 import re
 from pathlib import Path
 from typing import Iterator
@@ -531,7 +532,7 @@ def _turn_region(path: str | None, start, note_bodies=()) -> dict | None:
         return None
     out = {"fire": False, "fires": [], "first": None, "prompt": None,
            "outside": False, "untrusted": False, "peer_enqueues": [],
-           "blocked": False}
+           "blocked": False, "woke": False}
     ops: list[dict] = []
     for raw in data.split(b"\n"):
         if not raw.strip():
@@ -553,6 +554,9 @@ def _turn_region(path: str | None, start, note_bodies=()) -> dict | None:
                 out["blocked"] = True
             continue
         kind, origin = _origin_kind(entry)
+        if (kind == "task-notification"
+                or _user_text(entry).lstrip().startswith(_TASK_NOTIFICATION_PREFIX)):
+            out["woke"] = True  # a wake-up's own row (_self_view)
         if _own_agent(origin):
             continue
         if kind == "peer":
@@ -690,6 +694,16 @@ def _scheduled_view(session: str, early, path, bodies, *, adopt: bool):
     return scan, snap, waiting
 
 
+#: How long :func:`_self_view` waits for a wake-up's own row to be written.
+SELF_ROW_WAIT_SECONDS = 2.0
+SELF_ROW_WAIT_STEP = 0.05
+
+
+def _self_row_wait() -> None:
+    """One step of :func:`_self_view`'s wait (a seam for the tests)."""
+    time.sleep(SELF_ROW_WAIT_STEP)
+
+
 def _self_view(early, path, bodies):
     """For a turn Claude Code started by itself with no job of the session
     running (a ``turn_origin: "self"`` snapshot, written by the hook with
@@ -703,9 +717,19 @@ def _self_view(early, path, bodies):
     if not (isinstance(early, dict) and early.get("turn_origin") == "self"):
         return None
     region = _turn_region(path, early.get("turn_start_size"), bodies)
-    if region is None or early.get("self_unanchored") is True:
+    waited = 0.0
+    while (region is not None and not region["woke"]
+           and waited < SELF_ROW_WAIT_SECONDS):
+        # Claude Code writes the wake-up's row around the turn's first tool
+        # call (measured, 2.1.336: before it, or just after this hook
+        # starts): wait for it a moment before holding the turn to the floor.
+        _self_row_wait()
+        waited += SELF_ROW_WAIT_STEP
+        region = _turn_region(path, early.get("turn_start_size"), bodies)
+    if region is None or not region["woke"]:
         # Its own bytes cannot be read, or they do not hold the row of the
-        # prompt that started it (so where that came from is unknown).
+        # prompt that started it (written before the first tool call), so
+        # where that came from cannot be read.
         scan = {"origin": "telegram", "entry_origin": {}, "peer_enqueues": [],
                 "peer_queued": [], "peer_absorbed": {}, "untrusted": True,
                 "blocked": _turn_already_blocked(path)}

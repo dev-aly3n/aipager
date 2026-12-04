@@ -342,7 +342,7 @@ def _own_rights_rules(own) -> dict | None:
 
 
 def self_woken_snapshot(session_name: str, current, turn_start_size,
-                        prompt: str = "", *, anchored: bool = True) -> dict:
+                        prompt: str = "") -> dict:
     """The snapshot of a turn Claude Code started by itself with no job of
     the session running (``turn_origin: "self"``).
 
@@ -355,9 +355,6 @@ def self_woken_snapshot(session_name: str, current, turn_start_size,
       rights (when recorded); with none (launched before they were
       recorded, or the pin expired), the strictest of the own rights (else
       the floor) and the snapshot it found (*current*).
-    - Not *anchored* (its prompt's own row was not found, so ``enforce``
-      cannot see where it came from): marked ``self_unanchored``, which
-      ``enforce`` reads as input from outside (the peer floor).
 
     The effective floor lists are added unless the result bypasses it.
     Nothing of the turn before is carried but its style text: no peer
@@ -396,8 +393,6 @@ def self_woken_snapshot(session_name: str, current, turn_start_size,
                            for a in own["authors"]]
     snap["turn_origin"] = "self"
     snap["verify_origin"] = True
-    if not anchored:
-        snap["self_unanchored"] = True
     if isinstance(turn_start_size, int) and not isinstance(turn_start_size, bool):
         snap["turn_start_size"] = turn_start_size
     snap["style_text"] = (current.get("style_text") or ""
