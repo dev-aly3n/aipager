@@ -861,7 +861,7 @@ def _launches_background_task(data: dict) -> bool:
             or tool_input.get("run_in_background") is True)
 
 
-def _pin_task(data: dict, rules: dict) -> None:
+def _pin_task(data: dict, rules: dict, info: dict) -> None:
     """Pin the rights this call was allowed under to the background task it
     starts, keyed by its tool_use_id (its notification names it), for a
     turn that notification starts after the job ended
@@ -872,7 +872,11 @@ def _pin_task(data: dict, rules: dict) -> None:
     session = data.get("session", "") or ""
     if key is None or not session:
         return
-    write_pin(session, key, {"rules": peer_auth.rules_of(rules), "at": time.time()})
+    snap = info.get("snapshot") if isinstance(info.get("snapshot"), dict) else {}
+    authors = [d.get("user_id") for d in snap.get("drivers") or ()
+               if isinstance(d, dict) and isinstance(d.get("user_id"), int)]
+    write_pin(session, key, {"rules": peer_auth.rules_of(rules), "at": time.time(),
+                             "authors": authors[:8]})
 
 
 def _pin_agent(data: dict) -> None:
@@ -1485,7 +1489,7 @@ def _run(session: str, cap_slot: list, worker: dict | None = None) -> None:
                     # Its notification may wake the session after this job
                     # ended: never with more rights than this call had.
                     try:
-                        _pin_task(data, rules)
+                        _pin_task(data, rules, info)
                     except MemoryError:
                         raise
                     except Exception as e:

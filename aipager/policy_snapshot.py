@@ -272,6 +272,47 @@ def marked_for_peer(snap) -> bool:
         or snap.get("pending_joins"))
 
 
+def narrow_task_pins(session_name: str, rules_for) -> int:
+    """Live reload: hold every background task's launch rights (its pin,
+    :func:`task_pin_key`) to what the authors of the turn that launched it
+    may still do (*rules_for* as in :func:`narrow_triggers`). Returns how
+    many were narrowed. Never raises."""
+    d = pins_dir(session_name)
+    if _pins_dir_state(d) != "ours":
+        return 0
+    n = 0
+    try:
+        names = [f.name for f in d.iterdir()
+                 if f.name.startswith("task-") and f.name.endswith(".json")]
+    except OSError:
+        return 0
+    for name in names:
+        try:
+            key = name[:-len(".json")]
+            pin = read_pin(session_name, key)
+            if not isinstance(pin, dict):
+                continue
+            authors = [a for a in pin.get("authors") or () if _is_author(a)]
+            rules = pin.get("rules")
+            if not authors or not _well_formed_rules(rules):
+                continue
+            extra: list[dict] = []
+            for uid in authors:
+                r = rules_for(uid)
+                if r:
+                    extra += list(r)
+            if not extra:
+                continue
+            merged = _strictest_rules([safety_rules(rules), *extra])
+            if merged != safety_rules(rules):
+                write_pin(session_name, key, {**pin, "rules": merged})
+                n += 1
+        except Exception:
+            log.debug("could not narrow a task pin of %s", session_name,
+                      exc_info=True)
+    return n
+
+
 def narrow_own_rights(session_name: str, rules_for) -> bool:
     """Live reload: hold the own rights to what their authors may still do
     (*rules_for* as in :func:`narrow_triggers`). Never raises."""
@@ -309,22 +350,22 @@ def _strictest_rules(rules: list[dict]) -> dict:
         [{**r, "queued_at": float("-inf")} for r in rules]))
 
 
-_TOOL_USE_ID_RE = re.compile(r"<tool-use-id>\s*([A-Za-z0-9_-]{1,59})\s*</tool-use-id>")
+#: A task notification's header (2.1.334/2.1.336, shells and agents alike):
+#: ``<task-notification>``, its ``<task-id>``, then the ``<tool-use-id>`` of the
+#: call that launched it.
+_HEADER_TOOL_USE_ID_RE = re.compile(
+    r"\A\s*<task-notification>\s*<task-id>[^<]{0,128}</task-id>\s*"
+    r"<tool-use-id>\s*([A-Za-z0-9_-]{1,59})\s*</tool-use-id>")
 
 
 def _header_tool_use_id(prompt) -> str | None:
-    """The ``<tool-use-id>`` in a task notification's header (before its
-    ``<summary>`` / ``<result>``): the call that launched the task it
-    reports on. Never one quoted in its summary or result, which carry the
-    task's own output."""
+    """The ``<tool-use-id>`` in a task notification's header (right after
+    its ``<task-id>``): the call that launched the task it reports on.
+    Never one quoted further on (its summary or result carry the task's
+    own output)."""
     if not isinstance(prompt, str):
         return None
-    end = len(prompt)
-    for tag in ("<summary>", "<result>"):
-        i = prompt.find(tag)
-        if i != -1:
-            end = min(end, i)
-    m = _TOOL_USE_ID_RE.search(prompt, 0, end)
+    m = _HEADER_TOOL_USE_ID_RE.match(prompt)
     return m.group(1) if m else None
 
 
@@ -2520,6 +2561,9 @@ class snapshot_lock:
 # turn (and a later, stricter turn still restricts it).
 
 PIN_TTL_SECONDS = 24 * 3600.0
+#: How often :func:`write_pin` purges expired pins, and its stamp file.
+PIN_PURGE_EVERY_SECONDS = 600.0
+PIN_PURGE_STAMP = "purged"
 _AGENT_ID_OK = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-")
 
 
@@ -2565,10 +2609,24 @@ def write_pin(session_name: str, agent_id, pin: dict) -> bool:
         if _pins_dir_state(d) != "ours":
             return False
         now = time.time()
-        for p in d.iterdir():
+        stamp = d / PIN_PURGE_STAMP
+        try:
+            due = now - stamp.stat().st_mtime > PIN_PURGE_EVERY_SECONDS
+        except OSError:
+            due = True
+        if due:
+            # At most every few minutes: every main-thread Bash call writes
+            # a pin (a task's launch rights), so a purge per write would
+            # cost each call a stat of the day's pins.
+            for p in d.iterdir():
+                try:
+                    if p.name != PIN_PURGE_STAMP and now - p.stat().st_mtime > PIN_TTL_SECONDS:
+                        p.unlink()
+                except OSError:
+                    pass
             try:
-                if now - p.stat().st_mtime > PIN_TTL_SECONDS:
-                    p.unlink()
+                stamp.touch()
+                os.utime(stamp, (now, now))
             except OSError:
                 pass
         path = d / name

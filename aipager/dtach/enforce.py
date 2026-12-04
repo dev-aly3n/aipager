@@ -708,6 +708,56 @@ def _self_row_wait() -> None:
     time.sleep(SELF_ROW_WAIT_STEP)
 
 
+#: How far before a self-woken turn's start :func:`_own_row_before` looks.
+OWN_ROW_BEFORE_BYTES = 1024 * 1024
+
+
+def _own_row_before(path, start, sha) -> int | None:
+    """The offset of the user row whose text hashes to *sha* when it is the
+    last user row before *start* and no assistant row lies between it and
+    *start*; else None. Never raises."""
+    if (not path or not isinstance(sha, str) or not isinstance(start, int)
+            or isinstance(start, bool) or start <= 0):
+        return None
+    try:
+        with open(path, "rb") as fh:
+            begin = max(0, start - OWN_ROW_BEFORE_BYTES)
+            fh.seek(begin)
+            data = fh.read(start - begin)
+    except (OSError, ValueError):
+        return None
+    if begin:
+        cut = data.find(b"\n") + 1
+        data, begin = data[cut:], begin + cut
+    lines = data.split(b"\n")
+    pos = begin + len(data)
+    for raw in reversed(lines):
+        pos -= len(raw)
+        here = pos
+        pos -= 1  # the newline before it
+        if not raw.strip():
+            continue
+        if b'"assistant"' not in raw and b'"user"' not in raw:
+            continue
+        try:
+            entry = json.loads(raw)
+        except (ValueError, RecursionError):
+            return None
+        if not isinstance(entry, dict):
+            return None
+        if entry.get("type") == "assistant":
+            return None
+        if entry.get("type") != "user":
+            continue
+        if _is_tool_result(entry):
+            return None
+        text = _user_text(entry)
+        if hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest() == sha:
+            return here
+        return None
+    return None
+
+
 def _self_view(early, path, bodies):
     """For a turn Claude Code started by itself with no job of the session
     running (a ``turn_origin: "self"`` snapshot, written by the hook with
@@ -731,6 +781,14 @@ def _self_view(early, path, bodies):
         _self_row_wait()
         waited += SELF_ROW_WAIT_STEP
         region = _turn_region(path, early.get("turn_start_size"), bodies, sha)
+    if region is not None and not region["woke"]:
+        # Should Claude Code write the row before the prompt hook (not seen
+        # on 2.1.336): the row with this text right before the start, with
+        # nothing of a turn (an assistant row) between, never an earlier
+        # wake-up of the same text.
+        before = _own_row_before(path, early.get("turn_start_size"), sha)
+        if before is not None:
+            region = _turn_region(path, before, bodies, sha)
     if region is None or not region["woke"]:
         # Its own bytes cannot be read, or they do not hold the row of the
         # prompt that started it (written before the first tool call), so

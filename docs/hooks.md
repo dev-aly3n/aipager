@@ -148,7 +148,11 @@ member's stay a member's), or unrestricted after a turn a person typed in
 the terminal, never those of a message from another session; before any,
 the strictest rules. A background command's or agent's report gets no
 more than the turn that started it (the hook records that when it allows
-the call). Only that turn's part of the transcript counts for it, so a
+the call, for every Bash call and every agent or monitor it starts; live
+reload narrows it like a scheduled prompt). A report aipager has no such
+record for (an MCP task, a remote agent, a command a subagent started)
+gets the strictest of the own rights and the rules the session had when
+it woke. Only that turn's part of the transcript counts for it, so a
 block in an earlier turn does not halt it, and a turn whose own row is
 not there (nor written within two seconds) gets the strictest rules.
 

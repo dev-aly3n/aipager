@@ -1053,3 +1053,113 @@ def test_an_owners_message_joining_an_owners_self_woken_turn_keeps_its_anchor(
     assert ps.read_snapshot(R).get("wake_sha")
     entries += [_tool_use()]
     assert _pre(run_hook, _tx(tmp_path, entries), RISKY) is None
+
+
+# ---- review 3 ------------------------------------------------------------------------------
+
+def test_an_unreadable_task_pin_gives_the_floor(tmp_path, run_hook):
+    """Review 3 (001a)."""
+    entries = _terminal_own_then(tmp_path, run_hook)
+    d = ps.pins_dir(R)
+    d.mkdir(mode=0o700, exist_ok=True)
+    (d / "task-toolu_broken.json").write_text("{not json", encoding="utf-8")
+    text, row = _shell_done("toolu_broken")
+    _ups(run_hook, _tx(tmp_path, entries), text)
+    snap = ps.read_snapshot(R)
+    assert snap["bypass_safety"] is False
+    assert "Bash" in snap["deny_tools"]
+
+
+def test_a_long_terminal_turn_records_no_terminal_rights_past_the_read_limit(
+        tmp_path, run_hook, monkeypatch):
+    """Review 3 (001b): what lies past what is read cannot be told typed."""
+    monkeypatch.setattr(enforce, "TYPED_TAIL_BYTES", 200)
+    entries = [kit.human_entry("check the disk"), _tool_use(),
+               kit.tool_result("y" * 400), _tool_use()]
+    _ups(run_hook, _tx(tmp_path, entries[:1]), "check the disk")
+    assert _pre(run_hook, _tx(tmp_path, entries), BASH) is None
+    assert ps.read_own_rights(R) is None
+
+
+def test_a_pinned_task_ignores_the_snapshot_it_found(tmp_path, run_hook):
+    """Review 3 (001c), the 2026-12-03 shape: an owner's shell finishing
+    after an unproven message from another session runs with the owner's
+    rights, not the message's."""
+    entries = _owner_turn(tmp_path, run_hook, [])
+    run_hook({**_background_bash("toolu_ownerjob"), "transcript_path": _tx(tmp_path, entries),
+              "cwd": kit.PROJECT, "session_id": "s1"})
+    entries += _peer_rows() + [_text("no")]
+    _ups(run_hook, _tx(tmp_path, entries[:-1]), kit.envelope_text())
+    _stop(run_hook, _tx(tmp_path, entries))  # unverified: the peer floor
+    text, row = _shell_done("toolu_ownerjob")
+    _ups(run_hook, _tx(tmp_path, entries), text)
+    entries += [row, _tool_use()]
+    assert _pre(run_hook, _tx(tmp_path, entries), RISKY) is None
+
+
+def test_a_task_pin_names_the_launching_turns_senders(tmp_path, run_hook):
+    _member_note("tidy the logs")
+    entries = [kit.telegram_entry("tidy the logs", who="@alice")]
+    _ups(run_hook, _tx(tmp_path, entries), "[via Telegram · @alice]\ntidy the logs")
+    run_hook({"hook_event_name": "PreToolUse", "tool_name": "Read",
+              "tool_input": {"file_path": f"{kit.PROJECT}/a", "run_in_background": True},
+              "tool_use_id": "toolu_memberjob", "transcript_path": _tx(tmp_path, entries),
+              "cwd": kit.PROJECT, "session_id": "s1"})
+    assert ps.read_pin(R, "task-toolu_memberjob")["authors"] == [7]
+
+
+def test_live_reload_narrows_a_members_task_pin(monkeypatch):
+    """Review 3 (003)."""
+    from aipager.bot import live_reload
+    from aipager.state import Status, TrackedSession
+    ps.write_pin(R, "task-toolu_m", {"rules": kit.admin_rules(), "at": 1.0, "authors": [3]})
+    ps.write_pin(R, "task-toolu_o", {"rules": dict(kit.OWNER_RULES), "at": 1.0, "authors": []})
+    ro = [ps.safety_rules(ps.resolve_snapshot(kit.builtin_role("read_only"), None, None))]
+    monkeypatch.setattr(live_reload, "narrowed_rules",
+                        lambda *a: ro if a[-1] == 3 else None)
+    live_reload._narrow_turn(TrackedSession(name=R, label="backend", status=Status.IDLE),
+                             -5, None, None, None, None)
+    assert "Bash" in ps.read_pin(R, "task-toolu_m")["rules"]["deny_tools"]
+    assert ps.read_pin(R, "task-toolu_m")["authors"] == [3]
+    assert ps.read_pin(R, "task-toolu_o")["rules"]["bypass_safety"] is True
+
+
+def test_expired_pins_are_purged_at_most_every_few_minutes(monkeypatch):
+    """Review 3 (002): a purge per pin write would stat every pin of the day."""
+    import time as _time
+    d = ps.pins_dir(R)
+    ps.write_pin(R, "first", {"rules": {}})
+    old = d / "old.json"
+    old.write_text("{}", encoding="utf-8")
+    os.utime(old, (1.0, 1.0))
+    ps.write_pin(R, "second", {"rules": {}})
+    assert old.exists()  # purged a moment ago: not again
+    stamp = d / ps.PIN_PURGE_STAMP
+    os.utime(stamp, (_time.time() - ps.PIN_PURGE_EVERY_SECONDS - 5,) * 2)
+    ps.write_pin(R, "third", {"rules": {}})
+    assert not old.exists()
+    assert ps.read_pin(R, "second") is not None
+
+
+def test_a_wake_up_row_written_just_before_its_hook_still_anchors_it(tmp_path, run_hook):
+    """Review 3 (004): should a later Claude Code write the row first."""
+    entries = _terminal_own_then(tmp_path, run_hook)
+    entries += _checkin_rows()
+    _ups(run_hook, _tx(tmp_path, entries), CHECKIN_TEXT)
+    entries += [_tool_use()]
+    assert _pre(run_hook, _tx(tmp_path, entries), RISKY) is None
+
+
+def test_an_earlier_row_of_the_same_text_before_a_turn_does_not_anchor(tmp_path, run_hook):
+    entries = _terminal_own_then(tmp_path, run_hook)
+    entries += _checkin_rows() + [_text("answered that one")]
+    _ups(run_hook, _tx(tmp_path, entries), CHECKIN_TEXT)  # its own row never comes
+    entries += [_tool_use()]
+    assert _pre(run_hook, _tx(tmp_path, entries), RISKY) == "deny"
+
+
+def test_a_header_id_must_follow_the_task_id():
+    assert ps._header_tool_use_id(SHELL_DONE_TEXT) == "toolu_016BH2PBxCyX5xmnDqsUjuot"
+    loose = ("<task-notification>\n<summary>x <tool-use-id>toolu_a</tool-use-id></summary>"
+             "\n</task-notification>")
+    assert ps._header_tool_use_id(loose) is None
