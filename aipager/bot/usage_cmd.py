@@ -211,6 +211,12 @@ CHART_NOTE = Msg("usage.chart.note",
 #: Window order on both surfaces.
 WINDOW_ORDER = ("five_hour", "seven_day", "spend_limit")
 
+#: The /usage bar under each window's line: this many cells, filled and
+#: empty. Shapes, not emoji, so they take the text colour in either theme.
+BAR_CELLS = 10
+BAR_FULL = "\u25b0"    # ▰
+BAR_EMPTY = "\u25b1"   # ▱
+
 
 # ---- who may see it ---------------------------------------------------------------
 
@@ -289,6 +295,20 @@ def pct_text(value: float, tr) -> str:
     """/usage's rounded percent, in *tr*'s digits (the busy card's
     near-limit note, roadmap 8.131)."""
     return _pct(value, tr)
+
+
+def usage_bar(shown: int) -> str:
+    """The /usage bar for a window shown as *shown* percent (the rounded
+    value of its sentence): one filled cell per 10%, rounded half up, but
+    never empty above 0% and never full below 100%, so the bar never says
+    more or less than the number beside it."""
+    filled = (shown + 5) // 10
+    if shown > 0:
+        filled = max(1, filled)
+    if shown < 100:
+        filled = min(BAR_CELLS - 1, filled)
+    filled = max(0, min(BAR_CELLS, filled))
+    return BAR_FULL * filled + BAR_EMPTY * (BAR_CELLS - filled)
 
 
 def _render(tr, kind: str, msg, **params):
@@ -455,6 +475,8 @@ def usage_html(snapshot, access: UsageAccess, tr, now: float) -> str:
                 lines.append(tr.line(f"<b>{login['name']}</b>", kind="html"))
             for window in login["windows"]:
                 lines.append(window["line"])
+                if window["state"] == "ok":
+                    lines.append(tr.line(usage_bar(window["pct"]), kind="html"))
                 if window["reset"]:
                     lines.append(window["reset"])
             lines.append(tr.line(f"<i>{login['fresh']}</i>", kind="html"))

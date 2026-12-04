@@ -121,13 +121,16 @@ def test_window_lines_and_the_three_reset_forms():
     lines = text.split("\n")
     at_5h = time.strftime("%H:%M", time.gmtime(int(NOW) + 3 * 3600 + 10 * 60 + 30))
     at_spend = time.strftime("%H:%M", time.gmtime(int(NOW) + 24 * 60 + 1))
-    # Order: five_hour, seven_day, spend_limit, each with its reset line.
+    # Order: five_hour, seven_day, spend_limit, each with its bar and reset line.
     i = lines.index("5-hour window: 7% used")
-    assert lines[i + 1] == f"Resets in 3 h 10 min, at {at_5h}"
-    assert lines[i + 2] == "This week (all models): 83% used"
-    assert lines[i + 3] == "Resets in 2 d 5 h"       # no clock beyond 24 hours
-    assert lines[i + 4] == "Spend limit: 40% used"
-    assert lines[i + 5] == f"Resets in 25 min, at {at_spend}"   # rounded up
+    assert lines[i + 1] == "\u25b0" + "\u25b1" * 9
+    assert lines[i + 2] == f"Resets in 3 h 10 min, at {at_5h}"
+    assert lines[i + 3] == "This week (all models): 83% used"
+    assert lines[i + 4] == "\u25b0" * 8 + "\u25b1" * 2
+    assert lines[i + 5] == "Resets in 2 d 5 h"       # no clock beyond 24 hours
+    assert lines[i + 6] == "Spend limit: 40% used"
+    assert lines[i + 7] == "\u25b0" * 4 + "\u25b1" * 6
+    assert lines[i + 8] == f"Resets in 25 min, at {at_spend}"   # rounded up
 
 
 def test_under_a_minute_left_still_says_one_minute():
@@ -147,6 +150,57 @@ def test_a_passed_reset_shows_reset_never_the_old_percentage(left):
     assert week["state"] == "reset" and "pct" not in week and week["reset"] == ""
     five = [w for w in view["plan"]["logins"][0]["windows"] if w["id"] == "five_hour"][0]
     assert five["state"] == "ok" and five["pct"] == 12
+
+
+@pytest.mark.parametrize("pct,filled", [
+    pytest.param(0, 0, id="0"),
+    pytest.param(0.4, 0, id="0_4"),
+    pytest.param(1, 1, id="1"),
+    pytest.param(4.6, 1, id="4_6"),
+    pytest.param(44, 4, id="44"),
+    pytest.param(45, 5, id="45"),
+    pytest.param(95, 9, id="95"),
+    pytest.param(99.4, 9, id="99_4"),
+    pytest.param(99.6, 10, id="99_6"),
+    pytest.param(100, 10, id="100"),
+    pytest.param(140, 10, id="140"),
+    pytest.param(-3, 0, id="minus_3"),
+])
+def test_the_bar_follows_the_shown_percent(pct, filled):
+    """One cell per 10%, half up; never empty above the shown 0%, never
+    full below the shown 100%; 10 cells whatever the value."""
+    reading = _reading({"seven_day": Window(pct, int(NOW) + 600)})
+    lines = _html(_snap([reading])).split("\n")
+    i = next(n for n, line in enumerate(lines) if line.startswith("This week (all models): "))
+    assert lines[i + 1] == "\u25b0" * filled + "\u25b1" * (10 - filled)
+    assert usage_cmd.usage_bar(round(max(0, pct))) == lines[i + 1]
+
+
+@pytest.mark.parametrize("shown,bar", [
+    pytest.param(-20, "\u25b1" * 10, id="minus_20"),
+    pytest.param(1000, "\u25b0" * 10, id="1000"),
+])
+def test_the_bar_stays_ten_cells_outside_the_range(shown, bar):
+    assert usage_cmd.usage_bar(shown) == bar
+
+
+def test_a_reset_window_has_no_bar():
+    reading = _reading({"seven_day": Window(97, int(NOW) - 1),
+                        "five_hour": Window(12, int(NOW) + 600)})
+    text = _html(_snap([reading]))
+    lines = text.split("\n")
+    i = lines.index("This week (all models): reset since the last reading")
+    assert "\u25b0" not in lines[i + 1] and "\u25b1" not in lines[i + 1]
+    # Only the 5-hour window's bar is there.
+    assert sum(1 for line in lines if "\u25b1" in line or "\u25b0" in line) == 1
+
+
+def test_each_login_gets_its_own_bars():
+    a = _reading({"seven_day": Window(30, int(NOW) + 600)}, key="saved||/a")
+    b = _reading({"seven_day": Window(70, int(NOW) + 600)}, kind="token", key="token||/b")
+    lines = _html(_snap([a, b])).split("\n")
+    bars = [line for line in lines if "\u25b1" in line]
+    assert sorted(bars) == sorted(["\u25b0" * 3 + "\u25b1" * 7, "\u25b0" * 7 + "\u25b1" * 3])
 
 
 @pytest.mark.parametrize("pct,near", [
@@ -290,6 +344,8 @@ def test_an_rtl_reply_renders():
     text = usage_html(_snap([reading], today=(1, 1, 1, 1), week=(1, 1, 1, 1)), ALL,
                       i18n.get("fa"), NOW)
     assert "۸۳" in text
+    # The bar line is marked like every built line, so it lies right to left.
+    assert "\n\u200f" + "\u25b0" * 8 + "\u25b1" * 2 + "\u200f\n" in text
 
 
 # ---- the command --------------------------------------------------------------------
