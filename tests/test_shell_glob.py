@@ -565,11 +565,34 @@ def test_segment_flags_are_shared_by_a_commands_words(monkeypatch):
     assert calls.count("[n]vim") == 1
 
 
-def test_a_long_path_is_read_in_one_pass():
-    path = "~/.config/" + "a/" * 40_000 + ".." * 0 + "x"
-    start = time.perf_counter()
-    assert g._walk(path, False) == g.CLEAR
-    assert time.perf_counter() - start < 0.5
+def _walk_seconds(segments: int) -> float:
+    """The fastest of five reads of a path *segments* long."""
+    path = "~/.config/" + "a/" * segments + "x"
+    best = float("inf")
+    for _ in range(5):
+        start = time.perf_counter()
+        assert g._walk(path, False) == g.CLEAR
+        best = min(best, time.perf_counter() - start)
+    return best
+
+
+def test_a_long_path_is_read_in_one_pass(monkeypatch):
+    # Each kind of segment is classified once, however often it repeats.
+    calls = []
+    real = g._classify
+
+    def counting(seg, dotglob, extglob=True):
+        calls.append(seg)
+        return real(seg, dotglob, extglob)
+
+    monkeypatch.setattr(g, "_classify", counting)
+    assert g._walk("~/.config/" + "a/" * 40_000 + "x", False) == g.CLEAR
+    assert sorted(calls) == sorted(["~", ".config", "a", "x"])
+    monkeypatch.setattr(g, "_classify", real)
+    # Four times the segments cost about four times the time (one step a
+    # segment), not sixteen. A ratio, not a clock limit, so a slow or busy
+    # machine cannot fail it.
+    assert _walk_seconds(40_000) < 8 * _walk_seconds(10_000)
 
 
 # ----- the decision -----
