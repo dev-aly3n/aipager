@@ -772,6 +772,14 @@ def _self_view(early, path, bodies):
         return None
     sha = early.get("wake_sha")
     region = _turn_region(path, early.get("turn_start_size"), bodies, sha)
+    if region is not None and not region["woke"]:
+        # Should Claude Code write the row before the prompt hook (not seen
+        # on 2.1.336): the row with this text right before the start, with
+        # nothing of a turn (an assistant row) between, never an earlier
+        # wake-up of the same text. Tried before waiting for it.
+        before = _own_row_before(path, early.get("turn_start_size"), sha)
+        if before is not None:
+            region = _turn_region(path, before, bodies, sha)
     waited = 0.0
     while (region is not None and not region["woke"]
            and waited < SELF_ROW_WAIT_SECONDS):
@@ -781,14 +789,6 @@ def _self_view(early, path, bodies):
         _self_row_wait()
         waited += SELF_ROW_WAIT_STEP
         region = _turn_region(path, early.get("turn_start_size"), bodies, sha)
-    if region is not None and not region["woke"]:
-        # Should Claude Code write the row before the prompt hook (not seen
-        # on 2.1.336): the row with this text right before the start, with
-        # nothing of a turn (an assistant row) between, never an earlier
-        # wake-up of the same text.
-        before = _own_row_before(path, early.get("turn_start_size"), sha)
-        if before is not None:
-            region = _turn_region(path, before, bodies, sha)
     if region is None or not region["woke"]:
         # Its own bytes cannot be read, or they do not hold the row of the
         # prompt that started it (written before the first tool call), so

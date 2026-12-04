@@ -369,6 +369,18 @@ def _header_tool_use_id(prompt) -> str | None:
     return m.group(1) if m else None
 
 
+def _task_blocks(prompt: str) -> list[str]:
+    """Each ``<task-notification>`` block of a wake-up prompt, from its
+    opening tag on."""
+    out = []
+    start = prompt.find("<task-notification>")
+    while start != -1:
+        nxt = prompt.find("<task-notification>", start + 1)
+        out.append(prompt[start:nxt if nxt != -1 else len(prompt)])
+        start = nxt
+    return out
+
+
 def wake_sha(prompt) -> str | None:
     """The fingerprint of a wake-up's text: ``enforce`` anchors its turn on
     the transcript row with exactly this text."""
@@ -409,12 +421,13 @@ def self_woken_snapshot(session_name: str, current, turn_start_size,
     - A goal check-in or retry (names no background task): the session's
       own rights (:func:`read_own_rights`; the floor when none are
       recorded).
-    - A background task's notification (``<task-id>``/``<tool-use-id>``):
-      never more than the turn that launched it. With its launch rights
-      pinned (:func:`task_pin_key`, by the id in its header), the strictest of those and the own
-      rights (when recorded); with none (launched before they were
-      recorded, or the pin expired), the strictest of the own rights (else
-      the floor) and the snapshot it found (*current*).
+    - Background tasks' notifications (``<task-id>``/``<tool-use-id>``,
+      one or several blocks): never more than any turn that launched one.
+      Each block's launch rights pinned (:func:`task_pin_key`, by the id in
+      its header) count, with the own rights (when recorded), strictest
+      wins; a block with none (launched before they were recorded, the pin
+      expired, a producer never pinned) adds the own rights (else the
+      floor) and the snapshot it found (*current*).
 
     The effective floor lists are added unless the result bypasses it.
     Nothing of the turn before is carried but its style text: no peer
@@ -424,18 +437,29 @@ def self_woken_snapshot(session_name: str, current, turn_start_size,
     own = read_own_rights(session_name)
     own_rules = _own_rights_rules(own)
     if _names_a_task(prompt):
-        tid = _header_tool_use_id(prompt)
-        pin = read_pin(session_name, task_pin_key(tid)) if tid else None
-        if pin is not None:
+        # One wake-up can carry several notifications (agent_tree): every
+        # one counts, the strictest wins. A block that names no pinned task
+        # brings the fallback in. Text quoted in a result that looks like a
+        # block only adds terms, so it can only narrow.
+        parts: list[dict] = []
+        unpinned = False
+        blocks = _task_blocks(prompt)
+        for block in blocks:
+            tid = _header_tool_use_id(block)
+            pin = read_pin(session_name, task_pin_key(tid)) if tid else None
+            if pin is None:
+                unpinned = True
+                continue
             rules = pin.get("rules") if isinstance(pin, dict) else None
-            launched = (safety_rules(rules) if _well_formed_rules(rules)
-                        else safety_rules(peer_floor_snapshot()))
-            parts = [launched] + ([own_rules] if own_rules is not None else [])
-        else:
-            found = (safety_rules(current) if isinstance(current, dict)
-                     else safety_rules(floor_snapshot()))
-            parts = [own_rules if own_rules is not None
-                     else safety_rules(floor_snapshot()), found]
+            parts.append(safety_rules(rules) if _well_formed_rules(rules)
+                         else safety_rules(peer_floor_snapshot()))
+        if unpinned or not blocks:
+            parts.append(safety_rules(current) if isinstance(current, dict)
+                         else safety_rules(floor_snapshot()))
+            if own_rules is None:
+                parts.append(safety_rules(floor_snapshot()))
+        if own_rules is not None:
+            parts.append(own_rules)
         snap = _strictest_rules(parts) if len(parts) > 1 else dict(parts[0])
     elif own_rules is not None:
         snap = own_rules
