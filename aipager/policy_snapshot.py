@@ -2729,9 +2729,8 @@ def link_agent_launch(session_name: str, agent_id, tool_use_id) -> bool:
     a copy, so a live reload narrowing the call's pin narrows them too.
     False when nothing was written."""
     key = agent_launch_key(agent_id)
-    if key is None or task_pin_key(tool_use_id) is None:
-        return False
-    if _pin_name(task_pin_key(tool_use_id)) is None:
+    pin_key = task_pin_key(tool_use_id)
+    if key is None or pin_key is None or _pin_name(pin_key) is None:
         return False
     return write_pin(session_name, key, {"tool_use_id": tool_use_id,
                                          "at": time.time()})
