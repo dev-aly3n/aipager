@@ -153,9 +153,19 @@ def test_a_window_the_check_lacks_is_newer():
 
 
 def test_once_the_checked_window_ended_the_status_line_is_newer():
+    # Within the slack, so only rule 2 can make it newer.
     checked = {"five_hour": _w(42, NOW - 1)}
-    assert newer_than_check({"five_hour": _w(1, NOW - 1)}, checked, NOW)
-    assert newer_than_check({"five_hour": _w(1, NOW)}, {"five_hour": _w(42, NOW)}, NOW)
+    assert newer_than_check({"five_hour": _w(1, NOW + 60)}, checked, NOW)
+    assert newer_than_check({"five_hour": _w(1, NOW + 1)}, {"five_hour": _w(42, NOW)}, NOW)
+
+
+@pytest.mark.parametrize("ended", [NOW - 1, NOW], ids=["before", "at-now"])
+def test_a_status_line_whose_window_ended_too_is_not_newer_for_it(ended):
+    """Both shared windows ended: the status line's other, staler window
+    must not replace the check's fresher one."""
+    checked = {"five_hour": _w(42, ended), "seven_day": _w(61, WEEK_END)}
+    assert not newer_than_check({"five_hour": _w(1, ended), "seven_day": _w(50, WEEK_END)},
+                                checked, NOW)
 
 
 def test_a_later_window_is_newer():
@@ -228,9 +238,16 @@ def test_a_status_line_of_the_next_window_replaces_a_check():
 
 def test_a_status_line_after_the_checked_window_ended_replaces_it():
     usage_store.note_check({"five_hour": _w(42, NOW + 100)}, LOGIN, now=NOW)
-    assert usage_store.note_plan("frontend", {"five_hour": _w(42, NOW + 100)}, LOGIN,
+    assert usage_store.note_plan("frontend", {"five_hour": _w(3, NOW + 300)}, LOGIN,
                                  now=NOW + 200)
     assert _only().source == "statusline"
+
+
+def test_a_status_line_of_the_same_ended_window_keeps_the_check():
+    usage_store.note_check({"five_hour": _w(42, NOW + 100)}, LOGIN, now=NOW)
+    assert not usage_store.note_plan("frontend", {"five_hour": _w(42, NOW + 100)}, LOGIN,
+                                     now=NOW + 200)
+    assert _only().source == "check"
 
 
 def test_a_status_line_only_meets_the_check_of_its_own_sign_in():

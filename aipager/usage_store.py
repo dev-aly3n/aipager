@@ -352,7 +352,8 @@ def newer_than_check(new: dict[str, Window], checked: dict[str, Window], now: fl
     its last answer (which may predate the check), so *new* wins only when:
 
     1. it has a window the check lacks;
-    2. a window both have has ended by the check's reset time;
+    2. a window both have has ended by the check's reset time and not by
+       *new*'s;
     3. a window both have resets more than ``SAME_WINDOW_SLACK`` later in
        *new* (a later window); or
     4. a window both have is the same window (reset times within the
@@ -366,7 +367,7 @@ def newer_than_check(new: dict[str, Window], checked: dict[str, Window], now: fl
         n = new.get(name)
         if n is None:
             continue
-        if c.resets_at <= now:
+        if c.resets_at <= now < n.resets_at:
             return True
         if n.resets_at > c.resets_at + SAME_WINDOW_SLACK:
             return True

@@ -169,9 +169,18 @@ def test_a_later_window_status_line_reading_replaces_the_check():
 
 def test_a_status_line_reading_after_the_checked_window_ended_replaces_it():
     _store_check({"five_hour": Window(42, T + 100)})
-    _statusline({"five_hour": Window(1, T + 100)}, now=T + 200)
+    _statusline({"five_hour": Window(1, T + 300)}, now=T + 200)
     assert usage_store.plan_windows(usage_store.plan_key(LOGIN),
                                     now=T + 201)["five_hour"].pct == 1
+
+
+def test_a_status_line_reading_of_the_same_ended_window_keeps_the_check():
+    """Its window ended too: it is no newer than the check."""
+    _store_check({"five_hour": Window(42, T + 100), "seven_day": Window(61, T + 86400)})
+    _statusline({"five_hour": Window(1, T + 100), "seven_day": Window(50, T + 86400)},
+                now=T + 200)
+    assert usage_store.plan_windows(usage_store.plan_key(LOGIN),
+                                    now=T + 201)["seven_day"].pct == 61
 
 
 def test_a_status_line_reading_with_a_window_the_check_lacks_replaces_it():
@@ -237,8 +246,17 @@ def test_an_earlier_window_with_a_higher_percent_is_rejected():
     pytest.param(FIVE + 1, True, id="after-the-end"),
 ])
 def test_ended_window_rule(now, expect):
-    new = {"five_hour": Window(1, FIVE)}
+    new = {"five_hour": Window(1, FIVE + 60)}
     assert newer_than_check(new, CHECKED, now) is expect
+
+
+@pytest.mark.parametrize("now", [
+    pytest.param(FIVE, id="at-the-end"),
+    pytest.param(FIVE + 1, id="after-the-end"),
+])
+def test_ended_window_rule_needs_the_new_window_still_open(now):
+    new = {"five_hour": Window(1, FIVE)}
+    assert newer_than_check(new, CHECKED, now) is False
 
 
 def test_a_new_window_name_wins():
