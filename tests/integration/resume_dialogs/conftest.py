@@ -13,6 +13,7 @@ import time
 
 import pytest
 
+from aipager.dtach import inject
 from tests.resume_dialog_kit import World
 
 
@@ -23,4 +24,14 @@ def world(mk_bot, monkeypatch, tmp_path, run_async):
     # (``inject.last_write_at``, real monotonic) line up with the seams.
     w.clock.wall = time.time()
     w.clock.mono = time.monotonic()
+    # A write is stamped on the test's clock, not the real one: real time
+    # passing before the write (a slow CI runner) must not move it.
+    note_write = inject._note_write
+
+    def note_write_on_test_clock(session: str) -> int:
+        count = note_write(session)
+        inject._LAST_WRITE_AT[session] = w.clock.mono
+        return count
+
+    monkeypatch.setattr(inject, "_note_write", note_write_on_test_clock)
     return w
