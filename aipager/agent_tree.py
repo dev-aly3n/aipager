@@ -30,6 +30,9 @@ _TASK_NOTIFICATION_SUFFIX = "</task-notification>"
 _TASK_ID_RE = re.compile(r"<task-id>\s*([A-Za-z0-9_-]+)\s*</task-id>")
 _NOTE_RE = re.compile(r"<note>(.*?)</note>", re.DOTALL)
 _STILL_RUNNING_NOTE = "background work of its own still running"
+_RESULT_OPEN = "<result>"
+_RESULT_CLOSE = "</result>"
+_RESULT_TAG_RE = re.compile(r"<(/?)result>")
 
 
 def still_running_task_ids(text: str) -> list[str]:
@@ -42,6 +45,51 @@ def still_running_task_ids(text: str) -> list[str]:
     return [task_id for task_id, _block in still_running_notes(text)]
 
 
+def _last_result_tag(text: str, pos: int) -> str:
+    """The last ``<result>`` or ``</result>`` before *pos* ("" if none)."""
+    opened = text.rfind(_RESULT_OPEN, 0, pos)
+    closed = text.rfind(_RESULT_CLOSE, 0, pos)
+    if opened < 0 and closed < 0:
+        return ""
+    return _RESULT_OPEN if opened > closed else _RESULT_CLOSE
+
+
+def _results_pair(text: str, start: int = 0, end: int | None = None, *,
+                  closed: bool) -> bool:
+    """Whether the result tags in ``text[start:end]`` never close more than
+    they opened (and, with *closed*, leave none open)."""
+    depth = 0
+    for match in _RESULT_TAG_RE.finditer(text, start, len(text) if end is None else end):
+        depth += -1 if match.group(1) else 1
+        if depth < 0:
+            return False
+    return depth == 0 or not closed
+
+
+def _top_level_at(text: str, pos: int) -> bool:
+    """Whether the opening tag at *pos*, after some result, sits where a
+    real notification of a batch does: straight after the previous one's
+    closing tag, with every result before it paired and closed, and no
+    result after it closing one opened before it."""
+    if not text[:pos].rstrip().endswith(_TASK_NOTIFICATION_SUFFIX):
+        return False
+    return (_results_pair(text, 0, pos, closed=True)
+            and _results_pair(text, pos, closed=False))
+
+
+def _head_end(text: str, start: int) -> int:
+    """Where the notification opening at *start* stops being Claude Code's
+    own header (task id, status, summary, note): its first result tag, its
+    closing tag or the next opening tag, whichever comes first."""
+    ends = [i for i in (text.find(tag, start) for tag in (
+        _RESULT_OPEN, _RESULT_CLOSE, _TASK_NOTIFICATION_SUFFIX,
+    )) if i >= 0]
+    nxt = text.find(_TASK_NOTIFICATION_PREFIX, start + len(_TASK_NOTIFICATION_PREFIX))
+    if nxt >= 0:
+        ends.append(nxt)
+    return min(ends) if ends else len(text)
+
+
 def still_running_notes(text: str) -> list[tuple[str, str]]:
     """``(task id, notification)`` for each agent in *text* whose LAST
     notification there says it stopped with background work of its own
@@ -50,30 +98,63 @@ def still_running_notes(text: str) -> list[tuple[str, str]]:
     meanwhile) is that agent's newer stop, so an earlier note says nothing
     any more. *notification* is the block from its opening to its closing
     tag, stripped: the same notification read again (its queue lines and
-    its prompt) is the same text."""
+    its prompt) is the same text.
+
+    Only top-level notifications count. A ``<result>`` is the agent's free
+    text and may quote anything: whole notifications, several levels deep,
+    unbalanced or unclosed (tester-iter3-001/002). Claude Code writes
+    header, ``<note>``, then ``<result>``, then the closing tag, and joins
+    a batch's notifications with a newline. Each opening tag is read by
+    where it sits:
+
+    * QUOTED: the last result tag before it is a ``<result>``. A real
+      result ends only at a ``</result>`` and none came since, so it is
+      inside a result for certain: it names no pause and supersedes
+      nothing.
+    * TRUSTED: no result tag before it at all. No quoted text can reach
+      here: its own note counts.
+    * Otherwise it MAY be quoted. It is taken as top-level when it sits as
+      a batch's next notification does (:func:`_top_level_at`): straight
+      after a closing tag, every result before it paired, and no result
+      after it closing more than it opens (an enclosing result's own
+      ``</result>`` would). A result quoting a batch verbatim, or quoting
+      a lone ``</result>``, fails that. Text crafted to read exactly as a
+      batch (a lone ``</result>``, a closing tag, a block, then a lone
+      ``<result>``) cannot be told from one; that one gap is accepted.
+      A pause there that is not taken leaves the agent's earlier state
+      alone (never a revival; a trusted pause stays, being the same read
+      either way); any other notification of the agent there ends its
+      pause (the safe side: the job only closes early, and the agent's
+      late report keeps its launch rights).
+
+    Only the header (before the block's first result tag, closing tag or
+    next opening tag) names the task id and carries the note."""
     if not isinstance(text, str):
         return []
     last: dict[str, tuple[bool, str]] = {}
-    # Known gap: a result quoting a whole <task-notification> of another id
-    # splits into a block of its own and wins last; the safe side (job closes).
-    for block in text.split(_TASK_NOTIFICATION_PREFIX)[1:]:
-        end = block.find(_TASK_NOTIFICATION_SUFFIX)
-        if end >= 0:
-            block = block[:end + len(_TASK_NOTIFICATION_SUFFIX)]
-        # Claude Code writes its own note before the result ("</note>\n
-        # <result>"); a <note> inside the result is the agent's free text,
-        # quoting anything (rev-iter2-001). No <result>: the whole block.
-        result_at = block.find("<result>")
-        note = _NOTE_RE.search(block, 0, result_at if result_at >= 0 else len(block))
+    start = text.find(_TASK_NOTIFICATION_PREFIX)
+    while start >= 0:
+        here = start
+        start = text.find(_TASK_NOTIFICATION_PREFIX, here + len(_TASK_NOTIFICATION_PREFIX))
+        before = _last_result_tag(text, here)
+        if before == _RESULT_OPEN:
+            continue  # quoted inside a result
+        head = text[here:_head_end(text, here)]
+        note = _NOTE_RE.search(head)
         still = note is not None and _STILL_RUNNING_NOTE in note.group(1)
-        # The header's id: before the note, or before the free-text result.
-        head_end = note.start() if note is not None else result_at
-        match = _TASK_ID_RE.search(block[:head_end] if head_end >= 0 else block)
+        match = _TASK_ID_RE.search(head, 0, note.start() if note is not None else len(head))
         if not match:
             continue
         task_id = match.group(1)
+        if still and before and not _top_level_at(text, here):
+            continue  # may be quoted: never a pause, nor the end of one
+        # To its first closing tag; with none before the next opening tag,
+        # up to that one (the text a notification read alone gives too).
+        end = text.find(_TASK_NOTIFICATION_SUFFIX, here, start if start >= 0 else len(text))
+        block = (text[here:end + len(_TASK_NOTIFICATION_SUFFIX)] if end >= 0
+                 else text[here:start if start >= 0 else len(text)])
         last.pop(task_id, None)  # its newest notification, in text order
-        last[task_id] = (still, (_TASK_NOTIFICATION_PREFIX + block).strip())
+        last[task_id] = (still, block.strip())
     return [(task_id, block) for task_id, (still, block) in last.items() if still]
 
 
