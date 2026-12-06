@@ -38,7 +38,8 @@ One check per sign-in at a time (callers join it) and none within
 ``MIN_CHECK_INTERVAL`` of the last one. The answer is awaited at most
 ``CHECK_ANSWER_TIMEOUT``; the process is then reaped in the background
 (stdin closed, ``EXIT_GRACE``, then SIGTERM and SIGKILL to its process
-group). :func:`stop_all` kills every live check at daemon stop.
+group). :func:`stop_all` kills every live check at daemon stop, and no
+check starts after it.
 
 Daemon side only: never in the hook's import closure, never imports
 ``aipager.i18n`` or ``aipager.bot``. Nothing here raises into a caller.
@@ -107,7 +108,7 @@ STATUSES = ("ok", "failed", "unavailable", "unsupported", "skipped")
 class CheckResult:
     """What a check gave: ``ok`` (``windows`` set), ``failed`` (``reason``:
     ``timeout``, ``eof``, ``no_windows``, ``bad_answer``, ``no_claude``,
-    ``error``), ``unavailable`` (the sign-in has no plan limits: an API key,
+    ``error``, ``stopping``: the daemon is stopping), ``unavailable`` (the sign-in has no plan limits: an API key,
     a token), ``unsupported`` (Claude Code does not know the request) or
     ``skipped`` (no sign-in to check). ``key`` is the sign-in's
     ``usage_store.plan_key`` (``""`` when skipped)."""
@@ -122,6 +123,8 @@ _inflight: dict[str, asyncio.Task] = {}
 _recent: dict[str, tuple[float, CheckResult]] = {}
 _children: dict[int, Any] = {}
 _reapers: set[asyncio.Task] = set()
+#: Set by :func:`stop_all`: the daemon is stopping, so no check starts.
+_stopping = False
 
 
 # -- the answer ---------------------------------------------------------------
@@ -207,11 +210,11 @@ def _no_traffic(env: dict[str, str]) -> bool:
     return isinstance(value, str) and value.strip().lower() in ("1", "true", "yes", "on")
 
 
-def checkable_login() -> SessionLogin | None:
-    """The one sign-in a check may run for, or None: the ``saved`` sign-in
-    the sessions' environment gives from the check folder, when its key is
-    not hashed, nonessential traffic is not switched off, and the key is
-    already stored or is the default sign-in of new sessions. Never raises."""
+def _checkable() -> tuple[SessionLogin, dict[str, str]] | None:
+    """:func:`checkable_login` and the sessions' environment it was worked
+    out from (the check then runs with that same reading). Blocking file
+    reads (``.claude.json``, settings): callers on the loop run it in a
+    thread (:func:`refresh_for_view`). Never raises."""
     try:
         from aipager import claude_bootstrap
         env = _session_env()
@@ -224,13 +227,26 @@ def checkable_login() -> SessionLogin | None:
         if key != usage_store.login_key(login):
             return None   # too long: stored hashed, not a sign-in we can name
         if key in usage_store.plan_keys():
-            return login
+            return login, env
         from aipager.dtach import inject
         default = claude_bootstrap.session_login(env, folder=inject._PROJECT_DIR)
-        return login if usage_store.plan_key(default) == key else None
+        return (login, env) if usage_store.plan_key(default) == key else None
     except Exception:  # noqa: BLE001 - no check rather than an error
         log.debug("usage check: sign-in not worked out", exc_info=True)
         return None
+
+
+def checkable_login() -> SessionLogin | None:
+    """The one sign-in a check may run for, or None: the ``saved`` sign-in
+    the sessions' environment gives from the check folder, when its key is
+    not hashed, nonessential traffic is not switched off, and the key is
+    already stored or is the default sign-in of new sessions. A config home
+    the user-level or managed settings move (an absolute
+    ``CLAUDE_CONFIG_DIR`` in their ``env``) is the same for every folder,
+    so it is checked; one that depends on the folder is not. Blocking
+    reads. Never raises."""
+    found = _checkable()
+    return found[0] if found is not None else None
 
 
 # -- running the check ------------------------------------------------------------
@@ -335,11 +351,12 @@ def _start_reaper(proc: Any, *, kill_now: bool) -> None:
     task.add_done_callback(_reapers.discard)
 
 
-async def _run_check(login: SessionLogin, key: str) -> CheckResult:
+async def _run_check(login: SessionLogin, key: str,
+                     env: dict[str, str] | None = None) -> CheckResult:
     """One real check. Never raises."""
     started = _monotonic()
     try:
-        result = await _run_process(login)
+        result = await _run_process(login, env)
     except Exception:  # noqa: BLE001 - a check never raises
         log.debug("usage check failed", exc_info=True)
         result = CheckResult("failed", reason="error")
@@ -351,11 +368,15 @@ async def _run_check(login: SessionLogin, key: str) -> CheckResult:
     return result
 
 
-async def _run_process(login: SessionLogin) -> CheckResult:
+async def _run_process(login: SessionLogin, env: dict[str, str] | None = None) -> CheckResult:
+    """The check's process for *login*, run with *env* (the sessions'
+    environment *login* was worked out from; read again when None)."""
     folder = _check_dir()
-    env = _check_env(_session_env(), folder)
+    env = _check_env(_session_env() if env is None else env, folder)
     binary = await _to_thread(_binary)
     _prepare_dir(folder)
+    if _stopping:
+        return CheckResult("failed", reason="stopping")
     try:
         proc = await _create_subprocess_exec(
             binary, *_ARGS, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
@@ -364,6 +385,11 @@ async def _run_process(login: SessionLogin) -> CheckResult:
     except (FileNotFoundError, PermissionError):
         return CheckResult("failed", reason="no_claude")
     _children[proc.pid] = proc
+    if _stopping:
+        # stop_all ran while the process was being started: it missed it.
+        _signal_group(proc, signal.SIGKILL)
+        _start_reaper(proc, kill_now=True)
+        return CheckResult("failed", reason="stopping")
     request_id = "aipager-usage-" + secrets.token_hex(8)
     kill_now = True
     try:
@@ -382,25 +408,31 @@ def _reuse_for(result: CheckResult) -> float:
     return UNSUPPORTED_RETRY if result.status == "unsupported" else MIN_CHECK_INTERVAL
 
 
-async def _check_and_remember(login: SessionLogin, key: str) -> CheckResult:
-    result = await _run_check(login, key)
+async def _check_and_remember(login: SessionLogin, key: str,
+                              env: dict[str, str] | None = None) -> CheckResult:
+    result = await _run_check(login, key, env)
     _recent[key] = (_monotonic(), result)
     return result
 
 
-async def refresh(login: SessionLogin) -> CheckResult:
+async def refresh(login: SessionLogin, env: dict[str, str] | None = None) -> CheckResult:
     """A check of *login*'s plan limits: the last one when it is recent
-    enough, the one already running for it, or a new one. Never raises."""
+    enough, the one already running for it, or a new one (run with *env*,
+    the sessions' environment *login* came from, when given). After
+    :func:`stop_all`, ``failed`` (``stopping``) and nothing starts. Never
+    raises."""
     key = ""
     try:
         key = usage_store.plan_key(login)
+        if _stopping:
+            return CheckResult("failed", key, reason="stopping")
         hit = _recent.get(key)
         if hit is not None and 0 <= _monotonic() - hit[0] < _reuse_for(hit[1]):
             return hit[1]
         loop = asyncio.get_running_loop()
         task = _inflight.get(key)
         if task is None or task.done() or task.get_loop() is not loop:
-            task = loop.create_task(_check_and_remember(login, key))
+            task = loop.create_task(_check_and_remember(login, key, env))
             _inflight[key] = task
 
             def _forget(done: asyncio.Task, k: str = key) -> None:
@@ -418,13 +450,15 @@ async def refresh(login: SessionLogin) -> CheckResult:
 
 
 async def refresh_for_view() -> CheckResult:
-    """:func:`refresh` of :func:`checkable_login`, or ``skipped`` when
-    there is none. Never raises."""
+    """:func:`refresh` of :func:`checkable_login` (worked out in a thread:
+    it reads config files), or ``skipped`` when there is none. Never
+    raises."""
     try:
-        login = checkable_login()
-        if login is None:
+        found = await _to_thread(_checkable)
+        if found is None:
             return CheckResult("skipped")
-        return await refresh(login)
+        login, env = found
+        return await refresh(login, env)
     except asyncio.CancelledError:
         raise
     except Exception:  # noqa: BLE001 - never raises
@@ -433,8 +467,11 @@ async def refresh_for_view() -> CheckResult:
 
 
 def stop_all() -> None:
-    """SIGKILL the process group of every live check (daemon stop).
-    Never raises."""
+    """SIGKILL the process group of every live check (daemon stop); from
+    now on no check starts (the bot and the Mini App still answer for a
+    moment). Never raises."""
+    global _stopping
+    _stopping = True
     for pid in list(_children):
         try:
             _killpg(pid, signal.SIGKILL)
@@ -445,7 +482,10 @@ def stop_all() -> None:
 
 
 def reset_for_tests() -> None:
-    """Forget in-flight checks, reuse times and live-process records."""
+    """Forget in-flight checks, reuse times, live-process records and a
+    :func:`stop_all`."""
+    global _stopping
+    _stopping = False
     _inflight.clear()
     _recent.clear()
     _children.clear()

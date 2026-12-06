@@ -14,6 +14,7 @@ import signal
 import stat
 import time
 from datetime import datetime, timezone
+from pathlib import Path
 
 import pytest
 
@@ -412,6 +413,52 @@ def test_stop_all_survives_a_gone_process(monkeypatch):
     usage_refresh.stop_all()   # no raise
 
 
+def test_no_check_starts_after_stop_all(env, fake_usage_check, run_async):
+    """A /usage or Usage tab load between stop_all and the bot's stop
+    spawns nothing (nothing would kill it): not even the folder is made."""
+    usage_refresh.stop_all()
+    result = _check(run_async)
+    assert (result.status, result.reason) == ("failed", "stopping")
+    assert result.key == usage_store.plan_key(_saved())
+    assert fake_usage_check.spawns == []
+    assert not config.USAGE_CHECK_DIR.exists()
+
+
+def test_a_check_whose_start_meets_stop_all_spawns_nothing(env, fake_usage_check, run_async,
+                                                            monkeypatch):
+    """stop_all lands while the binary is resolved (in a thread)."""
+    async def to_thread(fn, *args):
+        usage_refresh.stop_all()
+        return "/fake/bin/claude"
+    monkeypatch.setattr(usage_refresh, "_to_thread", to_thread)
+    result = _check(run_async)
+    assert (result.status, result.reason) == ("failed", "stopping")
+    assert fake_usage_check.spawns == []
+
+
+def test_a_process_started_as_stop_all_ran_is_killed(env, fake_usage_check, run_async,
+                                                     monkeypatch):
+    """stop_all lands while the process is being spawned: it missed the
+    process, so the check kills its group itself."""
+    async def spawn(*argv, **kwargs):
+        proc = await fake_usage_check.spawn(*argv, **kwargs)
+        usage_refresh.stop_all()
+        return proc
+    monkeypatch.setattr(usage_refresh, "_create_subprocess_exec", spawn)
+    result = _check(run_async)
+    assert (result.status, result.reason) == ("failed", "stopping")
+    (proc,) = fake_usage_check.procs
+    assert (proc.pid, signal.SIGKILL) in fake_usage_check.signals
+    assert proc.returncode is not None
+    assert usage_store.plan_keys() == frozenset()
+
+
+def test_reset_for_tests_forgets_a_stop_all(env, fake_usage_check, run_async):
+    usage_refresh.stop_all()
+    usage_refresh.reset_for_tests()
+    assert _check(run_async).status == "ok"
+
+
 # ---- one check per sign-in ---------------------------------------------------------
 
 def test_concurrent_callers_share_one_check(env, fake_usage_check, run_async):
@@ -603,8 +650,83 @@ def test_refresh_for_view_checks_the_checkable_sign_in(env, fake_usage_check, ru
 def test_refresh_for_view_never_raises(monkeypatch, run_async):
     def boom():
         raise RuntimeError("x")
-    monkeypatch.setattr(usage_refresh, "checkable_login", boom)
+    monkeypatch.setattr(usage_refresh, "_checkable", boom)
     assert run_async(usage_refresh.refresh_for_view()).status == "failed"
+
+
+def test_refresh_for_view_works_out_the_sign_in_off_the_loop(env, fake_usage_check,
+                                                              monkeypatch, run_async):
+    """checkable_login reads .claude.json and settings files (a torn read
+    sleeps): it runs through the _to_thread seam, not on the loop."""
+    seen = []
+
+    async def to_thread(fn, *args):
+        seen.append(fn)
+        return "/fake/bin/claude" if fn is usage_refresh._binary else fn(*args)
+    monkeypatch.setattr(usage_refresh, "_to_thread", to_thread)
+
+    async def go():
+        result = await usage_refresh.refresh_for_view()
+        await _settle()
+        return result
+    assert run_async(go()).status == "ok"
+    assert usage_refresh._checkable in seen
+
+
+def test_refresh_for_view_reads_the_sessions_env_once(env, fake_usage_check, monkeypatch,
+                                                      run_async):
+    """The sign-in and the check's environment rest on one reading."""
+    reads = []
+
+    def session_env():
+        reads.append(1)
+        return dict(env)
+    monkeypatch.setattr(usage_refresh, "_session_env", session_env)
+
+    async def go():
+        result = await usage_refresh.refresh_for_view()
+        await _settle()
+        return result
+    assert run_async(go()).status == "ok"
+    assert reads == [1]
+
+
+def _move_home_by_user_settings(tmp_path, start: str) -> str:
+    """The user-level settings.json of *start* moves the config home to an
+    absolute folder (the same for every session folder)."""
+    moved = tmp_path / "moved-home"
+    moved.mkdir()
+    Path(start).mkdir(parents=True, exist_ok=True)
+    (Path(start) / "settings.json").write_text(
+        json.dumps({"env": {"CLAUDE_CONFIG_DIR": str(moved)}}))
+    return str(moved)
+
+
+@pytest.mark.parametrize("start_in_env", [False, True], ids=["default-home", "env-home"])
+def test_a_user_settings_moved_home_is_checked_as_is(env, fake_usage_check, run_async,
+                                                     tmp_path, start_in_env):
+    """Orchestrator decision after iteration 1: a home moved by the
+    user-level settings is checked, with the sessions' environment
+    unchanged (no CLAUDE_CONFIG_DIR added or changed): Claude Code makes
+    the same settings hop for the check folder as for every session."""
+    if start_in_env:
+        start = str(tmp_path / "start-home")
+        env["CLAUDE_CONFIG_DIR"] = start
+    else:
+        start = _home()
+    moved = _move_home_by_user_settings(tmp_path, start)
+    login = SessionLogin("saved", "", moved)
+    usage_store.note_plan("frontend", {"seven_day": Window(10, NOW + 86400)}, login)
+    assert usage_refresh.checkable_login() == login
+
+    async def go():
+        result = await usage_refresh.refresh_for_view()
+        await _settle()
+        return result
+    result = run_async(go())
+    assert (result.status, result.key) == ("ok", usage_store.plan_key(login))
+    (_argv, kwargs), = fake_usage_check.spawns
+    assert kwargs["env"].get("CLAUDE_CONFIG_DIR") == env.get("CLAUDE_CONFIG_DIR")
 
 
 def test_the_daemon_kills_live_checks_when_it_stops():
@@ -620,19 +742,21 @@ def test_the_daemon_kills_live_checks_when_it_stops():
 
 
 @pytest.fixture
-def tehran_zone():
+def tehran_zone(monkeypatch):
     """The process's local zone set far from UTC for one test (this
     machine and CI run in UTC, where a naive time reads the same either
-    way), then put back."""
+    way), then put back. The zone is set back by hand before ``tzset``
+    because monkeypatch restores TZ only after this fixture's teardown;
+    its own restore then leaves the same value."""
     import os
     before = os.environ.get("TZ")
-    os.environ["TZ"] = "Asia/Tehran"
+    monkeypatch.setenv("TZ", "Asia/Tehran")
     time.tzset()
     yield
     if before is None:
-        os.environ.pop("TZ", None)
+        monkeypatch.delenv("TZ", raising=False)
     else:
-        os.environ["TZ"] = before
+        monkeypatch.setenv("TZ", before)
     time.tzset()
 
 
