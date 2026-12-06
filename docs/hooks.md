@@ -346,7 +346,10 @@ at once when its own Stop pressed those keys, when Claude Code's
 transcript gets its `agents_killed` line (read at the `UserPromptSubmit`
 of the turn Claude Code then starts by itself, whose prompt is a plain
 sentence with no wrapper), or when a `Stop` event's `background_tasks`
-no longer lists agents an earlier `Stop` listed. Their open prompts
+no longer lists agents an earlier `Stop` listed (an agent whose task
+notification says it stopped with background work of its own still
+running is not ended that way: it counts as running until it resumes,
+for at most the background-shell age limit). Their open prompts
 close (no hook says so), and a `SubagentStop` that still comes later
 for one of them is ignored. That turn is not taken for a prompt typed
 in the terminal when aipager's own Stop pressed those keys, or once

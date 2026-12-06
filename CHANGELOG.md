@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- A background agent that stops while background work of its own is still running no longer ends its job early, and its later report keeps the rights of the turn that launched it. Before, the job closed at that pause, and when the agent finished later its report could start a turn that was halted by the safety policy.
+
 ## [1.8.1] - 2026-12-05
 
 ### Changed
