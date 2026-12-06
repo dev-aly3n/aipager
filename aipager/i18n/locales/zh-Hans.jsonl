@@ -1713,6 +1713,7 @@
 {"k": "upd.watchdog", "src": "3bcff8f7", "v": "⚠️ 计划的重启没有发生：新版本已安装，但旧版本仍在运行。请手动重启：{command}"}
 {"k": "usage.chart.aria", "src": "0dcfca19", "v": "最近 7 天每天的输入和输出 token。"}
 {"k": "usage.chart.note", "src": "2c0694a3", "v": "柱形只计入输入和输出 token，因为缓存读取和写入要大得多。"}
+{"k": "usage.check.failed", "src": "db59f006", "v": "Claude Code 暂时无法查询套餐额度。"}
 {"k": "usage.col.cache_read", "src": "62df4f2a", "v": "缓存读取"}
 {"k": "usage.col.cache_write", "src": "d725b361", "v": "缓存写入"}
 {"k": "usage.col.input", "src": "aef36502", "v": "输入"}
@@ -1723,6 +1724,10 @@
 {"k": "usage.fresh.hours", "src": "38dea47a", "v": {"other": "截至 {time}（{n} 小时前），来自会话 {session}。"}}
 {"k": "usage.fresh.minutes", "src": "f10d9a1b", "v": {"other": "截至 {time}（{n} 分钟前），来自会话 {session}。"}}
 {"k": "usage.fresh.now", "src": "eb614feb", "v": "截至 {time}（刚刚），来自会话 {session}。"}
+{"k": "usage.fresh_checked.days", "src": "d6da35e9", "v": {"other": "截至 {time}（{n} 天前），通过 Claude Code 查询。"}}
+{"k": "usage.fresh_checked.hours", "src": "0ce94e2c", "v": {"other": "截至 {time}（{n} 小时前），通过 Claude Code 查询。"}}
+{"k": "usage.fresh_checked.minutes", "src": "6dcb87f5", "v": {"other": "截至 {time}（{n} 分钟前），通过 Claude Code 查询。"}}
+{"k": "usage.fresh_checked.now", "src": "37ea21bb", "v": "截至 {time}（刚刚），通过 Claude Code 查询。"}
 {"k": "usage.fresh_other.days", "src": "1eed0e3c", "v": {"other": "截至 {time}（{n} 天前），来自另一个聊天中的会话。"}}
 {"k": "usage.fresh_other.hours", "src": "22640cde", "v": {"other": "截至 {time}（{n} 小时前），来自另一个聊天中的会话。"}}
 {"k": "usage.fresh_other.minutes", "src": "6d89dd0b", "v": {"other": "截至 {time}（{n} 分钟前），来自另一个聊天中的会话。"}}

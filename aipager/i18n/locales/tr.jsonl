@@ -1713,6 +1713,7 @@
 {"k": "upd.watchdog", "src": "3bcff8f7", "v": "⚠️ Planlanan yeniden başlatma olmadı: yeni sürüm kurulu ama eskisi hâlâ çalışıyor. Elle yeniden başlat: {command}"}
 {"k": "usage.chart.aria", "src": "0dcfca19", "v": "Son 7 günün her biri için giriş ve çıkış token'ları."}
 {"k": "usage.chart.note", "src": "2c0694a3", "v": "Çubuklar yalnızca giriş ve çıkış token'larını sayar, çünkü önbellek okuma ve yazma çok daha büyüktür."}
+{"k": "usage.check.failed", "src": "db59f006", "v": "Claude Code şu anda plan sınırlarını kontrol edemedi."}
 {"k": "usage.col.cache_read", "src": "62df4f2a", "v": "Önbellek okuma"}
 {"k": "usage.col.cache_write", "src": "d725b361", "v": "Önbellek yazma"}
 {"k": "usage.col.input", "src": "aef36502", "v": "Giriş"}
@@ -1723,6 +1724,10 @@
 {"k": "usage.fresh.hours", "src": "38dea47a", "v": {"one": "Saat {time} itibarıyla ({n} saat önce), {session} oturumundan.", "other": "Saat {time} itibarıyla ({n} saat önce), {session} oturumundan."}}
 {"k": "usage.fresh.minutes", "src": "f10d9a1b", "v": {"one": "Saat {time} itibarıyla ({n} dakika önce), {session} oturumundan.", "other": "Saat {time} itibarıyla ({n} dakika önce), {session} oturumundan."}}
 {"k": "usage.fresh.now", "src": "eb614feb", "v": "Saat {time} itibarıyla (az önce), {session} oturumundan."}
+{"k": "usage.fresh_checked.days", "src": "d6da35e9", "v": {"one": "Saat {time} itibarıyla ({n} gün önce), Claude Code ile kontrol edildi.", "other": "Saat {time} itibarıyla ({n} gün önce), Claude Code ile kontrol edildi."}}
+{"k": "usage.fresh_checked.hours", "src": "0ce94e2c", "v": {"one": "Saat {time} itibarıyla ({n} saat önce), Claude Code ile kontrol edildi.", "other": "Saat {time} itibarıyla ({n} saat önce), Claude Code ile kontrol edildi."}}
+{"k": "usage.fresh_checked.minutes", "src": "6dcb87f5", "v": {"one": "Saat {time} itibarıyla ({n} dakika önce), Claude Code ile kontrol edildi.", "other": "Saat {time} itibarıyla ({n} dakika önce), Claude Code ile kontrol edildi."}}
+{"k": "usage.fresh_checked.now", "src": "37ea21bb", "v": "Saat {time} itibarıyla (az önce), Claude Code ile kontrol edildi."}
 {"k": "usage.fresh_other.days", "src": "1eed0e3c", "v": {"one": "Saat {time} itibarıyla ({n} gün önce), başka bir sohbetteki bir oturumdan.", "other": "Saat {time} itibarıyla ({n} gün önce), başka bir sohbetteki bir oturumdan."}}
 {"k": "usage.fresh_other.hours", "src": "22640cde", "v": {"one": "Saat {time} itibarıyla ({n} saat önce), başka bir sohbetteki bir oturumdan.", "other": "Saat {time} itibarıyla ({n} saat önce), başka bir sohbetteki bir oturumdan."}}
 {"k": "usage.fresh_other.minutes", "src": "6d89dd0b", "v": {"one": "Saat {time} itibarıyla ({n} dakika önce), başka bir sohbetteki bir oturumdan.", "other": "Saat {time} itibarıyla ({n} dakika önce), başka bir sohbetteki bir oturumdan."}}

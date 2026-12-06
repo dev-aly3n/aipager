@@ -2456,6 +2456,8 @@ def test_the_report_harness_detects_a_broken_page(node_bin, tmp_path):
     ("chats_usage_late_refusal", "ok: a late refusal for the old chat never shows its line"),
     ("chats_usage_settings", "ok: settings tab + chat switch -> the Usage tab stays in the bar"),
     ("usage_no_tokens", "ok: no tokens -> no chart"),
+    ("usage_check_notes",
+     "ok: a failed check's notes show under the sign-in and for the plan"),
     ("usage_near_flag", "ok: the server's near flag decides the amber bar"),
     ("usage_chart_fits", "ok: chart labels usage_chart_fits"),
     ("usage_chart_today", "ok: chart labels usage_chart_today"),
@@ -2607,6 +2609,18 @@ _USAGE_MUTANTS = [
         "        if (err && err.httpStatus === 403) {",
         "        if (err && err.httpStatus === 403) {",
         "usage_expired", id="401-expires-the-app"),
+]
+
+
+_USAGE_MUTANTS += [
+    pytest.param(
+        '        usageText(card, "usage-sub", login.note);\n',
+        "",
+        "usage_check_notes", id="a-sign-ins-check-note-is-drawn"),
+    pytest.param(
+        '      usageText(host, "sect-note", plan.note);\n',
+        "",
+        "usage_check_notes", id="a-plan-check-note-is-drawn"),
 ]
 
 

@@ -25,7 +25,7 @@ BOT_TOKEN = "123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11"
 
 
 @pytest.fixture(autouse=True)
-def _setup(monkeypatch):
+def _setup(monkeypatch, quiet_usage_check):
     monkeypatch.setattr(usage_store, "localtime", time.gmtime)
     monkeypatch.setattr("aipager.config.BOT_TOKEN", BOT_TOKEN)
 

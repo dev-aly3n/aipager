@@ -1713,6 +1713,7 @@
 {"k": "upd.watchdog", "src": "3bcff8f7", "v": "⚠️ Việc khởi động lại đã lên lịch không xảy ra - bản mới đã được cài nhưng bản cũ vẫn đang chạy. Hãy tự khởi động lại: {command}"}
 {"k": "usage.chart.aria", "src": "0dcfca19", "v": "Token vào và ra của từng ngày trong 7 ngày qua."}
 {"k": "usage.chart.note", "src": "2c0694a3", "v": "Các cột chỉ tính token vào và ra, vì đọc và ghi cache lớn hơn nhiều."}
+{"k": "usage.check.failed", "src": "db59f006", "v": "Claude Code chưa kiểm tra được giới hạn gói lúc này."}
 {"k": "usage.col.cache_read", "src": "62df4f2a", "v": "Đọc cache"}
 {"k": "usage.col.cache_write", "src": "d725b361", "v": "Ghi cache"}
 {"k": "usage.col.input", "src": "aef36502", "v": "Vào"}
@@ -1723,6 +1724,10 @@
 {"k": "usage.fresh.hours", "src": "38dea47a", "v": {"one": "Tính đến {time} ({n} giờ trước), từ phiên {session}.", "other": "Tính đến {time} ({n} giờ trước), từ phiên {session}."}}
 {"k": "usage.fresh.minutes", "src": "f10d9a1b", "v": {"one": "Tính đến {time} ({n} phút trước), từ phiên {session}.", "other": "Tính đến {time} ({n} phút trước), từ phiên {session}."}}
 {"k": "usage.fresh.now", "src": "eb614feb", "v": "Tính đến {time} (vừa xong), từ phiên {session}."}
+{"k": "usage.fresh_checked.days", "src": "d6da35e9", "v": {"one": "Tính đến {time} ({n} ngày trước), kiểm tra trực tiếp qua Claude Code.", "other": "Tính đến {time} ({n} ngày trước), kiểm tra trực tiếp qua Claude Code."}}
+{"k": "usage.fresh_checked.hours", "src": "0ce94e2c", "v": {"one": "Tính đến {time} ({n} giờ trước), kiểm tra trực tiếp qua Claude Code.", "other": "Tính đến {time} ({n} giờ trước), kiểm tra trực tiếp qua Claude Code."}}
+{"k": "usage.fresh_checked.minutes", "src": "6dcb87f5", "v": {"one": "Tính đến {time} ({n} phút trước), kiểm tra trực tiếp qua Claude Code.", "other": "Tính đến {time} ({n} phút trước), kiểm tra trực tiếp qua Claude Code."}}
+{"k": "usage.fresh_checked.now", "src": "37ea21bb", "v": "Tính đến {time} (vừa xong), kiểm tra trực tiếp qua Claude Code."}
 {"k": "usage.fresh_other.days", "src": "1eed0e3c", "v": {"one": "Tính đến {time} ({n} ngày trước), từ một phiên trong chat khác.", "other": "Tính đến {time} ({n} ngày trước), từ một phiên trong chat khác."}}
 {"k": "usage.fresh_other.hours", "src": "22640cde", "v": {"one": "Tính đến {time} ({n} giờ trước), từ một phiên trong chat khác.", "other": "Tính đến {time} ({n} giờ trước), từ một phiên trong chat khác."}}
 {"k": "usage.fresh_other.minutes", "src": "6d89dd0b", "v": {"one": "Tính đến {time} ({n} phút trước), từ một phiên trong chat khác.", "other": "Tính đến {time} ({n} phút trước), từ một phiên trong chat khác."}}

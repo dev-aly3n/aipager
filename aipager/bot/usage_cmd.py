@@ -2,9 +2,15 @@
 (roadmap 8.131).
 
 The data is :mod:`aipager.usage_store`'s: the newest ``rate_limits``
-reading Claude Code handed its status line, per sign-in, and the per-day
-token tally read from the transcripts of aipager's sessions. aipager never
-asks Anthropic or claude.ai for any of it.
+reading per sign-in, and the per-day token tally read from the
+transcripts of aipager's sessions. Plan readings come from Claude Code's
+status line and, on each ``/usage`` and Usage page load, from asking
+Claude Code itself (:mod:`aipager.usage_refresh`), which reads them with
+its own sign-in. aipager never asks Anthropic or claude.ai itself.
+
+``/usage`` with plan limits replies from a background task: the check can
+take seconds, and the bot handles updates one at a time, so waiting in
+the handler would hold every other message and button tap.
 
 One access rule (:func:`usage_access`) and one language-rendered view
 (:func:`usage_view`) serve both surfaces: ``/usage`` turns the view into
@@ -19,13 +25,14 @@ not money spent.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import math
 import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from aipager import i18n, usage_store
+from aipager import i18n, usage_refresh, usage_store
 from aipager.bot.transport import calling_chat_id, reply_text
 from aipager.i18n import Msg, Plural, Safe
 
@@ -129,6 +136,34 @@ FRESH_OTHER_DAYS = Plural("usage.fresh_other.days",
                           eg={"time": "20:15"},
                           note="/usage: like usage.fresh.days, for a session in a chat the "
                                "reader does not manage")
+# The same, for a reading aipager got by asking Claude Code (no session).
+FRESH_CHECKED_NOW = Msg("usage.fresh_checked.now",
+                        "As of {time} (just now), checked with Claude Code.",
+                        eg={"time": "20:15"},
+                        note="/usage and the Mini App: aipager asked Claude Code for these "
+                             "limits at {time} (the clock time); Claude Code is the program "
+                             "name, keep it as is")
+FRESH_CHECKED_MINUTES = Plural("usage.fresh_checked.minutes",
+                               one="As of {time} ({n} minute ago), checked with Claude Code.",
+                               other="As of {time} ({n} minutes ago), checked with Claude "
+                                     "Code.",
+                               eg={"time": "20:15"},
+                               note="/usage: like usage.fresh_checked.now, a while ago")
+FRESH_CHECKED_HOURS = Plural("usage.fresh_checked.hours",
+                             one="As of {time} ({n} hour ago), checked with Claude Code.",
+                             other="As of {time} ({n} hours ago), checked with Claude Code.",
+                             eg={"time": "20:15"},
+                             note="/usage: like usage.fresh_checked.now, hours ago")
+FRESH_CHECKED_DAYS = Plural("usage.fresh_checked.days",
+                            one="As of {time} ({n} day ago), checked with Claude Code.",
+                            other="As of {time} ({n} days ago), checked with Claude Code.",
+                            eg={"time": "20:15"},
+                            note="/usage: like usage.fresh_checked.now, days ago")
+CHECK_FAILED = Msg("usage.check.failed",
+                   "Claude Code could not check the plan limits just now.",
+                   note="/usage and the Mini App: aipager asked Claude Code for fresh plan "
+                        "limits and got no answer, so the numbers shown are the last ones "
+                        "known (or none)")
 PLAN_NONE = Msg("usage.plan.none",
                 "Plan limits show here after Claude answers in a session signed in with a "
                 "Claude subscription. API keys, and gateways without a spend limit, do not "
@@ -343,10 +378,14 @@ def reset_text(window, now: float, tr, kind: str) -> str:
 
 
 def _fresh_line(reading, now: float, tr, kind: str, *, named: bool = True) -> str:
-    """When the reading was seen and, when *named*, in which session."""
+    """When the reading was seen and, when *named*, in which session (a
+    checked reading: that aipager asked Claude Code)."""
     age = max(0.0, now - reading.seen_at)
     params = {"time": _clock(reading.seen_at, tr)}
-    if named:
+    if getattr(reading, "source", "") == usage_store.SOURCE_CHECK:
+        forms = (FRESH_CHECKED_NOW, FRESH_CHECKED_MINUTES, FRESH_CHECKED_HOURS,
+                 FRESH_CHECKED_DAYS)
+    elif named:
         params["session"] = reading.session
         forms = (FRESH_NOW, FRESH_MINUTES, FRESH_HOURS, FRESH_DAYS)
     else:
@@ -400,18 +439,27 @@ def may_name(reading, access: UsageAccess) -> bool:
     return access.scopes is None or reading.scope in access.scopes
 
 
-def _view(snapshot, access: UsageAccess, tr, now: float, kind: str) -> dict:
+def _view(snapshot, access: UsageAccess, tr, now: float, kind: str, check=None) -> dict:
     logins = []
+    # A failed check is said once: on the reading of the sign-in it was
+    # for, else (no reading of it yet) at the plan's level.
+    failed = (_render(tr, kind, CHECK_FAILED)
+              if access.plan and check is not None and check.status == "failed" else None)
+    plan_note = failed
     if access.plan:
         several = len(snapshot.plan) > 1
         for reading in snapshot.plan:
             named = may_name(reading, access)
             windows = [_window_entry(n, reading.windows[n], now, tr, kind)
                        for n in WINDOW_ORDER if n in reading.windows]
+            note = None
+            if failed and check.key and reading.key == check.key:
+                note, plan_note = failed, None
             logins.append({"name": _login_name(reading, tr, kind, named=named)
                            if several else None,
                            "windows": windows,
-                           "fresh": _fresh_line(reading, now, tr, kind, named=named)})
+                           "fresh": _fresh_line(reading, now, tr, kind, named=named),
+                           "note": note})
     title = {"all": TOKENS_TITLE, "managed": TOKENS_TITLE_MANAGED,
              "chat": TOKENS_TITLE_CHAT}.get(access.title, TOKENS_TITLE)
     empty = not any(snapshot.week)
@@ -420,6 +468,7 @@ def _view(snapshot, access: UsageAccess, tr, now: float, kind: str) -> dict:
             "shown": access.plan,
             "title": _render(tr, kind, PLAN_TITLE),
             "logins": logins,
+            "note": plan_note,
             "empty": _render(tr, kind, PLAN_NONE) if access.plan and not logins else None,
         },
         "tokens": {
@@ -449,11 +498,13 @@ def _view(snapshot, access: UsageAccess, tr, now: float, kind: str) -> dict:
     }
 
 
-def usage_view(snapshot, access: UsageAccess, tr, now: float) -> dict:
+def usage_view(snapshot, access: UsageAccess, tr, now: float, *, check=None) -> dict:
     """The ``GET /api/usage`` body (without ``ui``): every sentence in
     *tr*'s language as plain text, every number formatted. No dollar
-    figure, path, config home or credential is in it."""
-    return _view(snapshot, access, tr, now, "text")
+    figure, path, config home or credential is in it. *check* (a
+    ``usage_refresh.CheckResult``) adds the "could not check" note when
+    it failed."""
+    return _view(snapshot, access, tr, now, "text", check)
 
 
 def _token_params(counts, tr) -> dict:
@@ -461,9 +512,9 @@ def _token_params(counts, tr) -> dict:
                     (fmt_tokens(n, tr) for n in counts)))
 
 
-def usage_html(snapshot, access: UsageAccess, tr, now: float) -> str:
-    """The ``/usage`` reply (HTML)."""
-    view = _view(snapshot, access, tr, now, "html")
+def usage_html(snapshot, access: UsageAccess, tr, now: float, *, check=None) -> str:
+    """The ``/usage`` reply (HTML); *check* as in :func:`usage_view`."""
+    view = _view(snapshot, access, tr, now, "html", check)
     lines = [tr.line(f"📊 <b>{tr.html(TITLE)}</b>", kind="html")]
     plan = view["plan"]
     if plan["shown"]:
@@ -480,6 +531,10 @@ def usage_html(snapshot, access: UsageAccess, tr, now: float) -> str:
                 if window["reset"]:
                     lines.append(window["reset"])
             lines.append(tr.line(f"<i>{login['fresh']}</i>", kind="html"))
+            if login["note"]:
+                lines.append(tr.line(f"<i>{login['note']}</i>", kind="html"))
+        if plan["note"]:
+            lines.append(tr.line(f"<i>{plan['note']}</i>", kind="html"))
         if plan["empty"]:
             lines.append(plan["empty"])
     tokens = view["tokens"]
@@ -515,10 +570,86 @@ async def handle_usage_cmd(bot: "TelegramBot", update, ctx) -> None:
         except Exception:
             log.debug("usage denial reply failed", exc_info=True)
         return
+    if not access.plan:
+        # A group's reply: no plan limits, so nothing to check.
+        await _reply(bot, update, access, tr, None)
+        return
+    _spawn(_checked_reply(bot, update, access, tr, chat_id))
+
+
+async def _reply(bot: "TelegramBot", update, access: UsageAccess, tr, check) -> None:
     usage_store.scan(bot.registry, force=True)
     now = time.time()
-    text = usage_html(usage_store.snapshot(access.scopes, now=now), access, tr, now)
+    text = usage_html(usage_store.snapshot(access.scopes, now=now), access, tr, now,
+                      check=check)
     try:
         await reply_text(update.message, text, parse_mode="HTML")
     except Exception:
         log.debug("usage reply failed", exc_info=True)
+
+
+async def _checked_reply(bot: "TelegramBot", update, access: UsageAccess, tr,
+                         chat_id) -> None:
+    """Ask Claude Code for fresh plan limits (typing meanwhile), then
+    reply. The reply always goes out."""
+    typing = asyncio.get_running_loop().create_task(_typing_loop(bot, chat_id))
+    try:
+        check = await usage_refresh.refresh_for_view()
+    except Exception:  # noqa: BLE001 - the reply still goes out
+        log.debug("usage: check failed", exc_info=True)
+        check = usage_refresh.CheckResult("failed", reason="error")
+    finally:
+        typing.cancel()
+    await _reply(bot, update, access, tr, check)
+
+
+async def _typing_loop(bot: "TelegramBot", chat_id) -> None:
+    """The typing bubble while the check runs: now, then every
+    ``TYPING_INDICATOR_INTERVAL``."""
+    from aipager.config import TYPING_INDICATOR_INTERVAL
+    while True:
+        await _send_typing(bot, chat_id)
+        if TYPING_INDICATOR_INTERVAL <= 0:
+            return
+        await asyncio.sleep(TYPING_INDICATOR_INTERVAL)
+
+
+async def _send_typing(bot: "TelegramBot", chat_id) -> None:
+    """One typing action, through the busy card's one sender
+    (``animation.send_typing_action``: the chat's lowest ornament, skipped
+    when the budget is short; a ban answered to it mutes the chat). Not
+    into a muted chat. Never raises."""
+    from aipager.bot.animation import send_typing_action
+    from aipager.bot.flood import MUTE
+    # The app's limiter-bound bot (the busy card's own receiver).
+    app = getattr(bot, "_app", None)
+    if getattr(app, "bot", None) is None or not isinstance(chat_id, int) \
+            or MUTE.is_muted(chat_id):
+        return
+    try:
+        await send_typing_action(app.bot, chat_id, "usage")
+    except Exception:  # noqa: BLE001 - an ornament
+        log.debug("usage: typing action failed", exc_info=True)
+
+
+_REPLIES: set[asyncio.Task] = set()
+
+
+def _spawn(coro) -> asyncio.Task:
+    from aipager.bot.notify import _BACKGROUND_TASKS  # local: import cycle
+    task = asyncio.get_running_loop().create_task(coro)
+    _BACKGROUND_TASKS.add(task)
+    _REPLIES.add(task)
+    task.add_done_callback(_BACKGROUND_TASKS.discard)
+    task.add_done_callback(_REPLIES.discard)
+    return task
+
+
+async def drain_replies() -> None:
+    """Wait for every /usage reply still being prepared (tests)."""
+    while True:
+        loop = asyncio.get_running_loop()
+        pending = [t for t in _REPLIES if not t.done() and t.get_loop() is loop]
+        if not pending:
+            return
+        await asyncio.gather(*pending, return_exceptions=True)

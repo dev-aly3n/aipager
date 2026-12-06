@@ -1713,6 +1713,7 @@
 {"k": "upd.watchdog", "src": "3bcff8f7", "v": "⚠️ Mulai ulang yang dijadwalkan tidak terjadi - versi baru sudah terpasang, tapi versi lama masih berjalan. Mulai ulang sendiri: {command}"}
 {"k": "usage.chart.aria", "src": "0dcfca19", "v": "Token masuk dan keluar untuk tiap hari dalam 7 hari terakhir."}
 {"k": "usage.chart.note", "src": "2c0694a3", "v": "Batang hanya menghitung token masuk dan keluar, karena baca dan tulis cache jauh lebih besar."}
+{"k": "usage.check.failed", "src": "db59f006", "v": "Claude Code belum bisa mengecek batas paket barusan."}
 {"k": "usage.col.cache_read", "src": "62df4f2a", "v": "Cache dibaca"}
 {"k": "usage.col.cache_write", "src": "d725b361", "v": "Cache ditulis"}
 {"k": "usage.col.input", "src": "aef36502", "v": "Masuk"}
@@ -1723,6 +1724,10 @@
 {"k": "usage.fresh.hours", "src": "38dea47a", "v": {"other": "Per pukul {time} ({n} jam lalu), dari sesi {session}."}}
 {"k": "usage.fresh.minutes", "src": "f10d9a1b", "v": {"other": "Per pukul {time} ({n} menit lalu), dari sesi {session}."}}
 {"k": "usage.fresh.now", "src": "eb614feb", "v": "Per pukul {time} (baru saja), dari sesi {session}."}
+{"k": "usage.fresh_checked.days", "src": "d6da35e9", "v": {"other": "Per pukul {time} ({n} hari lalu), dicek langsung lewat Claude Code."}}
+{"k": "usage.fresh_checked.hours", "src": "0ce94e2c", "v": {"other": "Per pukul {time} ({n} jam lalu), dicek langsung lewat Claude Code."}}
+{"k": "usage.fresh_checked.minutes", "src": "6dcb87f5", "v": {"other": "Per pukul {time} ({n} menit lalu), dicek langsung lewat Claude Code."}}
+{"k": "usage.fresh_checked.now", "src": "37ea21bb", "v": "Per pukul {time} (baru saja), dicek langsung lewat Claude Code."}
 {"k": "usage.fresh_other.days", "src": "1eed0e3c", "v": {"other": "Per pukul {time} ({n} hari lalu), dari sesi di chat lain."}}
 {"k": "usage.fresh_other.hours", "src": "22640cde", "v": {"other": "Per pukul {time} ({n} jam lalu), dari sesi di chat lain."}}
 {"k": "usage.fresh_other.minutes", "src": "6d89dd0b", "v": {"other": "Per pukul {time} ({n} menit lalu), dari sesi di chat lain."}}

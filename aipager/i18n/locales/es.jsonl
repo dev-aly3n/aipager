@@ -1713,6 +1713,7 @@
 {"k": "upd.watchdog", "src": "3bcff8f7", "v": "⚠️ El reinicio programado no ocurrió: la nueva versión está instalada, pero la antigua sigue funcionando. Reinícialo tú mismo: {command}"}
 {"k": "usage.chart.aria", "src": "0dcfca19", "v": "Tokens de entrada y de salida de cada uno de los últimos 7 días."}
 {"k": "usage.chart.note", "src": "2c0694a3", "v": "Las barras cuentan solo los tokens de entrada y de salida, porque las lecturas y escrituras de caché son mucho mayores."}
+{"k": "usage.check.failed", "src": "db59f006", "v": "Claude Code no pudo consultar los límites del plan ahora mismo."}
 {"k": "usage.col.cache_read", "src": "62df4f2a", "v": "Caché leída"}
 {"k": "usage.col.cache_write", "src": "d725b361", "v": "Caché escrita"}
 {"k": "usage.col.input", "src": "aef36502", "v": "Entrada"}
@@ -1723,6 +1724,10 @@
 {"k": "usage.fresh.hours", "src": "38dea47a", "v": {"many": "Dato de las {time} (hace {n} horas), de la sesión {session}.", "one": "Dato de las {time} (hace {n} hora), de la sesión {session}.", "other": "Dato de las {time} (hace {n} horas), de la sesión {session}."}}
 {"k": "usage.fresh.minutes", "src": "f10d9a1b", "v": {"many": "Dato de las {time} (hace {n} minutos), de la sesión {session}.", "one": "Dato de las {time} (hace {n} minuto), de la sesión {session}.", "other": "Dato de las {time} (hace {n} minutos), de la sesión {session}."}}
 {"k": "usage.fresh.now", "src": "eb614feb", "v": "Dato de las {time} (ahora mismo), de la sesión {session}."}
+{"k": "usage.fresh_checked.days", "src": "d6da35e9", "v": {"many": "Dato de las {time} (hace {n} días), consultado a Claude Code.", "one": "Dato de las {time} (hace {n} día), consultado a Claude Code.", "other": "Dato de las {time} (hace {n} días), consultado a Claude Code."}}
+{"k": "usage.fresh_checked.hours", "src": "0ce94e2c", "v": {"many": "Dato de las {time} (hace {n} horas), consultado a Claude Code.", "one": "Dato de las {time} (hace {n} hora), consultado a Claude Code.", "other": "Dato de las {time} (hace {n} horas), consultado a Claude Code."}}
+{"k": "usage.fresh_checked.minutes", "src": "6dcb87f5", "v": {"many": "Dato de las {time} (hace {n} minutos), consultado a Claude Code.", "one": "Dato de las {time} (hace {n} minuto), consultado a Claude Code.", "other": "Dato de las {time} (hace {n} minutos), consultado a Claude Code."}}
+{"k": "usage.fresh_checked.now", "src": "37ea21bb", "v": "Dato de las {time} (ahora mismo), consultado a Claude Code."}
 {"k": "usage.fresh_other.days", "src": "1eed0e3c", "v": {"many": "Dato de las {time} (hace {n} días), de una sesión de otro chat.", "one": "Dato de las {time} (hace {n} día), de una sesión de otro chat.", "other": "Dato de las {time} (hace {n} días), de una sesión de otro chat."}}
 {"k": "usage.fresh_other.hours", "src": "22640cde", "v": {"many": "Dato de las {time} (hace {n} horas), de una sesión de otro chat.", "one": "Dato de las {time} (hace {n} hora), de una sesión de otro chat.", "other": "Dato de las {time} (hace {n} horas), de una sesión de otro chat."}}
 {"k": "usage.fresh_other.minutes", "src": "6d89dd0b", "v": {"many": "Dato de las {time} (hace {n} minutos), de una sesión de otro chat.", "one": "Dato de las {time} (hace {n} minuto), de una sesión de otro chat.", "other": "Dato de las {time} (hace {n} minutos), de una sesión de otro chat."}}

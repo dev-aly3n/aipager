@@ -1713,6 +1713,7 @@
 {"k": "upd.watchdog", "src": "3bcff8f7", "v": "⚠️ Il riavvio programmato non è avvenuto: la nuova versione è installata, ma è ancora in funzione quella vecchia. Riavvialo tu: {command}"}
 {"k": "usage.chart.aria", "src": "0dcfca19", "v": "Token in entrata e in uscita per ciascuno degli ultimi 7 giorni."}
 {"k": "usage.chart.note", "src": "2c0694a3", "v": "Le barre contano solo i token in entrata e in uscita, perché letture e scritture della cache sono molto più grandi."}
+{"k": "usage.check.failed", "src": "db59f006", "v": "Claude Code non è riuscito a verificare i limiti del piano proprio ora."}
 {"k": "usage.col.cache_read", "src": "62df4f2a", "v": "Cache letta"}
 {"k": "usage.col.cache_write", "src": "d725b361", "v": "Cache scritta"}
 {"k": "usage.col.input", "src": "aef36502", "v": "Entrata"}
@@ -1723,6 +1724,10 @@
 {"k": "usage.fresh.hours", "src": "38dea47a", "v": {"many": "Dato delle {time} ({n} ore fa), dalla sessione {session}.", "one": "Dato delle {time} ({n} ora fa), dalla sessione {session}.", "other": "Dato delle {time} ({n} ore fa), dalla sessione {session}."}}
 {"k": "usage.fresh.minutes", "src": "f10d9a1b", "v": {"many": "Dato delle {time} ({n} minuti fa), dalla sessione {session}.", "one": "Dato delle {time} ({n} minuto fa), dalla sessione {session}.", "other": "Dato delle {time} ({n} minuti fa), dalla sessione {session}."}}
 {"k": "usage.fresh.now", "src": "eb614feb", "v": "Dato delle {time} (proprio ora), dalla sessione {session}."}
+{"k": "usage.fresh_checked.days", "src": "d6da35e9", "v": {"many": "Dato delle {time} ({n} giorni fa), verificato con Claude Code.", "one": "Dato delle {time} ({n} giorno fa), verificato con Claude Code.", "other": "Dato delle {time} ({n} giorni fa), verificato con Claude Code."}}
+{"k": "usage.fresh_checked.hours", "src": "0ce94e2c", "v": {"many": "Dato delle {time} ({n} ore fa), verificato con Claude Code.", "one": "Dato delle {time} ({n} ora fa), verificato con Claude Code.", "other": "Dato delle {time} ({n} ore fa), verificato con Claude Code."}}
+{"k": "usage.fresh_checked.minutes", "src": "6dcb87f5", "v": {"many": "Dato delle {time} ({n} minuti fa), verificato con Claude Code.", "one": "Dato delle {time} ({n} minuto fa), verificato con Claude Code.", "other": "Dato delle {time} ({n} minuti fa), verificato con Claude Code."}}
+{"k": "usage.fresh_checked.now", "src": "37ea21bb", "v": "Dato delle {time} (proprio ora), verificato con Claude Code."}
 {"k": "usage.fresh_other.days", "src": "1eed0e3c", "v": {"many": "Dato delle {time} ({n} giorni fa), da una sessione di un'altra chat.", "one": "Dato delle {time} ({n} giorno fa), da una sessione di un'altra chat.", "other": "Dato delle {time} ({n} giorni fa), da una sessione di un'altra chat."}}
 {"k": "usage.fresh_other.hours", "src": "22640cde", "v": {"many": "Dato delle {time} ({n} ore fa), da una sessione di un'altra chat.", "one": "Dato delle {time} ({n} ora fa), da una sessione di un'altra chat.", "other": "Dato delle {time} ({n} ore fa), da una sessione di un'altra chat."}}
 {"k": "usage.fresh_other.minutes", "src": "6d89dd0b", "v": {"many": "Dato delle {time} ({n} minuti fa), da una sessione di un'altra chat.", "one": "Dato delle {time} ({n} minuto fa), da una sessione di un'altra chat.", "other": "Dato delle {time} ({n} minuti fa), da una sessione di un'altra chat."}}
