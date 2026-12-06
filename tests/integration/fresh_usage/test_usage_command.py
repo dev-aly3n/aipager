@@ -224,9 +224,7 @@ def test_nonessential_traffic_switched_off_value_still_checks(bot, fake_usage_ch
     assert len(fake_usage_check.spawns) == 1
 
 
-def test_a_settings_moved_config_home_starts_no_check(bot, fake_usage_check, run_async,
-                                                      tmp_path):
-    """design.md: "a moved or relative config home ... start no check"."""
+def _move_home_by_user_settings(tmp_path):
     import json
     from pathlib import Path
     home = Path(usage_refresh.checkable_login().config_home)
@@ -234,5 +232,23 @@ def test_a_settings_moved_config_home_starts_no_check(bot, fake_usage_check, run
     moved = tmp_path / "moved-home"
     moved.mkdir()
     (home / "settings.json").write_text(json.dumps({"env": {"CLAUDE_CONFIG_DIR": str(moved)}}))
+    return moved
+
+
+def test_a_user_settings_moved_config_home_starts_one_check(bot, fake_usage_check, run_async,
+                                                            tmp_path):
+    """design.md, orchestrator decision after iteration 1: a home moved by
+    the user-level settings is the same for every folder, so it is checked."""
+    _move_home_by_user_settings(tmp_path)
     run_usage(bot, update(OWNER, OWNER), run_async)
-    assert fake_usage_check.spawns == []
+    assert len(fake_usage_check.spawns) == 1
+
+
+def test_a_user_settings_moved_config_home_check_adds_no_config_dir(bot, fake_usage_check,
+                                                                    run_async, tmp_path):
+    """The check runs with the sessions' environment unchanged: Claude Code
+    makes the settings hop itself, as it does in every session."""
+    _move_home_by_user_settings(tmp_path)
+    run_usage(bot, update(OWNER, OWNER), run_async)
+    (_argv, kwargs), = fake_usage_check.spawns
+    assert "CLAUDE_CONFIG_DIR" not in kwargs["env"]
