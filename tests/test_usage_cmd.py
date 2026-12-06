@@ -21,6 +21,7 @@ from aipager.policy import load_policy
 from aipager.scope import Member, Scope
 from aipager.statusline_file import Window
 from aipager.usage_store import Reading, Snapshot
+from tests.usage_check_kit import usage_and_replies
 
 OWNER, ADMIN, ADMIN_B, USER, READER, STRANGER = 111, 555, 666, 777, 888, 999999
 GROUP_A, GROUP_B = -100, -200
@@ -30,7 +31,7 @@ ZERO = (0, 0, 0, 0)
 
 
 @pytest.fixture(autouse=True)
-def _utc_clock(monkeypatch):
+def _utc_clock(monkeypatch, quiet_usage_check):
     monkeypatch.setattr(usage_store, "localtime", time.gmtime)
 
 
@@ -393,7 +394,7 @@ def stored(bot, tmp_path):
 
 def test_the_owner_in_their_dm_gets_plan_and_every_chats_tokens(bot, stored, run_async):
     update = _update(OWNER, OWNER)
-    run_async(usage_cmd.handle_usage_cmd(bot, update, MagicMock()))
+    run_async(usage_and_replies(usage_cmd.handle_usage_cmd, bot, update, MagicMock()))
     text = _reply(update)
     assert "This week (all models): 42% used" in text
     assert "<b>Tokens</b>" in text and "Today: 3.0k in" in text
@@ -402,7 +403,7 @@ def test_the_owner_in_their_dm_gets_plan_and_every_chats_tokens(bot, stored, run
 
 def test_an_admin_in_a_group_gets_that_chats_tokens_only(bot, stored, run_async):
     update = _update(ADMIN, GROUP_A)
-    run_async(usage_cmd.handle_usage_cmd(bot, update, MagicMock()))
+    run_async(usage_and_replies(usage_cmd.handle_usage_cmd, bot, update, MagicMock()))
     text = _reply(update)
     assert "Tokens in this chat" in text and "Today: 1.0k in" in text
     assert "used" not in text
@@ -412,13 +413,13 @@ def test_an_admin_in_a_group_gets_that_chats_tokens_only(bot, stored, run_async)
 @pytest.mark.parametrize("user", [USER, READER], ids=["user", "read-only"])
 def test_a_member_who_is_not_an_admin_is_refused(bot, stored, run_async, user):
     update = _update(user, GROUP_A)
-    run_async(usage_cmd.handle_usage_cmd(bot, update, MagicMock()))
+    run_async(usage_and_replies(usage_cmd.handle_usage_cmd, bot, update, MagicMock()))
     assert _reply(update) == "🚫 Only an admin can see usage."
 
 
 def test_an_unauthorized_sender_gets_nothing_from_usage(bot, stored, run_async):
     update = _update(STRANGER, GROUP_A)
-    run_async(usage_cmd.handle_usage_cmd(bot, update, MagicMock()))
+    run_async(usage_and_replies(usage_cmd.handle_usage_cmd, bot, update, MagicMock()))
     assert not any("Usage" in str(c.args[0]) or "Tokens" in str(c.args[0])
                    for c in update.message.reply_text.await_args_list)
 

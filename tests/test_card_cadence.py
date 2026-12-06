@@ -450,10 +450,30 @@ def test_the_animation_module_sends_the_chat_action_from_one_place_only():
         if "send_chat_action(" in line and not line.lstrip().startswith("#")
     ]
     assert len(sites) == 1, sites
-    # …and it is inside `_send_typing`, not merely somewhere in the file.
+    # …and it is inside `send_typing_action`, the one sender, not merely
+    # somewhere in the file ...
     owner = [line for line in source[:sites[0]]
-             if line.startswith("    async def ") or line.startswith("    def ")]
-    assert owner[-1].strip().startswith("async def _send_typing("), owner[-1]
+             if line.startswith(("async def ", "def ", "    async def ", "    def "))]
+    assert owner[-1].startswith("async def send_typing_action("), owner[-1]
+    # ... which the busy card reaches only from `_send_typing`, after its
+    # gates (the BUSY check and the mute), and the bot package otherwise
+    # only from /usage's typing while it asks Claude Code (usage_cmd).
+    callers = []
+    for path in sorted(Path(animation.__file__).parent.rglob("*.py")):
+        lines = path.read_text(encoding="utf-8").splitlines()
+        for i, line in enumerate(lines):
+            if "send_typing_action(" in line and not line.lstrip().startswith(
+                    ("#", "async def send_typing_action(")):
+                defs = [d for d in lines[:i]
+                        if d.lstrip().startswith(("async def ", "def "))]
+                callers.append((path.name, defs[-1].strip().split("(")[0]))
+    assert sorted(callers) == [("animation.py", "async def _send_typing"),
+                               ("usage_cmd.py", "async def _send_typing")], callers
+    method = "\n".join(source)
+    body = method[method.index("    async def _send_typing("):]
+    body = body[:body.index("\n    def ", 1)]
+    gate = body.index("if sess.status is not Status.BUSY or MUTE.is_muted(chat):")
+    assert gate < body.index("send_typing_action("), "the gates come first"
 
 
 def test_a_waiting_tick_still_edits_the_card_and_sends_no_indicator(

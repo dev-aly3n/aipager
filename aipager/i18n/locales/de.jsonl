@@ -1713,6 +1713,7 @@
 {"k": "upd.watchdog", "src": "3bcff8f7", "v": "⚠️ Der geplante Neustart hat nicht stattgefunden: Die neue Version ist installiert, aber die alte läuft noch. Starte es selbst neu: {command}"}
 {"k": "usage.chart.aria", "src": "0dcfca19", "v": "Eingabe- und Ausgabe-Tokens für jeden der letzten 7 Tage."}
 {"k": "usage.chart.note", "src": "2c0694a3", "v": "Die Balken zählen nur Eingabe- und Ausgabe-Tokens, weil Cache-Lesen und -Schreiben viel größer sind."}
+{"k": "usage.check.failed", "src": "db59f006", "v": "Claude Code konnte die Planlimits gerade nicht abfragen."}
 {"k": "usage.col.cache_read", "src": "62df4f2a", "v": "Cache gelesen"}
 {"k": "usage.col.cache_write", "src": "d725b361", "v": "Cache geschrieben"}
 {"k": "usage.col.input", "src": "aef36502", "v": "Rein"}
@@ -1723,6 +1724,10 @@
 {"k": "usage.fresh.hours", "src": "38dea47a", "v": {"one": "Stand {time} (vor {n} Stunde), aus der Sitzung {session}.", "other": "Stand {time} (vor {n} Stunden), aus der Sitzung {session}."}}
 {"k": "usage.fresh.minutes", "src": "f10d9a1b", "v": {"one": "Stand {time} (vor {n} Minute), aus der Sitzung {session}.", "other": "Stand {time} (vor {n} Minuten), aus der Sitzung {session}."}}
 {"k": "usage.fresh.now", "src": "eb614feb", "v": "Stand {time} (gerade eben), aus der Sitzung {session}."}
+{"k": "usage.fresh_checked.days", "src": "d6da35e9", "v": {"one": "Stand {time} (vor {n} Tag), direkt bei Claude Code abgefragt.", "other": "Stand {time} (vor {n} Tagen), direkt bei Claude Code abgefragt."}}
+{"k": "usage.fresh_checked.hours", "src": "0ce94e2c", "v": {"one": "Stand {time} (vor {n} Stunde), direkt bei Claude Code abgefragt.", "other": "Stand {time} (vor {n} Stunden), direkt bei Claude Code abgefragt."}}
+{"k": "usage.fresh_checked.minutes", "src": "6dcb87f5", "v": {"one": "Stand {time} (vor {n} Minute), direkt bei Claude Code abgefragt.", "other": "Stand {time} (vor {n} Minuten), direkt bei Claude Code abgefragt."}}
+{"k": "usage.fresh_checked.now", "src": "37ea21bb", "v": "Stand {time} (gerade eben), direkt bei Claude Code abgefragt."}
 {"k": "usage.fresh_other.days", "src": "1eed0e3c", "v": {"one": "Stand {time} (vor {n} Tag), aus einer Sitzung in einem anderen Chat.", "other": "Stand {time} (vor {n} Tagen), aus einer Sitzung in einem anderen Chat."}}
 {"k": "usage.fresh_other.hours", "src": "22640cde", "v": {"one": "Stand {time} (vor {n} Stunde), aus einer Sitzung in einem anderen Chat.", "other": "Stand {time} (vor {n} Stunden), aus einer Sitzung in einem anderen Chat."}}
 {"k": "usage.fresh_other.minutes", "src": "6d89dd0b", "v": {"one": "Stand {time} (vor {n} Minute), aus einer Sitzung in einem anderen Chat.", "other": "Stand {time} (vor {n} Minuten), aus einer Sitzung in einem anderen Chat."}}

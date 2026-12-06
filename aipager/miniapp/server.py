@@ -1558,10 +1558,13 @@ class MiniAppServer:
     async def _handle_usage(self, request):
         """Plan limits and tokens, rendered in the viewer's language by
         the same view the chat's /usage uses. 403 for anyone but the
-        owner and admins (personal mode: the operator)."""
+        owner and admins (personal mode: the operator). A 200 first asks
+        Claude Code for fresh plan limits (``usage_refresh``; aiohttp
+        serves other requests meanwhile, the page shows its loading
+        state)."""
         from aiohttp import web
 
-        from aipager import usage_store
+        from aipager import usage_refresh, usage_store
         from aipager.bot import usage_cmd
 
         result = await self._authenticate_user(request, "/api/usage")
@@ -1572,11 +1575,12 @@ class MiniAppServer:
         if access is None:
             log.info("miniapp: usage rejected (403) - not an admin")
             return web.json_response({"error": "forbidden"}, status=403)
+        check = await usage_refresh.refresh_for_view()
         usage_store.scan(self.bot.registry, force=True)
         now = time.time()
         tr = self._viewer_tr(request, user_id)
         body = usage_cmd.usage_view(usage_store.snapshot(access.scopes, now=now), access, tr,
-                                    now)
+                                    now, check=check)
         return web.json_response(self._with_ui(body, tr))
 
     # ---- self-update -----------------------------------------------------

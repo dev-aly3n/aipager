@@ -358,6 +358,14 @@ LANGUAGE_STATE_FILE = Path.home() / ".local" / "state" / "aipager" / "languages.
 # is NOT optional.
 USAGE_STATE_FILE = Path.home() / ".local" / "state" / "aipager" / "usage.json"
 
+# The empty private folder ``aipager.usage_refresh`` runs its short
+# headless Claude Code in when /usage or the Mini App's Usage page asks
+# for fresh plan limits (Claude Code may note the folder in its own
+# config; nothing else is written there). Under the state folder like
+# OUTBOX_DIR; read LATE, so ONE entry in
+# tests/conftest.py::_isolate_home_paths redirects it.
+USAGE_CHECK_DIR = Path.home() / ".local" / "state" / "aipager" / "usage-check"
+
 # Copies of the files Claude sends to a chat (SendUserFile), one private
 # folder per chat, until they are sent (aipager.bot.outbox). Under the
 # state folder, which every restricted turn's floor already covers. Read

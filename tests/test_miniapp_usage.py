@@ -26,7 +26,7 @@ GROUP = -100
 
 
 @pytest.fixture(autouse=True)
-def _token(monkeypatch):
+def _token(monkeypatch, quiet_usage_check):
     monkeypatch.setattr("aipager.config.BOT_TOKEN", BOT_TOKEN)
 
 

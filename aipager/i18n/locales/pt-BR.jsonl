@@ -1713,6 +1713,7 @@
 {"k": "upd.watchdog", "src": "3bcff8f7", "v": "⚠️ O reinício agendado não aconteceu: a nova versão está instalada, mas a antiga continua rodando. Reinicie por conta própria: {command}"}
 {"k": "usage.chart.aria", "src": "0dcfca19", "v": "Tokens de entrada e de saída de cada um dos últimos 7 dias."}
 {"k": "usage.chart.note", "src": "2c0694a3", "v": "As barras contam só os tokens de entrada e de saída, porque as leituras e gravações de cache são muito maiores."}
+{"k": "usage.check.failed", "src": "db59f006", "v": "O Claude Code não conseguiu verificar os limites do plano agora."}
 {"k": "usage.col.cache_read", "src": "62df4f2a", "v": "Cache lido"}
 {"k": "usage.col.cache_write", "src": "d725b361", "v": "Cache gravado"}
 {"k": "usage.col.input", "src": "aef36502", "v": "Entrada"}
@@ -1723,6 +1724,10 @@
 {"k": "usage.fresh.hours", "src": "38dea47a", "v": {"many": "Às {time} (há {n} horas), da sessão {session}.", "one": "Às {time} (há {n} hora), da sessão {session}.", "other": "Às {time} (há {n} horas), da sessão {session}."}}
 {"k": "usage.fresh.minutes", "src": "f10d9a1b", "v": {"many": "Às {time} (há {n} minutos), da sessão {session}.", "one": "Às {time} (há {n} minuto), da sessão {session}.", "other": "Às {time} (há {n} minutos), da sessão {session}."}}
 {"k": "usage.fresh.now", "src": "eb614feb", "v": "Às {time} (agora mesmo), da sessão {session}."}
+{"k": "usage.fresh_checked.days", "src": "d6da35e9", "v": {"many": "Às {time} (há {n} dias), consultado no Claude Code.", "one": "Às {time} (há {n} dia), consultado no Claude Code.", "other": "Às {time} (há {n} dias), consultado no Claude Code."}}
+{"k": "usage.fresh_checked.hours", "src": "0ce94e2c", "v": {"many": "Às {time} (há {n} horas), consultado no Claude Code.", "one": "Às {time} (há {n} hora), consultado no Claude Code.", "other": "Às {time} (há {n} horas), consultado no Claude Code."}}
+{"k": "usage.fresh_checked.minutes", "src": "6dcb87f5", "v": {"many": "Às {time} (há {n} minutos), consultado no Claude Code.", "one": "Às {time} (há {n} minuto), consultado no Claude Code.", "other": "Às {time} (há {n} minutos), consultado no Claude Code."}}
+{"k": "usage.fresh_checked.now", "src": "37ea21bb", "v": "Às {time} (agora mesmo), consultado no Claude Code."}
 {"k": "usage.fresh_other.days", "src": "1eed0e3c", "v": {"many": "Às {time} (há {n} dias), de uma sessão de outro chat.", "one": "Às {time} (há {n} dia), de uma sessão de outro chat.", "other": "Às {time} (há {n} dias), de uma sessão de outro chat."}}
 {"k": "usage.fresh_other.hours", "src": "22640cde", "v": {"many": "Às {time} (há {n} horas), de uma sessão de outro chat.", "one": "Às {time} (há {n} hora), de uma sessão de outro chat.", "other": "Às {time} (há {n} horas), de uma sessão de outro chat."}}
 {"k": "usage.fresh_other.minutes", "src": "6d89dd0b", "v": {"many": "Às {time} (há {n} minutos), de uma sessão de outro chat.", "one": "Às {time} (há {n} minuto), de uma sessão de outro chat.", "other": "Às {time} (há {n} minutos), de uma sessão de outro chat."}}

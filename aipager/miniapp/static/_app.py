@@ -3586,8 +3586,10 @@ APP_JS = r"""
           usageText(card, "usage-sub", w.reset);
         });
         usageText(card, "usage-sub", login.fresh);
+        usageText(card, "usage-sub", login.note);
         host.appendChild(card);
       });
+      usageText(host, "sect-note", plan.note);
       usageText(host, "sect-note", plan.empty);
     }
     var tok = d.tokens || {};

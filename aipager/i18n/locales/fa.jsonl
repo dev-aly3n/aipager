@@ -1713,6 +1713,7 @@
 {"k": "upd.watchdog", "src": "3bcff8f7", "v": "⚠️ ری‌استارت زمان‌بندی‌شده انجام نشد - نسخهٔ جدید نصب شده اما نسخهٔ قدیمی هنوز اجرا می‌شود. خودتان ری‌استارتش کنید: {command}"}
 {"k": "usage.chart.aria", "src": "0dcfca19", "v": "توکن‌های ورودی و خروجی هر کدام از ۷ روز اخیر."}
 {"k": "usage.chart.note", "src": "2c0694a3", "v": "نمودار فقط توکن‌های ورودی و خروجی را می‌شمارد، چون خواندن و نوشتن کش خیلی بزرگ‌ترند."}
+{"k": "usage.check.failed", "src": "db59f006", "v": "الان Claude Code نتوانست محدودیت‌های اشتراک را چک کند."}
 {"k": "usage.col.cache_read", "src": "62df4f2a", "v": "خواندن کش"}
 {"k": "usage.col.cache_write", "src": "d725b361", "v": "نوشتن کش"}
 {"k": "usage.col.input", "src": "aef36502", "v": "ورودی"}
@@ -1723,6 +1724,10 @@
 {"k": "usage.fresh.hours", "src": "38dea47a", "v": {"one": "آخرین گزارش: ساعت {time} ({n} ساعت پیش)، از سشن {session}.", "other": "آخرین گزارش: ساعت {time} ({n} ساعت پیش)، از سشن {session}."}}
 {"k": "usage.fresh.minutes", "src": "f10d9a1b", "v": {"one": "آخرین گزارش: ساعت {time} ({n} دقیقه پیش)، از سشن {session}.", "other": "آخرین گزارش: ساعت {time} ({n} دقیقه پیش)، از سشن {session}."}}
 {"k": "usage.fresh.now", "src": "eb614feb", "v": "آخرین گزارش: ساعت {time} (همین الان)، از سشن {session}."}
+{"k": "usage.fresh_checked.days", "src": "d6da35e9", "v": {"one": "ساعت {time} ({n} روز پیش) با Claude Code چک شد.", "other": "ساعت {time} ({n} روز پیش) با Claude Code چک شد."}}
+{"k": "usage.fresh_checked.hours", "src": "0ce94e2c", "v": {"one": "ساعت {time} ({n} ساعت پیش) با Claude Code چک شد.", "other": "ساعت {time} ({n} ساعت پیش) با Claude Code چک شد."}}
+{"k": "usage.fresh_checked.minutes", "src": "6dcb87f5", "v": {"one": "ساعت {time} ({n} دقیقه پیش) با Claude Code چک شد.", "other": "ساعت {time} ({n} دقیقه پیش) با Claude Code چک شد."}}
+{"k": "usage.fresh_checked.now", "src": "37ea21bb", "v": "ساعت {time} (همین الان) با Claude Code چک شد."}
 {"k": "usage.fresh_other.days", "src": "1eed0e3c", "v": {"one": "آخرین گزارش: ساعت {time} ({n} روز پیش)، از سشنی در یک چت دیگر.", "other": "آخرین گزارش: ساعت {time} ({n} روز پیش)، از سشنی در یک چت دیگر."}}
 {"k": "usage.fresh_other.hours", "src": "22640cde", "v": {"one": "آخرین گزارش: ساعت {time} ({n} ساعت پیش)، از سشنی در یک چت دیگر.", "other": "آخرین گزارش: ساعت {time} ({n} ساعت پیش)، از سشنی در یک چت دیگر."}}
 {"k": "usage.fresh_other.minutes", "src": "6d89dd0b", "v": {"one": "آخرین گزارش: ساعت {time} ({n} دقیقه پیش)، از سشنی در یک چت دیگر.", "other": "آخرین گزارش: ساعت {time} ({n} دقیقه پیش)، از سشنی در یک چت دیگر."}}

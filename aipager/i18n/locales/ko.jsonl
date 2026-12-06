@@ -1713,6 +1713,7 @@
 {"k": "upd.watchdog", "src": "3bcff8f7", "v": "⚠️ 예약된 재시작이 일어나지 않았어요. 새 버전은 설치됐지만 이전 버전이 아직 실행 중이에요. 직접 재시작하세요: {command}"}
 {"k": "usage.chart.aria", "src": "0dcfca19", "v": "최근 7일 동안 날마다 쓴 입력 토큰과 출력 토큰이에요."}
 {"k": "usage.chart.note", "src": "2c0694a3", "v": "막대는 입력 토큰과 출력 토큰만 세요. 캐시 읽기와 쓰기는 훨씬 커서 빼 두었어요."}
+{"k": "usage.check.failed", "src": "db59f006", "v": "지금은 Claude Code가 요금제 한도를 확인하지 못했어요."}
 {"k": "usage.col.cache_read", "src": "62df4f2a", "v": "캐시 읽기"}
 {"k": "usage.col.cache_write", "src": "d725b361", "v": "캐시 쓰기"}
 {"k": "usage.col.input", "src": "aef36502", "v": "입력"}
@@ -1723,6 +1724,10 @@
 {"k": "usage.fresh.hours", "src": "38dea47a", "v": {"other": "{time} 기준 ({n}시간 전), {session} 세션에서 받았어요."}}
 {"k": "usage.fresh.minutes", "src": "f10d9a1b", "v": {"other": "{time} 기준 ({n}분 전), {session} 세션에서 받았어요."}}
 {"k": "usage.fresh.now", "src": "eb614feb", "v": "{time} 기준 (방금), {session} 세션에서 받았어요."}
+{"k": "usage.fresh_checked.days", "src": "d6da35e9", "v": {"other": "{time} 기준 ({n}일 전), Claude Code로 직접 확인했어요."}}
+{"k": "usage.fresh_checked.hours", "src": "0ce94e2c", "v": {"other": "{time} 기준 ({n}시간 전), Claude Code로 직접 확인했어요."}}
+{"k": "usage.fresh_checked.minutes", "src": "6dcb87f5", "v": {"other": "{time} 기준 ({n}분 전), Claude Code로 직접 확인했어요."}}
+{"k": "usage.fresh_checked.now", "src": "37ea21bb", "v": "{time} 기준 (방금), Claude Code로 직접 확인했어요."}
 {"k": "usage.fresh_other.days", "src": "1eed0e3c", "v": {"other": "{time} 기준 ({n}일 전), 다른 채팅의 세션에서 받았어요."}}
 {"k": "usage.fresh_other.hours", "src": "22640cde", "v": {"other": "{time} 기준 ({n}시간 전), 다른 채팅의 세션에서 받았어요."}}
 {"k": "usage.fresh_other.minutes", "src": "6d89dd0b", "v": {"other": "{time} 기준 ({n}분 전), 다른 채팅의 세션에서 받았어요."}}

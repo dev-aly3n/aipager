@@ -30,6 +30,7 @@ from aipager.policy import load_policy
 from aipager.scope import Member, Scope
 from aipager.statusline_file import Window
 from aipager.usage_store import Reading, Snapshot
+from tests.usage_check_kit import usage_and_replies
 
 BOT_TOKEN = "123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11"
 OWNER, ADMIN, USER = 111, 555, 777
@@ -42,7 +43,7 @@ GATEWAY = SessionLogin("gateway", "gw.acme.example", "/home/alice/.claude")
 
 
 @pytest.fixture(autouse=True)
-def _setup(monkeypatch):
+def _setup(monkeypatch, quiet_usage_check):
     monkeypatch.setattr(usage_store, "localtime", time.gmtime)
     monkeypatch.setattr("aipager.config.BOT_TOKEN", BOT_TOKEN)
 
@@ -215,7 +216,7 @@ def _reply(update) -> str:
 def test_usage_in_an_admins_dm_keeps_another_chats_session_out(bot, run_async):
     _store_other_chat_readings()
     update = _update(ADMIN, ADMIN)
-    run_async(usage_cmd.handle_usage_cmd(bot, update, MagicMock()))
+    run_async(usage_and_replies(usage_cmd.handle_usage_cmd, bot, update, MagicMock()))
     text = _reply(update)
     assert "This week (all models): 83% used" in text
     assert "acme-merger" not in text and "acme-gw" not in text
@@ -226,7 +227,7 @@ def test_usage_in_an_admins_dm_keeps_another_chats_session_out(bot, run_async):
 def test_usage_in_the_owners_dm_names_the_session(bot, run_async):
     _store_other_chat_readings()
     update = _update(OWNER, OWNER)
-    run_async(usage_cmd.handle_usage_cmd(bot, update, MagicMock()))
+    run_async(usage_and_replies(usage_cmd.handle_usage_cmd, bot, update, MagicMock()))
     text = _reply(update)
     assert "from session acme-merger." in text and "Gateway gw.acme.example" in text
 
@@ -236,7 +237,7 @@ def test_personal_mode_operator_sees_the_session(mk_bot, monkeypatch, run_async)
     b = mk_bot()
     _store_other_chat_readings()
     update = _update(OWNER, OWNER)
-    run_async(usage_cmd.handle_usage_cmd(b, update, MagicMock()))
+    run_async(usage_and_replies(usage_cmd.handle_usage_cmd, b, update, MagicMock()))
     assert "from session acme-merger." in _reply(update)
 
 

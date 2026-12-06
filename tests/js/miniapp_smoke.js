@@ -919,6 +919,14 @@ if (SCENARIO === "usage_near_flag") {
         line: "5-hour window: 50% used", reset: "Resets in 3 h 10 min, at 21:00" },
     ] }] });
 }
+if (SCENARIO === "usage_check_notes") {
+  // A failed check: its note under the sign-in's freshness line, and a
+  // plan-level note (no reading of that sign-in) before the empty text.
+  USAGE_BODY.plan = Object.assign({}, USAGE_BODY.plan, {
+    note: "PLAN-NOTE could not check.", empty: "EMPTY-TEXT",
+    logins: [Object.assign({}, USAGE_BODY.plan.logins[0],
+                           { note: "LOGIN-NOTE could not check." })] });
+}
 if (SCENARIO === "usage_no_tokens") {
   USAGE_BODY.tokens = Object.assign({}, USAGE_BODY.tokens, { empty: "No tokens recorded yet." });
 }
@@ -3568,6 +3576,28 @@ function driveUsageNearFlag() {
   }, 10);
 }
 
+function driveUsageCheckNotes() {
+  setTimeoutReal(() => {
+    byId["maintab-usage"].click();
+    setTimeoutReal(() => {
+      const text = byId["usage-body"].textContent;
+      const fresh = text.indexOf("from session frontend.");
+      const login = text.indexOf("LOGIN-NOTE could not check.");
+      const plan = text.indexOf("PLAN-NOTE could not check.");
+      const empty = text.indexOf("EMPTY-TEXT");
+      if (login === -1) fail("the sign-in's check note is missing");
+      if (plan === -1) fail("the plan-level check note is missing");
+      if (!(fresh < login)) fail("the sign-in's note is not after its freshness line");
+      if (!(login < plan && plan < empty)) fail("the plan note is not before the empty text");
+      const card = usageNodes("usage-card")[0];
+      if (!card || card.textContent.indexOf("LOGIN-NOTE") === -1)
+        fail("the sign-in's note is not in its card");
+      console.log("ok: a failed check's notes show under the sign-in and for the plan");
+      process.exit(0);
+    }, 10);
+  }, 10);
+}
+
 function driveUsageNoTokens() {
   setTimeoutReal(() => {
     byId["maintab-usage"].click();
@@ -4848,6 +4878,7 @@ Object.assign(DRIVERS, {
   chats_usage_settings: driveChatsUsageSettings,
   chats_usage_settings_race: driveChatsUsageSettingsRace,
   usage_no_tokens: driveUsageNoTokens,
+  usage_check_notes: driveUsageCheckNotes,
   usage_near_flag: driveUsageNearFlag,
   usage_chart_fits: driveUsageChartLabels,
   usage_chart_today: driveUsageChartLabels,
