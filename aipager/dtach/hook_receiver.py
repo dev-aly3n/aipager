@@ -2987,7 +2987,7 @@ class HookReceiver:
                     tasks = msg.get("background_tasks")
                     bg_tasks = (str(sum(
                         1 for t in tasks if isinstance(t, dict)
-                        and t.get("type") == "local_agent"))
+                        and t.get("type") in ("subagent", "local_agent")))
                         if isinstance(tasks, list) else "-")
                     log.info("[%s] SubagentStop: %s (%s, %.1fs) - waiting for "
                              "%d agent(s) of its own (bg_tasks=%s)",

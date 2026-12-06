@@ -84,6 +84,19 @@ def test_the_pause_logs_the_waiting_line(mk_bot, run_async, caplog):
                for r in caplog.records)
 
 
+def test_the_pause_log_counts_subagent_entries(mk_bot, run_async, caplog):
+    """Claude Code 2.1.312+ labels an agent entry ``subagent``."""
+    bot = mk_bot()
+    sess, recv = _tree(run_async, bot)
+    with caplog.at_level("INFO", logger="aipager.dtach.hook_receiver"):
+        _stop(run_async, recv, sess, P, "pipeline-runner",
+              background_tasks=[{"id": C, "type": "subagent", "status": "running"},
+                                {"id": "b0000shel", "type": "shell",
+                                 "status": "running"}])
+    assert any("waiting for 1 agent(s) of its own (bg_tasks=1)" in r.message
+               for r in caplog.records)
+
+
 def test_a_pause_keeps_the_job_open_and_arms_no_grace(mk_bot, run_async):
     bot = mk_bot()
     sess, recv = _tree(run_async, bot)
