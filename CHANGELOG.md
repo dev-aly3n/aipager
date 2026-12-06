@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.8.2] - 2026-12-06
+
 ### Changed
 - `/usage` and the Mini App's Usage tab now ask Claude Code for your plan limits each time you open them, so the numbers are at most a minute old. aipager runs a short `claude -p` with no prompt for the Claude sign-in saved on this computer, and Claude Code reads the limits with its own sign-in; the line under them says "checked with Claude Code". When Claude Code cannot answer, the last numbers stay with a line saying it could not check just now. Login tokens, gateways and cloud providers show the last numbers a session reported, as before.
 
