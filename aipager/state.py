@@ -2473,7 +2473,9 @@ class TrackedSession:
         was one of the job's agents, put back in the job's table: the job
         waits on it, so a Stop meanwhile is an interim, not the job's
         Finished. An agent still running (a waiting parent, or a note read
-        after the agent resumed) is only touched."""
+        after the agent resumed) is only touched. One a kill ended is
+        counted as running again, as before, but neither waits on work of
+        its own nor rejoins a job."""
         if agent_id in self.bg_agents:
             self.bg_agents[agent_id]["last_seen"] = now
             return True
@@ -2482,6 +2484,12 @@ class TrackedSession:
             return False
         in_job = info.pop("in_job", None) is True
         info["last_seen"] = now
+        if info.get("ended_by") == "killed":
+            # Ended by a kill: not paused (it gets the silence bound).
+            self.bg_agents[agent_id] = info
+            for rec in self.agents_lines:
+                rec.get("ends", {}).pop(agent_id, None)
+            return True
         info["own_work"] = now
         self.bg_agents[agent_id] = info
         for rec in self.agents_lines:
