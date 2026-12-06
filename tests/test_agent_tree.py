@@ -121,6 +121,159 @@ def test_the_note_is_the_block_alone():
         ("a2d0", _NOTE_STILL_RUNNING.format(tid="a2d0"))]
 
 
+# ── only top-level notifications count (tester-iter3-001/002) ─────────────
+
+def _pause(tid, result="Waiting."):
+    body = ("<task-notification>\n<task-id>" + tid + "</task-id>\n<status>"
+            "completed</status>\n" + _QUOTED_NOTE + "\n")
+    if result is not None:
+        body += "<result>" + result + "</result>\n"
+    return body + "</task-notification>"
+
+
+def _done(tid, result="Shipped."):
+    return ("<task-notification>\n<task-id>" + tid + "</task-id>\n<status>"
+            "completed</status>\n<note>A task-notification fires each time "
+            "this agent stops with no live background children of its own."
+            "</note>\n<result>" + result + "</result>\n</task-notification>")
+
+
+@pytest.mark.parametrize("quoted", [
+    _pause("a2d0"), _pause("a2d0", None),
+    # two levels: b3e1's result quotes c4f2's block, which quotes the pause
+    _done("c4f2", "it read " + _pause("a2d0")),
+    _done("c4f2", "it read " + _pause("a2d0", None)),
+    # three levels
+    _done("c4f2", "it read " + _done("d5a3", "inner " + _pause("a2d0"))),
+    # an unclosed quoted block, and a quoted closing tag ahead of it
+    _pause("a2d0", None).replace("</task-notification>", ""),
+    "a stray </task-notification> then " + _pause("a2d0"),
+], ids=["pause", "pause-no-result", "two-levels", "two-levels-no-result",
+        "three-levels", "unclosed-quote", "quoted-closing-tag"])
+def test_a_block_quoted_in_a_result_is_no_pause(quoted):
+    text = _done("b3e1", "The notification looked like this:\n" + quoted
+                 + "\nThat is handled now.")
+    assert at.still_running_notes(text) == []
+
+
+def test_a_block_quoted_in_an_unclosed_result_is_no_pause():
+    text = ("<task-notification>\n<task-id>b3e1</task-id>\n<result>it read "
+            + _pause("a2d0"))
+    assert at.still_running_notes(text) == []
+
+
+def test_a_block_quoted_after_a_quoted_result_end_is_no_pause():
+    """A result quoting a ``</result>`` and then a whole pause block reads
+    like a real batch: it fails safe, the pause is never taken."""
+    for quoted in (_pause("a2d0"), _pause("a2d0", None),
+                   "</result>\n</task-notification>\n" + _pause("a2d0")):
+        text = _done("b3e1", "the tag </result> ends it; then " + quoted)
+        assert at.still_running_notes(text) == []
+
+
+def test_a_quoted_finished_block_does_not_supersede_a_real_pause():
+    for quoted in (_done("a2d0"), _done("c4f2", "it read " + _done("a2d0"))):
+        text = _pause("a2d0") + "\n" + _done("b3e1", "it read " + quoted)
+        assert at.still_running_task_ids(text) == ["a2d0"]
+
+
+def test_a_quoted_finished_block_in_an_unclosed_result_supersedes_nothing():
+    text = (_pause("a2d0") + "\n<task-notification>\n<task-id>b3e1</task-id>"
+            "\n<result>it read " + _done("a2d0"))
+    assert at.still_running_task_ids(text) == ["a2d0"]
+
+
+def test_a_finished_block_after_a_quoted_result_end_ends_the_pause():
+    """Where it may be real (the last result tag before it is a close), a
+    finish of the agent ends its pause: the safe side."""
+    text = _pause("a2d0") + "\n" + _done("b3e1", "x </result> then " + _done("a2d0"))
+    assert at.still_running_task_ids(text) == []
+
+
+def test_several_top_level_blocks_before_any_result_all_count():
+    text = (_pause("a2d0", None) + "\n" + _pause("b3e1", None) + "\n"
+            + _pause("c4f2"))
+    assert at.still_running_task_ids(text) == ["a2d0", "b3e1", "c4f2"]
+
+
+def test_a_batched_pause_after_another_blocks_result_counts():
+    """Claude Code's batch: blocks joined by a newline, each result closed."""
+    for first in (_done("b3e1"), _pause("b3e1"), _done("b3e1", "quotes " + _pause("a2d0"))):
+        text = first + "\n" + _pause("a2d0")
+        assert "a2d0" in at.still_running_task_ids(text)
+
+
+@pytest.mark.parametrize("quoted", [
+    # a whole batch quoted verbatim: the enclosing </result> comes after it
+    _done("c4f2") + "\n" + _pause("a2d0"),
+    _pause("c4f2", None) + "\n" + _done("d5a3") + "\n" + _pause("a2d0", None),
+    # a lone </result> in prose, then a closing tag and the block
+    "the </result> tag, then </task-notification>\n" + _pause("a2d0"),
+    # a pause block quoted in prose after a quoted result
+    "<result>x</result> and then " + _pause("a2d0"),
+], ids=["verbatim-batch", "verbatim-batch-no-results", "lone-close",
+        "prose-before-block"])
+def test_a_pause_quoted_after_a_quoted_result_end_is_no_pause(quoted):
+    text = _done("b3e1", "The prompt was:\n" + quoted + "\nAll fixed.")
+    assert at.still_running_notes(text) == []
+
+
+@pytest.mark.parametrize("text", [
+    # a lone pair of result tags in prose around the block: paired, but
+    # the block does not follow a closing tag
+    _done("b3e1", "the </result> tag and then " + _pause("a2d0")
+          + " and the <result> tag"),
+    # a verbatim batch quoted in a result that is never closed: nothing
+    # after it closes, but the result before it is still open
+    "<task-notification>\n<task-id>b3e1</task-id>\n<result>quote: "
+    + _done("c4f2") + "\n" + _pause("a2d0"),
+], ids=["prose-pair", "unclosed-result-verbatim-batch"])
+def test_a_pause_failing_one_top_level_check_is_no_pause(text):
+    assert at.still_running_notes(text) == []
+
+
+def test_a_genuine_pause_after_a_result_with_a_lone_close_is_lost_safely():
+    """Its own result's lone ``</result>`` makes it read as maybe quoted:
+    the pause is lost (the safe side), never the other way round."""
+    text = _done("b3e1") + "\n" + _pause("a2d0", "the </result> tag")
+    assert at.still_running_notes(text) == []
+
+
+def test_crafted_text_reading_exactly_as_a_batch_is_the_accepted_gap():
+    """A lone ``</result>``, a closing tag, a block, then a lone
+    ``<result>``: the text is the same as a real batch. Pinned so a change
+    of the rule is seen."""
+    crafted = ("A</result>\n</task-notification>\n" + _pause("a2d0", None)
+               + "\n<task-notification>\n<task-id>b3e1</task-id>\n<result>B")
+    text = _done("b3e1", crafted)
+    assert at.still_running_task_ids(text) == ["a2d0"]
+
+
+def test_a_later_pause_of_the_same_agent_in_a_batch_counts():
+    text = _pause("a2d0") + "\n" + _pause("a2d0", "again")
+    assert at.still_running_notes(text) == [("a2d0", _pause("a2d0", "again"))]
+
+
+def test_a_pause_that_may_be_quoted_keeps_a_real_pause():
+    text = _pause("a2d0") + "\nsee " + _pause("a2d0", "again")
+    assert at.still_running_notes(text) == [("a2d0", _pause("a2d0"))]
+
+
+def test_a_pause_that_may_be_quoted_does_not_undo_a_finish():
+    text = _pause("a2d0", None) + _done("a2d0") + "\nsee " + _pause("a2d0")
+    assert at.still_running_notes(text) == []
+
+
+def test_a_finish_that_may_be_quoted_ends_a_pause():
+    text = _pause("a2d0") + "\nsee " + _done("a2d0")
+    assert at.still_running_notes(text) == []
+
+
+def test_an_unclosed_block_does_not_borrow_the_next_ones_note():
+    shell = "<task-notification>\n<task-id>bhvkhjl4x</task-id>\n<status>completed</status>\n"
+    assert at.still_running_task_ids(shell + _pause("a2d0", None)) == ["a2d0"]
+
+
 def test_not_text_names_nothing():
     assert at.still_running_task_ids(None) == []  # type: ignore[arg-type]
     assert at.still_running_task_ids("no notification here") == []
