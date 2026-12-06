@@ -26,6 +26,7 @@ _AGENT_TOOLS = ("Agent", "Task")
 # (Claude Code 2.1.280) marks an agent that stopped while background work of
 # its own still runs, and so will resume and notify again.
 _TASK_NOTIFICATION_PREFIX = "<task-notification>"
+_TASK_NOTIFICATION_SUFFIX = "</task-notification>"
 _TASK_ID_RE = re.compile(r"<task-id>\s*([A-Za-z0-9_-]+)\s*</task-id>")
 _NOTE_RE = re.compile(r"<note>(.*?)</note>", re.DOTALL)
 _STILL_RUNNING_NOTE = "background work of its own still running"
@@ -37,18 +38,37 @@ def still_running_task_ids(text: str) -> list[str]:
     notifications (a background shell's, which has no note, then an
     agent's), so each is read on its own. Only a notification's own <note>
     counts: the agent's <result> after it is free text and may quote
-    anything."""
+    anything. See :func:`still_running_notes`."""
+    return [task_id for task_id, _block in still_running_notes(text)]
+
+
+def still_running_notes(text: str) -> list[tuple[str, str]]:
+    """``(task id, notification)`` for each agent in *text* whose LAST
+    notification there says it stopped with background work of its own
+    still running. A later notification of the same task id in the same
+    text (Claude Code queues them in order: it resumed and stopped again
+    meanwhile) is that agent's newer stop, so an earlier note says nothing
+    any more. *notification* is the block from its opening to its closing
+    tag, stripped: the same notification read again (its queue lines and
+    its prompt) is the same text."""
     if not isinstance(text, str):
         return []
-    ids = []
+    last: dict[str, tuple[bool, str]] = {}
     for block in text.split(_TASK_NOTIFICATION_PREFIX)[1:]:
+        end = block.find(_TASK_NOTIFICATION_SUFFIX)
+        if end >= 0:
+            block = block[:end + len(_TASK_NOTIFICATION_SUFFIX)]
         note = _NOTE_RE.search(block)
-        if note is None or _STILL_RUNNING_NOTE not in note.group(1):
+        still = note is not None and _STILL_RUNNING_NOTE in note.group(1)
+        # The header's id: before the note, or before the free-text result.
+        head_end = note.start() if note is not None else block.find("<result>")
+        match = _TASK_ID_RE.search(block[:head_end] if head_end >= 0 else block)
+        if not match:
             continue
-        match = _TASK_ID_RE.search(block[:note.start()])
-        if match:
-            ids.append(match.group(1))
-    return ids
+        task_id = match.group(1)
+        last.pop(task_id, None)  # its newest notification, in text order
+        last[task_id] = (still, (_TASK_NOTIFICATION_PREFIX + block).strip())
+    return [(task_id, block) for task_id, (still, block) in last.items() if still]
 
 
 # ── the parent link ─────────────────────────────────────────────────────────

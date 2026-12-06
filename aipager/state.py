@@ -14,6 +14,7 @@ all duplicate notification bugs from the old system.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import itertools
 import json
 import logging
@@ -205,6 +206,15 @@ BG_AGENTS_RETRY_SECONDS: float = 60.0
 # Stopped agents remembered (id -> entry) so the still-running note can
 # restore one. Same bound as the table the ids come from.
 BG_AGENTS_RECENT_CAP: int = 20
+# Still-running notes whose queue line was read, per session (agent id
+# plus the notification's digest -> when Claude Code queued it): the same
+# notification comes again as its later queue lines and as a prompt.
+AGENT_NOTE_STAMPS_CAP: int = 64
+# Seconds a queue line's stamp (Claude Code's wall clock, read back on the
+# monotonic one) may trail an agent's start before its note counts as
+# older than that start: the daemon stamps a start when it handles the
+# hook, a moment after the agent began.
+AGENT_NOTE_STAMP_SLACK: float = 2.0
 # Answers whose status block is still kept current, per session. Each is
 # edited on its own (its final edit gets one retry). Several can be pending when a
 # job's agent reports back more than once or the operator asks something
@@ -1611,6 +1621,9 @@ class TrackedSession:
     # first saw none of its own agents running).
     bg_agents: dict = field(default_factory=dict)
     bg_agents_recent: dict = field(default_factory=dict)
+    # When each still-running note was queued (bg_agent_still_running's
+    # *note*), oldest first, capped at AGENT_NOTE_STAMPS_CAP. Transient.
+    agent_note_stamps: dict = field(default_factory=dict)
     pending_agent_calls: list = field(default_factory=list)
     agents_lines: list = field(default_factory=list)
     # Which agent started which: child id -> parent id, from the parent's
@@ -2252,6 +2265,7 @@ class TrackedSession:
         if info is not None:
             info["label"] = agent_type
             info["last_seen"] = now
+            info["last_start"] = now
             # A waiting agent resuming: it works again.
             info.pop("waiting", None)
             info.pop("paused", None)
@@ -2275,6 +2289,9 @@ class TrackedSession:
                 # Roadmap 8.120: how it was launched, for which of several
                 # open dialogs Claude Code shows first (prompt_stack).
                 "launch": launch,
+                # Its latest start: a note written before it is about an
+                # earlier stop (bg_agent_still_running's *noted_at*).
+                "last_start": now,
             }
         self.bg_agents_recent.pop(agent_id, None)
         while len(self.bg_agents) > ACTIVE_SUBAGENTS_CAP:
@@ -2459,7 +2476,9 @@ class TrackedSession:
         if info is not None:
             info["last_seen"] = now
 
-    def bg_agent_still_running(self, agent_id: str, now: float) -> bool:
+    def bg_agent_still_running(self, agent_id: str, now: float, *,
+                               note: str = "", noted_at: float | None = None,
+                               queued: bool = False) -> bool:
         """The parent's <task-notification> says *agent_id* stopped with
         background work of its own still running: it resumes later, so it
         is still one of this session's running agents. Only an id this
@@ -2475,7 +2494,33 @@ class TrackedSession:
         Finished. An agent still running (a waiting parent, or a note read
         after the agent resumed) is only touched. One a kill ended is
         counted as running again, as before, but neither waits on work of
-        its own nor rejoins a job."""
+        its own nor rejoins a job.
+
+        Only the agent's latest stop counts, never an older one (it may
+        have resumed and finished since: the job must not wait on it
+        again). *noted_at* (monotonic): when Claude Code queued the
+        notification, or a later time (the line or prompt it was read
+        from); one queued before the agent's latest start is about an
+        earlier stop and changes nothing. *note*: the notification's text.
+        Its ``enqueue`` line (*queued*) records when it was queued, and
+        each later copy (its ``remove`` line, its prompt) is dated by
+        that."""
+        if note:
+            key = f"{agent_id}:{hashlib.sha256(note.encode('utf-8', 'replace')).hexdigest()}"
+            if queued and noted_at is not None:
+                self.agent_note_stamps.pop(key, None)
+                self.agent_note_stamps[key] = noted_at
+                while len(self.agent_note_stamps) > AGENT_NOTE_STAMPS_CAP:
+                    self.agent_note_stamps.pop(next(iter(self.agent_note_stamps)))
+            else:
+                earlier = self.agent_note_stamps.get(key)
+                if earlier is not None:
+                    noted_at = earlier if noted_at is None else min(noted_at, earlier)
+        known = self.bg_agents.get(agent_id) or self.bg_agents_recent.get(agent_id)
+        if (noted_at is not None and isinstance(known, dict)
+                and isinstance(known.get("last_start"), (int, float))
+                and known["last_start"] > noted_at + AGENT_NOTE_STAMP_SLACK):
+            return False
         if agent_id in self.bg_agents:
             self.bg_agents[agent_id]["last_seen"] = now
             return True

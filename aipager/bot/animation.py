@@ -16,6 +16,7 @@ import os
 import random
 import re
 import time
+from datetime import datetime
 from typing import TYPE_CHECKING
 
 import httpx
@@ -562,6 +563,18 @@ def _expire_tool_batch(sess: TrackedSession) -> None:
     sess.stream_batch_since = None
 
 
+def _queue_line_mono(stamp: object, now_mono: float) -> float | None:
+    """A queue line's ``timestamp`` (Claude Code's ISO wall clock) on the
+    monotonic clock, given *now_mono*; None when it cannot be read."""
+    if not isinstance(stamp, str) or not stamp:
+        return None
+    try:
+        wall = datetime.fromisoformat(stamp.replace("Z", "+00:00")).timestamp()
+    except (ValueError, OverflowError, OSError):
+        return None
+    return now_mono - (time.time() - wall)
+
+
 def _scan_queue_operations(sess: TrackedSession) -> None:
     """Read the turn's new ``queue-operation`` lines and act on them
     (design.md "turn anchor follows consumption" R4; roadmap 8.47).
@@ -592,7 +605,7 @@ def _scan_queue_operations(sess: TrackedSession) -> None:
     events, sess.queue_scan_offset = read_queue_events(
         sess.stream_transcript_path, sess.queue_scan_offset,
     )
-    for operation, reason, content, _ts in events:
+    for operation, reason, content, stamp in events:
         if (operation == "enqueue" and content
                 and "<cross-session-message" in content):
             # A message from another session queued into this turn
@@ -619,9 +632,15 @@ def _scan_queue_operations(sess: TrackedSession) -> None:
             # Logged only when it revives the agent: the note is read from
             # both the enqueue and the remove line, and an agent already
             # running (a waiting parent) changes nothing.
-            for agent_id in agent_tree.still_running_task_ids(content):
+            # A notification queued before its agent's latest start is
+            # about an older stop (it resumed since): its enqueue line
+            # dates it, for its later remove line and prompt too.
+            noted_at = _queue_line_mono(stamp, now)
+            for agent_id, note in agent_tree.still_running_notes(content):
                 was_running = agent_id in sess.bg_agents
-                if (sess.bg_agent_still_running(agent_id, now)
+                if (sess.bg_agent_still_running(agent_id, now, note=note,
+                                                noted_at=noted_at,
+                                                queued=operation == "enqueue")
                         and not was_running):
                     log.info("[%s] agent %s stopped with work of its own "
                              "still running (taken mid-turn) - counted as "

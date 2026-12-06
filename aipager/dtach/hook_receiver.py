@@ -2260,9 +2260,13 @@ class HookReceiver:
                 # One of the job's agents is the job's again: the job waits
                 # on it until it resumes (bg_agent_still_running).
                 note_sess = self.registry.get_or_create(session_name)
-                for still_running in agent_tree.still_running_task_ids(prompt):
+                # Only its agent's latest stop counts: a later notification
+                # of it in this prompt, or a start since its queue line,
+                # makes a note old.
+                for still_running, note in agent_tree.still_running_notes(prompt):
                     was_in_job = still_running in note_sess.active_subagents
-                    if (note_sess.bg_agent_still_running(still_running, now_mono)
+                    if (note_sess.bg_agent_still_running(still_running, now_mono,
+                                                         note=note)
                             and not was_in_job
                             and still_running in note_sess.active_subagents):
                         log.info("[%s] agent %s stopped with background work of "
