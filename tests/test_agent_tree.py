@@ -53,9 +53,51 @@ def test_each_notification_is_read_on_its_own():
         shell + _NOTE_STILL_RUNNING.format(tid="a2d0")) == ["a2d0"]
 
 
+def test_a_later_notification_of_the_same_agent_supersedes_its_note():
+    """Claude Code queues them in order: the agent resumed and stopped
+    again, so only its last notification in the text says how it is."""
+    text = _NOTE_STILL_RUNNING.format(tid="a2d0") + _NOTE_DONE.format(tid="a2d0")
+    assert at.still_running_task_ids(text) == []
+    assert at.still_running_notes(text) == []
+
+
+def test_a_note_after_a_finish_of_the_same_agent_counts():
+    text = _NOTE_DONE.format(tid="a2d0") + _NOTE_STILL_RUNNING.format(tid="a2d0")
+    assert at.still_running_notes(text) == [
+        ("a2d0", _NOTE_STILL_RUNNING.format(tid="a2d0"))]
+
+
+def test_another_agents_finish_does_not_supersede_a_note():
+    text = _NOTE_STILL_RUNNING.format(tid="a2d0") + _NOTE_DONE.format(tid="b3e1")
+    assert at.still_running_task_ids(text) == ["a2d0"]
+
+
+def test_a_task_id_quoted_in_a_finished_result_supersedes_nothing():
+    quoting = _NOTE_DONE.format(tid="b3e1").replace(
+        "</task-notification>",
+        "<result>see <task-id>a2d0</task-id></result>\n</task-notification>")
+    no_note = ("<task-notification>\n<task-id>b3e1</task-id>\n<status>completed"
+               "</status>\n<result>see <task-id>a2d0</task-id></result>\n"
+               "</task-notification>")
+    no_header_id = ("<task-notification>\n<status>completed</status>\n"
+                    "<result>see <task-id>a2d0</task-id></result>\n"
+                    "</task-notification>")
+    for later in (quoting, no_note, no_header_id):
+        text = _NOTE_STILL_RUNNING.format(tid="a2d0") + later
+        assert at.still_running_task_ids(text) == ["a2d0"]
+
+
+def test_the_note_is_the_block_alone():
+    text = ("before " + _NOTE_STILL_RUNNING.format(tid="a2d0")
+            + "\nafter the block")
+    assert at.still_running_notes(text) == [
+        ("a2d0", _NOTE_STILL_RUNNING.format(tid="a2d0"))]
+
+
 def test_not_text_names_nothing():
     assert at.still_running_task_ids(None) == []  # type: ignore[arg-type]
     assert at.still_running_task_ids("no notification here") == []
+    assert at.still_running_notes(None) == []  # type: ignore[arg-type]
 
 
 # ── launched_child ──────────────────────────────────────────────────────────

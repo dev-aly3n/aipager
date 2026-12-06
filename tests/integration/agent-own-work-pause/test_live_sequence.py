@@ -18,8 +18,12 @@ stops for good, is killed, or is past the background-shell age bound.
 
 from __future__ import annotations
 
+import json
 import logging
 import time
+from datetime import datetime, timezone
+
+import pytest
 
 from aipager import policy_snapshot as ps
 from aipager import session_monitor as sm
@@ -122,6 +126,10 @@ def test_an_agent_waiting_on_its_own_shells_keeps_the_job_through_its_resume(
     assert sess.status is Status.BUSY
     assert sess.job_continuation_active
     # 6. The continuation's Stop no longer lists it (it has no running run).
+    # The turn-open mark is cleared first, so its presence after the Stop
+    # proves the interim marked it again.
+    ps.clear_turn_open(S)
+    assert not ps.turn_is_open(S)
     with caplog.at_level(logging.INFO, logger="aipager.dtach.hook_receiver"):
         _stop(rig, "It is still running its tests.", background_tasks=[])
     assert X in sess.active_subagents
@@ -385,7 +393,6 @@ def test_a_stop_ends_the_pause():
 # ---- G9: the note read mid-turn ----------------------------------------------------------------
 
 def test_a_mid_turn_note_puts_the_agent_back_in_the_job(tmp_path):
-    import json
     sess = TrackedSession(name="claude-frontend", label="frontend", status=Status.BUSY)
     sess.stream_transcript_path = str(tmp_path / "t.jsonl")
     sess.bg_agent_started(X, X_TYPE, 100.0)
@@ -397,7 +404,7 @@ def test_a_mid_turn_note_puts_the_agent_back_in_the_job(tmp_path):
         for op, reason in (("enqueue", None), ("remove", "absorbed_mid_turn")):
             entry = {"type": "queue-operation", "operation": op,
                      "content": WAITING_TEXT.format(tid=X),
-                     "timestamp": "2026-12-06T18:24:23.000Z"}
+                     "timestamp": datetime.now(timezone.utc).isoformat()}
             if reason:
                 entry["reason"] = reason
             fh.write(json.dumps(entry) + "\n")
@@ -405,3 +412,273 @@ def test_a_mid_turn_note_puts_the_agent_back_in_the_job(tmp_path):
     assert X in sess.active_subagents
     assert sess.job_work_running()
     assert sess.agent_waits_on_own_work(X)
+
+
+# ---- only the latest stop counts (stale or repeated notes) ----------------------------------
+#
+# A note can be read again after it no longer holds: its remove queue line
+# is written only when the running turn takes the notification in, a
+# dequeued copy arrives as a prompt, and one prompt can carry the pause and
+# the final report together. The agent may have resumed and finished by
+# then: the old note must not put it back in the job.
+
+#: How long ago the agent was launched, and how long before its resume it
+#: paused (its shells ran in between).
+LAUNCHED_AGO = 600.0
+PAUSED_AGO = 300.0
+
+
+def _stamp(seconds_ago: float) -> str:
+    return datetime.fromtimestamp(time.time() - seconds_ago, timezone.utc).isoformat()
+
+
+def _queue_line(path: str, operation: str, content: str, seconds_ago: float) -> None:
+    entry = {"type": "queue-operation", "operation": operation,
+             "content": content, "timestamp": _stamp(seconds_ago)}
+    if operation == "remove":
+        entry["reason"] = "absorbed_mid_turn"
+    with open(path, "a", encoding="utf-8") as fh:
+        fh.write(json.dumps(entry) + "\n")
+
+
+def _launched_a_while_ago(rig):
+    sess = _launched(rig)
+    sess.bg_agents[X]["last_start"] = time.monotonic() - LAUNCHED_AGO
+    return sess
+
+
+def _paused_while_a_turn_runs(rig, tmp_path):
+    """A person's turn runs; the agent pauses for its own shells, and the
+    notification is queued into that turn (its enqueue line is read)."""
+    sess = _launched_a_while_ago(rig)
+    rig.hook("UserPromptSubmit", prompt="and check the docs meanwhile")
+    assert sess.status is Status.BUSY
+    transcript = tmp_path / "t.jsonl"
+    transcript.write_text("")
+    sess.stream_transcript_path = str(transcript)
+    sess.queue_scan_offset = 0
+    rig.hook("SubagentStop", agent_id=X, agent_type=X_TYPE)
+    _queue_line(str(transcript), "enqueue", WAITING_TEXT.format(tid=X), PAUSED_AGO)
+    animation._scan_queue_operations(sess)
+    assert sess.agent_waits_on_own_work(X)
+    assert X in sess.active_subagents
+    return sess, str(transcript)
+
+
+def _resumed_and_finished(rig, sess):
+    rig.hook("SubagentStart", agent_id=X, agent_type=X_TYPE)
+    assert not sess.agent_waits_on_own_work(X)
+    rig.hook("SubagentStop", agent_id=X, agent_type=X_TYPE)
+    assert X not in sess.active_subagents and X not in sess.bg_agents
+
+
+# ---- rev-iter1-001: a late copy of the note --------------------------------------------------
+
+def test_a_late_remove_line_after_the_final_stop_puts_nothing_back(rig, tmp_path):
+    sess, transcript = _paused_while_a_turn_runs(rig, tmp_path)
+    _resumed_and_finished(rig, sess)
+    # The running turn takes the pause notification in only now.
+    _queue_line(transcript, "remove", WAITING_TEXT.format(tid=X), 0.0)
+    animation._scan_queue_operations(sess)
+    assert X not in sess.active_subagents
+    assert X not in sess.bg_agents
+    assert not sess.agent_waits_on_own_work(X)
+    assert not sess.job_work_running()
+    # Then the finished report, taken in by the same turn: that turn's Stop
+    # is the job's Finished.
+    _queue_line(transcript, "enqueue", FINISHED_TEXT.format(tid=X), 0.0)
+    _queue_line(transcript, "remove", FINISHED_TEXT.format(tid=X), 0.0)
+    animation._scan_queue_operations(sess)
+    assert X not in sess.active_subagents
+    _stop(rig, "Docs checked, and the fix shipped.", background_tasks=[])
+    assert sess.status is Status.IDLE
+    assert not sess.job_background_open()
+    assert not sess.job_interim_seen
+    assert not sess.job_continuation_active
+
+
+def test_a_late_prompt_copy_after_the_final_stop_puts_nothing_back(rig, tmp_path):
+    """Its copy as a prompt (dequeued as the next turn) is dated by its
+    enqueue line too."""
+    sess, _transcript = _paused_while_a_turn_runs(rig, tmp_path)
+    _resumed_and_finished(rig, sess)
+    _stop(rig, "Docs checked.", background_tasks=[])
+    rig.hook("UserPromptSubmit", prompt=WAITING_TEXT.format(tid=X))
+    assert X not in sess.active_subagents
+    assert X not in sess.bg_agents
+    assert not sess.agent_waits_on_own_work(X)
+    _stop(rig, "Noted.", background_tasks=[])
+    assert sess.status is Status.IDLE
+    assert not sess.job_background_open()
+    assert not sess.job_interim_seen
+
+
+def test_the_remove_line_while_it_still_waits_keeps_it_waiting(rig, tmp_path):
+    """The same remove line before any resume: the agent still waits, and
+    the job still waits on it."""
+    sess, transcript = _paused_while_a_turn_runs(rig, tmp_path)
+    _queue_line(transcript, "remove", WAITING_TEXT.format(tid=X), 0.0)
+    animation._scan_queue_operations(sess)
+    assert sess.agent_waits_on_own_work(X)
+    assert X in sess.active_subagents
+    _stop(rig, "Docs checked.", background_tasks=[])
+    assert sess.job_background_open() and sess.job_interim_seen
+
+
+def test_a_note_queued_after_a_resume_counts(rig, tmp_path):
+    """A second pause after a resume: its own enqueue line is newer than
+    the resume, so it puts the agent back."""
+    sess, transcript = _paused_while_a_turn_runs(rig, tmp_path)
+    rig.hook("SubagentStart", agent_id=X, agent_type=X_TYPE)
+    sess.bg_agents[X]["last_start"] = time.monotonic() - 120.0
+    rig.hook("SubagentStop", agent_id=X, agent_type=X_TYPE)
+    second = WAITING_TEXT.format(tid=X).replace("Waiting on the test run.",
+                                                "Waiting on the lint run.")
+    _queue_line(transcript, "enqueue", second, 60.0)
+    animation._scan_queue_operations(sess)
+    assert sess.agent_waits_on_own_work(X)
+    assert X in sess.active_subagents
+
+
+def test_a_batched_prompt_with_the_pause_then_the_finish_puts_nothing_back(rig):
+    """Both stops came before Claude took either notification: one prompt
+    carries the pause and then the final report."""
+    sess = _launched(rig)
+    rig.hook("SubagentStop", agent_id=X, agent_type=X_TYPE)
+    rig.hook("SubagentStart", agent_id=X, agent_type=X_TYPE)
+    rig.hook("SubagentStop", agent_id=X, agent_type=X_TYPE)
+    rig.hook("UserPromptSubmit",
+             prompt=WAITING_TEXT.format(tid=X) + "\n" + FINISHED_TEXT.format(tid=X))
+    assert X not in sess.active_subagents
+    assert not sess.agent_waits_on_own_work(X)
+    assert sess.job_continuation_active
+    _stop(rig, "Shipped.", background_tasks=[])
+    assert not sess.job_background_open()
+    assert not sess.job_interim_seen
+
+
+def test_a_batched_prompt_ending_on_the_pause_puts_it_back(rig):
+    """The other order: its last notification there is the pause."""
+    sess = _launched(rig)
+    rig.hook("SubagentStop", agent_id=X, agent_type=X_TYPE)
+    rig.hook("SubagentStart", agent_id=X, agent_type=X_TYPE)
+    rig.hook("SubagentStop", agent_id=X, agent_type=X_TYPE)
+    rig.hook("UserPromptSubmit",
+             prompt=FINISHED_TEXT.format(tid=X) + "\n" + WAITING_TEXT.format(tid=X))
+    assert X in sess.active_subagents
+    assert sess.agent_waits_on_own_work(X)
+
+
+def test_a_note_dated_before_the_latest_start_changes_nothing_in_state():
+    sess = TrackedSession(name="claude-frontend", label="frontend", status=Status.IDLE)
+    note = WAITING_TEXT.format(tid=X)
+    sess.bg_agent_started(X, X_TYPE, 100.0)
+    sess.add_subagent(X, {"type": X_TYPE, "started_at": 100.0})
+    sess.bg_agent_stopped(X, 200.0, in_job=True)
+    sess.active_subagents.pop(X)
+    sess.bg_agent_started(X, X_TYPE, 500.0)
+    sess.bg_agent_stopped(X, 600.0, in_job=True)
+    assert not sess.bg_agent_still_running(X, 700.0, note=note, noted_at=201.0)
+    assert X not in sess.bg_agents and X not in sess.active_subagents
+    # Within the slack of its start, or after it: it counts.
+    assert sess.bg_agent_still_running(X, 700.0, note=note, noted_at=499.0)
+    assert sess.agent_waits_on_own_work(X)
+
+
+# ---- rev-iter1-002: a late end of its last tool call -----------------------------------------
+
+@pytest.mark.parametrize("event", ["PostToolUse", "PostToolUseFailure", "Notification"])
+def test_a_late_end_of_its_last_tool_keeps_the_pause(rig, caplog, event):
+    sess = _paused_on_its_own_shells(rig)
+    fields = {"tool_name": "Bash", "tool_input": {"command": "pytest -q"},
+              "tool_use_id": "toolu_late1"}
+    if event == "PostToolUse":
+        fields["tool_response"] = {"stdout": "", "stderr": ""}
+    elif event == "PostToolUseFailure":
+        fields["error"] = "interrupted"
+    else:
+        fields = {"message": "Claude is waiting for your input"}
+    rig.hook(event, agent_id=X, agent_type=X_TYPE, **fields)
+    assert sess.agent_waits_on_own_work(X)
+    with caplog.at_level(logging.INFO, logger="aipager.dtach.hook_receiver"):
+        _stop(rig, "Still running.", background_tasks=[])
+    assert X in sess.bg_agents and X in sess.active_subagents
+    assert not any(KILLED_LOG in r.getMessage() for r in caplog.records)
+
+
+def test_only_new_work_ends_the_pause_in_state():
+    sess = TrackedSession(name="claude-frontend", label="frontend", status=Status.IDLE)
+    sess.bg_agent_started(X, X_TYPE, 100.0)
+    sess.bg_agent_stopped(X, 101.0)
+    assert sess.bg_agent_still_running(X, 102.0)
+    assert not sess.agent_resumed(X, new_work=False)
+    assert sess.agent_waits_on_own_work(X)
+    assert sess.agent_resumed(X, new_work=True)
+    assert not sess.agent_waits_on_own_work(X)
+
+
+# ---- rev-iter1-003: a killed agent ---------------------------------------------------------
+
+def test_a_note_for_a_killed_agent_gives_no_pause():
+    sess = TrackedSession(name="claude-frontend", label="frontend", status=Status.IDLE)
+    now = 5000.0
+    sess.bg_agent_started(X, X_TYPE, now)
+    sess.add_subagent(X, {"type": X_TYPE, "started_at": now})
+    assert [a for a, _i in sess.end_killed_agents(now + 1)] == [X]
+    assert sess.bg_agent_still_running(X, now + 2, note=WAITING_TEXT.format(tid=X))
+    assert X in sess.bg_agents  # counted as running again, as before
+    assert not sess.agent_waits_on_own_work(X)
+    assert X not in sess.active_subagents
+    later = now + 2 + SUBAGENT_SILENCE_SECONDS + 60
+    assert not sess.agent_shielded(X, later)
+    assert sess.sweep_bg_agents(later, SUBAGENT_SILENCE_SECONDS) == [X]
+
+
+def test_a_killed_agents_note_does_not_spare_it_from_an_unlisted_stop(rig):
+    sess = _launched(rig)
+    sess.end_killed_agents(time.monotonic())
+    rig.hook("UserPromptSubmit", prompt=WAITING_TEXT.format(tid=X))
+    assert not sess.agent_waits_on_own_work(X)
+    _stop(rig, "Done.", background_tasks=tasks(X))
+    rig.hook("UserPromptSubmit", prompt="a person typed this")
+    _stop(rig, "Done.", background_tasks=[])
+    assert X not in sess.bg_agents
+
+
+# ---- rev-iter1-004: the kill chord at the daemon -----------------------------------------------
+
+def _waiting_on_a_count_only_entry(rig):
+    sess = _paused_on_its_own_shells(rig)
+    _stop(rig, "Still running.", background_tasks=[])
+    assert sess.status is Status.IDLE and sess.job_background_open()
+    assert sess.active_subagents[X]["history_idx"] is None
+    return sess
+
+
+def _ended_by_the_kill(sess):
+    assert X not in sess.active_subagents and X not in sess.bg_agents
+    assert sess.bg_agents_recent[X]["ended_by"] == "killed"
+    assert "own_work" not in sess.bg_agents_recent[X]
+    assert not sess.agent_waits_on_own_work(X)
+    assert not sess.job_work_running()
+
+
+def test_aipagers_stop_ends_an_agent_put_back_by_its_note(rig):
+    sess = _waiting_on_a_count_only_entry(rig)
+    outcome = rig.run_async(rig.bot._stop_session_core(sess))
+    assert outcome.ok
+    _ended_by_the_kill(sess)
+    assert not sess.job_background_open()
+
+
+def test_a_terminal_kill_wake_ends_an_agent_put_back_by_its_note(rig, tmp_path):
+    transcript = tmp_path / "t.jsonl"
+    transcript.write_text("")
+    sess = _waiting_on_a_count_only_entry(rig)
+    sess.files_turn_closed_wall = time.time() - 30
+    with transcript.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps({"type": "system", "subtype": "agents_killed",
+                             "timestamp": _stamp(0.0)}) + "\n")
+    rig.hook("UserPromptSubmit", prompt='Background agent "Ship the fix" was stopped by the user.',
+             transcript_path=str(transcript))
+    _ended_by_the_kill(sess)

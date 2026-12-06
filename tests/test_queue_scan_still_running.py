@@ -6,6 +6,9 @@ from __future__ import annotations
 
 import json
 import logging
+from datetime import datetime, timezone
+
+import pytest
 
 from aipager.bot import animation
 from aipager.state import TrackedSession
@@ -32,7 +35,9 @@ def _queue_lines(path, content: str) -> None:
         for op, reason in (("enqueue", None), ("remove", "absorbed_mid_turn")):
             entry = {"type": "queue-operation", "operation": op,
                      "content": content,
-                     "timestamp": "2026-10-12T10:10:04.000Z"}
+                     # Queued now: after the agent's start (a note queued
+                     # before it is about an older stop).
+                     "timestamp": datetime.now(timezone.utc).isoformat()}
             if reason:
                 entry["reason"] = reason
             fh.write(json.dumps(entry) + "\n")
@@ -94,3 +99,27 @@ def test_a_note_for_an_unknown_id_adds_nothing(tmp_path):
     _queue_lines(sess.stream_transcript_path, _NOTE.format(tid="bhvkhjl4x"))
     animation._scan_queue_operations(sess)
     assert sess.bg_agent_labels() == []
+
+
+@pytest.mark.parametrize("stamp", [None, "", "not a time", 17],
+                         ids=["none", "empty", "garbage", "number"])
+def test_an_unreadable_queue_stamp_dates_nothing(stamp):
+    assert animation._queue_line_mono(stamp, 1000.0) is None
+
+
+def test_a_queue_stamp_is_read_on_the_monotonic_clock():
+    wall = datetime.now(timezone.utc).timestamp() - 60.0
+    stamp = datetime.fromtimestamp(wall, timezone.utc).isoformat().replace("+00:00", "Z")
+    got = animation._queue_line_mono(stamp, 1000.0)
+    assert got is not None and 939.0 < got < 941.0
+
+
+def test_a_note_queued_before_the_agents_latest_start_revives_nothing(tmp_path):
+    """It resumed after that note was queued: the note is about an older
+    stop, and the remove line read later is dated by its enqueue line."""
+    sess, rec = _stopped_agent(tmp_path)
+    sess.bg_agents_recent[P]["last_start"] = 10.0 ** 12  # started after any stamp
+    _queue_lines(sess.stream_transcript_path, _NOTE.format(tid=P))
+    animation._scan_queue_operations(sess)
+    assert sess.bg_agent_labels() == []
+    assert P in rec["ends"]
