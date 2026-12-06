@@ -1366,7 +1366,9 @@ class HookReceiver:
         aipager's tables, are ended (:meth:`_agents_killed`); then what it
         lists now is remembered. Only ids it listed before: an agent it
         never listed (nested, a teammate) is left to its own SubagentStop.
-        An agent paused for agents of its own is not ended."""
+        An agent paused for agents of its own, or waiting on background
+        work of its own (Claude Code lists only running runs, and its run
+        ended at that pause), is not ended."""
         if not isinstance(tasks, list):
             return
         listed = [t["id"] for t in tasks
@@ -1380,6 +1382,8 @@ class HookReceiver:
                 continue
             info = sess.bg_agents.get(agent_id)
             if isinstance(info, dict) and info.get("waiting"):
+                continue
+            if sess.agent_waits_on_own_work(agent_id):
                 continue
             gone.append(agent_id)
         if gone:
@@ -2248,9 +2252,17 @@ class HookReceiver:
                 # of its own still running resumes later — its SubagentStop
                 # (a moment ago) did not end it. Claude Code says so in this
                 # notification's <note>, the one exact signal for it.
+                # One of the job's agents is the job's again: the job waits
+                # on it until it resumes (bg_agent_still_running).
+                note_sess = self.registry.get_or_create(session_name)
                 for still_running in agent_tree.still_running_task_ids(prompt):
-                    self.registry.get_or_create(session_name) \
-                        .bg_agent_still_running(still_running, now_mono)
+                    was_in_job = still_running in note_sess.active_subagents
+                    if (note_sess.bg_agent_still_running(still_running, now_mono)
+                            and not was_in_job
+                            and still_running in note_sess.active_subagents):
+                        log.info("[%s] agent %s stopped with background work of "
+                                 "its own still running - counted as the job's "
+                                 "again", note_sess.label, still_running)
                 # Continuation turn: the SAME job waking itself up, not a
                 # new human prompt. Origin-tagging is skipped entirely — the
                 # ORIGINAL prompt's origin (read from the transcript by
@@ -2889,7 +2901,11 @@ class HookReceiver:
                 sess = self.registry.get_or_create(session_name)
                 # Already in the job's table: a waiting agent resuming (its
                 # pause kept it there). It keeps its row, its count and its
-                # clock; only its liveness is refreshed.
+                # clock; only its liveness is refreshed. One that waited on
+                # work of its own was taken off at its stop: its entry is a
+                # count only, and its resume starts a fresh row.
+                if sess.agent_waits_on_own_work(agent_id):
+                    sess.active_subagents.pop(agent_id, None)
                 resumed = agent_id in sess.active_subagents
                 # Roadmap 8.41's running set. The type is normalised the
                 # way the Agent call's is (PreToolUse above), so the two
@@ -2994,7 +3010,10 @@ class HookReceiver:
                              sess.label, agent_type, agent_id, elapsed,
                              len(waiting_for), bg_tasks)
                     return
-                sess.bg_agent_stopped(agent_id, now_mono)
+                # A job's agent: a note saying it only paused for work of its
+                # own puts it back in the job (bg_agent_still_running).
+                sess.bg_agent_stopped(agent_id, now_mono,
+                                      in_job=agent_id in sess.active_subagents)
                 info = sess.active_subagents.pop(agent_id, None)
                 if info:
                     elapsed = time.monotonic() - info["started_at"]

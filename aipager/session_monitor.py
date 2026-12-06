@@ -1856,6 +1856,29 @@ class SessionMonitor:
                 except Exception:
                     log.warning("Failed to notify job_agents_lost for %s",
                                 name)
+            # An agent waiting on background work of its own (shells: the
+            # parent never sees them end) is silent too, and shielded from
+            # the silence bounds; it gets a main-loop shell's age bound,
+            # counted from its pause, and closes a job left only on it the
+            # same way.
+            was_job_open = sess.job_background_open()
+            own_lost = sess.sweep_own_work_agents(now, BG_SHELL_MAX_TRACK_SECONDS)
+            for aid in own_lost:
+                log.info("[%s] agent %s waiting on its own background work did "
+                         "not resume within %d s - no longer counted as running",
+                         sess.label, aid, int(BG_SHELL_MAX_TRACK_SECONDS))
+            if own_lost:
+                self.registry.mark_dirty()
+            if (own_lost and was_job_open and sess.status == Status.IDLE
+                    and not sess.job_work_running()):
+                sess.job_interim_seen = False
+                sess.job_continuation_active = False
+                sess.job_grace_until = 0.0
+                try:
+                    await self.notify_fn(sess, "job_agents_lost", {})
+                except Exception:
+                    log.warning("Failed to notify job_agents_lost for %s",
+                                name)
             for aid in sess.sweep_bg_agents(now, SUBAGENT_SILENCE_SECONDS):
                 log.info("[%s] background agent %s silent for %d min — no "
                          "longer counted as running", sess.label, aid,
