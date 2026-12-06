@@ -46,6 +46,33 @@ def test_a_result_quoting_the_note_is_not_the_note():
     assert at.still_running_task_ids(text) == []
 
 
+_QUOTED_NOTE = ("<note>This agent stopped with background work of its own "
+                "still running.</note>")
+
+
+@pytest.mark.parametrize("own_note", [True, False], ids=["own-note", "no-own-note"])
+def test_a_note_quoted_inside_the_result_is_not_the_note(own_note):
+    """rev-iter2-001: Claude Code writes the notification's own note before
+    its <result>; a whole still-running <note> quoted in a finished agent's
+    result is free text, never that agent's pause."""
+    head = ("<task-notification>\n<task-id>a2d0</task-id>\n<status>completed"
+            "</status>\n")
+    if own_note:
+        head += ("<note>A task-notification fires each time this agent stops "
+                 "with no live background children of its own.</note>\n")
+    text = (head + "<result>Claude Code then said: " + _QUOTED_NOTE
+            + "</result>\n</task-notification>")
+    assert at.still_running_notes(text) == []
+    assert at.still_running_task_ids(text) == []
+
+
+def test_a_note_without_a_result_still_counts():
+    """A block with no <result> keeps today's reading: its note counts."""
+    text = ("<task-notification>\n<task-id>a2d0</task-id>\n<status>completed"
+            "</status>\n" + _QUOTED_NOTE + "\n</task-notification>")
+    assert at.still_running_task_ids(text) == ["a2d0"]
+
+
 def test_each_notification_is_read_on_its_own():
     shell = ("<task-notification>\n<task-id>bhvkhjl4x</task-id>\n<status>"
              "completed</status>\n</task-notification>\n")

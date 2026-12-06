@@ -171,6 +171,39 @@ def test_an_agent_waiting_on_its_own_shells_keeps_the_job_through_its_resume(
     assert not sess.job_continuation_active
 
 
+# ---- rev-iter2-001: a note quoted inside a finished agent's own result ---------------------
+
+@pytest.mark.parametrize("own_note", [True, False], ids=["own-note", "no-own-note"])
+def test_a_finished_report_quoting_the_note_in_its_result_is_the_jobs_finished(
+        rig, own_note):
+    """The agent finished for good, and its result quotes Claude Code's
+    still-running note (an agent working on aipager does). Only the
+    notification's own note, before its <result>, counts: its report's Stop
+    is the Finished. Without a note of its own (a notification that carries
+    none) the quoted one used to be read as the pause."""
+    sess = _launched(rig)
+    rig.hook("SubagentStop", agent_id=X, agent_type=X_TYPE)
+    assert X not in sess.active_subagents
+    quoting = FINISHED_TEXT.format(tid=X).replace(
+        "<result>Shipped.</result>",
+        "<result>Shipped. The bug was this note: <note>This agent stopped with "
+        "background work of its own still running.</note></result>")
+    if not own_note:
+        start = quoting.index("<note>A task-notification")
+        quoting = quoting[:start] + quoting[quoting.index("</note>\n", start) + 8:]
+        assert quoting.count("<note>") == 1
+    rig.hook("UserPromptSubmit", prompt=quoting)
+    assert X not in sess.active_subagents
+    assert not sess.agent_waits_on_own_work(X)
+    assert not sess.job_work_running()
+    assert sess.job_continuation_active
+    _stop(rig, "Shipped.", background_tasks=[])
+    assert sess.status is Status.IDLE
+    assert not sess.job_background_open()
+    assert not sess.job_interim_seen
+    assert not sess.job_continuation_active
+
+
 # ---- G1/G2: the note puts an agent of the job back in the job ------------------------------
 
 def test_a_note_puts_a_job_agent_back_in_the_job(rig):

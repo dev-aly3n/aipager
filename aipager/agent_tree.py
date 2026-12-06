@@ -54,14 +54,20 @@ def still_running_notes(text: str) -> list[tuple[str, str]]:
     if not isinstance(text, str):
         return []
     last: dict[str, tuple[bool, str]] = {}
+    # Known gap: a result quoting a whole <task-notification> of another id
+    # splits into a block of its own and wins last; the safe side (job closes).
     for block in text.split(_TASK_NOTIFICATION_PREFIX)[1:]:
         end = block.find(_TASK_NOTIFICATION_SUFFIX)
         if end >= 0:
             block = block[:end + len(_TASK_NOTIFICATION_SUFFIX)]
-        note = _NOTE_RE.search(block)
+        # Claude Code writes its own note before the result ("</note>\n
+        # <result>"); a <note> inside the result is the agent's free text,
+        # quoting anything (rev-iter2-001). No <result>: the whole block.
+        result_at = block.find("<result>")
+        note = _NOTE_RE.search(block, 0, result_at if result_at >= 0 else len(block))
         still = note is not None and _STILL_RUNNING_NOTE in note.group(1)
         # The header's id: before the note, or before the free-text result.
-        head_end = note.start() if note is not None else block.find("<result>")
+        head_end = note.start() if note is not None else result_at
         match = _TASK_ID_RE.search(block[:head_end] if head_end >= 0 else block)
         if not match:
             continue
