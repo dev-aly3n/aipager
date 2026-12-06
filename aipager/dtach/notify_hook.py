@@ -879,6 +879,26 @@ def _pin_task(data: dict, rules: dict, info: dict) -> None:
                              "authors": authors[:8]})
 
 
+def _link_agent_launch(data: dict) -> None:
+    """The main loop's Agent call went asynchronous: link the agent it
+    launched to the call (its tool_use_id), whose launch rights
+    :func:`_pin_task` pinned at PreToolUse. A resumed agent's later
+    reports name only the agent; the link leads them to those rights
+    (:func:`aipager.policy_snapshot.self_woken_snapshot`)."""
+    from aipager import agent_tree
+    from aipager.policy_snapshot import link_agent_launch, task_pin_key
+    session = data.get("session", "") or ""
+    if not session or data.get("agent_id"):
+        return
+    if data.get("tool_name") not in ("Agent", "Task"):
+        return
+    agent_id = agent_tree.async_launched(data)
+    tool_use_id = data.get("tool_use_id")
+    if not agent_id or task_pin_key(tool_use_id) is None:
+        return
+    link_agent_launch(session, agent_id, tool_use_id)
+
+
 def _pin_agent(data: dict) -> None:
     """Pin the launching turn's rights to a starting agent; unpin a
     stopping one."""
@@ -1376,6 +1396,16 @@ def _run(session: str, cap_slot: list, worker: dict | None = None) -> None:
             raise
         except Exception as e:
             _debug(f"agent pin error: {e}")
+        _udp(data)
+    elif hook_event_name == "PostToolUse":
+        # A background agent's later reports name only the agent: link it
+        # to the call that launched it, whose rights are pinned.
+        try:
+            _link_agent_launch(data)
+        except MemoryError:
+            raise
+        except Exception as e:
+            _debug(f"agent launch link error: {e}")
         _udp(data)
     elif hook_event_name == "PostToolUseFailure":
         if data.get("tool_name") == "SendMessage":
