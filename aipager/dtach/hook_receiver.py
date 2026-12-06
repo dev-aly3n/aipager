@@ -200,6 +200,9 @@ _AGENT_RESUME_EVENTS = frozenset({
     "PreToolUse", "PostToolUse", "PostToolUseFailure", "PermissionRequest",
     "Notification",
 })
+# Of those, the ones only a running agent fires: a tool call or a dialog
+# starting. The others can be the late end of what it did before a pause.
+_AGENT_NEW_WORK_EVENTS = frozenset({"PreToolUse", "PermissionRequest"})
 
 
 # The tools Claude stops a background task with. TaskStop takes `task_id`
@@ -1876,7 +1879,9 @@ class HookReceiver:
             # the link (below), which can land after the pause.
             if (msg.get("hook_event_name") in _AGENT_RESUME_EVENTS
                     and not agent_tree.launched_child(msg)
-                    and sess_ref.agent_resumed(hook_agent_id)):
+                    and sess_ref.agent_resumed(
+                        hook_agent_id,
+                        new_work=msg.get("hook_event_name") in _AGENT_NEW_WORK_EVENTS)):
                 log.info("[%s] agent %s works again", sess_ref.label,
                          hook_agent_id)
                 self.registry.mark_dirty()

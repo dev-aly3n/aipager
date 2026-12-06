@@ -2768,16 +2768,23 @@ class TrackedSession:
         info["last_seen"] = now
         return children
 
-    def agent_resumed(self, agent_id: str) -> bool:
+    def agent_resumed(self, agent_id: str, *, new_work: bool = True) -> bool:
         """A tool event of *agent_id*'s own: if it was waiting, it works
         again (its resume SubagentStart was lost, or dropped as a repeat).
-        Waiting on work of its own ends the same way. Returns whether it
-        was waiting (either way)."""
+        Waiting on work of its own ends the same way, but only on
+        *new_work* (a tool call or dialog starting): each hook is a process
+        of its own, so the end of a tool call (its PostToolUse, a
+        notification) can arrive after the stop and the note, and the
+        payload carries no time to tell. Returns whether it was waiting
+        (either way)."""
         info = self.bg_agents.get(agent_id)
         if info is None:
             return False
-        if info.pop("own_work", None) is not None:
+        if info.get("own_work") is not None:
+            if not new_work:
+                return False
             # Waiting on work of its own: it works again too.
+            info.pop("own_work", None)
             return True
         if not info.get("waiting"):
             return False
