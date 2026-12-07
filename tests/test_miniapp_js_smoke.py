@@ -494,8 +494,13 @@ def test_the_harness_detects_back_leaving_the_page_with_a_modal_open(
     back handler and the scenario must fail rather than pass."""
     from aipager.miniapp.static import SOURCE_INDEX_HTML
 
+    # (2026-12-07: the rename cancel sits between the layer close and
+    # showGrid, so the close is removed on its own.)
     broken = SOURCE_INDEX_HTML.replace(
-        "      if (overlayCloser) { overlayCloser(); return; }\n      showGrid();",
+        "      if (overlayCloser) { overlayCloser(); return; }\n"
+        '      if (renameEdit && currentView.type === "detail") { cancelRenameInline(); return; }\n'
+        "      showGrid();",
+        '      if (renameEdit && currentView.type === "detail") { cancelRenameInline(); return; }\n'
         "      showGrid();", 1,
     )
     assert broken != SOURCE_INDEX_HTML, "back-handler code not found — page changed shape"
@@ -2446,6 +2451,8 @@ _SETTINGS_SCENARIOS = [
     ("detail_header_lamp_plain", "ok: header lamp -> the state only, no context number"),
     ("menu_idle_actions", "ok: idle menu -> compact, clear, kill, restart"),
     ("menu_never_rename_or_modes", "ok: no status puts rename or a mode in the menu"),
+    ("rename_back_closes_layer_first",
+     "ok: rename inline -> Back closes the sheet or menu on top first"),
 ]
 
 
@@ -2533,6 +2540,14 @@ _SETTINGS_MUTANTS = [
                  ["rename_inline_conflict"], id="rename-conflict-keeps-field"),
     pytest.param("    input.value = data.label;", '    input.value = "";',
                  ["rename_inline_valid"], id="rename-prefill"),
+    # Back closes the layer on top before it cancels a rename.
+    pytest.param("      if (overlayCloser) { overlayCloser(); return; }\n"
+                 '      if (renameEdit && currentView.type === "detail") '
+                 "{ cancelRenameInline(); return; }\n",
+                 '      if (renameEdit && currentView.type === "detail") '
+                 "{ cancelRenameInline(); return; }\n"
+                 "      if (overlayCloser) { overlayCloser(); return; }\n",
+                 ["rename_back_closes_layer_first"], id="back-closes-layer-first"),
     # The background job's question still asks in the app from a segment.
     pytest.param('      if (r.status === 409 && r.data && r.data.error === "bg_busy" && '
                  "r.data.can_force &&", "      if (false &&",

@@ -469,6 +469,11 @@ Object.assign(SESSION_DETAIL_FIXTURES, {
     effort: "medium", effort_switch: { available: true, reason: null } }),
 });
 
+// The Back-over-a-layer scenario reuses this.
+Object.assign(SESSION_DETAIL_FIXTURES, {
+  rename_back_closes_layer_first: SESSION_DETAIL_FIXTURES.model_sheet_pick,
+});
+
 // ---- the Settings card for a viewer who cannot prompt, and a session
 // that is not running (sessions.session_detail's can_act/controls_reason).
 // Mirrors aipager.miniapp.sessions.NO_PERMISSION_REASON and the two
@@ -5125,6 +5130,41 @@ function driveEffortSameLevelNoop() {
 Object.assign(DRIVERS, {
   effort_stop_pick: driveEffortStopPick,
   effort_same_level_noop: driveEffortSameLevelNoop,
+});
+
+// ---- Back over a layer opened on top of the name field ---------------
+// Back over a sheet or ⋮ opened on top of the name field closes that
+// layer and leaves the field as it was; the next Back cancels the rename.
+function driveRenameBackClosesLayerFirst() {
+  api.openDetail("dev");
+  setTimeoutReal(() => {
+    const before = fetchCalls.length;
+    [["the model sheet", () => openModelSheet()],
+     ["the menu", () => {
+       byId["detail-menu-btn"].click();
+       if (byId["action-menu"].hidden) fail("tapping ⋮ did not open the menu");
+     }]].forEach(([what, open]) => {
+      openRenameField();
+      typeName("other");
+      open();
+      global.__back();
+      if (!byId["overlay"].hidden || !byId["action-menu"].hidden || modalIsOpen())
+        fail("Back left " + what + " open over the name field");
+      if (byId["detail-rename"].hidden) fail("Back cancelled the rename hidden under " + what);
+      if (byId["detail-rename-input"].value !== "other")
+        fail("closing " + what + " changed the typed name");
+      if (byId["view-detail"].hidden) fail("Back over " + what + " left the session page");
+      global.__back();
+      renameClosedAsBefore("the second Back after " + what);
+      if (byId["view-detail"].hidden) fail("the second Back after " + what + " left the page");
+    });
+    if (fetchCalls.slice(before).some(f => f.method === "POST")) fail("Back sent a request");
+    console.log("ok: rename inline -> Back closes the sheet or menu on top first");
+    process.exit(0);
+  }, 10);
+}
+Object.assign(DRIVERS, {
+  rename_back_closes_layer_first: driveRenameBackClosesLayerFirst,
 });
 
 // ---- the Settings card: read-only and not live; Info; the menu --------

@@ -5256,9 +5256,11 @@ APP_JS = r"""
         showNotice(t("ui.report.sending_wait"), "info");
         return;
       }
-      // Back while renaming cancels the edit and stays on the page.
-      if (renameEdit && currentView.type === "detail") { cancelRenameInline(); return; }
+      // The layer on top closes first: a sheet or ⋮ opened over the name
+      // field. Only with none open does Back cancel the rename (and stay
+      // on the page).
       if (overlayCloser) { overlayCloser(); return; }
+      if (renameEdit && currentView.type === "detail") { cancelRenameInline(); return; }
       showGrid();
     });
   }
