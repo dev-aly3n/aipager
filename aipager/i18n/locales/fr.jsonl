@@ -1348,7 +1348,7 @@
 {"k": "ui.model.unconfirmed", "src": "ea52fe20", "v": "non confirmé (vérifiez la session)"}
 {"k": "ui.model.unreachable", "src": "82a93142", "v": "Impossible de joindre le serveur. Vérifiez le modèle de la session."}
 {"k": "ui.model.warn_body", "src": "2d486b63", "v": "Changer de modèle oblige Claude à relire toute cette conversation sans le cache des prompts."}
-{"k": "ui.model.warn_cheaper", "src": "71abc6ec", "v": "Moins cher :envoyez d'abord /compact, puis changez de modèle."}
+{"k": "ui.model.warn_cheaper", "src": "71abc6ec", "v": "Moins cher : envoyez d'abord /compact, puis changez de modèle."}
 {"k": "ui.new.chips_recent", "src": "76eec760", "v": "Récents"}
 {"k": "ui.new.chips_suggested", "src": "7fcd8d44", "v": "Suggérés"}
 {"k": "ui.new.cli_model", "src": "80e3c49d", "v": "le modèle par défaut de Claude Code"}
