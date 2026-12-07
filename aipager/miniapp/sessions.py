@@ -556,6 +556,30 @@ def effort_switch_state(sess, status: str, *, can_act: bool, tr=None) -> dict[st
     return {"available": True, "code": None, "reason": None, "levels": levels}
 
 
+def controls_reason(status: str, *, parked: bool, label: str, tr=None) -> str | None:
+    """Why the session page's Settings card (model, effort, mode) is
+    disabled for a session that is not live, or None when its controls
+    can work (idle, tasks, busy, waiting and not parked; each control
+    then carries its own reason).
+
+    Reuses existing sentences only: a gone session "isn't running", one
+    in Claude Code's background (or parked on its prompt) must be brought
+    back first, and anything else (unknown, right after a daemon restart)
+    has not been seen yet. The page shows a read-only viewer its own note
+    instead: not ``can_act`` wins over this reason there.
+    """
+    if status in ("idle", _STATUS_TASKS, "busy"):
+        return None
+    if status == _WAITING_STATUS and not parked:
+        return None
+    if status == "gone":
+        return say(tr, MODEL_SWITCH_NOT_LIVE_REASON)
+    if status == _BACKGROUND_STATUS or status == _WAITING_STATUS:
+        from aipager.bg_text import BG_TOAST_REFUSED_PARKED
+        return say(tr, Phrase(BG_TOAST_REFUSED_PARKED, session=label))
+    return say(tr, MODEL_SWITCH_UNKNOWN_REASON)
+
+
 def answer_state(status: str, *, can_act: bool, tr=None) -> dict[str, Any] | None:
     """Whether the page may offer "Answer in chat" (re-send the pending
     prompt into the chat), and why not.
@@ -649,6 +673,12 @@ def session_detail(
     detail["effort"] = sess.effort_level
     detail["effort_switch"] = effort_switch_state(sess, detail["status"], can_act=can_act, tr=tr)
     detail["answer"] = answer_state(detail["status"], can_act=can_act, tr=tr)
+    # Whether this viewer may change the session at all (the page shows
+    # read-only values plain), and why its Settings card is off when the
+    # session is not live.
+    detail["can_act"] = bool(can_act)
+    detail["controls_reason"] = controls_reason(
+        detail["status"], parked=detail["parked"], label=sess.label, tr=tr)
     detail["actions"] = session_actions(
         detail["status"], resumable=bool(sess.claude_session_id), can_act=can_act,
         is_admin=is_admin, queue_depth=queue_depth,
@@ -901,6 +931,7 @@ __all__ = [
     "QUEUE_EMPTY_REASON",
     "QUEUE_FULL_REASON",
     "build_timeline",
+    "controls_reason",
     "display_facts",
     "preview_lines",
     "grid_totals",
