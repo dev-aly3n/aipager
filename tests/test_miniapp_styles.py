@@ -461,6 +461,26 @@ def test_every_infinite_animation_stops_under_reduced_motion():
     assert not missing, f"still looping under reduced motion: {missing}"
 
 
+def test_every_entry_animation_stops_under_reduced_motion():
+    """Not only the loops: a one-shot entry (a view sliding in, the model
+    sheet rising) is motion too. Each selector that animates is set to
+    `animation: none` under reduced motion by its own exact selector,
+    since a reset on `.modal` loses to the more specific `.modal.is-sheet`."""
+    reduced = "\n".join(_reduced_motion_blocks())
+    animated = []
+    for sel, body in re.findall(r"([^{}]+)\{([^}]*)\}", _CODE):
+        m = re.search(r"animation:\s*([^;]+)", body)
+        if m and m.group(1).strip() != "none":
+            animated.extend(s.strip() for s in sel.split(","))
+    assert ".modal.is-sheet" in animated, "the extraction is blind to the sheet"
+    stopped = set()
+    for sel, body in re.findall(r"([^{}]+)\{([^}]*)\}", reduced):
+        if "animation: none" in body:
+            stopped.update(s.strip() for s in sel.split(","))
+    missing = [s for s in animated if s not in stopped]
+    assert not missing, f"still moving under reduced motion: {missing}"
+
+
 def test_the_only_continuous_loops_are_state_signals():
     # Roadmap 8.45 added "spin": the turning ring of the "Restarting
     # aipager…" lantern, shown only while an update restart is awaited.

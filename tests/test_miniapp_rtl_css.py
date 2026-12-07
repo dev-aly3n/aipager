@@ -435,6 +435,13 @@ _SESSION_PAGE_GONE = {
 _SESSION_PAGE_CHANGED = {
     ("", ".d-state-row .status::before"): [["display", "none"]],
 }
+#: The model sheet rises with its own animation, so reduced motion stops
+#: it by name (a `.modal` reset loses to the more specific `.modal.is-sheet`).
+_SESSION_PAGE_RENAMED = {
+    ("@media (prefers-reduced-motion: reduce)",
+     "section:not([hidden]), .is-new, .menu, .modal, .overlay, .grp-body"):
+        "section:not([hidden]), .is-new, .menu, .modal, .modal.is-sheet, .overlay, .grp-body",
+}
 
 
 # The per-script fonts: the @font-face rules first (one per bundled file,
@@ -489,7 +496,8 @@ def _session_page(rules: list) -> list:
     for ctx, sel, props in rules:
         if (ctx, sel) in _SESSION_PAGE_GONE:
             continue
-        out.append([ctx, sel, _SESSION_PAGE_CHANGED.get((ctx, sel), props)])
+        out.append([ctx, _SESSION_PAGE_RENAMED.get((ctx, sel), sel),
+                    _SESSION_PAGE_CHANGED.get((ctx, sel), props)])
         out.extend(_SESSION_PAGE_ADDED.get((ctx, sel), []))
     return out
 

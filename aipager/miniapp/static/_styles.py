@@ -1736,7 +1736,7 @@ CSS = """
     .skel::after { animation: none; display: none; }
     .lamp-spin::before { animation: none; }
     .updates-check.is-checking .ic { animation: none; }
-    section:not([hidden]), .is-new, .menu, .modal, .overlay, .grp-body { animation: none; }
+    section:not([hidden]), .is-new, .menu, .modal, .modal.is-sheet, .overlay, .grp-body { animation: none; }
     #notice, .tile, .fab, .primary, .chip, .grp-caret::before, .chev { transition: none; }
     .tile:active, .primary:active, .fab:active, .pill:active, .chip:active,
     .beacon-body:active, .icon-btn:active, .shelf-row:active, .kebab:active { transform: none; }
