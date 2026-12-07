@@ -243,6 +243,26 @@ def scenarios() -> dict:
                            responses=_post("perms", 409, {
                                "error": "bg_busy", "can_force": True,
                                "detail": "The background job is still working."}))
+    # ---- a layer opened over the inline rename: the top layer closes first ----
+    for layer in ("sheet", "menu"):
+        for press in ("back", "escape"):
+            S[f"rename_{layer}_{press}"] = sc("rename_layer_back", detail(**idle_ask),
+                                               layer=layer, press=press,
+                                               responses={**RENAMED, **MODEL_OK})
+    # ---- focus after a pick settles (keyboard) ----
+    S["focus_effort"] = sc("focus_after_pick", detail(**idle_ask), kind="effort", pick="low",
+                           after={"effort": "low"}, responses=dict(EFFORT_OK))
+    S["focus_model"] = sc("focus_after_pick", detail(**idle_ask), kind="model", pick="Sonnet",
+                          responses=dict(MODEL_OK))
+    S["focus_mode_now"] = sc("focus_after_pick", detail(**idle_ask), kind="mode", pick="auto",
+                             after={"mode": "auto", "modes": modes("auto")},
+                             responses=dict(PERMS_SENT))
+    S["focus_mode_confirm"] = sc("focus_after_pick", detail(**idle_ask), kind="mode", pick="full",
+                                 after={"mode": "full", "modes": modes("full")},
+                                 responses=dict(PERMS_SWITCHED))
+    # ---- reduced motion: the sheet does not rise; the control run does ----
+    S["sheet_motion_reduced"] = sc("sheet_motion", detail(**idle_ask), reduced_motion=True)
+    S["sheet_motion_normal"] = sc("sheet_motion", detail(**idle_ask))
     return S
 
 

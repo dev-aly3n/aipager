@@ -123,7 +123,8 @@ async function noticeText(page) {
 
 async function runScenario(browser, sc, out) {
   const L = CFG.langs[sc.lang || "en"];
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 900 } });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 900 },
+    reducedMotion: sc.reduced_motion ? "reduce" : "no-preference" });
   const page = await ctx.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
@@ -741,6 +742,92 @@ const SCENARIOS = {
     await T.releaseHeld();
     await sleep(300);
   },
+  // ---- a layer opened over an inline rename (review iteration 1) ----
+  // Open ✎, type, open the model sheet (or ⋮) on top, then press Back
+  // (or Escape) three times, observing after each press.
+  async rename_layer_back(T, o) {
+    const p = T.page;
+    const press = T.sc.press === "escape"
+      ? async () => p.keyboard.press("Escape")
+      : async () => p.evaluate(() => window.__tg.back && window.__tg.back());
+    const layerOpen = async () => (T.sc.layer === "menu"
+      ? (await menuKeys(p)) !== null : overlayOpen(p));
+    await openEditor(T);
+    await p.fill("#detail-rename-input", "web-two");
+    await p.click(T.sc.layer === "menu" ? "#detail-menu-btn" : "#detail-model-row");
+    await sleep(250);
+    o.layer_opened = await layerOpen();
+    o.steps = [];
+    for (let i = 0; i < 3; i++) {
+      await press();
+      await sleep(300);
+      const s = { layer_open: await layerOpen(),
+                  editor_shown: await shown(p, "#detail-rename"),
+                  on_page: await shown(p, "#view-detail"),
+                  label: await text(p, "#detail-label") };
+      s.input_value = s.editor_shown ? await p.inputValue("#detail-rename-input") : null;
+      o.steps.push(s);
+      if (!s.on_page) break;
+    }
+    o.writes = T.writes();
+  },
+
+  // ---- focus after a pick settles (review iteration 1) ----
+  // A keyboard user focuses a control, presses Enter, the answer comes
+  // back and the next poll reports the new value: where is the focus?
+  async focus_after_pick(T, o) {
+    const p = T.page;
+    const kind = T.sc.kind;
+    if (kind === "model") {
+      T.st.hold.add(T.base + "/model");
+      await p.focus("#detail-model-row");
+      await p.keyboard.press("Enter");
+      await sleep(250);
+      o.sheet_opened = await overlayOpen(p);
+      await p.focus('#model-sheet-list button.sheet-choice[data-model="' + T.sc.pick + '"]');
+      await p.keyboard.press("Enter");
+    } else if (kind === "effort") {
+      T.st.hold.add(T.base + "/effort");
+      await p.focus(`#detail-effort button.effort-stop[data-level=${T.sc.pick}]`);
+      await p.keyboard.press("Enter");
+    } else {
+      T.st.hold.add(T.base + "/perms");
+      await p.focus(`#detail-mode button.mode-seg-btn[data-mode=${T.sc.pick}]`);
+      await p.keyboard.press("Enter");
+      await sleep(250);
+      if (await overlayOpen(p)) { await p.click("#confirm-ok"); }
+    }
+    await sleep(250);
+    o.posts = T.writes().length;
+    await T.releaseHeld();
+    T.st.detail = Object.assign({}, T.st.detail, T.sc.after || {});
+    await sleep(600);
+    o.focused_on_answer = await focusedId(p);
+    await sleep(3000);   // at least one poll with the new value
+    o.focused = await focusedId(p);
+    o.on_body = await p.evaluate(() => document.activeElement === document.body
+                                 || document.activeElement === null);
+  },
+
+  // ---- reduced motion (review iteration 1) ----
+  // Open the model sheet and, in the same task, list the animations
+  // running on the sheet or its backdrop.
+  async sheet_motion(T, o) {
+    const p = T.page;
+    o.running = await p.evaluate(() => {
+      document.getElementById("detail-model-row").click();
+      const ov = document.getElementById("overlay");
+      return document.getAnimations()
+        .filter((a) => a.playState === "running" && a.effect && a.effect.target
+                && ov.contains(a.effect.target))
+        .map((a) => (a.effect.target.id || a.effect.target.className) + ":"
+             + (a.animationName || a.constructor.name));
+    });
+    await sleep(400);
+    o.opened = await overlayOpen(p);
+    o.transform = await p.evaluate(() => getComputedStyle(document.getElementById("confirm-modal")).transform);
+  },
+
   // bg_busy with can_force: an in-app question; its OK re-sends with force.
   async mode_bg_busy(T, o) {
     const p = T.page;
