@@ -1205,7 +1205,9 @@ APP_JS = r"""
                                                       effortSwitch]))) {
       renderEffortSteps(data);
     }
-    if (detailChanged("settings-mode", gate.concat([data.status, data.modes,
+    // Not the status: a session going busy or idle changes nothing here
+    // (the server's offer does), and a rebuild would move the focus.
+    if (detailChanged("settings-mode", gate.concat([data.modes,
                                                     (data.actions || {}).perms, data.mode_pending,
                                                     data.mode_label, modeSwitch]))) {
       renderModeControl(data);
@@ -1351,17 +1353,18 @@ APP_JS = r"""
     var on = view === "on" && !!state && !!state.available && !(sw && sw.pending) &&
       !!modelChoices;
     setClass(value, "set-value" + (on ? "" : " is-off"));
-    // The row is locked while a pick's request runs: it keeps the focus
-    // for the row and gives it back when the row is usable again.
+    // The row is locked while this page's pick runs: it keeps the focus
+    // for the row and gives it back when the row is usable again. A lock
+    // from a poll (the session went busy) holds nothing, so the end of a
+    // turn never pulls the page back to the row.
     var hadFocus = document.activeElement === row;
+    var own = !!(sw && sw.pending);
     row.disabled = !on;
-    if (!on && hadFocus) {
-      modelFocusHeld = true;
-    } else if (on && modelFocusHeld) {
+    if (!on) {
+      modelFocusHeld = own && (hadFocus || modelFocusHeld);
+    } else if (modelFocusHeld) {
       modelFocusHeld = false;
-      if (focusLost() && row.focus) {
-        try { row.focus(); } catch (e) { /* older webview */ }
-      }
+      if (focusLost()) { focusQuietly(row); }
     }
     setAttr(row, "data-state", controlState(view, on));
     setNote("detail-model-note",
@@ -1525,12 +1528,20 @@ APP_JS = r"""
     return !active || active === document.body;
   }
 
-  // A control locked while its request runs cannot keep the focus (a
-  // disabled button drops it). {host, value}: the radio to give it back
-  // to once it is usable again, unless the focus has moved on meanwhile.
+  // Give *el* the focus without scrolling the page to it: the operator
+  // may be reading elsewhere when a rebuild or a settled pick lands.
+  function focusQuietly(el) {
+    try { el.focus({ preventScroll: true }); } catch (err) { /* older webview */ }
+  }
+
+  // A control locked while this page's own request runs (*own*) cannot
+  // keep the focus (a disabled button drops it). {host, value}: the radio
+  // to give it back to once it is usable again, unless the focus has
+  // moved on meanwhile. A lock from a poll (the session went busy) holds
+  // nothing.
   var heldFocus = null;
 
-  function refocus(host, attr, value) {
+  function refocus(host, attr, value, own) {
     var held = (heldFocus && heldFocus.host === host) ? heldFocus : null;
     if (value === null && held) {
       if (!focusLost()) { heldFocus = null; return; }
@@ -1541,9 +1552,9 @@ APP_JS = r"""
     Array.prototype.slice.call(host.children).forEach(function (b) {
       if (b.getAttribute(attr) === value && !b.disabled) { target = b; }
     });
-    if (!target) { heldFocus = { host: host, value: value }; return; }
+    if (!target) { heldFocus = own ? { host: host, value: value } : null; return; }
     if (held) { heldFocus = null; }
-    try { target.focus(); } catch (err) { /* older webview */ }
+    focusQuietly(target);
   }
 
   function renderEffortSteps(data) {
@@ -1578,7 +1589,7 @@ APP_JS = r"""
       stop.addEventListener("keydown", rovingKeys);
       host.appendChild(stop);
     });
-    refocus(host, "data-level", had);
+    refocus(host, "data-level", had, !!sw);
     setNote("detail-effort-note",
             view === "on" && state && !state.available ? plain(state.reason || "") : "");
   }
@@ -1687,7 +1698,7 @@ APP_JS = r"""
       btn.addEventListener("keydown", rovingKeys);
       host.appendChild(btn);
     });
-    refocus(host, "data-mode", had);
+    refocus(host, "data-mode", had, sending);
     // The one-line meaning of the mode in force; while a switch waits, or
     // in a mode of Claude Code's own (plan), the server's words for it.
     var help = document.getElementById("detail-mode-help");

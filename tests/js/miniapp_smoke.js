@@ -96,7 +96,11 @@ class El {
   remove() { if (this.parent) { this.parent.removeChild(this); } }
   // A disabled button cannot take the focus. The one that has it is
   // document.activeElement (below), as a browser would report it.
-  focus() { if (this.disabled) { return; } this.focused = true; global.__active = this; }
+  // The options of the last focus() that took (preventScroll or not).
+  focus(opts) {
+    if (this.disabled) { return; }
+    this.focused = true; global.__active = this; global.__focusOpts = opts;
+  }
   setAttribute(k, v) { global.__writes++; this.attrs[k] = v; }
   getAttribute(k) { return this.attrs[k]; }
   addEventListener(ev, fn) { (this.listeners[ev] = this.listeners[ev] || []).push(fn); }
@@ -501,6 +505,10 @@ Object.assign(SESSION_DETAIL_FIXTURES, {
   mode_pick_keeps_focus: SESSION_DETAIL_FIXTURES.mode_in_place,
   model_pick_keeps_focus: SESSION_DETAIL_FIXTURES.model_sheet_pick,
   rename_back_closes_layer_first: SESSION_DETAIL_FIXTURES.model_sheet_pick,
+  focus_restore_never_scrolls: SESSION_DETAIL_FIXTURES.effort_stop_pick,
+  status_lock_never_refocuses: SESSION_DETAIL_FIXTURES.effort_stop_pick,
+  focus_moved_on_stays: SESSION_DETAIL_FIXTURES.effort_stop_pick,
+  focus_hold_reset_other_session: SESSION_DETAIL_FIXTURES.effort_stop_pick,
 });
 
 // ---- the Settings card for a viewer who cannot prompt, and a session
@@ -5309,7 +5317,169 @@ function driveRenameBackClosesLayerFirst() {
     process.exit(0);
   }, 10);
 }
+// The focus the page gives back never scrolls the page to the control:
+// the operator may be reading the reply further up when a pick settles.
+function focusDidNotScroll(what) {
+  const o = global.__focusOpts;
+  if (!o || o.preventScroll !== true)
+    fail(what + " gave the focus back with " + JSON.stringify(o) + ", which scrolls the page");
+}
+function driveFocusRestoreNeverScrolls() {
+  api.openDetail("dev");
+  setTimeoutReal(() => {
+    stopAt("high").focus();
+    stopAt("high").click();
+    setTimeoutReal(() => {
+      if (focusedLevel() !== "high") fail("the effort pick did not give the focus back");
+      focusDidNotScroll("the effort pick");
+      modeBtn("auto").focus();
+      modeBtn("auto").click();
+      setTimeoutReal(() => {
+        if (document.activeElement !== modeBtn("auto")) fail("the mode switch did not give the focus back");
+        focusDidNotScroll("the mode switch");
+        const row = modelRow();
+        openModelSheet().children[0].children[1].click();
+        setTimeoutReal(() => {
+          if (document.activeElement !== row) fail("the model pick did not give the focus back");
+          focusDidNotScroll("the model pick");
+          console.log("ok: the focus given back after a pick never scrolls the page");
+          process.exit(0);
+        }, 20);
+      }, 20);
+    }, 20);
+  }, 10);
+}
+
+// A control locked by a poll (the session went busy), not by this page's
+// own request, holds no focus: when the turn ends and it is usable again,
+// it does not take the focus back (and so never pulls the page to it).
+// A status change alone does not rebuild the mode segments either.
+function driveStatusLockNeverRefocuses() {
+  const idle = SESSION_DETAIL_FIXTURES.effort_stop_pick;
+  const busy = Object.assign(JSON.parse(JSON.stringify(idle)), {
+    status: "busy",
+    effort_switch: { available: false, reason: "busy" },
+    model_switch: { available: false, reason: MODEL_SWITCH_BUSY_REASON },
+  });
+  busy.actions.perms = { available: false, reason: "busy" };
+  const poll = (d, then) => { DETAIL_OVERRIDE = d; api.pollTick(); setTimeoutReal(then, 20); };
+  api.openDetail("dev");
+  setTimeoutReal(() => {
+    const seg = modeBtn("auto");
+    poll(Object.assign({}, idle, { status: "busy" }), () => {
+      if (modeBtn("auto") !== seg) fail("a status change alone rebuilt the mode segments");
+      const cases = [
+        ["the effort stop", () => stopAt("high"), () => focusedLevel() === "high"],
+        ["the mode segment", () => modeBtn("auto"), () => document.activeElement === modeBtn("auto")],
+        ["the Model row", () => modelRow(), () => document.activeElement === modelRow()],
+      ];
+      const next = (i) => {
+        if (i === cases.length) {
+          if (fetchCalls.some(f => f.method === "POST")) fail("the scenario sent a request");
+          console.log("ok: a lock from a poll holds no focus, so idle again takes none back");
+          process.exit(0);
+        }
+        const [what, get, has] = cases[i];
+        get().focus();
+        if (!has()) fail("the shim did not focus " + what);
+        poll(busy, () => {
+          if (!get().disabled) fail(what + " is not locked while busy (nothing tested)");
+          poll(idle, () => {
+            if (get().disabled) fail(what + " is not usable again (nothing tested)");
+            if (has()) fail(what + " took the focus back when the session went idle");
+            next(i + 1);
+          });
+        });
+      };
+      next(0);
+    });
+  }, 10);
+}
+
+// The focus moved on (to ⋮) while a pick's request ran: the settled
+// control does not take it back.
+function focusMovedToMenu(what) {
+  const kebab = byId["detail-menu-btn"];
+  kebab.focus();
+  if (document.activeElement !== kebab) fail("the shim did not focus ⋮ (nothing tested)");
+  return () => {
+    if (document.activeElement !== kebab)
+      fail(what + " took the focus back from ⋮ when it settled");
+  };
+}
+function driveFocusMovedOnStays() {
+  api.openDetail("dev");
+  setTimeoutReal(() => {
+    stopAt("high").focus();
+    stopAt("high").click();
+    if (!stopAt("high").disabled) fail("the stops are not locked while the request runs");
+    const effortCheck = focusMovedToMenu("the effort stop");
+    setTimeoutReal(() => {
+      if (stopAt("high").disabled) fail("the effort pick did not settle");
+      effortCheck();
+      modeBtn("auto").focus();
+      modeBtn("auto").click();
+      if (!modeBtn("auto").disabled) fail("the segments are not locked while the switch runs");
+      const modeCheck = focusMovedToMenu("the mode segment");
+      setTimeoutReal(() => {
+        if (modeBtn("auto").disabled) fail("the mode switch did not settle");
+        modeCheck();
+        const row = modelRow();
+        openModelSheet().children[0].children[1].click();
+        if (!row.disabled) fail("the Model row is not locked while the switch runs");
+        const modelCheck = focusMovedToMenu("the Model row");
+        setTimeoutReal(() => {
+          if (row.disabled) fail("the model pick did not settle");
+          modelCheck();
+          console.log("ok: the focus moved on during a pick stays where it went");
+          process.exit(0);
+        }, 20);
+      }, 20);
+    }, 20);
+  }, 10);
+}
+
+// Picks are still running when the operator opens another session: that
+// session's controls do not take the focus the last page held.
+function driveFocusHoldResetOnOtherSession() {
+  const other = Object.assign(JSON.parse(JSON.stringify(SESSION_DETAIL_FIXTURES.effort_stop_pick)),
+                              { label: "other", effort: "low" });
+  FIXTURES["/api/sessions/other"] = other;
+  api.openDetail("dev");
+  setTimeoutReal(() => {
+    stopAt("high").focus();
+    stopAt("high").click();
+    if (!stopAt("high").disabled) fail("the stops are not locked while the request runs");
+    // A model pick runs too: the sheet closes onto the row, which locks.
+    const row = modelRow();
+    openModelSheet().children[0].children[1].click();
+    if (!row.disabled) fail("the Model row is not locked while the switch runs");
+    // Back to the grid, then the other session.
+    global.__back();
+    if (!byId["view-detail"].hidden) fail("Back did not leave the session page");
+    api.openDetail("other");
+    // openDetail gives ⋮ the focus while the session page is still hidden,
+    // which a browser refuses; the shim does not know ⋮ sits in that page.
+    if (document.activeElement === byId["detail-menu-btn"]) { global.__active = null; }
+    setTimeoutReal(() => {
+      if (byId["detail-label"].textContent !== "other") fail("the other session did not open");
+      if (stopAt("high").disabled) fail("the other session's stops are locked (nothing tested)");
+      if (byId["detail-model-row"].disabled) fail("the other session's Model row is locked (nothing tested)");
+      if (focusedLevel() !== null)
+        fail("the other session's " + focusedLevel() + " stop took the focus held for dev");
+      if (document.activeElement === byId["detail-model-row"])
+        fail("the other session's Model row took the focus");
+      console.log("ok: opening another session drops the focus held for the last one");
+      process.exit(0);
+    }, 20);
+  }, 10);
+}
+
 Object.assign(DRIVERS, {
+  focus_restore_never_scrolls: driveFocusRestoreNeverScrolls,
+  status_lock_never_refocuses: driveStatusLockNeverRefocuses,
+  focus_moved_on_stays: driveFocusMovedOnStays,
+  focus_hold_reset_other_session: driveFocusHoldResetOnOtherSession,
   effort_focus_survives_poll: driveEffortFocusSurvivesPoll,
   effort_rtl_arrows: driveEffortRtlArrows,
   effort_pick_keeps_focus: driveEffortPickKeepsFocus,
