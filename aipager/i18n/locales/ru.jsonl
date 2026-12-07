@@ -72,7 +72,7 @@
 {"k": "app.err.send_failed", "src": "e4349ad3", "v": "Не удалось отправить {command}."}
 {"k": "app.fact.context", "src": "cc11b3a2", "v": "Контекст"}
 {"k": "app.fact.cost", "src": "64ae43e8", "v": "Стоимость"}
-{"k": "app.fact.cwd", "src": "4b892fe0", "v": "Папка"}
+{"k": "app.fact.cwd", "src": "30baa249", "v": "Папка"}
 {"k": "app.fact.last_active", "src": "b5665ec6", "v": "Последняя активность"}
 {"k": "app.fact.mode", "src": "a7b93d21", "v": "Режим"}
 {"k": "app.fact.mode_pending", "src": "d8a50365", "v": "{mode} (ждём подтверждения Claude Code)"}
@@ -1249,9 +1249,6 @@
 {"k": "ui.btn.start_session", "src": "76684eaf", "v": "Запустить сессию"}
 {"k": "ui.btn.stop_and_switch", "src": "21c1d7af", "v": "Остановить задачу и переключить"}
 {"k": "ui.btn.switch", "src": "3e44c920", "v": "Переключить"}
-{"k": "ui.btn.switch_to_ask", "src": "adc38b97", "v": "Включить режим «Спрашивать»"}
-{"k": "ui.btn.switch_to_auto", "src": "6f248734", "v": "Включить режим Авто"}
-{"k": "ui.btn.switch_to_full", "src": "6b0abf06", "v": "Включить режим «Полный доступ»"}
 {"k": "ui.btn.try_again", "src": "042c862e", "v": "Повторить"}
 {"k": "ui.btn.wait_more", "src": "6ffe3082", "v": "Подождать ещё 10 мин"}
 {"k": "ui.confirm.clear", "src": "b164a2b8", "v": "Очистить переписку в {session}?"}
@@ -1268,8 +1265,6 @@
 {"k": "ui.confirm.perms_full", "src": "401fe494", "v": "Переключить {session} в режим «Полный доступ»?"}
 {"k": "ui.confirm.perms_full_body", "src": "36f1fb1e", "v": "Всё выполняется без каких-либо проверок. Сессия перезапустится, переписка сохранится."}
 {"k": "ui.confirm.perms_leave_full_body", "src": "1159bfd9", "v": "Сессия перезапустится, переписка сохранится."}
-{"k": "ui.confirm.rename", "src": "92656d63", "v": "Переименовать {session}?"}
-{"k": "ui.confirm.rename_body", "src": "5f22f72c", "v": "Сессия сохранит историю и папку. Изменится только имя."}
 {"k": "ui.confirm.reset", "src": "e13d0ebf", "v": "Вернуть настройки по умолчанию?"}
 {"k": "ui.confirm.reset_body", "src": "f2fd45cf", "v": "Собственные настройки этой сессии удалятся, и она снова будет брать настройки чата."}
 {"k": "ui.confirm.restart", "src": "47a0c787", "v": "Перезапустить {session}?"}
@@ -1282,8 +1277,10 @@
 {"k": "ui.conn.session_expired", "src": "c1c71ef8", "v": "Сессия входа истекла. Открой страницу снова через {command} в Telegram."}
 {"k": "ui.conn.unreachable", "src": "eb8937f2", "v": "Нет связи с сервером. Проверь туннель."}
 {"k": "ui.daemon.uptime", "src": "18bb02cb", "v": "работает {n} мин"}
+{"k": "ui.detail.info", "src": "4b631f69", "v": "Информация"}
 {"k": "ui.detail.latest_reply", "src": "455aaef0", "v": "Последний ответ"}
 {"k": "ui.detail.session_settings", "src": "ed40d944", "v": "Настройки сессии"}
+{"k": "ui.detail.settings", "src": "c7f73bb5", "v": "Настройки"}
 {"k": "ui.detail.settings_readonly", "src": "aebade5f", "v": "Менять их может только тот, кто может отправлять этой сессии сообщения."}
 {"k": "ui.diff.binary", "src": "810945bb", "v": "Двоичный файл (без просмотра)."}
 {"k": "ui.diff.change.added", "src": "172415f0", "v": "добавлен"}
@@ -1345,10 +1342,13 @@
 {"k": "ui.model.failed", "src": "a8ef2ee3", "v": "Не удалось сменить модель."}
 {"k": "ui.model.now", "src": "3dd35778", "v": "Теперь модель {model}."}
 {"k": "ui.model.now_default", "src": "adbd22e1", "v": "Теперь модель {model}, и Claude Code сделал её моделью по умолчанию для новых сессий."}
+{"k": "ui.model.sheet_title", "src": "0b0597ac", "v": "Модель для {session}"}
 {"k": "ui.model.switching", "src": "4a9961a0", "v": "переключаю…"}
 {"k": "ui.model.title", "src": "68c2cc7f", "v": "Модель"}
 {"k": "ui.model.unconfirmed", "src": "ea52fe20", "v": "не подтверждено (проверь сессию)"}
 {"k": "ui.model.unreachable", "src": "82a93142", "v": "Нет связи с сервером. Проверь модель сессии."}
+{"k": "ui.model.warn_body", "src": "2d486b63", "v": "Смена модели заставляет Claude перечитать весь этот разговор без кэша запросов."}
+{"k": "ui.model.warn_cheaper", "src": "71abc6ec", "v": "Дешевле так: сначала отправь /compact, потом смени модель."}
 {"k": "ui.new.chips_recent", "src": "76eec760", "v": "Недавние"}
 {"k": "ui.new.chips_suggested", "src": "7fcd8d44", "v": "Советуем"}
 {"k": "ui.new.cli_model", "src": "80e3c49d", "v": "модель по умолчанию из Claude Code"}

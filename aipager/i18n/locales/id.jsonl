@@ -72,7 +72,7 @@
 {"k": "app.err.send_failed", "src": "e4349ad3", "v": "{command} tidak terkirim."}
 {"k": "app.fact.context", "src": "cc11b3a2", "v": "Konteks"}
 {"k": "app.fact.cost", "src": "64ae43e8", "v": "Biaya"}
-{"k": "app.fact.cwd", "src": "4b892fe0", "v": "Folder"}
+{"k": "app.fact.cwd", "src": "30baa249", "v": "Folder"}
 {"k": "app.fact.last_active", "src": "b5665ec6", "v": "Terakhir aktif"}
 {"k": "app.fact.mode", "src": "a7b93d21", "v": "Mode"}
 {"k": "app.fact.mode_pending", "src": "d8a50365", "v": "{mode} (menunggu konfirmasi Claude Code)"}
@@ -1249,9 +1249,6 @@
 {"k": "ui.btn.start_session", "src": "76684eaf", "v": "Mulai sesi"}
 {"k": "ui.btn.stop_and_switch", "src": "21c1d7af", "v": "Hentikan tugas & ganti"}
 {"k": "ui.btn.switch", "src": "3e44c920", "v": "Alihkan"}
-{"k": "ui.btn.switch_to_ask", "src": "adc38b97", "v": "Beralih ke Mode Tanya"}
-{"k": "ui.btn.switch_to_auto", "src": "6f248734", "v": "Beralih ke Mode Auto"}
-{"k": "ui.btn.switch_to_full", "src": "6b0abf06", "v": "Beralih ke Mode Akses penuh"}
 {"k": "ui.btn.try_again", "src": "042c862e", "v": "Coba lagi"}
 {"k": "ui.btn.wait_more", "src": "6ffe3082", "v": "Tunggu 10 menit lagi"}
 {"k": "ui.confirm.clear", "src": "b164a2b8", "v": "Hapus percakapan di {session}?"}
@@ -1268,8 +1265,6 @@
 {"k": "ui.confirm.perms_full", "src": "401fe494", "v": "Alihkan {session} ke Mode Akses penuh?"}
 {"k": "ui.confirm.perms_full_body", "src": "36f1fb1e", "v": "Semuanya berjalan tanpa pemeriksaan apa pun. Sesi dimulai ulang; percakapan tetap ada."}
 {"k": "ui.confirm.perms_leave_full_body", "src": "1159bfd9", "v": "Sesi dimulai ulang; percakapan tetap ada."}
-{"k": "ui.confirm.rename", "src": "92656d63", "v": "Ganti nama {session}?"}
-{"k": "ui.confirm.rename_body", "src": "5f22f72c", "v": "Sesi tetap menyimpan riwayat dan folder-nya. Hanya namanya yang berubah."}
 {"k": "ui.confirm.reset", "src": "e13d0ebf", "v": "Kembalikan pengaturan ke bawaan?"}
 {"k": "ui.confirm.reset_body", "src": "f2fd45cf", "v": "Pengaturan khusus sesi ini dihapus dan sesi kembali mengikuti bawaan chat."}
 {"k": "ui.confirm.restart", "src": "47a0c787", "v": "Mulai ulang {session}?"}
@@ -1282,8 +1277,10 @@
 {"k": "ui.conn.session_expired", "src": "c1c71ef8", "v": "Sesi login sudah kedaluwarsa. Buka lagi dari {command} di Telegram."}
 {"k": "ui.conn.unreachable", "src": "eb8937f2", "v": "Tidak bisa terhubung ke server. Periksa tunnel-nya."}
 {"k": "ui.daemon.uptime", "src": "18bb02cb", "v": "menyala {n} mnt"}
+{"k": "ui.detail.info", "src": "4b631f69", "v": "Info"}
 {"k": "ui.detail.latest_reply", "src": "455aaef0", "v": "Jawaban terbaru"}
 {"k": "ui.detail.session_settings", "src": "ed40d944", "v": "Pengaturan sesi"}
+{"k": "ui.detail.settings", "src": "c7f73bb5", "v": "Pengaturan"}
 {"k": "ui.detail.settings_readonly", "src": "aebade5f", "v": "Hanya orang yang bisa mengirim pesan ke sesi ini yang bisa mengubahnya."}
 {"k": "ui.diff.binary", "src": "810945bb", "v": "File biner (tanpa pratinjau)."}
 {"k": "ui.diff.change.added", "src": "172415f0", "v": "ditambah"}
@@ -1345,10 +1342,13 @@
 {"k": "ui.model.failed", "src": "a8ef2ee3", "v": "Tidak bisa mengganti model."}
 {"k": "ui.model.now", "src": "3dd35778", "v": "Model sekarang {model}."}
 {"k": "ui.model.now_default", "src": "adbd22e1", "v": "Model sekarang {model}, dan Claude Code juga menjadikannya bawaan untuk sesi baru."}
+{"k": "ui.model.sheet_title", "src": "0b0597ac", "v": "Model untuk {session}"}
 {"k": "ui.model.switching", "src": "4a9961a0", "v": "mengganti…"}
 {"k": "ui.model.title", "src": "68c2cc7f", "v": "Model"}
 {"k": "ui.model.unconfirmed", "src": "ea52fe20", "v": "belum dikonfirmasi (periksa sesinya)"}
 {"k": "ui.model.unreachable", "src": "82a93142", "v": "Tidak bisa terhubung ke server. Periksa model sesinya."}
+{"k": "ui.model.warn_body", "src": "2d486b63", "v": "Mengganti model membuat Claude membaca ulang seluruh percakapan ini tanpa cache prompt."}
+{"k": "ui.model.warn_cheaper", "src": "71abc6ec", "v": "Cara yang lebih hemat: kirim /compact dulu, lalu ganti model-nya."}
 {"k": "ui.new.chips_recent", "src": "76eec760", "v": "Baru-baru ini"}
 {"k": "ui.new.chips_suggested", "src": "7fcd8d44", "v": "Saran"}
 {"k": "ui.new.cli_model", "src": "80e3c49d", "v": "model bawaan Claude Code sendiri"}

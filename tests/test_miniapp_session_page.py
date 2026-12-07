@@ -92,13 +92,13 @@ def test_live_session_shows_every_populated_fact():
         "busy_elapsed_seconds": 90,
     })
     labels = [f["label"] for f in facts]
-    assert labels == ["Model", "Context", "Cost", "Working for", "Last active", "Directory"]
+    assert labels == ["Model", "Context", "Cost", "Working for", "Last active", "Folder"]
     by_label = {f["label"]: f["value"] for f in facts}
     assert by_label["Context"] == "34%"
     assert by_label["Cost"] == "$1.50"
     assert by_label["Working for"] == "1:30"
     assert by_label["Last active"] == "2m ago"
-    assert by_label["Directory"] == "/home/alice/aipager"
+    assert by_label["Folder"] == "/home/alice/aipager"
 
 
 def test_zero_seconds_ago_is_shown_but_null_is_omitted():
@@ -145,7 +145,7 @@ def test_detail_payload_carries_preview_and_facts():
     )
     detail = session_detail(sess, 1000.0)
     assert detail["last_message"] == "Done — the tests pass."
-    assert {f["label"] for f in detail["facts"]} >= {"Model", "Directory"}
+    assert {f["label"] for f in detail["facts"]} >= {"Model", "Folder"}
 
 
 def test_detail_payload_preview_is_empty_when_nothing_captured():

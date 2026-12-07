@@ -80,8 +80,9 @@ PAGE_NAMES = {
     "ko": {"Mini App"},
     "vi": {"Mini App", "Auto", "Chat"},
     # Indonesian writes "effort" as it is, like "model" (style/id.md's
-    # words people say): the Effort control's heading.
-    "id": {"Mini App", "Auto", "Model", "Normal", "Chat", "Effort"},
+    # words people say): the Effort control's heading. "Info" heads the
+    # session page's Info card, as Indonesian apps write it.
+    "id": {"Mini App", "Auto", "Model", "Normal", "Chat", "Effort", "Info"},
 }
 
 _NOT_TEXT = re.compile(r"<code\b[^>]*>.*?</code>|<pre\b[^>]*>.*?</pre>|<[^>]+>|&\w+;"

@@ -48,8 +48,9 @@ EXPECTED = {
 }
 #: Words a catalog value writes exactly as the English does because they
 #: are the language's own words too (Italian "beta", French "Sections").
+#: Italian heads the session page's Info card "Info", as Italian apps do.
 AS_IS = {"es": {"beta"}, "pt-BR": {"beta", "offline"}, "fr": {"sections"},
-         "it": {"beta", "offline"}}
+         "it": {"beta", "offline", "info"}}
 #: The fold line at 1 and 2, as each language writes it.
 FOLD = {"es": ("▸ 1 herramienta usada", "▸ 2 herramientas usadas"),
         "pt-BR": ("▸ 1 ferramenta usada", "▸ 2 ferramentas usadas"),

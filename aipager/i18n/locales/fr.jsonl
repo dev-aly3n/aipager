@@ -72,7 +72,7 @@
 {"k": "app.err.send_failed", "src": "e4349ad3", "v": "Impossible d'envoyer {command}."}
 {"k": "app.fact.context", "src": "cc11b3a2", "v": "Contexte"}
 {"k": "app.fact.cost", "src": "64ae43e8", "v": "Coût"}
-{"k": "app.fact.cwd", "src": "4b892fe0", "v": "Dossier"}
+{"k": "app.fact.cwd", "src": "30baa249", "v": "Dossier"}
 {"k": "app.fact.last_active", "src": "b5665ec6", "v": "Dernière activité"}
 {"k": "app.fact.mode", "src": "a7b93d21", "v": "Mode"}
 {"k": "app.fact.mode_pending", "src": "d8a50365", "v": "{mode} (en attente de Claude Code)"}
@@ -1249,9 +1249,6 @@
 {"k": "ui.btn.start_session", "src": "76684eaf", "v": "Lancer la session"}
 {"k": "ui.btn.stop_and_switch", "src": "21c1d7af", "v": "Arrêter la tâche et changer"}
 {"k": "ui.btn.switch", "src": "3e44c920", "v": "Changer"}
-{"k": "ui.btn.switch_to_ask", "src": "adc38b97", "v": "Passer en Mode Demander"}
-{"k": "ui.btn.switch_to_auto", "src": "6f248734", "v": "Passer en Mode Automatique"}
-{"k": "ui.btn.switch_to_full", "src": "6b0abf06", "v": "Passer en Mode Accès complet"}
 {"k": "ui.btn.try_again", "src": "042c862e", "v": "Réessayer"}
 {"k": "ui.btn.wait_more", "src": "6ffe3082", "v": "Attendre 10 min de plus"}
 {"k": "ui.confirm.clear", "src": "b164a2b8", "v": "Effacer la conversation de {session} ?"}
@@ -1268,8 +1265,6 @@
 {"k": "ui.confirm.perms_full", "src": "401fe494", "v": "Passer {session} en Mode Accès complet ?"}
 {"k": "ui.confirm.perms_full_body", "src": "36f1fb1e", "v": "Tout s'exécute sans aucune vérification. La session redémarre et la conversation est gardée."}
 {"k": "ui.confirm.perms_leave_full_body", "src": "1159bfd9", "v": "La session redémarre et la conversation est gardée."}
-{"k": "ui.confirm.rename", "src": "92656d63", "v": "Renommer {session} ?"}
-{"k": "ui.confirm.rename_body", "src": "5f22f72c", "v": "La session garde son historique et son dossier. Seul le nom change."}
 {"k": "ui.confirm.reset", "src": "e13d0ebf", "v": "Revenir aux paramètres par défaut ?"}
 {"k": "ui.confirm.reset_body", "src": "f2fd45cf", "v": "Les paramètres propres à cette session sont effacés et elle suit de nouveau ceux de la discussion."}
 {"k": "ui.confirm.restart", "src": "47a0c787", "v": "Redémarrer {session} ?"}
@@ -1282,8 +1277,10 @@
 {"k": "ui.conn.session_expired", "src": "c1c71ef8", "v": "Votre session de connexion a expiré. Rouvrez la page depuis {command} dans Telegram."}
 {"k": "ui.conn.unreachable", "src": "eb8937f2", "v": "Impossible de joindre le serveur. Vérifiez le tunnel."}
 {"k": "ui.daemon.uptime", "src": "18bb02cb", "v": "en marche depuis {n} min"}
+{"k": "ui.detail.info", "src": "4b631f69", "v": "Infos"}
 {"k": "ui.detail.latest_reply", "src": "455aaef0", "v": "Dernière réponse"}
 {"k": "ui.detail.session_settings", "src": "ed40d944", "v": "Paramètres de la session"}
+{"k": "ui.detail.settings", "src": "c7f73bb5", "v": "Paramètres"}
 {"k": "ui.detail.settings_readonly", "src": "aebade5f", "v": "Seule une personne qui peut envoyer des messages à cette session peut changer ces réglages."}
 {"k": "ui.diff.binary", "src": "810945bb", "v": "Fichier binaire (pas d'aperçu)."}
 {"k": "ui.diff.change.added", "src": "172415f0", "v": "ajouté"}
@@ -1345,10 +1342,13 @@
 {"k": "ui.model.failed", "src": "a8ef2ee3", "v": "Impossible de changer de modèle."}
 {"k": "ui.model.now", "src": "3dd35778", "v": "Le modèle est maintenant {model}."}
 {"k": "ui.model.now_default", "src": "adbd22e1", "v": "Le modèle est maintenant {model}, et Claude Code en a aussi fait le modèle par défaut des nouvelles sessions."}
+{"k": "ui.model.sheet_title", "src": "0b0597ac", "v": "Modèle de {session}"}
 {"k": "ui.model.switching", "src": "4a9961a0", "v": "changement…"}
 {"k": "ui.model.title", "src": "68c2cc7f", "v": "Modèle"}
 {"k": "ui.model.unconfirmed", "src": "ea52fe20", "v": "non confirmé (vérifiez la session)"}
 {"k": "ui.model.unreachable", "src": "82a93142", "v": "Impossible de joindre le serveur. Vérifiez le modèle de la session."}
+{"k": "ui.model.warn_body", "src": "2d486b63", "v": "Changer de modèle oblige Claude à relire toute cette conversation sans le cache des prompts."}
+{"k": "ui.model.warn_cheaper", "src": "71abc6ec", "v": "Moins cher :envoyez d'abord /compact, puis changez de modèle."}
 {"k": "ui.new.chips_recent", "src": "76eec760", "v": "Récents"}
 {"k": "ui.new.chips_suggested", "src": "7fcd8d44", "v": "Suggérés"}
 {"k": "ui.new.cli_model", "src": "80e3c49d", "v": "le modèle par défaut de Claude Code"}

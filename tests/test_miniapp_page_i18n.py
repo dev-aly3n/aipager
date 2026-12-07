@@ -190,7 +190,9 @@ def test_fa(node_bin, tmp_path):
         "{session}", FSI + "alpha" + PDI) in grid
     detail = screens["detail.busy"]
     assert fa["ui.state_line.working_for"].replace("{clock}", FSI + "۳:۱۲" + PDI) in detail
-    assert "۳:۱۲" in detail and "3:12" in detail      # the chip ours, the fact the server's
+    # The chip is ours; the server's "Working for" fact is not shown (the
+    # state line says it, so Info leaves it out).
+    assert "۳:۱۲" in detail and "3:12" not in detail
     report = screens["report.too_long"]
     assert "۳۳ / ۲۰" in report
     # The ring's percent sign and the step numbers.

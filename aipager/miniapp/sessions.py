@@ -208,8 +208,8 @@ _FACT_LABELS = {
                    note="Mini App session page: followed by a clock (3:12)"),
     "last_active": Msg("app.fact.last_active", "Last active",
                        note="Mini App session page: followed by 5m ago"),
-    "cwd": Msg("app.fact.cwd", "Directory",
-               note="Mini App session page: the session's working directory"),
+    "cwd": Msg("app.fact.cwd", "Folder",
+               note="Mini App session page: the folder the session works in"),
     "mode": Msg("app.fact.mode", "Mode",
                 note="Mini App session page: the session's permission mode (as in /mode)"),
 }

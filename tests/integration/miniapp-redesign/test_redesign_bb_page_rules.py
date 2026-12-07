@@ -158,7 +158,8 @@ NEW_IDS = [
     "gone-toggle", "sessions-gone", "empty-state", "empty-new", "error",
     "notice", "detail-label", "detail-status", "detail-ring", "detail-state",
     "detail-quick", "detail-menu-btn", "action-menu", "detail-waiting",
-    "detail-answer", "detail-activity", "detail-facts", "detail-model",
+    # (the model's host became the Settings card's row, 2026-12-07)
+    "detail-answer", "detail-activity", "detail-facts", "detail-model-row",
     "detail-model-note", "detail-preview", "session-settings-groups",
     "session-settings-reset", "tab-diff", "panel-diff", "tab-timeline",
     "panel-timeline", "new-name", "new-cwd", "new-model", "new-create",

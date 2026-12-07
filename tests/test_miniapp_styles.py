@@ -345,6 +345,8 @@ _TAP_TARGETS = (
     ".gone-toggle", ".sect-toggle", ".pill", ".icon-btn", ".primary",
     ".grp-head", ".shelf-row", ".beacon-body", ".disclosure", ".link-btn",
     ".updates-again", ".activity", ".chat-chip",
+    # The session page's Settings card, its model sheet and the name's ✎.
+    ".set-row", ".effort-stop", ".mode-seg-btn", ".sheet-choice", ".d-edit",
 )
 
 
@@ -356,7 +358,7 @@ def test_every_control_is_at_least_44px_tall(selector):
     assert int(m.group(1)) >= 44, f"{selector} is {m.group(1)}px"
 
 
-@pytest.mark.parametrize("selector", [".tile", ".fab", ".kebab", ".icon-btn"])
+@pytest.mark.parametrize("selector", [".tile", ".fab", ".kebab", ".icon-btn", ".d-edit"])
 def test_fixed_size_controls_are_at_least_44px_on_both_axes(selector):
     body = _block(selector)
     h = re.search(r"(?<![-\w])(?:min-)?height:\s*(\d+)px", body)

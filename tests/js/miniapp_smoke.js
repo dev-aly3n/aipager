@@ -329,7 +329,9 @@ function modesFor(opts) {
     const refused = id === "full" && !opts.isAdmin;
     return { id: id, label: MODE_LABELS[id], current: id === current,
              available: !refused, reason: refused ? PERMS_ADMIN_REQUIRED_REASON : null,
-             restarts: id === "full" || current === "full" };
+             // allRestart: a session that started in Full access (or saw
+             // bypass) restarts for an Ask <-> Auto switch too.
+             restarts: !!opts.allRestart || id === "full" || current === "full" };
   });
 }
 
@@ -400,26 +402,33 @@ function fullDetailFor(status, opts) {
     queue_depth: opts.queueDepth || 0,
     last_message: "", timeline: [], facts: [],
     actions: fullActionsFor(status, opts),
+    can_act: opts.canAct !== false, controls_reason: opts.controlsReason || null,
   };
 }
 
 Object.assign(SESSION_DETAIL_FIXTURES, {
-  perms_idle: fullDetailFor("idle", { isAdmin: true, mode: "ask" }),
-  perms_busy: fullDetailFor("busy", { isAdmin: true, mode: "ask" }),
-  perms_tasks: Object.assign(fullDetailFor("tasks", { isAdmin: true, mode: "ask" }),
-                             { job_agents: 2 }),
-  perms_full_requires_admin: fullDetailFor("idle", { isAdmin: false, mode: "ask" }),
-  perms_in_place: fullDetailFor("busy", { isAdmin: false, mode: "ask" }),
-  perms_leave_full: fullDetailFor("idle", { isAdmin: false, mode: "full" }),
+  mode_full_confirms: fullDetailFor("idle", { isAdmin: true, mode: "ask" }),
+  mode_busy_wording: fullDetailFor("busy", { isAdmin: true, mode: "ask" }),
+  mode_tasks_wording: Object.assign(fullDetailFor("tasks", { isAdmin: true, mode: "ask" }),
+                                    { job_agents: 2 }),
+  mode_full_needs_admin: fullDetailFor("idle", { isAdmin: false, mode: "ask" }),
+  mode_in_place: fullDetailFor("busy", { isAdmin: false, mode: "ask" }),
+  mode_leave_full: fullDetailFor("idle", { isAdmin: false, mode: "full" }),
+  mode_restart_flag_confirms: fullDetailFor("idle", { isAdmin: true, mode: "ask",
+                                                      allRestart: true }),
   restart_idle: fullDetailFor("idle", { isAdmin: true }),
   restart_busy: fullDetailFor("busy", { isAdmin: true }),
   clearqueue_busy: fullDetailFor("busy", { isAdmin: true, queueDepth: 3 }),
   compact_busy_queues: fullDetailFor("busy", { isAdmin: true, queueDepth: 2 }),
   compact_idle_sends: fullDetailFor("idle", { isAdmin: true }),
   compact_queue_full: fullDetailFor("busy", { isAdmin: true, queueDepth: QUEUE_CAP }),
-  rename_valid: fullDetailFor("idle", { isAdmin: true }),
-  rename_client_side_invalid: fullDetailFor("idle", { isAdmin: true }),
-  rename_server_conflict: fullDetailFor("idle", { isAdmin: true }),
+  rename_inline_valid: fullDetailFor("idle", { isAdmin: true }),
+  rename_inline_cancel: fullDetailFor("idle", { isAdmin: true }),
+  rename_inline_back: fullDetailFor("idle", { isAdmin: true }),
+  rename_inline_poll: fullDetailFor("idle", { isAdmin: true }),
+  rename_inline_invalid: fullDetailFor("idle", { isAdmin: true }),
+  rename_inline_conflict: fullDetailFor("idle", { isAdmin: true }),
+  menu_never_rename_or_modes: fullDetailFor("idle", { isAdmin: true }),
   menu_grouping_divider: fullDetailFor("busy", { isAdmin: true, queueDepth: 3 }),
 });
 
@@ -434,6 +443,7 @@ function clearDetail() {
 Object.assign(SESSION_DETAIL_FIXTURES, {
   clear_idle: clearDetail(),
   clear_refused: clearDetail(),
+  menu_idle_actions: clearDetail(),
 });
 
 // ---- running-session model picker (roadmap 8.35) ---------------------
@@ -447,12 +457,66 @@ function modelDetailFor(status, modelSwitch) {
   });
 }
 Object.assign(SESSION_DETAIL_FIXTURES, {
-  model_switch: modelDetailFor("idle", { available: true, reason: null }),
+  model_sheet_pick: modelDetailFor("idle", { available: true, reason: null }),
   model_unconfirmed: modelDetailFor("idle", { available: true, reason: null }),
+  model_sheet_closes_on_change: modelDetailFor("idle", { available: true, reason: null }),
+  model_sheet_escape_returns_focus: modelDetailFor("idle", { available: true, reason: null }),
   model_busy: modelDetailFor("busy", {
     available: false, reason: MODEL_SWITCH_BUSY_REASON }),
-  effort_pick: Object.assign(modelDetailFor("idle", { available: true, reason: null }), {
+  effort_stop_pick: Object.assign(modelDetailFor("idle", { available: true, reason: null }), {
     effort: "medium", effort_switch: { available: true, reason: null } }),
+  effort_same_level_noop: Object.assign(modelDetailFor("idle", { available: true, reason: null }), {
+    effort: "medium", effort_switch: { available: true, reason: null } }),
+});
+
+// ---- the Settings card for a viewer who cannot prompt, and a session
+// that is not running (sessions.session_detail's can_act/controls_reason).
+// Mirrors aipager.miniapp.sessions.NO_PERMISSION_REASON and the two
+// controls reasons verbatim.
+const NO_PERMISSION_REASON = "You don't have permission to do that here.";
+const NOT_LIVE_REASON = "Session isn't running.";
+const BG_REASON = "Bring dev back from Claude Code's background first.";
+function readOnlyDetail() {
+  const d = Object.assign(modelDetailFor("idle", { available: false,
+                                                   reason: NO_PERMISSION_REASON }), {
+    can_act: false, effort: "medium",
+    effort_switch: { available: false, code: "forbidden", reason: NO_PERMISSION_REASON },
+  });
+  d.modes.forEach(function (m) { m.available = false; m.reason = NO_PERMISSION_REASON; });
+  Object.keys(d.actions).forEach(function (k) {
+    d.actions[k] = { available: false, reason: NO_PERMISSION_REASON };
+  });
+  return d;
+}
+function notLiveDetail(status) {
+  const d = status === "gone"
+    ? fullDetailFor("gone", { isAdmin: true, resumable: true, controlsReason: NOT_LIVE_REASON })
+    : Object.assign(backgroundDetail(), { modes: modesFor({ isAdmin: true }),
+                                          can_act: true, controls_reason: BG_REASON });
+  return Object.assign(d, { model: "Opus 5.5", model_switch: null, effort: "high",
+                            effort_switch: null });
+}
+// Every fact the server builds; Info keeps context, cost and the folder.
+function factsDetail() {
+  return Object.assign(modelDetailFor("idle", { available: true, reason: null }), {
+    model: "Opus 4.6", context_pct: 27, cost_usd: 12.4, cwd: "/home/alice/web",
+    last_active_seconds_ago: 30,
+    facts: [
+      { id: "model", label: "Model", value: "Opus 4.6" },
+      { id: "context", label: "Context", value: "27%" },
+      { id: "cost", label: "Cost", value: "$12.40" },
+      { id: "last_active", label: "Last active", value: "30s ago" },
+      { id: "mode", label: "Mode", value: "💬 Ask mode" },
+      { id: "cwd", label: "Folder", value: "/home/alice/web" },
+    ],
+  });
+}
+Object.assign(SESSION_DETAIL_FIXTURES, {
+  settings_read_only: readOnlyDetail(),
+  settings_not_live: notLiveDetail("gone"),
+  detail_no_duplicate_model: factsDetail(),
+  detail_header_lamp_plain: Object.assign(fullDetailFor("busy", { isAdmin: true }),
+                                          { context_pct: 57 }),
 });
 
 // ---- the session page header and activity strip (roadmap 8.44) ------
@@ -544,7 +608,7 @@ const FIXTURES = {
     : { status: "stopped", label: "dev", dropped: 0 },
   "/api/sessions/dev/kill": { status: "killed", label: "dev" },
   "/api/sessions/dev/resume": { status: "resumed", label: "dev" },
-  "/api/sessions/dev/perms": SCENARIO === "perms_in_place"
+  "/api/sessions/dev/perms": SCENARIO === "mode_in_place"
     ? { status: "sent", label: "dev", mode: "auto", pending: true }
     : { status: "switched", label: "dev", mode: "full" },
   "/api/sessions/dev/clearqueue": { status: "cleared", label: "dev", dropped: 3 },
@@ -1559,147 +1623,152 @@ function postedMode(sent) {
   return JSON.parse(post.body || "{}").mode;
 }
 
-function drivePermsIdle() {
+// ---- the Permissions control: Ask | Auto | Full access -----------------
+function modeBtn(id) {
+  const host = byId["detail-mode"];
+  const hit = host.children.find(c => c.attrs["data-mode"] === id);
+  if (!hit) fail("no " + id + " segment: " +
+                 JSON.stringify(host.children.map(c => c.attrs["data-mode"])));
+  return hit;
+}
+function sheetIsOpen() {
+  return modalIsOpen() && byId["overlay"].classList.contains("is-sheet") &&
+    byId["confirm-modal"].classList.contains("is-sheet");
+}
+
+// Ask -> Full access on an idle session, admin: the in-app confirm sheet
+// first, then one POST with the target mode.
+function driveModeFullConfirms() {
   api.openDetail("dev");
   setTimeoutReal(() => {
-    const menu = openMenu();
-    // The two modes the session is not in, each its own item.
-    const names = menuItems(menu).map(i => i.textContent);
-    if (names.indexOf("Switch to Auto mode") === -1 || names.indexOf("Switch to Full access mode") === -1
-        || names.indexOf("Switch to Ask mode") !== -1)
-      fail("the mode items should be the two other modes: " + JSON.stringify(names));
-    const item = itemNamed(menu, "Switch to Full access mode");
-    if (item.disabled) fail("perms must be available for an admin targeting Full access");
-
+    if (modeBtn("ask").attrs["aria-checked"] !== "true")
+      fail("Ask, the mode in force, is not the checked segment");
+    if (modeBtn("full").attrs["aria-checked"] !== "false") fail("Full access shows as checked");
+    if (byId["detail-mode-help"].textContent !== "Claude asks before running tools")
+      fail("the line under the modes: " + JSON.stringify(byId["detail-mode-help"].textContent));
+    const full = modeBtn("full");
+    if (full.disabled) fail("Full access must be on offer to an admin");
     const before = fetchCalls.length;
-    item.click();
-    if (fetchCalls.length !== before)
-      fail("choosing Full access from the menu issued a request before confirming");
-    if (!modalIsOpen()) fail("choosing Full access did not open the confirm modal");
-    if (byId["confirm-title"].textContent.indexOf("Full access") === -1)
-      fail("confirm title does not name the target mode: " +
-           JSON.stringify(byId["confirm-title"].textContent));
+    full.click();
+    if (fetchCalls.length !== before) fail("tapping Full access sent a request before confirming");
+    if (!sheetIsOpen()) fail("tapping Full access did not open the in-app confirm sheet");
+    if (byId["confirm-title"].textContent !== "Switch dev to Full access mode?")
+      fail("confirm title: " + JSON.stringify(byId["confirm-title"].textContent));
     if (byId["confirm-body"].textContent.indexOf("restarts") === -1)
       fail("the confirm must say the session restarts: " +
            JSON.stringify(byId["confirm-body"].textContent));
-    if (byId["confirm-ok"].textContent !== "Switch")
-      fail("idle perms confirm label should be 'Switch', got " +
-           JSON.stringify(byId["confirm-ok"].textContent));
-
+    if (byId["confirm-ok"].textContent !== "Switch" || byId["confirm-ok"].hidden)
+      fail("confirm button: " + JSON.stringify(byId["confirm-ok"].textContent));
+    if (!byId["confirm-cancel"].focused) fail("the confirm sheet must focus Cancel");
     byId["confirm-ok"].click();
     const sent = fetchCalls.slice(before);
-    if (sent.length !== 1)
-      fail("confirming perms sent " + sent.length + " requests, expected one");
-    if (postedMode(sent) !== "full")
-      fail("the switch did not send the target mode: " + JSON.stringify(sent[0].body));
-
-    console.log("ok: perms idle -> menu -> modal -> POST /api/sessions/dev/perms");
+    if (sent.length !== 1) fail("confirming sent " + sent.length + " requests, expected one");
+    if (postedMode(sent) !== "full") fail("the switch did not send the target mode");
+    console.log("ok: mode full access -> confirm sheet -> one POST /api/sessions/dev/perms");
     process.exit(0);
   }, 10);
 }
 
-// ---- scenario: perms, BUSY -- Stop task & switch wording ---------------
-function drivePermsBusy() {
-  permsStopsTheWork("busy");
-}
-
-// Roadmap 8.121: a session waiting for its own background agents is still
-// working, and a Full access switch restarts it (stopping them), so it is
-// asked in the busy wording too.
-function drivePermsTasks() {
-  permsStopsTheWork("tasks");
-}
-
-function permsStopsTheWork(state) {
+// A session working (busy), or waiting for its own background agents
+// (tasks): the restart stops the work, so the sheet says so.
+function modeStopsTheWork(state) {
   api.openDetail("dev");
   setTimeoutReal(() => {
-    const menu = openMenu();
-    const item = itemNamed(menu, "Switch to Full access mode");
-
-    item.click();
-    if (!modalIsOpen())
-      fail("choosing perms on a " + state + " session did not open the confirm modal");
+    modeBtn("full").click();
+    if (!sheetIsOpen()) fail(state + ": tapping Full access opened no confirm sheet");
     if (byId["confirm-title"].textContent.indexOf("Stop the current task") === -1)
-      fail(state + " perms confirm must use the stop-task wording: " +
+      fail(state + " confirm must use the stop-task wording: " +
            JSON.stringify(byId["confirm-title"].textContent));
     if (byId["confirm-ok"].textContent !== "Stop task & switch")
-      fail(state + " perms confirm label wrong: " +
-           JSON.stringify(byId["confirm-ok"].textContent));
+      fail(state + " confirm label: " + JSON.stringify(byId["confirm-ok"].textContent));
     if (byId["confirm-cancel"].textContent !== "Not now")
-      fail(state + " perms cancel label wrong: " +
-           JSON.stringify(byId["confirm-cancel"].textContent));
-
+      fail(state + " cancel label: " + JSON.stringify(byId["confirm-cancel"].textContent));
     const before = fetchCalls.length;
     byId["confirm-ok"].click();
-    const sent = fetchCalls.slice(before);
-    if (postedMode(sent) !== "full") fail(state + " switch sent the wrong mode");
-
-    console.log("ok: perms " + state +
-                " -> Stop task & switch wording -> POST /api/sessions/dev/perms");
+    if (postedMode(fetchCalls.slice(before)) !== "full") fail(state + " sent the wrong mode");
+    console.log("ok: mode " + state + " -> Stop task & switch wording -> POST perms");
     process.exit(0);
   }, 10);
 }
 
-// ---- scenario: perms, non-admin targeting Full access -- inert with reason
-function drivePermsFullRequiresAdmin() {
+// A non-admin: Full access is there, disabled, and says why; Auto is not.
+function driveModeFullNeedsAdmin() {
   api.openDetail("dev");
   setTimeoutReal(() => {
-    const menu = openMenu();
-    const item = itemNamed(menu, "Switch to Full access mode");
-    if (!item.disabled) fail("a non-admin targeting Full access must see it disabled");
-    if (itemNamed(menu, "Switch to Auto mode").disabled)
-      fail("Auto is everyone's: it must stay on offer to a non-admin");
-
-    const note = menu.children.find(c => c.className === "menu-note");
-    if (!note || note.textContent.indexOf("admin") === -1)
-      fail("disabled perms must state the admin reason: " +
-           JSON.stringify(note && note.textContent));
-
+    const full = modeBtn("full");
+    if (!full.disabled) fail("a non-admin must see Full access disabled");
+    if (full.attrs["aria-describedby"] !== "detail-mode-note")
+      fail("the disabled option does not point at its reason");
+    if (modeBtn("auto").disabled) fail("Auto is everyone's: it must stay on offer");
+    const note = byId["detail-mode-note"];
+    if (note.hidden || note.textContent !== PERMS_ADMIN_REQUIRED_REASON)
+      fail("the admin reason is not shown: " + JSON.stringify(note.textContent));
     const before = fetchCalls.length;
-    item.click();   // a disabled control in this shim has no listener attached
-    if (fetchCalls.length !== before) fail("an inert perms row still sent a request");
-
-    console.log("ok: perms full access requires admin -> disabled with reason, no fetch");
+    full.click();
+    if (fetchCalls.length !== before) fail("a disabled Full access still sent a request");
+    if (modalIsOpen()) fail("a disabled Full access still opened a confirm");
+    console.log("ok: mode full access needs admin -> disabled with reason, nothing sent");
     process.exit(0);
   }, 10);
 }
 
-// ---- scenario: Ask -> Auto, in place: no confirm, one POST, a pending toast
-function drivePermsInPlace() {
+// Ask -> Auto: no restart, so no question; one POST, the segments wait.
+function driveModeInPlace() {
   api.openDetail("dev");
   setTimeoutReal(() => {
-    const menu = openMenu();
     const before = fetchCalls.length;
-    itemNamed(menu, "Switch to Auto mode").click();
+    modeBtn("auto").click();
     if (modalIsOpen()) fail("an Ask/Auto switch must not ask to confirm (nothing restarts)");
     const sent = fetchCalls.slice(before);
-    if (postedMode(sent) !== "auto") fail("the in-place switch sent the wrong mode");
+    if (sent.length !== 1 || postedMode(sent) !== "auto")
+      fail("the in-place switch sent " + JSON.stringify(sent));
+    if (!modeBtn("ask").disabled || !modeBtn("auto").disabled)
+      fail("the segments stay live while the switch's request is open");
     setTimeoutReal(() => {
       const notice = byId["notice"].textContent;
       if (notice.indexOf("Switch sent") === -1)
         fail("the toast must say the switch was sent, got " + JSON.stringify(notice));
-      console.log("ok: perms ask -> auto in place -> one POST, no modal, sent toast");
+      if (modeBtn("ask").disabled) fail("the segments stay locked after the answer");
+      console.log("ok: mode ask -> auto in place -> one POST, no confirm, sent toast");
       process.exit(0);
     }, 20);
   }, 10);
 }
 
-// ---- scenario: leaving Full access: confirm (it restarts), no admin -----
-function drivePermsLeaveFull() {
+// Leaving Full access: amber line, a confirm, no admin needed.
+function driveModeLeaveFull() {
   api.openDetail("dev");
   setTimeoutReal(() => {
-    const menu = openMenu();
-    const item = itemNamed(menu, "Switch to Ask mode");
-    if (item.disabled) fail("leaving Full access needs no admin");
-    item.click();
-    if (!modalIsOpen()) fail("leaving Full access restarts the session: it must confirm");
+    const help = byId["detail-mode-help"];
+    if (help.textContent !== "Everything runs with no checks" || help.className.indexOf("is-warn") === -1)
+      fail("Full access in force is not said in the warning colour: " +
+           JSON.stringify([help.textContent, help.className]));
+    const ask = modeBtn("ask");
+    if (ask.disabled) fail("leaving Full access needs no admin");
+    ask.click();
+    if (!sheetIsOpen()) fail("leaving Full access restarts the session: it must confirm");
     if (byId["confirm-body"].textContent !== "The session restarts; the conversation is kept.")
-      fail("leaving Full access body wrong: " +
-           JSON.stringify(byId["confirm-body"].textContent));
+      fail("leaving Full access body: " + JSON.stringify(byId["confirm-body"].textContent));
     const before = fetchCalls.length;
     byId["confirm-ok"].click();
     if (postedMode(fetchCalls.slice(before)) !== "ask") fail("leave-full sent the wrong mode");
-    console.log("ok: perms leave full access -> confirm -> POST mode ask");
+    console.log("ok: mode leave full access -> confirm -> POST mode ask");
+    process.exit(0);
+  }, 10);
+}
+
+// The server's `restarts`, not the target's id, decides: a session that
+// restarts for Ask -> Auto asks first too.
+function driveModeRestartFlagConfirms() {
+  api.openDetail("dev");
+  setTimeoutReal(() => {
+    const before = fetchCalls.length;
+    modeBtn("auto").click();
+    if (fetchCalls.length !== before) fail("a restarting Ask -> Auto switch was sent unasked");
+    if (!sheetIsOpen()) fail("a restarting Ask -> Auto switch opened no confirm sheet");
+    if (byId["confirm-title"].textContent !== "Switch dev to Auto mode?")
+      fail("confirm title: " + JSON.stringify(byId["confirm-title"].textContent));
+    console.log("ok: mode restarts flag -> Ask to Auto asks first");
     process.exit(0);
   }, 10);
 }
@@ -1817,92 +1886,158 @@ function driveCompactQueueFull() {
   }, 10);
 }
 
-// ---- scenario: Rename, a valid new name ----------------------------------
-function driveRenameValid() {
+// ---- Rename in place: the pencil turns the name into a field -----------
+function typeName(value) {
+  const input = byId["detail-rename-input"];
+  input.value = value;
+  (input.listeners.input || []).forEach(f => f.call(input, {}));
+}
+function pressKey(el, key) {
+  const ev = { key: key, stopped: false, prevented: false,
+               stopPropagation() { this.stopped = true; },
+               preventDefault() { this.prevented = true; } };
+  (el.listeners.keydown || []).forEach(f => f.call(el, ev));
+  return ev;
+}
+function openRenameField() {
+  const pen = byId["detail-rename-btn"];
+  if (pen.hidden) fail("no pencil beside the name of a session the viewer may rename");
+  if (pen.disabled) fail("the pencil is disabled on an idle session");
+  pen.click();
+  if (byId["detail-rename"].hidden) fail("tapping the pencil did not open the name field");
+  if (!byId["detail-label"].hidden) fail("the name still shows beside its own field");
+  if (modalIsOpen()) fail("rename opened a dialog instead of editing in place");
+  return byId["detail-rename-input"];
+}
+function renameClosedAsBefore(why) {
+  if (!byId["detail-rename"].hidden) fail(why + ": the field stayed open");
+  if (byId["detail-label"].hidden || byId["detail-label"].textContent !== "dev")
+    fail(why + ": the name did not come back: " + JSON.stringify(byId["detail-label"].textContent));
+  if (byId["detail-rename-btn"].hidden) fail(why + ": the pencil did not come back");
+}
+function renamePosts(from) {
+  return fetchCalls.slice(from).filter(f => f.method === "POST" && /\/rename$/.test(f.url));
+}
+
+function driveRenameInlineValid() {
   api.openDetail("dev");
   setTimeoutReal(() => {
-    const menu = openMenu();
-    const item = itemNamed(menu, "Rename");
-
     const before = fetchCalls.length;
-    item.click();
-    if (fetchCalls.length !== before)
-      fail("choosing Rename issued a request before confirming");
-    if (!modalIsOpen()) fail("choosing Rename did not open the confirm modal");
+    const input = openRenameField();
+    if (input.value !== "dev") fail("the field is not pre-filled: " + JSON.stringify(input.value));
+    if (!input.focused) fail("the field does not take the focus");
+    if (fetchCalls.length !== before) fail("opening the field sent a request");
+    typeName("frontend");
+    if (byId["detail-rename-save"].disabled) fail("a valid new name must leave Save enabled");
+    pressKey(input, "Enter");
+    const sent = renamePosts(before);
+    if (sent.length !== 1 || sent[0].url !== "/api/sessions/dev/rename"
+        || JSON.parse(sent[0].body).label !== "frontend")
+      fail("Enter sent " + JSON.stringify(sent));
+    setTimeoutReal(() => {
+      if (byId["notice"].textContent.indexOf("Renamed") === -1)
+        fail("no rename notice: " + JSON.stringify(byId["notice"].textContent));
+      if (!fetchCalls.some(f => f.method === "GET" && f.url.indexOf("/api/sessions/frontend") === 0))
+        fail("the page did not move to the new name");
+      console.log("ok: rename inline -> Enter -> one POST /api/sessions/dev/rename");
+      process.exit(0);
+    }, 20);
+  }, 10);
+}
 
-    const input = byId["confirm-rename-input"];
-    if (input.hidden) fail("Rename's text field is not shown");
-    if (input.value !== "dev")
-      fail("Rename's field is not pre-filled with the current label: " +
-           JSON.stringify(input.value));
-
-    input.value = "frontend";
-    (input.listeners.input || []).forEach(f => f.call(input, {}));
-    if (byId["confirm-ok"].disabled) fail("a valid new name must leave Save enabled");
-
-    byId["confirm-ok"].click();
-    const sent = fetchCalls.slice(before);
-    if (sent.length !== 1)
-      fail("confirming Rename sent " + sent.length + " requests, expected one");
-    if (!sent.find(f => f.method === "POST" && /\/dev\/rename$/.test(f.url)))
-      fail("confirming Rename sent no POST /api/sessions/dev/rename");
-
-    console.log("ok: rename valid -> menu -> modal -> POST /api/sessions/dev/rename");
+function driveRenameInlineCancel() {
+  api.openDetail("dev");
+  setTimeoutReal(() => {
+    const before = fetchCalls.length;
+    let input = openRenameField();
+    typeName("other");
+    byId["detail-rename-btn"].focused = false;
+    const ev = pressKey(input, "Escape");
+    if (!ev.stopped) fail("Escape in the field reached the page's own Escape handler");
+    renameClosedAsBefore("Escape");
+    if (!byId["detail-rename-btn"].focused) fail("Escape did not give the focus back to the pencil");
+    input = openRenameField();
+    if (input.value !== "dev") fail("the field reopened with the abandoned text");
+    typeName("other");
+    byId["detail-rename-cancel"].click();
+    renameClosedAsBefore("Cancel");
+    if (renamePosts(before).length) fail("a cancelled rename sent a request");
+    console.log("ok: rename inline -> Escape and Cancel restore the name, nothing sent");
     process.exit(0);
   }, 10);
 }
 
-// ---- scenario: Rename, a client-side-invalid name -- Save stays disabled
-function driveRenameClientSideInvalid() {
+function driveRenameInlineBack() {
   api.openDetail("dev");
   setTimeoutReal(() => {
-    const menu = openMenu();
-    itemNamed(menu, "Rename").click();
-    if (!modalIsOpen()) fail("choosing Rename did not open the confirm modal");
-
-    const input = byId["confirm-rename-input"];
-    input.value = "bad name!";
-    (input.listeners.input || []).forEach(f => f.call(input, {}));
-    if (!byId["confirm-ok"].disabled)
-      fail("an invalid new name must leave Save disabled");
-    if (byId["confirm-rename-error"].hidden || !byId["confirm-rename-error"].textContent)
-      fail("a disabled Save must say why");
-
     const before = fetchCalls.length;
-    byId["confirm-ok"].click();   // a disabled Save must still refuse to submit
-    if (fetchCalls.length !== before)
-      fail("tapping a disabled Save still sent a request");
-
-    console.log("ok: rename client-side invalid -> Save disabled, no fetch");
+    openRenameField();
+    typeName("other");
+    global.__back();
+    renameClosedAsBefore("Back");
+    if (byId["view-detail"].hidden) fail("Back while renaming left the session page");
+    if (renamePosts(before).length) fail("Back sent a rename");
+    global.__back();
+    if (!byId["view-detail"].hidden) fail("a second Back did not leave the page");
+    console.log("ok: rename inline -> Back cancels the edit and stays on the page");
     process.exit(0);
   }, 10);
 }
 
-// ---- scenario: Rename, the server refuses (409 conflict) ----------------
-function driveRenameServerConflict() {
+function driveRenameInlinePoll() {
   api.openDetail("dev");
   setTimeoutReal(() => {
-    const menu = openMenu();
-    itemNamed(menu, "Rename").click();
+    openRenameField();
+    typeName("fron");
+    api.pollTick();
+    setTimeoutReal(() => {
+      if (byId["detail-rename"].hidden) fail("a poll closed the name field");
+      if (byId["detail-rename-input"].value !== "fron")
+        fail("a poll overwrote what was typed: " + JSON.stringify(byId["detail-rename-input"].value));
+      if (!byId["detail-label"].hidden) fail("a poll showed the name beside its field");
+      if (!byId["detail-rename-btn"].hidden) fail("a poll showed the pencil beside the field");
+      console.log("ok: rename inline -> a poll keeps the typed text");
+      process.exit(0);
+    }, 20);
+  }, 10);
+}
 
-    const input = byId["confirm-rename-input"];
-    input.value = "frontend";
-    (input.listeners.input || []).forEach(f => f.call(input, {}));
+function driveRenameInlineInvalid() {
+  api.openDetail("dev");
+  setTimeoutReal(() => {
+    const before = fetchCalls.length;
+    const input = openRenameField();
+    typeName("bad name!");
+    if (!byId["detail-rename-save"].disabled) fail("an invalid name must leave Save disabled");
+    const err = byId["detail-rename-error"];
+    if (err.hidden || !err.textContent) fail("a disabled Save must say why");
+    byId["detail-rename-save"].click();
+    pressKey(input, "Enter");
+    if (renamePosts(before).length) fail("an invalid name was still sent");
+    console.log("ok: rename inline invalid -> Save disabled with the reason, nothing sent");
+    process.exit(0);
+  }, 10);
+}
 
+function driveRenameInlineConflict() {
+  api.openDetail("dev");
+  setTimeoutReal(() => {
+    openRenameField();
+    typeName("frontend");
     POST_STATUS_OVERRIDE = {
       path: "/api/sessions/dev/rename", method: "POST", status: 409,
-      body: {
-        error: "conflict",
-        detail: "A session named frontend already exists in this chat.",
-      },
+      body: { error: "conflict",
+              detail: "A session named frontend already exists in this chat." },
     };
-    byId["confirm-ok"].click();
-
+    byId["detail-rename-save"].click();
     setTimeoutReal(() => {
-      if (byId["notice"].textContent.indexOf("already exists in this chat") === -1)
-        fail("the notice does not show the server's detail verbatim: " +
-             JSON.stringify(byId["notice"].textContent));
-      console.log("ok: rename server conflict -> notice shows the server detail verbatim");
+      if (byId["detail-rename"].hidden) fail("a refused rename closed the field");
+      if (byId["detail-rename-input"].value !== "frontend") fail("a refused rename lost the text");
+      const err = byId["detail-rename-error"];
+      if (err.hidden || err.textContent !== "A session named frontend already exists in this chat.")
+        fail("the field does not show the server's reason: " + JSON.stringify(err.textContent));
+      if (byId["detail-rename-save"].disabled) fail("Save stays disabled after the refusal");
+      console.log("ok: rename inline conflict -> the field stays with the server's reason");
       process.exit(0);
     }, 20);
   }, 10);
@@ -1916,14 +2051,14 @@ function driveClear(okMessage, refused) {
     const item = itemNamed(menu, "Clear conversation");
     if (item.disabled) fail("clear must be available on an idle session");
     // The first item of the confirm group: right after the divider, which
-    // sits after Rename.
+    // sits after Compact now (Rename moved to the name's pencil).
     const kids = menu.children;
     const at = kids.indexOf(item);
     if (!kids[at - 1] || kids[at - 1].className !== "menu-divider")
       fail("Clear conversation is not right after the divider: " +
            JSON.stringify(kids.map(c => c.className)));
-    if (!kids[at - 2] || kids[at - 2].className.indexOf("act-rename") === -1)
-      fail("the divider before Clear conversation does not follow Rename: " +
+    if (!kids[at - 2] || kids[at - 2].className.indexOf("act-compact") === -1)
+      fail("the divider before Clear conversation does not follow Compact: " +
            JSON.stringify(kids.map(c => c.className)));
     if (!kids[at + 1] || kids[at + 1].className.indexOf("act-kill") === -1)
       fail("Kill does not follow Clear conversation: " +
@@ -1989,11 +2124,11 @@ function driveMenuGroupingDivider() {
 
     const before = menu.children[dividerIdx - 1];
     const after = menu.children[dividerIdx + 1];
-    if (!before || before.className.indexOf("act-rename") === -1)
-      fail("divider is not immediately after the last control item (rename); got " +
+    if (!before || before.className.indexOf("act-compact") === -1)
+      fail("divider is not immediately after the last control item (compact); got " +
            JSON.stringify(classes));
-    if (!after || after.className.indexOf("act-perms") === -1)
-      fail("divider is not immediately before the first destructive item (perms); got " +
+    if (!after || after.className.indexOf("act-restart") === -1)
+      fail("divider is not immediately before the first destructive item (restart); got " +
            JSON.stringify(classes));
 
     console.log("ok: divider sits between the last control item and the first destructive one");
@@ -2001,51 +2136,63 @@ function driveMenuGroupingDivider() {
   }, 10);
 }
 
-// ---- scenario: switch a running session's model ----------------------
-function modelHead() {
-  const host = byId["detail-model"];
-  if (host.hidden) fail("the Model control is hidden on a live session's page");
-  if (!host.children.length) fail("the Model control rendered nothing");
-  return host.children[0].children[0];
+// ---- the Model row and its sheet -------------------------------------
+function modelRow() {
+  const row = byId["detail-model-row"];
+  if (byId["detail-settings"].hidden) fail("the Settings card is hidden on a live session");
+  return row;
 }
-function modelRows() {
-  const grp = byId["detail-model"].children[0];
-  const body = grp.children[1];
-  if (!body) fail("the Model group did not expand when its header was tapped");
-  return body.children;
+function openModelSheet() {
+  const row = modelRow();
+  if (row.disabled) fail("the Model row is disabled on an idle session");
+  row.click();
+  if (!sheetIsOpen()) fail("tapping the Model row did not open the sheet");
+  const box = byId["confirm-extra"].children[0];
+  if (!box) fail("the sheet has no content");
+  return box;
 }
-function driveModelSwitch() {
+function driveModelSheetPick() {
   api.openDetail("dev");
   setTimeoutReal(() => {
-    if (modelHead().textContent.indexOf("Sonnet 5") === -1)
-      fail("the Model header does not show the current model: " +
-           JSON.stringify(modelHead().textContent));
-    modelHead().click();
-    const row = modelRows().find(r => r.children[0] &&
-                                      r.children[0].textContent === "Opus 5.5");
-    if (!row) fail("no Opus 5.5 row from /api/session-options");
-    if (row.disabled) fail("the Opus 5.5 row is disabled on an idle session");
-
+    const row = modelRow();
+    if (byId["detail-model-value"].textContent !== "Sonnet 5")
+      fail("the row does not show the model: " + JSON.stringify(byId["detail-model-value"].textContent));
+    if (row.attrs["data-state"] !== "on") fail("the Model row is not live: " + row.attrs["data-state"]);
+    const box = openModelSheet();
+    if (byId["confirm-title"].textContent !== "Model for dev")
+      fail("sheet title: " + JSON.stringify(byId["confirm-title"].textContent));
+    if (!byId["confirm-ok"].hidden) fail("a sheet of choices shows a Confirm button");
+    const list = box.children[0];
+    const names = list.children.map(c => c.children[0].textContent);
+    if (JSON.stringify(names) !== JSON.stringify(["Opus", "Opus 5.5"]))
+      fail("sheet choices: " + JSON.stringify(names));
+    const warn = box.children.find(c => c.className === "callout-warning");
+    if (!warn || warn.attrs.role !== "alert") fail("the sheet carries no warning alert");
+    if (warn.children[0].textContent !== "⚠️ This uses a lot of tokens")
+      fail("warning title: " + JSON.stringify(warn.children[0].textContent));
+    const said = warn.children.slice(1).map(c => c.textContent);
+    if (JSON.stringify(said) !== JSON.stringify([
+      "Switching the model makes Claude read this whole conversation again without the prompt cache.",
+      "The cheaper way: send /compact first, then switch the model."]))
+      fail("warning sentences: " + JSON.stringify(said));
     const before = fetchCalls.length;
-    row.click();
+    list.children[1].click();
+    if (!byId["overlay"].hidden) fail("picking a model left the sheet open");
     const posts = fetchCalls.slice(before).filter(f => f.method === "POST");
-    if (posts.length !== 1)
-      fail("picking a model sent " + posts.length + " POSTs, expected one");
-    if (!/\/api\/sessions\/dev\/model$/.test(posts[0].url))
-      fail("wrong model url: " + posts[0].url);
-    if (JSON.parse(posts[0].body).model !== "Opus 5.5")
-      fail("wrong model body: " + posts[0].body);
-    if (modelHead().textContent.indexOf("switching…") === -1)
+    if (posts.length !== 1 || posts[0].url !== "/api/sessions/dev/model"
+        || JSON.parse(posts[0].body).model !== "Opus 5.5")
+      fail("picking a model sent " + JSON.stringify(posts));
+    if (byId["detail-model-value"].textContent !== "switching…")
       fail("no \"switching…\" while the request is open: " +
-           JSON.stringify(modelHead().textContent));
-
+           JSON.stringify(byId["detail-model-value"].textContent));
+    if (!row.disabled) fail("the Model row stays live while a switch is open");
     setTimeoutReal(() => {
       const want = SCENARIO === "model_unconfirmed"
         ? "not confirmed (check the session)" : "Opus 5.5";
-      if (modelHead().textContent.indexOf(want) === -1)
-        fail("after the answer the header should read " + JSON.stringify(want) +
-             ", got " + JSON.stringify(modelHead().textContent));
-      console.log("ok: model pick -> POST /api/sessions/dev/model -> switching… -> " + want);
+      if (byId["detail-model-value"].textContent !== want)
+        fail("after the answer the row should read " + JSON.stringify(want) + ", got " +
+             JSON.stringify(byId["detail-model-value"].textContent));
+      console.log("ok: model sheet -> POST /api/sessions/dev/model -> switching… -> " + want);
       process.exit(0);
     }, 20);
   }, 10);
@@ -2053,18 +2200,53 @@ function driveModelSwitch() {
 function driveModelBusy() {
   api.openDetail("dev");
   setTimeoutReal(() => {
+    const row = modelRow();
+    if (!row.disabled || row.attrs["data-state"] !== "off")
+      fail("a busy session's Model row is live: " + row.attrs["data-state"]);
     const note = byId["detail-model-note"];
     if (note.hidden || note.textContent !== plain(MODEL_SWITCH_BUSY_REASON))
-      fail("a busy session's Model control does not say why: " +
-           JSON.stringify(note.textContent));
-    modelHead().click();
-    const rows = modelRows();
-    if (!rows.length) fail("no model rows rendered");
-    const before = fetchCalls.length;
-    rows.forEach(r => r.click());
-    if (fetchCalls.slice(before).some(f => f.method === "POST"))
-      fail("a busy session's Model picker still sent a switch");
-    console.log("ok: model picker inert while busy, with the reason");
+      fail("a busy session's Model row does not say why: " + JSON.stringify(note.textContent));
+    row.click();
+    if (modalIsOpen()) fail("a disabled Model row still opened its sheet");
+    if (fetchCalls.some(f => f.method === "POST")) fail("a busy session's Model row sent a switch");
+    console.log("ok: model row inert while busy, with the reason");
+    process.exit(0);
+  }, 10);
+}
+function driveModelSheetClosesOnChange() {
+  api.openDetail("dev");
+  setTimeoutReal(() => {
+    openModelSheet();
+    DETAIL_OVERRIDE = modelDetailFor("busy", { available: false,
+                                               reason: MODEL_SWITCH_BUSY_REASON });
+    api.pollTick();
+    setTimeoutReal(() => {
+      if (!byId["overlay"].hidden) fail("the sheet stayed open while its offer changed");
+      if (byId["notice"].textContent.indexOf("changed") === -1)
+        fail("the sheet closed silently: " + JSON.stringify(byId["notice"].textContent));
+      console.log("ok: a changed session closes the model sheet and says so");
+      process.exit(0);
+    }, 20);
+  }, 10);
+}
+function driveModelSheetEscapeReturnsFocus() {
+  api.openDetail("dev");
+  setTimeoutReal(() => {
+    const row = modelRow();
+    const kebab = byId["detail-menu-btn"];
+    [["Escape", () => global.__keydown({ key: "Escape" })],
+     ["Back", () => global.__back()],
+     ["the backdrop", () => byId["overlay"].click()]].forEach(([how, close]) => {
+      openModelSheet();
+      row.focused = false;
+      kebab.focused = false;
+      close();
+      if (!byId["overlay"].hidden) fail(how + " did not close the sheet");
+      if (byId["view-detail"].hidden) fail(how + " left the session page");
+      if (!row.focused || kebab.focused) fail(how + " did not give the focus back to the Model row");
+    });
+    if (fetchCalls.some(f => f.method === "POST")) fail("closing the sheet sent a switch");
+    console.log("ok: Escape, Back and the backdrop close the sheet, focus back on the row");
     process.exit(0);
   }, 10);
 }
@@ -3913,9 +4095,11 @@ const DRIVERS = {
   updates_confirm_manual_steps: driveUpdatesConfirm,
   updates_confirm_legacy: driveUpdatesConfirm,
   updates_forbidden: driveUpdatesForbidden,
-  model_switch: driveModelSwitch,
-  model_unconfirmed: driveModelSwitch,
+  model_sheet_pick: driveModelSheetPick,
+  model_unconfirmed: driveModelSheetPick,
   model_busy: driveModelBusy,
+  model_sheet_closes_on_change: driveModelSheetClosesOnChange,
+  model_sheet_escape_returns_focus: driveModelSheetEscapeReturnsFocus,
   settings: driveSettings,
   stop_busy: driveStopBusy,
   stop_detail: driveStopDetail,
@@ -3929,21 +4113,25 @@ const DRIVERS = {
   reset_confirm: driveResetConfirm,
   menu_drift_closes: driveMenuDriftCloses,
   confirm_isolation: driveConfirmIsolation,
-  perms_idle: drivePermsIdle,
-  perms_busy: drivePermsBusy,
-  perms_tasks: drivePermsTasks,
-  perms_full_requires_admin: drivePermsFullRequiresAdmin,
-  perms_in_place: drivePermsInPlace,
-  perms_leave_full: drivePermsLeaveFull,
+  mode_full_confirms: driveModeFullConfirms,
+  mode_busy_wording: () => modeStopsTheWork("busy"),
+  mode_tasks_wording: () => modeStopsTheWork("tasks"),
+  mode_full_needs_admin: driveModeFullNeedsAdmin,
+  mode_in_place: driveModeInPlace,
+  mode_leave_full: driveModeLeaveFull,
+  mode_restart_flag_confirms: driveModeRestartFlagConfirms,
   restart_idle: driveRestartIdle,
   restart_busy: driveRestartBusy,
   clearqueue_busy: driveClearqueueBusy,
   compact_busy_queues: driveCompactBusyQueues,
   compact_idle_sends: driveCompactIdleSends,
   compact_queue_full: driveCompactQueueFull,
-  rename_valid: driveRenameValid,
-  rename_client_side_invalid: driveRenameClientSideInvalid,
-  rename_server_conflict: driveRenameServerConflict,
+  rename_inline_valid: driveRenameInlineValid,
+  rename_inline_cancel: driveRenameInlineCancel,
+  rename_inline_back: driveRenameInlineBack,
+  rename_inline_poll: driveRenameInlinePoll,
+  rename_inline_invalid: driveRenameInlineInvalid,
+  rename_inline_conflict: driveRenameInlineConflict,
   menu_grouping_divider: driveMenuGroupingDivider,
   clear_idle: driveClearIdle,
   clear_refused: driveClearRefused,
@@ -4022,7 +4210,7 @@ function driveDetailTasks() {
         fail("status chip: " + byId["detail-status"].textContent);
       if (byId["detail-status"].className !== "status status-tasks")
         fail("status chip class: " + byId["detail-status"].className);
-      if (byId["detail-ring"].className !== "lamp lamp-lg lamp-work")
+      if (byId["detail-ring"].className !== "lamp lamp-sm lamp-work")
         fail("header ring: " + byId["detail-ring"].className);
       console.log("ok: session page -> Waiting for 2 agents, working, lit ring");
       process.exit(0);
@@ -4082,7 +4270,7 @@ function driveDetailTasksRecount() {
       if (byId["detail-state"].textContent !== want)
         fail(agents + " agents, state line: " +
              JSON.stringify(byId["detail-state"].textContent));
-      if (byId["detail-ring"].className !== "lamp lamp-lg lamp-work")
+      if (byId["detail-ring"].className !== "lamp lamp-sm lamp-work")
         fail(agents + " agents, ring: " + byId["detail-ring"].className);
       next(i + 1);
     }, 10);
@@ -4336,7 +4524,7 @@ function driveDetailActivity() {
     if (byId["detail-state"].textContent !== "Working for 3:12")
       fail("state line: " + JSON.stringify(byId["detail-state"].textContent));
     if (byId["detail-status"].textContent !== "working") fail("status chip: " + byId["detail-status"].textContent);
-    if (byId["detail-ring"].attrs.style !== "--pct:57") fail("header ring: " + byId["detail-ring"].attrs.style);
+    if (byId["detail-ring"].attrs.style !== "--pct:100") fail("header lamp: " + byId["detail-ring"].attrs.style);
     const strip = byId["detail-activity"];
     if (strip.hidden) fail("the activity strip is hidden on a working session");
     const beads = strip.children.find(c => c.className === "beads");
@@ -4481,9 +4669,8 @@ function driveBgPermsBusyAsks() {
   bgBusyOverride(path);
   api.openDetail("dev");
   setTimeoutReal(() => {
-    const menu = openMenu();
     const before = fetchCalls.length;
-    itemNamed(menu, "Switch to Full access mode").click();
+    modeBtn("full").click();
     byId["confirm-ok"].click();     // the mode switch's confirm
     setTimeoutReal(() => {
       const first = postsTo(path, before);
@@ -4512,9 +4699,9 @@ function driveBgMenu() {
     const items = menuItems(byId["action-menu"]).map(n => n.className.split(" ")
       .filter(c => c.indexOf("act-") === 0)[0]);
     if (JSON.stringify(items) !== JSON.stringify(
-        ["act-bringback", "act-stop", "act-rename", "act-kill", "act-restart"]))
+        ["act-bringback", "act-stop", "act-kill", "act-restart"]))
       fail("background menu: " + JSON.stringify(items));
-    console.log("ok: background menu -> bringback, stop, rename, kill, restart");
+    console.log("ok: background menu -> bringback, stop, kill, restart");
     process.exit(0);
   }, 10);
 }
@@ -4885,36 +5072,211 @@ Object.assign(DRIVERS, {
   usage_chart_narrow: driveUsageChartLabels,
   usage_chart_resize: driveUsageChartResize,
 });
-// ---- the session page's Effort: the same dropdown as Model -------------
-function driveEffortPick() {
+// ---- the session page's Effort: six stops, Default then low..max --------
+function effortStops() {
+  const host = byId["detail-effort"];
+  if (byId["detail-settings"].hidden) fail("no Settings card on a live session");
+  return host.children;
+}
+function driveEffortStopPick() {
   api.openDetail("dev");
   setTimeoutReal(() => {
-    const host = byId["detail-effort"];
-    if (host.hidden || !host.children.length) fail("no Effort control on a live session");
-    const grp = host.children[0];
-    if (!/\bgrp\b/.test(grp.className)) fail("Effort is not a dropdown: " + grp.className);
-    for (const el of host.walk()) {
-      if (/\bseg\b|seg-btn/.test(el.className)) fail("a segmented control is still drawn");
-    }
-    const head = grp.children[0];
-    if (head.textContent.indexOf("medium") === -1)
-      fail("the header does not show the current level: " + JSON.stringify(head.textContent));
-    head.click();
-    const rows = byId["detail-effort"].children[0].children[1].children;
-    const names = rows.map((r) => r.children[0].textContent);
+    const stops = effortStops();
+    const levels = stops.map(s => s.attrs["data-level"]);
+    if (JSON.stringify(levels) !== JSON.stringify(["auto", "low", "medium", "high", "xhigh", "max"]))
+      fail("wrong stops: " + JSON.stringify(levels));
+    const names = stops.map(s => s.attrs["aria-label"]);
     if (JSON.stringify(names) !== JSON.stringify(["Default", "low", "medium", "high", "xhigh", "max"]))
-      fail("wrong effort rows: " + JSON.stringify(names));
+      fail("wrong stop names: " + JSON.stringify(names));
+    const checked = stops.filter(s => s.attrs["aria-checked"] === "true").map(s => s.attrs["data-level"]);
+    if (JSON.stringify(checked) !== JSON.stringify(["medium"])) fail("checked: " + JSON.stringify(checked));
+    if (stops.some(s => s.attrs.role !== "radio")) fail("a stop is not a radio");
+    if (byId["detail-effort-value"].textContent !== "medium")
+      fail("the value: " + JSON.stringify(byId["detail-effort-value"].textContent));
     const before = fetchCalls.length;
-    rows.find((r) => r.children[0].textContent === "high").click();
+    stops.find(s => s.attrs["data-level"] === "high").click();
     const posts = fetchCalls.slice(before).filter((f) => f.method === "POST");
-    if (posts.length !== 1 || !/\/api\/sessions\/dev\/effort$/.test(posts[0].url)
+    if (posts.length !== 1 || posts[0].url !== "/api/sessions/dev/effort"
         || JSON.parse(posts[0].body).level !== "high")
       fail("picking high sent: " + JSON.stringify(posts));
-    console.log("ok: session effort -> dropdown -> high -> POST /api/sessions/dev/effort");
+    const live = effortStops().filter(s => !s.disabled).map(s => s.attrs["data-level"]);
+    if (live.length) fail("stops stay live while the request is open: " + JSON.stringify(live));
+    if (byId["detail-effort-value"].textContent !== "switching…")
+      fail("no switching… while the request is open");
+    setTimeoutReal(() => {
+      if (byId["detail-effort-value"].textContent !== "high")
+        fail("after the answer: " + JSON.stringify(byId["detail-effort-value"].textContent));
+      console.log("ok: session effort -> stop high -> POST /api/sessions/dev/effort");
+      process.exit(0);
+    }, 20);
+  }, 10);
+}
+function driveEffortSameLevelNoop() {
+  api.openDetail("dev");
+  setTimeoutReal(() => {
+    const before = fetchCalls.length;
+    effortStops().find(s => s.attrs["data-level"] === "medium").click();
+    if (fetchCalls.slice(before).some(f => f.method === "POST"))
+      fail("picking the level in force sent a request");
+    console.log("ok: session effort -> the level in force sends nothing");
     process.exit(0);
   }, 10);
 }
-Object.assign(DRIVERS, { effort_pick: driveEffortPick });
+Object.assign(DRIVERS, {
+  effort_stop_pick: driveEffortStopPick,
+  effort_same_level_noop: driveEffortSameLevelNoop,
+});
+
+// ---- the Settings card: read-only and not live; Info; the menu --------
+function settingsControls() {
+  return [byId["detail-model-row"]].concat(byId["detail-effort"].children,
+                                           byId["detail-mode"].children);
+}
+function driveSettingsReadOnly() {
+  api.openDetail("dev");
+  setTimeoutReal(() => {
+    if (byId["detail-settings"].hidden) fail("a read-only viewer sees no Settings card");
+    for (const id of ["detail-settings", "detail-model-row", "detail-effort", "detail-mode"]) {
+      if (byId[id].attrs["data-state"] !== "plain")
+        fail(id + " is not plain for a read-only viewer: " + byId[id].attrs["data-state"]);
+    }
+    if (byId["detail-settings-readonly"].hidden) fail("the read-only note is not shown");
+    if (!byId["detail-settings-note"].hidden) fail("a not-live reason shows for a live session");
+    for (const id of ["detail-model-note", "detail-effort-note", "detail-mode-note"]) {
+      if (!byId[id].hidden) fail(id + " shows a per-control reason to a read-only viewer");
+    }
+    if (byId["detail-model-value"].textContent !== "Sonnet 5"
+        || byId["detail-model-value"].className.indexOf("is-off") === -1)
+      fail("the model is not shown plain");
+    const live = settingsControls().filter(c => !c.disabled);
+    if (live.length) fail("tappable for a read-only viewer: " + live.length);
+    if (!byId["detail-rename-btn"].hidden) fail("a read-only viewer sees the rename pencil");
+    const before = fetchCalls.length;
+    settingsControls().forEach(c => c.click());
+    byId["detail-rename-btn"].click();
+    if (modalIsOpen()) fail("a read-only viewer opened a sheet");
+    if (!byId["detail-rename"].hidden) fail("a read-only viewer opened the name field");
+    if (fetchCalls.slice(before).some(f => f.method !== "GET"))
+      fail("a read-only viewer sent a change");
+    console.log("ok: read-only viewer -> plain values, nothing tappable, the read-only note");
+    process.exit(0);
+  }, 10);
+}
+function notLiveShown(reason, why) {
+  for (const id of ["detail-settings", "detail-model-row", "detail-effort", "detail-mode"]) {
+    if (byId[id].attrs["data-state"] !== "off")
+      fail(why + ": " + id + " is not off: " + byId[id].attrs["data-state"]);
+  }
+  const note = byId["detail-settings-note"];
+  if (note.hidden || note.textContent !== reason)
+    fail(why + ": the reason is not shown: " + JSON.stringify(note.textContent));
+  if (!byId["detail-settings-readonly"].hidden) fail(why + ": the read-only note shows");
+  const live = settingsControls().filter(c => !c.disabled);
+  if (live.length) fail(why + ": " + live.length + " controls stay tappable");
+}
+function driveSettingsNotLive() {
+  api.openDetail("dev");
+  setTimeoutReal(() => {
+    if (byId["detail-settings"].hidden) fail("a finished session hides its Settings card");
+    notLiveShown(NOT_LIVE_REASON, "gone");
+    if (byId["detail-effort-value"].textContent !== "high") fail("the effort is not shown");
+    DETAIL_OVERRIDE = notLiveDetail("background");
+    api.pollTick();
+    setTimeoutReal(() => {
+      notLiveShown(BG_REASON, "background");
+      const before = fetchCalls.length;
+      settingsControls().forEach(c => c.click());
+      if (modalIsOpen() || fetchCalls.slice(before).some(f => f.method !== "GET"))
+        fail("a session that is not live took a change");
+      console.log("ok: not live -> the Settings card is off with the server's reason");
+      process.exit(0);
+    }, 20);
+  }, 10);
+}
+function driveDetailNoDuplicateModel() {
+  api.openDetail("dev");
+  setTimeoutReal(() => {
+    const cells = byId["detail-facts"].children;
+    const ids = cells.map(c => c.attrs["data-fact"]);
+    if (JSON.stringify(ids) !== JSON.stringify(["context", "cost", "cwd"]))
+      fail("Info facts: " + JSON.stringify(ids));
+    for (const c of cells) {
+      if (c.textContent.indexOf("Opus 4.6") !== -1) fail("the model shows in Info too");
+    }
+    if (byId["detail-model-value"].textContent !== "Opus 4.6") fail("the model row lost its value");
+    const meter = cells[0].children.find(c => c.className.indexOf("ubar") !== -1);
+    if (!meter || meter.attrs["aria-hidden"] !== "true"
+        || meter.children[0].attrs.style !== "--pct:27")
+      fail("Context has no meter at 27%");
+    if (byId["detail-info"].hidden) fail("Info is hidden");
+    console.log("ok: Info -> context (meter), cost, folder; the model once, in Settings");
+    process.exit(0);
+  }, 10);
+}
+function driveDetailHeaderLampPlain() {
+  api.openDetail("dev");
+  setTimeoutReal(() => {
+    const ring = byId["detail-ring"];
+    if (ring.className !== "lamp lamp-sm lamp-work") fail("header lamp: " + ring.className);
+    if (ring.innerHTML !== "" || ring.children.length) fail("the header lamp draws content: " + ring.innerHTML);
+    console.log("ok: header lamp -> the state only, no context number");
+    process.exit(0);
+  }, 10);
+}
+function menuKeys() {
+  return menuItems(byId["action-menu"]).map(n => n.className.split(" ")
+    .filter(c => c.indexOf("act-") === 0)[0]);
+}
+function driveMenuIdleActions() {
+  api.openDetail("dev");
+  setTimeoutReal(() => {
+    openMenu();
+    const keys = menuKeys();
+    if (JSON.stringify(keys) !== JSON.stringify(["act-compact", "act-clear", "act-kill", "act-restart"]))
+      fail("idle menu: " + JSON.stringify(keys));
+    console.log("ok: idle menu -> compact, clear, kill, restart");
+    process.exit(0);
+  }, 10);
+}
+function driveMenuNeverRenameOrModes() {
+  const cases = [
+    ["idle", fullDetailFor("idle", { isAdmin: true })],
+    ["busy", fullDetailFor("busy", { isAdmin: true, queueDepth: 2 })],
+    ["waiting", fullDetailFor("waiting", { isAdmin: true })],
+    ["tasks", fullDetailFor("tasks", { isAdmin: true })],
+    ["gone", fullDetailFor("gone", { isAdmin: true, resumable: true })],
+    ["background", backgroundDetail()],
+  ];
+  api.openDetail("dev");
+  function step(i) {
+    if (i === cases.length) {
+      console.log("ok: no status puts rename or a mode in the menu");
+      process.exit(0);
+    }
+    DETAIL_OVERRIDE = cases[i][1];
+    api.pollTick();
+    setTimeoutReal(() => {
+      openMenu();
+      const items = menuItems(byId["action-menu"]);
+      if (!items.length) fail(cases[i][0] + ": an empty menu");
+      for (const item of items) {
+        if (/act-rename|act-perms|mode-/.test(item.className))
+          fail(cases[i][0] + " menu offers " + item.className);
+      }
+      byId["detail-menu-btn"].click();      // tapping ⋮ again closes
+      step(i + 1);
+    }, 20);
+  }
+  setTimeoutReal(() => step(0), 10);
+}
+Object.assign(DRIVERS, {
+  settings_read_only: driveSettingsReadOnly,
+  settings_not_live: driveSettingsNotLive,
+  detail_no_duplicate_model: driveDetailNoDuplicateModel,
+  detail_header_lamp_plain: driveDetailHeaderLampPlain,
+  menu_idle_actions: driveMenuIdleActions,
+  menu_never_rename_or_modes: driveMenuNeverRenameOrModes,
+});
 
 // ---- Settings -> New sessions: the dropdowns and the dialog ------------
 

@@ -1043,30 +1043,26 @@ APP_JS = r"""
     return t("ui.state_line.unknown");
   }
 
-  // The header ring: context as fuel, unlit once finished.
-  function paintRing(status, pct) {
+  // The header lamp: the session's state only, unlit once finished. Its
+  // context lives in Info (with a meter), so no number is drawn here.
+  function paintRing(status) {
     var ring = document.getElementById("detail-ring");
     var lamp = isWorking(status) ? "lamp-work" : status === "waiting" ? "lamp-need"
       : status === "gone" ? "lamp-out" : "lamp-rest";
-    setClass(ring, "lamp lamp-lg " + lamp);
-    if (status === "gone") {
-      setAttr(ring, "style", "--pct:0");
-      setHtml(ring, icon("lantern"));
-    } else {
-      setAttr(ring, "style", "--pct:" + pct);
-      // The number and its percent sign, both in the page's language.
-      setHtml(ring, '<span class="lamp-num">' + escapeHtml(num(pct)) +
-        '<span class="lamp-pct">' + escapeHtml(L.percent) + "</span></span>");
-    }
+    setClass(ring, "lamp lamp-sm " + lamp);
+    setAttr(ring, "style", status === "gone" ? "--pct:0" : "--pct:100");
+    setHtml(ring, "");
   }
 
+  // A poll repaints the name (hidden while it is being edited) but never
+  // the rename field: what the person typed stays.
   function paintHeader(d) {
     setText(document.getElementById("detail-label"), d.label || "");
     var statusEl = document.getElementById("detail-status");
     setClass(statusEl, statusClass(d.status));
     setText(statusEl, stateWord(d.status));
     setText(document.getElementById("detail-state"), stateLine(d));
-    paintRing(d.status, pctOf(d));
+    paintRing(d.status);
   }
 
   // Bring it back from Claude Code's background, Stop while Claude works
@@ -1183,7 +1179,7 @@ APP_JS = r"""
     // `facts` is built server-side (sessions.display_facts) and already
     // omits what would be noise - a finished session has no model, cost
     // or context to report, and "0% ctx · $0.00" reads like a fault.
-    if (detailChanged("facts", data.facts)) { renderFacts(data.facts || []); }
+    if (detailChanged("facts", [data.facts, data.status, data.context_pct])) { renderFacts(data); }
     if (detailChanged("preview", [data.last_message, data.status === "gone"])) {
       renderPreview(data);
     }
@@ -1192,25 +1188,52 @@ APP_JS = r"""
       renderActivity(data);
     }
 
-    renderDetailActions(data);     // every poll: it guards an open menu
-    if (detailChanged("model", [data.label, data.model, data.model_switch, modelSwitch,
-                                !!openGroups["session-model"],
-                                modelChoices ? modelChoices.length : -1])) {
-      renderModelControl(data);
+    renderDetailActions(data);     // every poll: it guards an open menu or sheet
+    if (detailChanged("rename-btn", [data.label, data.can_act, (data.actions || {}).rename])) {
+      renderRenameButton(data);
     }
-    if (detailChanged("effort", [data.label, data.effort, data.effort_switch, effortSwitch])) {
-      renderEffortControl(data);
+    // The Settings card: one gated slice per control, so a poll never
+    // rebuilds a control (and drops its focus) when nothing changed.
+    var gate = [data.label, data.can_act, data.controls_reason];
+    if (detailChanged("settings-frame", gate)) { renderSettingsFrame(data); }
+    if (settingsView(data) === "on" && data.model_switch) { loadModelChoices(); }
+    if (detailChanged("settings-model", gate.concat([data.model, data.model_switch, modelSwitch,
+                                                     modelChoices ? modelChoices.length : -1]))) {
+      renderModelRow(data);
+    }
+    if (detailChanged("settings-effort", gate.concat([data.effort, data.effort_switch,
+                                                      effortSwitch]))) {
+      renderEffortSteps(data);
+    }
+    if (detailChanged("settings-mode", gate.concat([data.status, data.modes,
+                                                    (data.actions || {}).perms, data.mode_pending,
+                                                    data.mode_label, modeSwitch]))) {
+      renderModeControl(data);
     }
     if (detailChanged("timeline", data.timeline)) { renderTimeline(data.timeline, data.busy_elapsed_unit); }
     updateSectionHeaders(data);
     syncMainButton();
   }
 
-  // Facts grid: the directory takes a whole row; an odd one out widens.
+  // Info: only what cannot be changed here. Model and mode are in
+  // Settings and the working clock in the state line, so no value shows
+  // twice; Last active only when the state line carries no age (a
+  // resting session's line does).
+  var INFO_FACTS = { context: true, cost: true, cwd: true };
+  function infoFacts(data) {
+    return (data.facts || []).filter(function (f) {
+      if (f.id === "last_active") { return data.status !== "idle"; }
+      return !!INFO_FACTS[f.id];
+    });
+  }
+
+  // Facts grid: the folder takes a whole row; an odd one out widens.
   // Decided by the fact's id, never by its (translated) label.
-  function renderFacts(facts) {
+  function renderFacts(data) {
+    var facts = infoFacts(data);
     var dl = document.getElementById("detail-facts");
     dl.innerHTML = "";
+    document.getElementById("detail-info").hidden = !facts.length;
     var narrow = facts.filter(function (f) { return f.id !== "cwd"; }).length;
     var seen = 0;
     facts.forEach(function (fact) {
@@ -1219,14 +1242,25 @@ APP_JS = r"""
       var wide = isDir || (narrow % 2 === 1 && seen === narrow);
       var cell = document.createElement("div");
       cell.className = "fact" + (wide ? " fact-wide" : "") + (isDir ? " fact-mono" : "");
+      cell.setAttribute("data-fact", fact.id);
       var dt = document.createElement("dt");
       dt.textContent = fact.label;
       var dd = document.createElement("dd");
       dd.textContent = fact.value;
-      // A model id and a folder are names: left to right in any language.
-      if (fact.id === "cwd" || fact.id === "model") { dd.setAttribute("dir", "ltr"); }
+      // A folder is a name: left to right in any language.
+      if (isDir) { dd.setAttribute("dir", "ltr"); }
       cell.appendChild(dt);
       cell.appendChild(dd);
+      if (fact.id === "context") {
+        // The number is shown above it: the meter is for the eye only.
+        var pct = pctOf(data);
+        var bar = make("div", "ubar fact-meter");
+        bar.setAttribute("aria-hidden", "true");
+        var fill = make("div", "ubar-fill" + (pct >= 90 ? " is-near" : ""));
+        fill.setAttribute("style", "--pct:" + pct);
+        bar.appendChild(fill);
+        cell.appendChild(bar);
+      }
       dl.appendChild(cell);
     });
   }
@@ -1250,24 +1284,49 @@ APP_JS = r"""
     apiFetch("/api/session-options").then(function (data) {
       modelChoices = (data && data.models) || [];
       modelChoicesLoading = false;
-      if (lastDetailData) { renderModelControl(lastDetailData); }
+      if (lastDetailData) { renderModelRow(lastDetailData); }
     }).catch(function () {
       modelChoicesLoading = false;
     });
   }
 
-  function renderModelControl(data) {
-    var host = document.getElementById("detail-model");
-    var note = document.getElementById("detail-model-note");
-    host.innerHTML = "";
-    var state = data && data.model_switch;
-    if (!state) {
-      host.hidden = true;
-      note.hidden = true;
-      return;
-    }
-    host.hidden = false;
-    loadModelChoices();
+  // ---- the Settings card: plain, off or on ------------------------------
+  // plain: the viewer cannot prompt this session (values in ink, nothing
+  // tappable, the read-only note). off: the session is not live, so every
+  // control is disabled with the server's one reason. on: each control
+  // follows its own state and says why when it cannot run. The server's
+  // rule wins in the same order: a viewer who cannot act is told that.
+  function settingsView(data) {
+    var plainView = data.can_act === false;
+    if (plainView) { return "plain"; }
+    return data.controls_reason ? "off" : "on";
+  }
+
+  function renderSettingsFrame(data) {
+    var card = document.getElementById("detail-settings");
+    var view = settingsView(data);
+    card.hidden = false;
+    setAttr(card, "data-state", view);
+    document.getElementById("detail-settings-readonly").hidden = view !== "plain";
+    var note = document.getElementById("detail-settings-note");
+    var why = view === "off" ? plain(data.controls_reason) : "";
+    setText(note, why);
+    note.hidden = !why;
+  }
+
+  // A control's own state: the frame's, or "off" when this one cannot run.
+  function controlState(view, on) {
+    return view !== "on" ? view : (on ? "on" : "off");
+  }
+
+  function setNote(id, text) {
+    var note = document.getElementById(id);
+    setText(note, text);
+    note.hidden = !text;
+  }
+
+  // ---- Model: a row that opens a sheet of choices ------------------------
+  function modelSwitchFor(data) {
     var sw = (modelSwitch && modelSwitch.label === data.label) ? modelSwitch : null;
     // An unconfirmed switch settles as soon as a later poll shows the
     // model really changed (the operator answered Claude Code's own
@@ -1276,32 +1335,88 @@ APP_JS = r"""
       modelSwitch = null;
       sw = null;
     }
-    var options = (modelChoices || []).map(function (m) {
-      return { value: m.label, label: m.label, help: plain(m.hint || "") };
+    return sw;
+  }
+
+  function renderModelRow(data) {
+    var row = document.getElementById("detail-model-row");
+    var value = document.getElementById("detail-model-value");
+    var view = settingsView(data);
+    var state = data.model_switch;
+    var sw = modelSwitchFor(data);
+    setText(value, sw ? t(sw.text) : (data.model || "-"));
+    var on = view === "on" && !!state && !!state.available && !(sw && sw.pending) &&
+      !!modelChoices;
+    setClass(value, "set-value" + (on ? "" : " is-off"));
+    row.disabled = !on;
+    setAttr(row, "data-state", controlState(view, on));
+    setNote("detail-model-note",
+            view === "on" && state && !state.available ? plain(state.reason || "") : "");
+  }
+
+  // What the sheet was built from: a poll that changes it closes the sheet.
+  function modelSheetSig(d) {
+    return JSON.stringify([d && d.label, d && d.can_act, d && d.controls_reason,
+                           d && d.model_switch]);
+  }
+
+  function openModelSheet() {
+    var data = lastDetailData;
+    var row = document.getElementById("detail-model-row");
+    if (!data || row.disabled || !modelChoices) { return; }
+    var box = make("div", "sheet-body");
+    var list = make("div", "sheet-list");
+    list.id = "model-sheet-list";
+    modelChoices.forEach(function (m) {
+      var choice = make("button", "sheet-choice");
+      choice.setAttribute("data-model", m.label);
+      var name = make("span", "sheet-name");
+      name.setAttribute("dir", "ltr");
+      name.textContent = m.label;
+      choice.appendChild(name);
+      if (m.hint) {
+        var hint = make("span", "sheet-hint");
+        hint.textContent = plain(m.hint);
+        choice.appendChild(hint);
+      }
+      choice.addEventListener("click", function () {
+        closeOverlay();
+        switchSessionModel(data.label, m.label, data.model || "");
+      });
+      list.appendChild(choice);
     });
-    renderOptionGroup(host, {
-      key: "session-model",
-      title: t("ui.model.title"),
-      options: options,
-      current: null,
-      ltr: true,
-      valueText: sw ? t(sw.text) : (data.model || "-"),
-      disabled: !state.available || !!(sw && sw.pending),
-      onPick: function (value) {
-        switchSessionModel(data.label, value, data.model || "");
-      },
-      rerender: function () { renderModelControl(lastDetailData || data); }
+    box.appendChild(list);
+    // The cost is said where the choice is made.
+    box.appendChild(warningCallout(["ui.model.warn_body", "ui.model.warn_cheaper"]));
+    openConfirm({
+      sheet: true, noOk: true, returnFocus: row,
+      title: t("ui.model.sheet_title", { session: data.label }),
+      node: box
     });
-    var reason = state.available ? "" : plain(state.reason || "");
-    note.textContent = reason;
-    note.hidden = !reason;
+    overlayGuard = { fn: modelSheetSig, sig: modelSheetSig(data) };
+  }
+
+  // The in-app warning: a ⚠️ title and one paragraph per sentence (keys).
+  function warningCallout(keys) {
+    var warn = document.createElement("div");
+    warn.className = "callout-warning";
+    warn.setAttribute("role", "alert");
+    var h = document.createElement("p");
+    h.className = "callout-title";
+    h.textContent = "⚠️ " + t("ui.warn.title");
+    warn.appendChild(h);
+    keys.forEach(function (key) {
+      var p2 = document.createElement("p");
+      p2.textContent = t(key);
+      warn.appendChild(p2);
+    });
+    return warn;
   }
 
   function switchSessionModel(label, model, previous) {
-    openGroups["session-model"] = false;
     modelSwitch = { label: label, previous: previous,
                     text: MODEL_SWITCHING_TEXT, pending: true };
-    if (lastDetailData) { renderModelControl(lastDetailData); }
+    if (lastDetailData) { renderModelRow(lastDetailData); }
     fetch("/api/sessions/" + encodeURIComponent(label) + "/model", {
       method: "POST",
       headers: authHeaders(true),
@@ -1326,22 +1441,22 @@ APP_JS = r"""
         showNotice(plain((r.data && r.data.detail) || t("ui.model.failed")), "err");
       }
       if (lastDetailData && lastDetailData.label === label) {
-        renderModelControl(lastDetailData);
+        renderModelRow(lastDetailData);
       }
     }).catch(function () {
       if (modelSwitch && modelSwitch.label === label) { modelSwitch = null; }
       showNotice(t("ui.model.unreachable"), "err");
       if (lastDetailData && lastDetailData.label === label) {
-        renderModelControl(lastDetailData);
+        renderModelRow(lastDetailData);
       }
     });
   }
 
-  // ---- effort: the same dropdown as Model (Claude Code's /effort) -------
-  // Claude Code's own default first, then low (fastest) to max (smartest).
+  // ---- Effort: six stops, Default then low (faster) to max (smarter) ---
   // Level words are Claude Code's and never translated; Default and the
-  // two hints are.
+  // two end captions are.
   var EFFORT_LEVELS = ["low", "medium", "high", "xhigh", "max"];
+  var EFFORT_STOPS = ["auto"].concat(EFFORT_LEVELS);
   // {label, pending} for the change in flight, keyed by session label.
   var effortSwitch = null;
 
@@ -1349,7 +1464,8 @@ APP_JS = r"""
     return (!level || level === "auto") ? t("ui.effort.default") : level;
   }
 
-  // The rows: Default (value "auto") and the five levels.
+  // The new-session dropdowns' rows: Default (value "auto") and the five
+  // levels.
   function effortOptions() {
     return [{ value: "auto", label: t("ui.effort.default") }].concat(
       EFFORT_LEVELS.map(function (level) {
@@ -1359,43 +1475,91 @@ APP_JS = r"""
       }));
   }
 
-  function renderEffortControl(data) {
-    var host = document.getElementById("detail-effort");
-    var note = document.getElementById("detail-effort-note");
-    var state = data && data.effort_switch;
-    if (!state) {
-      host.innerHTML = "";
-      host.hidden = true;
-      note.hidden = true;
-      return;
+  // Arrow keys move the focus along a radio row (the page's direction, so
+  // right to left in Persian and Arabic); Enter, Space or a tap picks.
+  function rovingKeys(e) {
+    var key = e && e.key;
+    var step = key === "ArrowRight" || key === "ArrowDown" ? 1
+      : key === "ArrowLeft" || key === "ArrowUp" ? -1 : 0;
+    if (!step) { return; }
+    if (document.documentElement.getAttribute("dir") === "rtl" &&
+        (key === "ArrowRight" || key === "ArrowLeft")) { step = -step; }
+    var kids = Array.prototype.slice.call(this.parentNode.children);
+    var at = kids.indexOf(this);
+    for (var i = at + step; i >= 0 && i < kids.length; i += step) {
+      if (!kids[i].disabled) {
+        this.setAttribute("tabindex", "-1");
+        kids[i].setAttribute("tabindex", "0");
+        try { kids[i].focus(); } catch (err) { /* older webview */ }
+        break;
+      }
     }
-    host.hidden = false;
-    var sw = (effortSwitch && effortSwitch.label === data.label) ? effortSwitch : null;
-    host.innerHTML = "";
-    renderOptionGroup(host, {
-      key: "session-effort",
-      title: t("ui.effort.title"),
-      options: effortOptions(),
-      current: data.effort || "",
-      ltr: true,
-      valueText: sw ? t("ui.effort.switching")
-        : (data.effort ? effortShown(data.effort) : "-"),
-      disabled: !state.available || !!sw,
-      onPick: function (level) {
-        if (level === (data.effort || "")) { return; }
-        switchSessionEffort(data.label, level);
-      },
-      rerender: function () { renderEffortControl(lastDetailData || data); }
+    if (e.preventDefault) { e.preventDefault(); }
+  }
+
+  // Which radio in *host* has the focus (by attribute), to give it back
+  // after a rebuild.
+  function focusedIn(host, attr) {
+    var active = document.activeElement;
+    return (active && active.parentNode === host) ? active.getAttribute(attr) : null;
+  }
+
+  function refocus(host, attr, value) {
+    if (value === null) { return; }
+    Array.prototype.slice.call(host.children).forEach(function (b) {
+      if (b.getAttribute(attr) === value && !b.disabled) {
+        try { b.focus(); } catch (err) { /* older webview */ }
+      }
     });
-    var reason = state.available ? "" : plain(state.reason || "");
-    note.textContent = reason;
-    note.hidden = !reason;
+  }
+
+  function renderEffortSteps(data) {
+    var host = document.getElementById("detail-effort");
+    var view = settingsView(data);
+    var state = data.effort_switch;
+    var sw = (effortSwitch && effortSwitch.label === data.label) ? effortSwitch : null;
+    var on = view === "on" && !!state && !!state.available && !sw;
+    var value = document.getElementById("detail-effort-value");
+    setText(value, sw ? t("ui.effort.switching") : (data.effort ? effortShown(data.effort) : "-"));
+    setClass(value, "set-value" + (on ? "" : " is-off"));
+    var had = focusedIn(host, "data-level");
+    var current = data.effort || "";
+    var at = EFFORT_STOPS.indexOf(current);
+    host.innerHTML = "";
+    setAttr(host, "data-state", controlState(view, on));
+    setAttr(host, "style", "--at:" + at);
+    EFFORT_STOPS.forEach(function (level, i) {
+      var stop = make("button", "effort-stop" + (at >= 0 && i <= at ? " is-fill" : ""));
+      var checked = i === at;
+      stop.setAttribute("data-level", level);
+      stop.setAttribute("role", "radio");
+      stop.setAttribute("aria-checked", checked ? "true" : "false");
+      stop.setAttribute("aria-label", effortShown(level));
+      stop.setAttribute("tabindex", (checked || (at < 0 && i === 0)) ? "0" : "-1");
+      stop.appendChild(make("span", "effort-dot"));
+      stop.disabled = !on;
+      stop.addEventListener("click", function () {
+        if (this.disabled) { return; }
+        pickEffort(level);
+      });
+      stop.addEventListener("keydown", rovingKeys);
+      host.appendChild(stop);
+    });
+    refocus(host, "data-level", had);
+    setNote("detail-effort-note",
+            view === "on" && state && !state.available ? plain(state.reason || "") : "");
+  }
+
+  function pickEffort(level) {
+    var data = lastDetailData;
+    if (!data) { return; }
+    if (level === (data.effort || "")) { return; }
+    switchSessionEffort(data.label, level);
   }
 
   function switchSessionEffort(label, level) {
-    openGroups["session-effort"] = false;
     effortSwitch = { label: label, pending: true };
-    if (lastDetailData) { renderEffortControl(lastDetailData); }
+    if (lastDetailData) { renderEffortSteps(lastDetailData); }
     fetch("/api/sessions/" + encodeURIComponent(label) + "/effort", {
       method: "POST",
       headers: authHeaders(true),
@@ -1417,13 +1581,135 @@ APP_JS = r"""
         showNotice(plain(d.detail || t("ui.effort.failed")), "err");
       }
       if (lastDetailData && lastDetailData.label === label) {
-        renderEffortControl(lastDetailData);
+        renderEffortSteps(lastDetailData);
       }
     }).catch(function () {
       if (effortSwitch && effortSwitch.label === label) { effortSwitch = null; }
       showNotice(t("ui.effort.unreachable"), "err");
       if (lastDetailData && lastDetailData.label === label) {
-        renderEffortControl(lastDetailData);
+        renderEffortSteps(lastDetailData);
+      }
+    });
+  }
+
+  // ---- Permissions: Ask | Auto | Full access ----------------------------
+  // One button per mode the server offers. A switch the server marks
+  // `restarts` (into or out of Full access, or a session that started in
+  // it) asks in an in-app sheet first; any other runs at once. Who may
+  // pick what is the server's (`modes[i].available/reason` and the perms
+  // slot); an option this viewer may not pick is disabled with its reason.
+  var MODE_WORDS = { ask: "ui.new.mode_ask", auto: "ui.new.mode_auto",
+                     full: "ui.new.mode_full" };
+  var MODE_HELP = { ask: "ui.new.mode_ask_help", auto: "ui.new.mode_auto_help",
+                    full: "ui.new.mode_full_help" };
+  // {label} while a mode switch's request is open.
+  var modeSwitch = null;
+
+  function modeEntries(data) {
+    var slot = data.actions && data.actions.perms;
+    return (data.modes || []).filter(function (m) { return MODE_WORDS[m.id]; })
+      .map(function (m) {
+        return {
+          id: m.id, current: !!m.current, restarts: !!m.restarts,
+          available: !!slot && !!slot.available && !!m.available,
+          reason: !slot ? "" : (slot.available ? (m.available ? "" : m.reason) : slot.reason)
+        };
+      });
+  }
+
+  function renderModeControl(data) {
+    var host = document.getElementById("detail-mode");
+    var view = settingsView(data);
+    var sending = !!(modeSwitch && modeSwitch.label === data.label);
+    var entries = modeEntries(data);
+    var had = focusedIn(host, "data-mode");
+    var current = null;
+    var reasons = [];
+    entries.forEach(function (m) { if (m.current) { current = m.id; } });
+    host.innerHTML = "";
+    setAttr(host, "data-state", controlState(view, !sending && entries.some(function (m) {
+      return m.available && !m.current;
+    })));
+    entries.forEach(function (m, i) {
+      var btn = make("button", "mode-seg-btn mode-" + m.id);
+      btn.setAttribute("data-mode", m.id);
+      btn.setAttribute("role", "radio");
+      btn.setAttribute("aria-checked", m.current ? "true" : "false");
+      btn.setAttribute("tabindex", (m.current || (!current && i === 0)) ? "0" : "-1");
+      if (m.id === "full") { btn.innerHTML = icon("lock"); }
+      var word = make("span", "mode-word");
+      word.textContent = t(MODE_WORDS[m.id]);
+      btn.appendChild(word);
+      var usable = view === "on" && !sending && (m.current || m.available);
+      btn.disabled = !usable;
+      if (view === "on" && !m.current && !m.available) {
+        btn.setAttribute("aria-describedby", "detail-mode-note");
+        var why = plain(m.reason || "");
+        if (why && reasons.indexOf(why) === -1) { reasons.push(why); }
+      }
+      btn.addEventListener("click", function () {
+        if (this.disabled) { return; }
+        pickMode(m.id, this);
+      });
+      btn.addEventListener("keydown", rovingKeys);
+      host.appendChild(btn);
+    });
+    refocus(host, "data-mode", had);
+    // The one-line meaning of the mode in force; while a switch waits, or
+    // in a mode of Claude Code's own (plan), the server's words for it.
+    var help = document.getElementById("detail-mode-help");
+    var pending = !!data.mode_pending || !current;
+    setText(help, pending ? plain(data.mode_label || "") : t(MODE_HELP[current]));
+    setClass(help, "mode-help" + (!pending && current === "full" ? " is-warn" : ""));
+    help.hidden = !help.textContent;
+    setNote("detail-mode-note", reasons.join(" "));
+  }
+
+  function pickMode(id, btn) {
+    var data = lastDetailData;
+    if (!data) { return; }
+    var m = modeEntries(data).filter(function (e) { return e.id === id; })[0];
+    if (!m || m.current) { return; }
+    if (m.restarts) {
+      openModeConfirm(data, m, btn);
+      return;
+    }
+    runModeSwitch(data.label, id);
+  }
+
+  // What the confirm was built from: the target's offer and the slot.
+  function modeConfirmSig(d, id) {
+    var m = d ? modeEntries(d).filter(function (e) { return e.id === id; })[0] : null;
+    return JSON.stringify([d && d.label, m && m.available, m && m.restarts,
+                           d && d.actions && d.actions.perms]);
+  }
+
+  // Into or out of Full access: the session restarts, so it asks first.
+  // Waiting for its background agents counts as working: the restart
+  // stops them.
+  function openModeConfirm(data, m, btn) {
+    var busy = isWorking(data.status);
+    var label = data.label;
+    openConfirm({
+      sheet: true, returnFocus: btn,
+      title: t((busy ? PERMS_BUSY_TITLES : PERMS_TITLES)[m.id], { session: label }),
+      body: t(m.id === "full" ? "ui.confirm.perms_full_body"
+        : "ui.confirm.perms_leave_full_body"),
+      confirmLabel: t(busy ? "ui.btn.stop_and_switch" : "ui.btn.switch"),
+      cancelLabel: t(busy ? "ui.btn.not_now" : "ui.btn.cancel"),
+      onConfirm: function () { runModeSwitch(label, m.id); }
+    });
+    overlayGuard = { fn: function (d) { return modeConfirmSig(d, m.id); },
+                     sig: modeConfirmSig(data, m.id) };
+  }
+
+  function runModeSwitch(label, mode) {
+    modeSwitch = { label: label };
+    if (lastDetailData) { renderModeControl(lastDetailData); }
+    runDetailAction(label, "perms", mode).then(function () {
+      if (modeSwitch && modeSwitch.label === label) { modeSwitch = null; }
+      if (lastDetailData && lastDetailData.label === label) {
+        renderModeControl(lastDetailData);
       }
     });
   }
@@ -1764,16 +2050,19 @@ APP_JS = r"""
   // Confirm runs confirmRun and leaves the dialog open for it to redraw
   // (the running-sessions question steps on to its warning and report).
   var confirmStays = false;
-  var menuSignature = "";     // what the open menu was built from
+  // What the open menu or sheet was built from: {fn(data), sig}. A poll
+  // whose fn(data) differs closes it instead of redrawing under a finger.
+  var overlayGuard = null;
+  // Where focus goes back when the layer closes (the control that opened
+  // a sheet); null is the kebab.
+  var overlayReturn = null;
 
   // Keys, keyed by the action id (the text follows the page's language).
   var ACTION_TITLES = {
     stop: "ui.btn.action.stop", kill: "ui.btn.action.kill", resume: "ui.btn.action.resume",
     delete: "ui.btn.action.delete", clearqueue: "ui.btn.action.clearqueue",
     compact: "ui.btn.action.compact", restart: "ui.btn.action.restart",
-    rename: "ui.btn.action.rename", bringback: "ui.btn.action.bringback",
-    clear: "ui.btn.action.clear"
-    // perms: one item per mode the session is not in (data.modes).
+    bringback: "ui.btn.action.bringback", clear: "ui.btn.action.clear"
   };
   // Path segment per action; Delete is the DELETE verb on the resource.
   var ACTION_PATHS = {
@@ -1793,13 +2082,11 @@ APP_JS = r"""
     "bringback", "stop", "clearqueue", "compact", "resume", "rename",
     "clear", "kill", "perms", "restart", "delete"
   ];
-
-  // The perms slot's items: every mode the session is not in, in the
-  // server's order (Ask, Auto, Full access), each with its own rule.
-  var MODE_SWITCH_TITLES = {
-    ask: "ui.btn.switch_to_ask", auto: "ui.btn.switch_to_auto",
-    full: "ui.btn.switch_to_full"
-  };
+  // The ⋮ menu holds actions only: the name is renamed with its pencil
+  // and the mode is switched in the Settings card, where they are shown.
+  var MENU_KEYS = ACTION_ORDER.filter(function (k) {
+    return k !== "rename" && k !== "perms";
+  });
   // The confirm's title for a switch that restarts, by its target.
   var PERMS_TITLES = {
     ask: "ui.confirm.perms_ask", auto: "ui.confirm.perms_auto",
@@ -1809,12 +2096,6 @@ APP_JS = r"""
     ask: "ui.confirm.perms_busy_ask", auto: "ui.confirm.perms_busy_auto",
     full: "ui.confirm.perms_busy_full"
   };
-  function otherModes(data) {
-    return ((data && data.modes) || []).filter(function (m) {
-      return !m.current && MODE_SWITCH_TITLES[m.id];
-    });
-  }
-
   // One close for both layers: only one is ever open.
   function closeOverlay() {
     overlayCloser = null;
@@ -1825,18 +2106,17 @@ APP_JS = r"""
     confirmStays = false;
     // The running-sessions question lives only in the dialog.
     nsOffer = null;
-    menuSignature = "";
+    overlayGuard = null;
     resetConfirmLayout();
     document.getElementById("overlay").hidden = true;
     document.getElementById("action-menu").hidden = true;
     document.getElementById("confirm-modal").hidden = true;
-    // Reset rename's field too, so it never leaks into another dialog.
-    document.getElementById("confirm-rename-input").hidden = true;
-    document.getElementById("confirm-rename-error").hidden = true;
     syncChrome();
     var kebab = document.getElementById("detail-menu-btn");
     kebab.setAttribute("aria-expanded", "false");
-    if (kebab.focus) { try { kebab.focus(); } catch (e) { /* older webview */ } }
+    var back = overlayReturn || kebab;
+    overlayReturn = null;
+    if (back.focus) { try { back.focus(); } catch (e) { /* older webview */ } }
   }
 
   // Cancel, Back and the backdrop: the dialog's own answer when it has one.
@@ -1860,17 +2140,17 @@ APP_JS = r"""
     var acts = document.getElementById("confirm-actions");
     acts.hidden = false;
     acts.classList.remove("is-stacked");
+    document.getElementById("overlay").classList.remove("is-sheet");
+    document.getElementById("confirm-modal").classList.remove("is-sheet");
   }
 
   // What the menu was built from: a poll that changes the offer closes
   // the menu instead of redrawing it under a finger.
   function actionsSignature(data) {
     if (!data || !data.actions) { return ""; }
-    return ACTION_ORDER.filter(function (k) { return data.actions[k]; })
+    return MENU_KEYS.filter(function (k) { return data.actions[k]; })
       .map(function (k) {
         return k + ":" + (data.actions[k].available ? "1" : "0");
-      }).join(",") + "|" + otherModes(data).map(function (m) {
-        return m.id + ":" + (m.available ? "1" : "0");
       }).join(",") + "|" + (data.label || "");
   }
 
@@ -1911,7 +2191,7 @@ APP_JS = r"""
     var method = ACTION_METHODS[action];
     var body = action === "perms" ? (force ? { mode: mode, force: true } : { mode: mode })
       : (force ? { force: true } : null);
-    postSessionAction(label, ACTION_PATHS[action], method, body).then(function (r) {
+    return postSessionAction(label, ACTION_PATHS[action], method, body).then(function (r) {
       if (action === "kill" || action === "delete") {
         if (r.status === 200 || (r.status === 404 && action === "kill")) {
           // Kill's race (socket already gone) reads as gone either way.
@@ -1954,11 +2234,9 @@ APP_JS = r"""
     var rendered = 0;
     var controlRendered = 0;
     var dividerInserted = false;
-    ACTION_ORDER.forEach(function (key) {
+    MENU_KEYS.forEach(function (key) {
       var spec = data.actions[key];
       if (!spec) { return; }
-      var modes = key === "perms" ? otherModes(data) : null;
-      if (modes && !modes.length) { return; }
       rendered++;
 
       // One hairline before the first destructive item, only when a
@@ -1971,21 +2249,14 @@ APP_JS = r"""
       }
       if (!CONFIRM_ACTIONS[key]) { controlRendered++; }
 
-      var entries = modes ? modes.map(function (m) {
-        return {
-          title: t(MODE_SWITCH_TITLES[m.id]), mode: m.id, danger: !!m.restarts,
-          available: spec.available && m.available,
-          reason: spec.available ? m.reason : spec.reason
-        };
-      }) : [{
-        title: t(ACTION_TITLES[key]), mode: null, danger: !!CONFIRM_ACTIONS[key],
+      var entries = [{
+        title: t(ACTION_TITLES[key]), danger: !!CONFIRM_ACTIONS[key],
         available: spec.available, reason: spec.reason
       }];
       entries.forEach(function (entry) {
         var item = document.createElement("button");
         item.type = "button";
-        item.className = "menu-item act-" + key +
-          (entry.mode ? " mode-" + entry.mode : "") + (entry.danger ? " is-danger" : "");
+        item.className = "menu-item act-" + key + (entry.danger ? " is-danger" : "");
         item.setAttribute("role", "menuitem");
         // Icon node plus label node; textContent stays the action name.
         var glyph = document.createElement("span");
@@ -2000,7 +2271,7 @@ APP_JS = r"""
           item.disabled = true;
         } else {
           item.addEventListener("click", function () {
-            onMenuItemTap(data.label, key, entry.mode);
+            onMenuItemTap(data.label, key);
           });
         }
         menu.appendChild(item);
@@ -2016,7 +2287,7 @@ APP_JS = r"""
     });
     if (!rendered) { return; }
 
-    menuSignature = actionsSignature(data);
+    overlayGuard = { fn: actionsSignature, sig: actionsSignature(data) };
     document.getElementById("overlay").hidden = false;
     menu.hidden = false;
     document.getElementById("confirm-modal").hidden = true;
@@ -2025,42 +2296,13 @@ APP_JS = r"""
     syncChrome();
   }
 
-  function onMenuItemTap(label, action, mode) {
-    if (action === "rename") {
-      openRenameModal(label);
-      return;
-    }
+  function onMenuItemTap(label, action) {
     if (!CONFIRM_ACTIONS[action]) {
       closeOverlay();
       runDetailAction(label, action);
       return;
     }
 
-    var data = lastDetailData || {};
-    if (action === "perms") {
-      var entry = ((data.modes || []).filter(function (m) { return m.id === mode; }))[0];
-      if (!entry || !entry.restarts) {
-        // Ask <-> Auto: no restart, nothing to confirm.
-        closeOverlay();
-        runDetailAction(label, action, mode);
-        return;
-      }
-      // Into or out of Full access: the session restarts.
-      // Waiting for its background agents counts too: the restart stops them.
-      var busy = isWorking(data.status);
-      var session = { session: label };
-      openConfirm({
-        label: label,
-        action: action,
-        mode: mode,
-        title: t((busy ? PERMS_BUSY_TITLES : PERMS_TITLES)[mode], session),
-        body: t(mode === "full" ? "ui.confirm.perms_full_body"
-          : "ui.confirm.perms_leave_full_body"),
-        confirmLabel: t(busy ? "ui.btn.stop_and_switch" : "ui.btn.switch"),
-        cancelLabel: t(busy ? "ui.btn.not_now" : "ui.btn.cancel")
-      });
-      return;
-    }
     if (action === "clear") {
       // Summary first: what happens to the conversation, then the button.
       openConfirm({
@@ -2093,13 +2335,17 @@ APP_JS = r"""
   }
 
   // The one confirm dialog: destructive session actions, "Reset to
-  // defaults" and the running-sessions question. Always hides the rename
-  // field (openRenameModal shows it). The question's steps pass: okClass
-  // ("" draws Confirm in the accent, the default is red), node (drawn
-  // under the body), noCancel, noButtons (a step in flight), stacked
-  // (long button words one per row), onCancel and stays (see above).
+  // defaults", the running-sessions question and the session page's
+  // sheets. The question's steps pass: okClass ("" draws Confirm in the
+  // accent, the default is red), node (drawn under the body), noCancel,
+  // noButtons (a step in flight), stacked (long button words one per
+  // row), onCancel and stays (see above). A sheet passes sheet (rises from
+  // the bottom), noOk (choices instead of a Confirm) and returnFocus (the
+  // control that opened it gets the focus back).
   function openConfirm(opts) {
     resetConfirmLayout();
+    overlayGuard = null;
+    overlayReturn = opts.returnFocus || null;
     confirmAction = opts.label
       ? { label: opts.label, action: opts.action, mode: opts.mode || null } : null;
     confirmRun = opts.onConfirm || null;
@@ -2123,11 +2369,12 @@ APP_JS = r"""
     var cancel = document.getElementById("confirm-cancel");
     cancel.textContent = opts.cancelLabel || t("ui.btn.cancel");
     cancel.hidden = !!opts.noCancel;
+    ok.hidden = !!opts.noOk;
     var acts = document.getElementById("confirm-actions");
     acts.hidden = !!opts.noButtons;
     acts.classList.toggle("is-stacked", !!opts.stacked);
-    document.getElementById("confirm-rename-input").hidden = true;
-    document.getElementById("confirm-rename-error").hidden = true;
+    document.getElementById("overlay").classList.toggle("is-sheet", !!opts.sheet);
+    document.getElementById("confirm-modal").classList.toggle("is-sheet", !!opts.sheet);
     document.getElementById("action-menu").hidden = true;
     document.getElementById("overlay").hidden = false;
     document.getElementById("confirm-modal").hidden = false;
@@ -2135,13 +2382,13 @@ APP_JS = r"""
     overlayCloser = dismissOverlay;
     syncChrome();
     // Focus lands on Cancel, not the destructive button.
-    var first = opts.noCancel ? ok : cancel;
+    var first = (opts.noCancel && !opts.noOk) ? ok : cancel;
     if (!opts.noButtons && first.focus) {
       try { first.focus(); } catch (e) { /* older webview */ }
     }
   }
 
-  // ---- Rename: the confirm modal plus a text field ----------------------
+  // ---- Rename: in place, the name turns into a field --------------------
   // Client-side checks mirror launch.validate_session_name as a
   // courtesy; the server is the gate.
   var RENAME_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
@@ -2175,47 +2422,66 @@ APP_JS = r"""
     return "";
   }
 
+  // {label, sending} while the name is being edited.
+  var renameEdit = null;
+
+  // The pencil beside the name: for a viewer who may change the session,
+  // disabled with the server's reason when it cannot be renamed now.
+  function renderRenameButton(data) {
+    var btn = document.getElementById("detail-rename-btn");
+    var spec = data.actions && data.actions.rename;
+    btn.hidden = data.can_act === false || !spec || !!renameEdit;
+    btn.disabled = !(spec && spec.available);
+    setAttr(btn, "title", spec && !spec.available ? plain(spec.reason || "") : "");
+  }
+
   function refreshRenameValidity() {
-    var input = document.getElementById("confirm-rename-input");
-    var ok = document.getElementById("confirm-ok");
-    var errEl = document.getElementById("confirm-rename-error");
+    var input = document.getElementById("detail-rename-input");
+    var errEl = document.getElementById("detail-rename-error");
     var err = renameValidationError(input.value);
-    ok.disabled = !!err;
+    document.getElementById("detail-rename-save").disabled =
+      !!err || !!(renameEdit && renameEdit.sending);
     errEl.textContent = err;
     errEl.hidden = !err;
   }
 
-  function openRenameModal(label) {
-    resetConfirmLayout();
-    confirmAction = { label: label, action: "rename" };
-    confirmRun = null;
-    confirmCancel = null;
-    confirmStays = false;
-    document.getElementById("confirm-title").textContent =
-      t("ui.confirm.rename", { session: label });
-    document.getElementById("confirm-body").textContent = t("ui.confirm.rename_body");
-    document.getElementById("confirm-body").hidden = false;
-    var ok = document.getElementById("confirm-ok");
-    ok.textContent = t("ui.btn.save");
-    ok.className = "modal-btn";   // rename isn't destructive - no red.
-    document.getElementById("confirm-cancel").textContent = t("ui.btn.cancel");
-
-    var input = document.getElementById("confirm-rename-input");
-    input.hidden = false;
-    input.value = label;
-
-    document.getElementById("action-menu").hidden = true;
-    document.getElementById("overlay").hidden = false;
-    document.getElementById("confirm-modal").hidden = false;
-    document.getElementById("detail-menu-btn").setAttribute("aria-expanded", "false");
-    overlayCloser = closeOverlay;
-    syncChrome();
-
+  function openRenameInline() {
+    var data = lastDetailData;
+    var btn = document.getElementById("detail-rename-btn");
+    if (!data || btn.hidden || btn.disabled) { return; }
+    renameEdit = { label: data.label, sending: false };
+    document.getElementById("detail-label").hidden = true;
+    btn.hidden = true;
+    document.getElementById("detail-rename").hidden = false;
+    var input = document.getElementById("detail-rename-input");
+    input.value = data.label;
     refreshRenameValidity();
-    // Focus lands in the input: rename is "start typing".
+    // Rename is "start typing".
     if (input.focus) {
       try { input.focus(); input.select(); } catch (e) { /* older webview */ }
     }
+  }
+
+  // Escape, Cancel, Back, another session or a language switch: the name
+  // comes back as it was and nothing is sent. Returns whether one was open.
+  function cancelRenameInline(noFocus) {
+    if (!renameEdit) { return false; }
+    renameEdit = null;
+    document.getElementById("detail-rename").hidden = true;
+    document.getElementById("detail-rename-error").hidden = true;
+    document.getElementById("detail-label").hidden = false;
+    var btn = document.getElementById("detail-rename-btn");
+    if (lastDetailData) { renderRenameButton(lastDetailData); } else { btn.hidden = false; }
+    if (!noFocus && btn.focus) { try { btn.focus(); } catch (e) { /* older webview */ } }
+    return true;
+  }
+
+  function saveRenameInline() {
+    if (!renameEdit || document.getElementById("detail-rename-save").disabled) { return; }
+    var newLabel = document.getElementById("detail-rename-input").value.trim();
+    renameEdit.sending = true;
+    refreshRenameValidity();
+    submitRename(renameEdit.label, newLabel);
   }
 
   function submitRename(oldLabel, newLabel) {
@@ -2228,32 +2494,37 @@ APP_JS = r"""
         return { status: res.status, data: data };
       });
     }).then(function (r) {
+      var edit = (renameEdit && renameEdit.label === oldLabel) ? renameEdit : null;
+      if (edit) { edit.sending = false; }
       if (r.status === 200) {
         var body = r.data || {};
         showNotice(t(body.changed === false ? "ui.done.rename_same" : "ui.done.rename"), "ok");
+        cancelRenameInline(true);
         // The old label would 404: go to the new one.
         openDetail(body.label || newLabel);
         return;
       }
-      showNotice(plain((r.data && r.data.detail) || t("ui.rename.failed")), "err");
+      var why = plain((r.data && r.data.detail) || t("ui.rename.failed"));
+      if (!edit) { showNotice(why, "err"); return; }
+      // Refused: the field stays open with what was typed, and says why.
+      refreshRenameValidity();
+      var errEl = document.getElementById("detail-rename-error");
+      errEl.textContent = why;
+      errEl.hidden = false;
     }).catch(function () {
+      if (renameEdit && renameEdit.label === oldLabel) {
+        renameEdit.sending = false;
+        refreshRenameValidity();
+      }
       showNotice(t("ui.action.unreachable"), "err");
     });
   }
 
   function onConfirmTap() {
-    // Refuse a disabled Confirm even if a click is dispatched at it.
-    if (document.getElementById("confirm-ok").disabled) { return; }
     var pending = confirmAction;
     var run = confirmRun;
     if (confirmStays) {
       if (run) { run(); }
-      return;
-    }
-    if (pending && pending.action === "rename") {
-      var newLabel = document.getElementById("confirm-rename-input").value.trim();
-      closeOverlay();
-      submitRename(pending.label, newLabel);
       return;
     }
     closeOverlay();
@@ -2266,13 +2537,12 @@ APP_JS = r"""
     var kebab = document.getElementById("detail-menu-btn");
     var count = 0;
     if (data && data.actions) {
-      ACTION_ORDER.forEach(function (k) { if (data.actions[k]) { count++; } });
+      MENU_KEYS.forEach(function (k) { if (data.actions[k]) { count++; } });
     }
     kebab.hidden = count === 0;
 
-    // An offer change must not redraw an open menu.
-    if (overlayCloser && menuSignature &&
-        actionsSignature(data) !== menuSignature) {
+    // An offer change must not redraw an open menu or sheet.
+    if (overlayCloser && overlayGuard && overlayGuard.fn(data) !== overlayGuard.sig) {
       closeOverlay();
       showNotice(t("ui.menu.changed"));
     }
@@ -2299,9 +2569,8 @@ APP_JS = r"""
 
   function openDetail(label) {
     diffOpen = false;
-    openGroups["session-model"] = false;
-    openGroups["session-effort"] = false;
     timelineOpen = false;
+    cancelRenameInline(true);
     lastDiffData = null;
     // Navigating to a (possibly different) session must never carry an
     // open menu or a half-answered confirm along with it.
@@ -2330,9 +2599,10 @@ APP_JS = r"""
     document.getElementById("detail-quick").hidden = true;
     document.getElementById("detail-activity").hidden = true;
     document.getElementById("detail-waiting").hidden = true;
-    // The previous session's Model picker must not linger.
-    document.getElementById("detail-model").hidden = true;
-    document.getElementById("detail-model-note").hidden = true;
+    // The previous session's settings and pencil must not linger.
+    document.getElementById("detail-settings").hidden = true;
+    document.getElementById("detail-rename-btn").hidden = true;
+    document.getElementById("detail-info").hidden = false;
     var facts = document.getElementById("detail-facts");
     facts.innerHTML = "";
     for (var i = 0; i < 4; i++) {
@@ -2349,6 +2619,7 @@ APP_JS = r"""
 
   function showGrid() {
     // Leaving the detail page - the same rule as openDetail.
+    cancelRenameInline(true);
     closeOverlay();
     // Back from a sub-page returns to whichever top-level tab was active.
     if (mainTab === "usage") { openUsage(); return; }
@@ -2785,20 +3056,8 @@ APP_JS = r"""
       return;
     }
     if (o.stage === "warn") {
-      var warn = document.createElement("div");
-      warn.className = "callout-warning";
-      warn.setAttribute("role", "alert");
-      var h = document.createElement("p");
-      h.className = "callout-title";
-      h.textContent = "⚠️ " + t("ui.warn.title");
-      warn.appendChild(h);
-      [t("ui.warn.body"), t("ui.warn.cheaper")].forEach(function (text) {
-        var p2 = document.createElement("p");
-        p2.textContent = text;
-        warn.appendChild(p2);
-      });
       openConfirm({
-        node: warn,
+        node: warningCallout(["ui.warn.body", "ui.warn.cheaper"]),
         confirmLabel: tn("ui.warn.go", o.count),
         stacked: true,
         stays: true,
@@ -4997,6 +5256,8 @@ APP_JS = r"""
         showNotice(t("ui.report.sending_wait"), "info");
         return;
       }
+      // Back while renaming cancels the edit and stays on the page.
+      if (renameEdit && currentView.type === "detail") { cancelRenameInline(); return; }
       if (overlayCloser) { overlayCloser(); return; }
       showGrid();
     });
@@ -5016,16 +5277,30 @@ APP_JS = r"""
   });
   document.getElementById("confirm-cancel").addEventListener("click", dismissOverlay);
   document.getElementById("confirm-ok").addEventListener("click", onConfirmTap);
-  document.getElementById("confirm-rename-input")
+  // The session page: the pencil, its field, the model row.
+  document.getElementById("detail-rename-btn").addEventListener("click", openRenameInline);
+  document.getElementById("detail-rename-save").addEventListener("click", saveRenameInline);
+  document.getElementById("detail-rename-cancel").addEventListener("click", function () {
+    cancelRenameInline();
+  });
+  document.getElementById("detail-rename-input")
     .addEventListener("input", refreshRenameValidity);
-  document.getElementById("confirm-rename-input").addEventListener("keydown", function (e) {
-    // Enter is the commit for a one-field dialog, same precedent as the
-    // new-folder-name field.
-    if (e && (e.key === "Enter" || e.keyCode === 13)) {
+  document.getElementById("detail-rename-input").addEventListener("keydown", function (e) {
+    if (!e) { return; }
+    // Enter saves (the same precedent as the new-folder-name field).
+    if (e.key === "Enter" || e.keyCode === 13) {
       if (e.preventDefault) { e.preventDefault(); }
-      if (!document.getElementById("confirm-ok").disabled) { onConfirmTap(); }
+      saveRenameInline();
+      return;
+    }
+    // Escape cancels the edit, and only the edit.
+    if (e.key === "Escape") {
+      if (e.stopPropagation) { e.stopPropagation(); }
+      if (e.preventDefault) { e.preventDefault(); }
+      cancelRenameInline();
     }
   });
+  document.getElementById("detail-model-row").addEventListener("click", openModelSheet);
   document.addEventListener("keydown", function (e) {
     // The open layer's own close: the running-sessions dialog decides.
     if (overlayCloser && e && e.key === "Escape") { overlayCloser(); }
@@ -5291,6 +5566,7 @@ APP_JS = r"""
   // else redraws from what the page holds.
   function rerender() {
     if (overlayCloser) { closeOverlay(); }
+    cancelRenameInline(true);
     if (connState) { setConnState(connState); }
     // The grid's nodes carry their words: build them again.
     gridSig = null;

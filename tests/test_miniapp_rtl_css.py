@@ -350,6 +350,93 @@ _NARROW_ADDED = {
     ],
 }
 
+#: The session page's Settings card (2026-12-07): the header's lamp and
+#: inline rename, the Settings and Info cards, the effort stops, the mode
+#: control and the model sheet; the state row's dot, the Model/Effort
+#: hosts' gap and the rename dialog's field went.
+_SESSION_PAGE_ADDED = {
+    ("", ":root:lang(ko) .tile-state, :root:lang(ko) .tile-age"): [
+        ["", ":root:lang(ko) #view-detail", [["word-break", "keep-all"]]],
+    ],
+    ("", ".d-state-row .status::before"): [
+        ["", ".d-head .lamp-sm", [["--ring", "10px"], ["height", "20px"], ["margin-top", "3px"], ["width", "20px"]]],
+        ["", ".d-edit", [["border-radius", "var(--r-ctl)"], ["color", "var(--accent)"], ["display", "grid"], ["flex", "0 0 auto"], ["margin-bottom", "-8px"], ["margin-top", "-8px"], ["min-height", "44px"], ["min-width", "44px"], ["place-items", "center"]]],
+        ["", ".d-edit .ic", [["background", "var(--lamp-work-soft)"], ["border-radius", "10px"], ["height", "32px"], ["padding-bottom", "7px"], ["padding-left", "7px"], ["padding-right", "7px"], ["padding-top", "7px"], ["width", "32px"]]],
+        ["", ".d-edit-ok .ic", [["background", "var(--accent)"], ["color", "var(--on-accent)"]]],
+        ["", ".d-edit:disabled", [["opacity", "0.45"]]],
+        ["", ".d-rename", [["align-items", "center"], ["display", "flex"], ["flex", "1 1 auto"], ["gap", "var(--s1)"], ["min-width", "0"]]],
+        ["", ".d-rename .field-input", [["flex", "1 1 auto"], ["font-weight", "600"], ["min-height", "44px"], ["min-width", "0"]]],
+    ],
+    ("", ".fact-mono dd"): [
+        ["", ".info-card .facts", [["margin-top", "0"]]],
+        ["", ".fact-meter", [["block-size", "4px"], ["margin-top", "6px"]]],
+        ["", ".set-card", [["background", "var(--surface)"], ["border", "1px solid var(--line)"], ["border-radius", "var(--r-card)"], ["overflow", "hidden"]]],
+        ["", ".set-row", [["align-items", "center"], ["display", "flex"], ["gap", "var(--s3)"], ["min-height", "56px"], ["padding-bottom", "var(--s2)"], ["padding-left", "var(--s4)"], ["padding-right", "var(--s4)"], ["padding-top", "var(--s2)"], ["text-align", "left"], ["width", "100%"]]],
+        ["", ".set-ic", [["background", "var(--lamp-work-soft)"], ["border-radius", "10px"], ["color", "var(--accent)"], ["display", "grid"], ["flex", "0 0 auto"], ["height", "32px"], ["place-items", "center"], ["width", "32px"]]],
+        ["", ".set-ic .ic", [["height", "18px"], ["width", "18px"]]],
+        ["", "#detail-settings:not([data-state=\"on\"]) .set-ic", [["background", "var(--fill)"], ["color", "var(--ink-3)"]]],
+        ["", ".set-label", [["flex", "0 0 auto"], ["font-weight", "500"], ["max-inline-size", "50%"], ["overflow-wrap", "anywhere"]]],
+        ["", ".set-head .set-label:last-child", [["flex", "1 1 auto"], ["max-inline-size", "none"]]],
+        ["", ".set-value", [["color", "var(--accent)"], ["flex", "1 1 auto"], ["font-weight", "600"], ["min-width", "0"], ["overflow", "hidden"], ["text-align", "right"], ["text-overflow", "ellipsis"], ["white-space", "nowrap"]]],
+        ["", ".set-value.is-off", [["color", "var(--ink-2)"]]],
+        ["", ".set-row:disabled .chev", [["display", "none"]]],
+        ["", ".set-card > .ctl-note", [["margin-bottom", "0"], ["margin-left", "0"], ["margin-right", "0"], ["margin-top", "0"], ["padding-bottom", "var(--s3)"], ["padding-left", "var(--s4)"], ["padding-right", "var(--s4)"], ["padding-top", "0"]]],
+        ["", ".set-block", [["border-top", "1px solid var(--line)"], ["padding-bottom", "var(--s4)"], ["padding-left", "var(--s4)"], ["padding-right", "var(--s4)"], ["padding-top", "var(--s3)"]]],
+        ["", ".set-head", [["align-items", "center"], ["display", "flex"], ["gap", "var(--s3)"], ["min-height", "32px"]]],
+        ["", ".ctl-note", [["color", "var(--ink-3)"], ["font-size", "13px"], ["line-height", "18px"], ["margin-bottom", "0"], ["margin-left", "0"], ["margin-right", "0"], ["margin-top", "var(--s2)"]]],
+        ["", ".effort-steps", [["display", "flex"], ["margin-top", "var(--s2)"], ["position", "relative"]]],
+        ["", ".effort-steps::before, .effort-steps::after", [["block-size", "4px"], ["border-radius", "2px"], ["content", "\"\""], ["left", "calc(100% / 12)"], ["margin-top", "-2px"], ["position", "absolute"], ["top", "50%"]]],
+        ["", ".effort-steps::before", [["background", "var(--meter-track)"], ["right", "calc(100% / 12)"]]],
+        ["", ".effort-steps::after", [["background", "var(--accent)"], ["inline-size", "calc((100% - 100% / 6) * var(--at, 0) / 5)"]]],
+        ["", ".effort-stop", [["border-radius", "var(--r-chip)"], ["display", "grid"], ["flex", "1 1 0"], ["min-height", "44px"], ["min-width", "0"], ["place-items", "center"], ["position", "relative"], ["z-index", "1"]]],
+        ["", ".effort-dot", [["background", "var(--meter-track)"], ["border-radius", "50%"], ["height", "12px"], ["width", "12px"]]],
+        ["", ".effort-stop.is-fill .effort-dot", [["background", "var(--accent)"]]],
+        ["", ".effort-stop[aria-checked=\"true\"] .effort-dot", [["background", "var(--on-accent)"], ["border", "4px solid var(--accent)"], ["height", "22px"], ["width", "22px"]]],
+        ["", ".effort-steps:not([data-state=\"on\"])::after, .effort-steps:not([data-state=\"on\"]) .is-fill .effort-dot", [["background", "var(--ink-3)"]]],
+        ["", ".effort-steps:not([data-state=\"on\"]) [aria-checked=\"true\"] .effort-dot", [["background", "var(--surface)"], ["border-color", "var(--ink-3)"]]],
+        ["", ".effort-caps", [["color", "var(--ink-3)"], ["display", "flex"], ["font-size", "var(--fs-cap)"], ["gap", "var(--s2)"], ["justify-content", "space-between"], ["line-height", "var(--lh-cap)"]]],
+        ["", ".mode-seg", [["background", "var(--fill)"], ["border-radius", "var(--r-ctl)"], ["display", "flex"], ["flex-wrap", "wrap"], ["gap", "2px"], ["margin-top", "var(--s3)"], ["padding-bottom", "3px"], ["padding-left", "3px"], ["padding-right", "3px"], ["padding-top", "3px"]]],
+        ["", ".mode-seg-btn", [["align-items", "center"], ["border", "1px solid transparent"], ["border-radius", "11px"], ["color", "var(--accent)"], ["display", "flex"], ["flex", "1 1 auto"], ["font-size", "13px"], ["font-weight", "600"], ["gap", "4px"], ["justify-content", "center"], ["line-height", "17px"], ["min-height", "44px"], ["min-width", "min-content"], ["padding-bottom", "2px"], ["padding-left", "4px"], ["padding-right", "4px"], ["padding-top", "2px"], ["text-align", "center"]]],
+        ["", ".mode-seg-btn .ic", [["height", "14px"], ["width", "14px"]]],
+        ["", ".mode-word", [["min-width", "0"]]],
+        ["", ".mode-seg-btn[aria-checked=\"true\"]", [["background", "var(--surface)"], ["border-color", "var(--line)"], ["color", "var(--ink)"]]],
+        ["", ".mode-seg-btn.mode-full[aria-checked=\"true\"]", [["background", "var(--warn-soft)"], ["border-color", "var(--warn-line)"], ["color", "var(--warn-ink)"]]],
+        ["", ".mode-seg-btn:disabled", [["opacity", "0.45"]]],
+        ["", ".mode-seg:not([data-state=\"on\"]) .mode-seg-btn", [["color", "var(--ink-2)"]]],
+        ["", ".mode-seg .mode-seg-btn[aria-checked=\"true\"]:disabled", [["opacity", "1"]]],
+        ["", ".mode-help", [["color", "var(--ink-2)"], ["font-size", "13px"], ["line-height", "18px"], ["margin-bottom", "0"], ["margin-left", "0"], ["margin-right", "0"], ["margin-top", "var(--s2)"]]],
+        ["", ".mode-help.is-warn", [["color", "var(--warn-ink)"]]],
+    ],
+    ("", ".modal-body"): [
+        ["", ".overlay.is-sheet", [["align-items", "flex-end"], ["padding-bottom", "0"], ["padding-left", "0"], ["padding-right", "0"]]],
+        ["", ".modal.is-sheet", [["animation", "sheet-up var(--t-enter) var(--ease)"], ["border-end-end-radius", "0"], ["border-end-start-radius", "0"], ["max-height", "calc(100vh - var(--s6))"], ["max-width", "560px"], ["overflow-y", "auto"], ["padding-bottom", "calc(var(--s4) + var(--safe-bottom))"], ["text-align", "left"]]],
+        ["", ".sheet-list", [["display", "flex"], ["flex-direction", "column"], ["gap", "var(--s2)"], ["margin-bottom", "var(--s3)"]]],
+        ["", ".sheet-choice", [["background", "var(--fill)"], ["border-radius", "var(--r-ctl)"], ["display", "flex"], ["flex-direction", "column"], ["justify-content", "center"], ["min-height", "56px"], ["padding-bottom", "var(--s2)"], ["padding-left", "var(--s4)"], ["padding-right", "var(--s4)"], ["padding-top", "var(--s2)"], ["text-align", "left"], ["width", "100%"]]],
+        ["", ".sheet-name", [["color", "var(--accent)"], ["font-weight", "600"]]],
+        ["", ".sheet-hint", [["color", "var(--ink-3)"], ["font-size", "13px"], ["line-height", "18px"], ["overflow-wrap", "anywhere"]]],
+    ],
+    ("@keyframes sheet-in", "from"): [
+        ["@keyframes sheet-up", "from", [["transform", "translateY(100%)"]]],
+    ],
+    ("@media (hover: hover)", ".tile:hover, .shelf-row:hover, .chip:hover"): [
+        ["@media (hover: hover)", ".menu-item:hover, .grp-head:hover, .choice:hover, .sect-toggle:hover, .set-row:not(:disabled):hover", [["background", "var(--fill)"]]],
+    ],
+}
+_SESSION_PAGE_GONE = {
+    ("", ".d-state-row .status-busy::before"),
+    ("", ".d-state-row .status-tasks::before"),
+    ("", ".d-state-row .status-waiting::before"),
+    ("", ".d-state-row .status-gone::before"),
+    ("", "#detail-model, #detail-effort"),
+    ("", "#confirm-rename-input"),
+    ("", "#confirm-rename-error"),
+    ("@media (hover: hover)", ".menu-item:hover, .grp-head:hover, .choice:hover, .sect-toggle:hover"),
+}
+_SESSION_PAGE_CHANGED = {
+    ("", ".d-state-row .status::before"): [["display", "none"]],
+}
+
+
 # The per-script fonts: the @font-face rules first (one per bundled file,
 # checked in tests/test_miniapp_fonts.py), and each script's font stack
 # after the light scheme rule. Fonts only; no layout changes.
@@ -392,6 +479,18 @@ def _expected_now(golden: list) -> list:
         out.extend(_FONTS_ADDED.get((ctx, sel), []))
         out.extend(_NARROW_ADDED.get((ctx, sel), []))
         out.extend(_EFFORT_ADDED.get((ctx, sel), []))
+    return _session_page(out)
+
+
+def _session_page(rules: list) -> list:
+    """*rules* with the session page's changes applied (its anchors may
+    be rules an earlier change added, so it runs over the result)."""
+    out = []
+    for ctx, sel, props in rules:
+        if (ctx, sel) in _SESSION_PAGE_GONE:
+            continue
+        out.append([ctx, sel, _SESSION_PAGE_CHANGED.get((ctx, sel), props)])
+        out.extend(_SESSION_PAGE_ADDED.get((ctx, sel), []))
     return out
 
 

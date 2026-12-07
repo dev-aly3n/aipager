@@ -72,7 +72,7 @@
 {"k": "app.err.send_failed", "src": "e4349ad3", "v": "{command} فرستاده نشد."}
 {"k": "app.fact.context", "src": "cc11b3a2", "v": "کانتکست"}
 {"k": "app.fact.cost", "src": "64ae43e8", "v": "هزینه"}
-{"k": "app.fact.cwd", "src": "4b892fe0", "v": "پوشه"}
+{"k": "app.fact.cwd", "src": "30baa249", "v": "پوشه"}
 {"k": "app.fact.last_active", "src": "b5665ec6", "v": "آخرین فعالیت"}
 {"k": "app.fact.mode", "src": "a7b93d21", "v": "مود"}
 {"k": "app.fact.mode_pending", "src": "d8a50365", "v": "{mode} (منتظر تأیید Claude Code)"}
@@ -1249,9 +1249,6 @@
 {"k": "ui.btn.start_session", "src": "76684eaf", "v": "شروع سشن"}
 {"k": "ui.btn.stop_and_switch", "src": "21c1d7af", "v": "توقف کار و تغییر"}
 {"k": "ui.btn.switch", "src": "3e44c920", "v": "تغییر"}
-{"k": "ui.btn.switch_to_ask", "src": "adc38b97", "v": "تغییر به مود پرسش"}
-{"k": "ui.btn.switch_to_auto", "src": "6f248734", "v": "تغییر به مود خودکار"}
-{"k": "ui.btn.switch_to_full", "src": "6b0abf06", "v": "تغییر به مود دسترسی کامل"}
 {"k": "ui.btn.try_again", "src": "042c862e", "v": "دوباره امتحان کن"}
 {"k": "ui.btn.wait_more", "src": "6ffe3082", "v": "۱۰ دقیقهٔ دیگر صبر کن"}
 {"k": "ui.confirm.clear", "src": "b164a2b8", "v": "گفتگوی {session} پاک شود؟"}
@@ -1268,8 +1265,6 @@
 {"k": "ui.confirm.perms_full", "src": "401fe494", "v": "{session} به مود دسترسی کامل تغییر کند؟"}
 {"k": "ui.confirm.perms_full_body", "src": "36f1fb1e", "v": "همه چیز بدون هیچ بررسی اجرا می‌شود. سشن ری‌استارت می‌شود و گفتگو می‌ماند."}
 {"k": "ui.confirm.perms_leave_full_body", "src": "1159bfd9", "v": "سشن ری‌استارت می‌شود و گفتگو می‌ماند."}
-{"k": "ui.confirm.rename", "src": "92656d63", "v": "اسم {session} عوض شود؟"}
-{"k": "ui.confirm.rename_body", "src": "5f22f72c", "v": "سشن تاریخچه و پوشه‌اش را نگه می‌دارد. فقط اسمش عوض می‌شود."}
 {"k": "ui.confirm.reset", "src": "e13d0ebf", "v": "تنظیمات ریست شود؟"}
 {"k": "ui.confirm.reset_body", "src": "f2fd45cf", "v": "تنظیمات جداگانهٔ این سشن پاک می‌شود و دوباره از پیش‌فرض‌های چت پیروی می‌کند."}
 {"k": "ui.confirm.restart", "src": "47a0c787", "v": "{session} ری‌استارت شود؟"}
@@ -1282,8 +1277,10 @@
 {"k": "ui.conn.session_expired", "src": "c1c71ef8", "v": "سشن ورود منقضی شد. صفحه را دوباره از {command} در Telegram باز کنید."}
 {"k": "ui.conn.unreachable", "src": "eb8937f2", "v": "به سرور وصل نمی‌شود. تونل را چک کنید."}
 {"k": "ui.daemon.uptime", "src": "18bb02cb", "v": "{n} دقیقه روشن"}
+{"k": "ui.detail.info", "src": "4b631f69", "v": "اطلاعات"}
 {"k": "ui.detail.latest_reply", "src": "455aaef0", "v": "آخرین جواب"}
 {"k": "ui.detail.session_settings", "src": "ed40d944", "v": "تنظیمات سشن"}
+{"k": "ui.detail.settings", "src": "c7f73bb5", "v": "تنظیمات"}
 {"k": "ui.detail.settings_readonly", "src": "aebade5f", "v": "فقط کسی که می‌تواند به این سشن پیام بدهد، این‌ها را عوض می‌کند."}
 {"k": "ui.diff.binary", "src": "810945bb", "v": "فایل باینری (بدون پیش‌نمایش)."}
 {"k": "ui.diff.change.added", "src": "172415f0", "v": "اضافه‌شده"}
@@ -1345,10 +1342,13 @@
 {"k": "ui.model.failed", "src": "a8ef2ee3", "v": "مدل عوض نشد."}
 {"k": "ui.model.now", "src": "3dd35778", "v": "مدل حالا {model} است."}
 {"k": "ui.model.now_default", "src": "adbd22e1", "v": "مدل حالا {model} است و Claude Code آن را مدل پیش‌فرض سشن‌های جدید هم کرد."}
+{"k": "ui.model.sheet_title", "src": "0b0597ac", "v": "مدل {session}"}
 {"k": "ui.model.switching", "src": "4a9961a0", "v": "در حال تغییر…"}
 {"k": "ui.model.title", "src": "68c2cc7f", "v": "مدل"}
 {"k": "ui.model.unconfirmed", "src": "ea52fe20", "v": "تأیید نشد (سشن را چک کنید)"}
 {"k": "ui.model.unreachable", "src": "82a93142", "v": "به سرور وصل نشد. مدل سشن را چک کنید."}
+{"k": "ui.model.warn_body", "src": "2d486b63", "v": "عوض کردن مدل باعث می‌شود Claude کل این گفتگو را بدون کش درخواست‌ها دوباره بخواند."}
+{"k": "ui.model.warn_cheaper", "src": "71abc6ec", "v": "راه کم‌هزینه‌تر: اول /compact بفرستید، بعد مدل را عوض کنید."}
 {"k": "ui.new.chips_recent", "src": "76eec760", "v": "اخیر"}
 {"k": "ui.new.chips_suggested", "src": "7fcd8d44", "v": "پیشنهادی"}
 {"k": "ui.new.cli_model", "src": "80e3c49d", "v": "مدل پیش‌فرض خود Claude Code"}

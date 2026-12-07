@@ -761,7 +761,9 @@ SCEN.detail_busy = async () => {
   check("activity_has_latest", act.indexOf("tool-12") !== -1, act);
   check("activity_drops_oldest", act.indexOf("tool-01") === -1, act);
   const ringText = text(byId["detail-ring"]) + " " + (byId["detail-ring"].getAttribute("aria-label") || "");
-  check("ring_pct", ringText.indexOf("57") !== -1, ringText);
+  // Since the Settings card (2026-12-07) the header's lamp carries no
+  // number: the context is a fact in Info.
+  check("ring_pct", ringText.indexOf("57") === -1, ringText);
   check("label", text(byId["detail-label"]).indexOf("dev") !== -1, text(byId["detail-label"]));
   const d = gets("/api/sessions/dev").length;
   if (api.pollTick) api.pollTick();
