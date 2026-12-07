@@ -2453,6 +2453,15 @@ _SETTINGS_SCENARIOS = [
     ("menu_never_rename_or_modes", "ok: no status puts rename or a mode in the menu"),
     ("rename_back_closes_layer_first",
      "ok: rename inline -> Back closes the sheet or menu on top first"),
+    ("effort_focus_survives_poll",
+     "ok: effort -> a poll's rebuild keeps the focus on the same stop"),
+    ("effort_rtl_arrows",
+     "ok: effort -> arrow keys follow the page's direction (rtl reversed)"),
+    ("effort_pick_keeps_focus",
+     "ok: effort -> after a pick the focus is back on the picked stop"),
+    ("mode_pick_keeps_focus",
+     "ok: mode -> after a switch the focus is back on the picked segment"),
+    ("model_pick_keeps_focus", "ok: model -> after a pick the focus is back on the Model row"),
 ]
 
 
@@ -2548,6 +2557,17 @@ _SETTINGS_MUTANTS = [
                  "{ cancelRenameInline(); return; }\n"
                  "      if (overlayCloser) { overlayCloser(); return; }\n",
                  ["rename_back_closes_layer_first"], id="back-closes-layer-first"),
+    # The keyboard focus: kept across a rebuild, given back after a pick,
+    # arrows follow the page's direction.
+    pytest.param("    try { target.focus(); } catch (err) { /* older webview */ }", "",
+                 ["effort_focus_survives_poll"], id="refocus-after-rebuild"),
+    pytest.param("    if (!target) { heldFocus = { host: host, value: value }; return; }",
+                 "    if (!target) { return; }",
+                 ["effort_pick_keeps_focus", "mode_pick_keeps_focus"], id="focus-held-while-locked"),
+    pytest.param("      modelFocusHeld = true;", "",
+                 ["model_pick_keeps_focus"], id="model-focus-held"),
+    pytest.param('    if (document.documentElement.getAttribute("dir") === "rtl" &&',
+                 "    if (false &&", ["effort_rtl_arrows"], id="rtl-arrows"),
     # The background job's question still asks in the app from a segment.
     pytest.param('      if (r.status === 409 && r.data && r.data.error === "bg_busy" && '
                  "r.data.can_force &&", "      if (false &&",

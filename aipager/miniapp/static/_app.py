@@ -1338,6 +1338,9 @@ APP_JS = r"""
     return sw;
   }
 
+  // The Model row had the focus when it was locked (see renderModelRow).
+  var modelFocusHeld = false;
+
   function renderModelRow(data) {
     var row = document.getElementById("detail-model-row");
     var value = document.getElementById("detail-model-value");
@@ -1348,7 +1351,18 @@ APP_JS = r"""
     var on = view === "on" && !!state && !!state.available && !(sw && sw.pending) &&
       !!modelChoices;
     setClass(value, "set-value" + (on ? "" : " is-off"));
+    // The row is locked while a pick's request runs: it keeps the focus
+    // for the row and gives it back when the row is usable again.
+    var hadFocus = document.activeElement === row;
     row.disabled = !on;
+    if (!on && hadFocus) {
+      modelFocusHeld = true;
+    } else if (on && modelFocusHeld) {
+      modelFocusHeld = false;
+      if (focusLost() && row.focus) {
+        try { row.focus(); } catch (e) { /* older webview */ }
+      }
+    }
     setAttr(row, "data-state", controlState(view, on));
     setNote("detail-model-note",
             view === "on" && state && !state.available ? plain(state.reason || "") : "");
@@ -1504,13 +1518,32 @@ APP_JS = r"""
     return (active && active.parentNode === host) ? active.getAttribute(attr) : null;
   }
 
+  // Nothing holds the keyboard focus (it fell to the page when the
+  // control that had it was locked or rebuilt).
+  function focusLost() {
+    var active = document.activeElement;
+    return !active || active === document.body;
+  }
+
+  // A control locked while its request runs cannot keep the focus (a
+  // disabled button drops it). {host, value}: the radio to give it back
+  // to once it is usable again, unless the focus has moved on meanwhile.
+  var heldFocus = null;
+
   function refocus(host, attr, value) {
+    var held = (heldFocus && heldFocus.host === host) ? heldFocus : null;
+    if (value === null && held) {
+      if (!focusLost()) { heldFocus = null; return; }
+      value = held.value;
+    }
     if (value === null) { return; }
+    var target = null;
     Array.prototype.slice.call(host.children).forEach(function (b) {
-      if (b.getAttribute(attr) === value && !b.disabled) {
-        try { b.focus(); } catch (err) { /* older webview */ }
-      }
+      if (b.getAttribute(attr) === value && !b.disabled) { target = b; }
     });
+    if (!target) { heldFocus = { host: host, value: value }; return; }
+    if (held) { heldFocus = null; }
+    try { target.focus(); } catch (err) { /* older webview */ }
   }
 
   function renderEffortSteps(data) {
@@ -2580,6 +2613,9 @@ APP_JS = r"""
     // before its own detail poll lands would otherwise name the PREVIOUS
     // session's directory next to this one's diff.
     lastDetailData = null;
+    // A focus held for the last session's controls is not this one's.
+    heldFocus = null;
+    modelFocusHeld = false;
     document.getElementById("panel-diff").hidden = true;
     document.getElementById("panel-timeline").hidden = true;
     diffLoadedForLabel = null;

@@ -26,6 +26,13 @@ class El {
       contains: (c) => this._class.split(" ").includes(c),
     };
   }
+  // Disabling the focused button drops the focus to the page for good,
+  // as a browser's focus fix-up does before the next frame.
+  get disabled() { return this._disabled; }
+  set disabled(v) {
+    this._disabled = v;
+    if (v && global.__active === this) { global.__active = null; }
+  }
   get className() { return this._class; }
   set className(v) { global.__writes++; this._class = v; }
   // Real textContent is the concatenation of ALL descendant text, and
@@ -87,7 +94,9 @@ class El {
     this.children.splice(i, 1); c.parent = null; return c;
   }
   remove() { if (this.parent) { this.parent.removeChild(this); } }
-  focus() { this.focused = true; }
+  // A disabled button cannot take the focus. The one that has it is
+  // document.activeElement (below), as a browser would report it.
+  focus() { if (this.disabled) { return; } this.focused = true; global.__active = this; }
   setAttribute(k, v) { global.__writes++; this.attrs[k] = v; }
   getAttribute(k) { return this.attrs[k]; }
   addEventListener(ev, fn) { (this.listeners[ev] = this.listeners[ev] || []).push(fn); }
@@ -109,7 +118,22 @@ for (const m of page.matchAll(/<[^>]*\bid="([^"]+)"[^>]*>/g)) {
 for (const m of page.matchAll(/getElementById\("([^"]+)"\)/g))
   if (!byId[m[1]]) byId[m[1]] = new El("div");
 
+// The focused element as a browser reports it: the page (body) once that
+// element is disabled, hidden or taken out of the page (a rebuild), the
+// way a real focus fix-up drops it.
+function activeElement() {
+  const el = global.__active;
+  if (!el) { return global.document.body; }
+  const ids = Object.values(byId);
+  for (let n = el; n; n = n.parent) {
+    if (n.disabled || n.hidden) { break; }
+    if (ids.includes(n)) { return el; }
+  }
+  global.__active = null;
+  return global.document.body;
+}
 global.document = {
+  get activeElement() { return activeElement(); },
   getElementById: (id) => byId[id] || (byId[id] = new El("div")),
   createElement: (t) => new El(t),
   // keydown is kept, so a scenario can press Escape for real.
@@ -469,8 +493,13 @@ Object.assign(SESSION_DETAIL_FIXTURES, {
     effort: "medium", effort_switch: { available: true, reason: null } }),
 });
 
-// The Back-over-a-layer scenario reuses this.
+// The keyboard-focus and Back-over-a-layer scenarios reuse these.
 Object.assign(SESSION_DETAIL_FIXTURES, {
+  effort_focus_survives_poll: SESSION_DETAIL_FIXTURES.effort_stop_pick,
+  effort_rtl_arrows: SESSION_DETAIL_FIXTURES.effort_stop_pick,
+  effort_pick_keeps_focus: SESSION_DETAIL_FIXTURES.effort_stop_pick,
+  mode_pick_keeps_focus: SESSION_DETAIL_FIXTURES.mode_in_place,
+  model_pick_keeps_focus: SESSION_DETAIL_FIXTURES.model_sheet_pick,
   rename_back_closes_layer_first: SESSION_DETAIL_FIXTURES.model_sheet_pick,
 });
 
@@ -5132,7 +5161,124 @@ Object.assign(DRIVERS, {
   effort_same_level_noop: driveEffortSameLevelNoop,
 });
 
-// ---- Back over a layer opened on top of the name field ---------------
+// ---- the keyboard focus on the session page's controls ----------------
+function stopAt(level) {
+  const hit = effortStops().find(s => s.attrs["data-level"] === level);
+  if (!hit) fail("no " + level + " stop");
+  return hit;
+}
+function focusedLevel() {
+  const a = document.activeElement;
+  return (a && a.parent === byId["detail-effort"]) ? a.attrs["data-level"] : null;
+}
+
+// A poll that changes the Effort control rebuilds its stops: the stop
+// that had the focus has it again (the new button with the same level).
+function driveEffortFocusSurvivesPoll() {
+  api.openDetail("dev");
+  setTimeoutReal(() => {
+    const old = stopAt("high");
+    old.focus();
+    if (focusedLevel() !== "high") fail("the shim did not focus the high stop");
+    DETAIL_OVERRIDE = Object.assign(modelDetailFor("idle", { available: true, reason: null }), {
+      effort: "low", effort_switch: { available: true, reason: null } });
+    api.pollTick();
+    setTimeoutReal(() => {
+      if (stopAt("high") === old) fail("the poll did not rebuild the stops (nothing tested)");
+      if (stopAt("low").attrs["aria-checked"] !== "true") fail("the poll's level is not shown");
+      if (focusedLevel() !== "high")
+        fail("a poll's rebuild dropped the focus: " + JSON.stringify(focusedLevel()));
+      console.log("ok: effort -> a poll's rebuild keeps the focus on the same stop");
+      process.exit(0);
+    }, 20);
+  }, 10);
+}
+
+// Arrow keys follow the page's direction: right moves toward the start
+// of a right-to-left row (the lower level), left toward its end.
+function driveEffortRtlArrows() {
+  api.openDetail("dev");
+  setTimeoutReal(() => {
+    const root = document.documentElement;
+    root.setAttribute("dir", "rtl");
+    stopAt("medium").focus();
+    const ev = pressKey(stopAt("medium"), "ArrowRight");
+    if (!ev.prevented) fail("the arrow key was not taken");
+    if (focusedLevel() !== "low")
+      fail("ArrowRight on a right-to-left page went to " + JSON.stringify(focusedLevel()));
+    pressKey(stopAt("low"), "ArrowLeft");
+    if (focusedLevel() !== "medium")
+      fail("ArrowLeft on a right-to-left page went to " + JSON.stringify(focusedLevel()));
+    pressKey(stopAt("medium"), "ArrowDown");
+    if (focusedLevel() !== "high")
+      fail("ArrowDown is not reversed, went to " + JSON.stringify(focusedLevel()));
+    root.setAttribute("dir", "ltr");
+    pressKey(stopAt("high"), "ArrowRight");
+    if (focusedLevel() !== "xhigh")
+      fail("ArrowRight on a left-to-right page went to " + JSON.stringify(focusedLevel()));
+    if (fetchCalls.some(f => f.method === "POST")) fail("moving the focus picked a level");
+    console.log("ok: effort -> arrow keys follow the page's direction (rtl reversed)");
+    process.exit(0);
+  }, 10);
+}
+
+// A keyboard pick locks the stops while the request runs (the focus
+// falls to the page); when it settles, the picked stop has it again.
+function driveEffortPickKeepsFocus() {
+  api.openDetail("dev");
+  setTimeoutReal(() => {
+    const stop = stopAt("high");
+    stop.focus();
+    stop.click();
+    if (!stopAt("high").disabled) fail("the stops are not locked while the request runs");
+    setTimeoutReal(() => {
+      if (byId["detail-effort-value"].textContent !== "high") fail("the pick did not settle");
+      if (focusedLevel() !== "high")
+        fail("after the pick the focus is on " + JSON.stringify(document.activeElement.tagName));
+      console.log("ok: effort -> after a pick the focus is back on the picked stop");
+      process.exit(0);
+    }, 20);
+  }, 10);
+}
+
+// The same for the mode segments.
+function driveModePickKeepsFocus() {
+  api.openDetail("dev");
+  setTimeoutReal(() => {
+    modeBtn("auto").focus();
+    modeBtn("auto").click();
+    if (!modeBtn("auto").disabled) fail("the segments are not locked while the switch runs");
+    setTimeoutReal(() => {
+      if (modeBtn("auto").disabled) fail("the switch did not settle");
+      const a = document.activeElement;
+      if (a !== modeBtn("auto"))
+        fail("after the switch the focus is on " + JSON.stringify(a.tagName + " " +
+             (a.attrs["data-mode"] || "")));
+      console.log("ok: mode -> after a switch the focus is back on the picked segment");
+      process.exit(0);
+    }, 20);
+  }, 10);
+}
+
+// A model picked from the sheet: the sheet closes onto the row, the row
+// is locked while the switch runs, and then it has the focus again.
+function driveModelPickKeepsFocus() {
+  api.openDetail("dev");
+  setTimeoutReal(() => {
+    const row = modelRow();
+    const box = openModelSheet();
+    box.children[0].children[1].click();
+    if (!row.disabled) fail("the Model row is not locked while the switch runs");
+    setTimeoutReal(() => {
+      if (row.disabled) fail("the switch did not settle");
+      if (document.activeElement !== row)
+        fail("after the pick the focus is on " + JSON.stringify(document.activeElement.tagName));
+      console.log("ok: model -> after a pick the focus is back on the Model row");
+      process.exit(0);
+    }, 20);
+  }, 10);
+}
+
 // Back over a sheet or ⋮ opened on top of the name field closes that
 // layer and leaves the field as it was; the next Back cancels the rename.
 function driveRenameBackClosesLayerFirst() {
@@ -5164,6 +5310,11 @@ function driveRenameBackClosesLayerFirst() {
   }, 10);
 }
 Object.assign(DRIVERS, {
+  effort_focus_survives_poll: driveEffortFocusSurvivesPoll,
+  effort_rtl_arrows: driveEffortRtlArrows,
+  effort_pick_keeps_focus: driveEffortPickKeepsFocus,
+  mode_pick_keeps_focus: driveModePickKeepsFocus,
+  model_pick_keeps_focus: driveModelPickKeepsFocus,
   rename_back_closes_layer_first: driveRenameBackClosesLayerFirst,
 });
 
