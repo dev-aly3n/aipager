@@ -14,6 +14,10 @@
 //   - a word broken across two lines;
 //   - a piece of a tile, tab button, beacon or the header row drawn past
 //     that container's edge (cut off, or spilling out).
+// CFG.view "detail": the same checks on a session's page instead (opened
+// by tapping its tile; /api/sessions/<label> answers each language's
+// L.detail), then on its model sheet: no sideways scroll, the sheet inside
+// the viewport.
 // Prints one JSON line: {runs: [{lang, width, scheme, problems}], errors}.
 // SHOTS_DIR set: a full-page PNG per run, named <lang>-<width>-<scheme>.png.
 const fs = require("fs");
@@ -57,15 +61,35 @@ function stub(scheme) {
   HapticFeedback: {impactOccurred(){}, notificationOccurred(){}, selectionChanged(){}}}};})();`;
 }
 
+// What each view measures: the scopes whose text is checked, the boxes
+// nothing may be drawn past, and the rows whose children may not overlap.
+const SPECS = {
+  grid: {
+    view: "view-grid", scopes: [".app-head", "#tabbar"],
+    boxes: "#view-grid .tile, .tabbar-btn, #view-grid .beacon, .app-head, #view-grid .pulse-row",
+    rows: "#view-grid .tile-top, #view-grid .tile-side, #view-grid .beacon-top, " +
+      "#view-grid .beacon-body, #view-grid .beacon-actions, #view-grid .pulse-row, .tabbar, " +
+      ".tabbar-btn, .app-head",
+  },
+  detail: {
+    view: "view-detail", scopes: [".app-head"],
+    boxes: "#view-detail .d-head, #view-detail .set-card, #view-detail .set-row, " +
+      "#view-detail .effort-steps, #view-detail .mode-seg, #view-detail .info-card, " +
+      "#view-detail .fact",
+    rows: "#view-detail .d-title-row, #view-detail .d-head, #view-detail .mode-seg, " +
+      "#view-detail .effort-steps, #view-detail .set-row",
+  },
+};
+
 // Runs in the page: every problem a person would see, as short strings.
-function measure([ellipsisOk, neverCut]) {
+function measure([ellipsisOk, neverCut, spec]) {
   const out = [];
   const cut = [];
   const vw = window.innerWidth;
   const de = document.documentElement;
   if (de.scrollWidth > vw + 0.5) out.push("page scrolls sideways: " + de.scrollWidth + " > " + vw);
-  const view = document.getElementById("view-grid");
-  const scopes = [document.querySelector(".app-head"), document.getElementById("tabbar"), view];
+  const view = document.getElementById(spec.view);
+  const scopes = spec.scopes.map((sel) => document.querySelector(sel)).concat([view]);
   const name = (el) => {
     const c = typeof el.className === "string" ? el.className.trim().split(/\s+/)[0] : "";
     return (el.id ? "#" + el.id : "") + (c ? "." + c : el.tagName.toLowerCase());
@@ -122,8 +146,7 @@ function measure([ellipsisOk, neverCut]) {
     }
   }
   // Every piece of a container stays inside it.
-  const boxes = document.querySelectorAll(
-    "#view-grid .tile, .tabbar-btn, #view-grid .beacon, .app-head, #view-grid .pulse-row");
+  const boxes = document.querySelectorAll(spec.boxes);
   for (const box of boxes) {
     if (!visible(box)) continue;
     const b = box.getBoundingClientRect();
@@ -143,9 +166,7 @@ function measure([ellipsisOk, neverCut]) {
     }
   }
   // Neighbours in a row never draw over each other (a pill over the ring).
-  const rows = document.querySelectorAll(
-    "#view-grid .tile-top, #view-grid .tile-side, #view-grid .beacon-top, #view-grid .beacon-body, " +
-    "#view-grid .beacon-actions, #view-grid .pulse-row, .tabbar, .tabbar-btn, .app-head");
+  const rows = document.querySelectorAll(spec.rows);
   for (const row of rows) {
     if (!visible(row)) continue;
     const kids = [...row.children].filter((k) => visible(k) &&
@@ -181,6 +202,25 @@ function measure([ellipsisOk, neverCut]) {
   return { problems: out, cut };
 }
 
+// Runs in the page, with the model sheet open: it fits the viewport.
+function measureSheet() {
+  const out = [];
+  const vw = window.innerWidth;
+  const de = document.documentElement;
+  if (de.scrollWidth > vw + 0.5) out.push("page scrolls sideways: " + de.scrollWidth + " > " + vw);
+  const modal = document.querySelector("#confirm-modal.is-sheet");
+  if (!modal || modal.closest("[hidden]")) return ["the model sheet did not open"];
+  const b = modal.getBoundingClientRect();
+  if (b.left < -0.5 || b.right > vw + 0.5) out.push("sheet past the viewport: " + b.left + "," + b.right);
+  if (modal.scrollWidth > modal.clientWidth + 0.5) out.push("sheet scrolls sideways");
+  for (const el of modal.querySelectorAll(".sheet-choice, .callout-warning, .modal-btn")) {
+    if (el.closest("[hidden]")) continue;
+    const r = el.getBoundingClientRect();
+    if (r.left < b.left - 0.5 || r.right > b.right + 0.5) out.push("outside the sheet: " + el.className);
+  }
+  return out;
+}
+
 (async () => {
   const pw = loadPlaywright();
   if (!pw) { console.log(JSON.stringify({ skip: "playwright-core not found" })); return; }
@@ -214,6 +254,12 @@ function measure([ellipsisOk, neverCut]) {
           }
           if (p.startsWith("/api/i18n/")) return route.fulfill({ json: L.catalog || {} });
           if (p === "/api/sessions") return route.fulfill({ json: Object.assign({}, CFG.sessions, L.ui ? { ui: L.ui } : {}) });
+          if (CFG.view === "detail" && L.detail) {
+            const base = "/api/sessions/" + encodeURIComponent(L.detail.label);
+            if (p === base) return route.fulfill({ json: Object.assign({}, L.detail, L.ui ? { ui: L.ui } : {}) });
+            if (p === base + "/preferences") return route.fulfill({ json: CFG.prefs || {} });
+            if (p === "/api/session-options") return route.fulfill({ json: CFG.options || {} });
+          }
           if (p === "/api/chats") return route.fulfill({ json: Object.assign({ chats: [], current: "" }, L.ui ? { ui: L.ui } : {}) });
           return route.fulfill({ json: {} });
         });
@@ -224,13 +270,34 @@ function measure([ellipsisOk, neverCut]) {
         // nothing about it): three tabs are the only layout to measure.
         if (await page.evaluate(() => document.getElementById("maintab-usage").hidden))
           result.errors.push(L.code + ": the Usage tab is not in the tab bar");
+        const detail = CFG.view === "detail";
+        if (detail) {
+          // No deep link opens a session: tap its tile, as a person does.
+          await page.evaluate((label) => {
+            const tile = [...document.querySelectorAll("#sessions .tile")].find((t) =>
+              (t.querySelector(".tile-label") || {}).textContent === label);
+            tile.click();
+          }, L.detail.label);
+          await page.waitForSelector("#view-detail:not([hidden]) #detail-settings:not([hidden])",
+                                     { timeout: 20000 });
+          await page.waitForSelector("#detail-model-row:not([disabled])", { timeout: 20000 });
+        }
         for (const width of CFG.widths) {
           await page.setViewportSize({ width, height: 900 });
           await page.evaluate(() => document.fonts.ready);
           // No enter animation mid-measure.
           await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
           await page.waitForTimeout(CFG.settle_ms || 400);
-          const m = await page.evaluate(measure, [CFG.ellipsis_ok, L.never_cut || []]);
+          const m = await page.evaluate(measure, [CFG.ellipsis_ok, L.never_cut || [],
+                                                  SPECS[detail ? "detail" : "grid"]]);
+          if (detail) {
+            await page.click("#detail-model-row");
+            await page.waitForSelector("#confirm-modal.is-sheet:not([hidden])", { timeout: 10000 });
+            await page.waitForTimeout(CFG.settle_ms || 400);
+            m.problems = m.problems.concat(await page.evaluate(measureSheet));
+            await page.keyboard.press("Escape");
+            await page.waitForSelector("#overlay", { state: "hidden", timeout: 10000 });
+          }
           result.runs.push({ lang: L.code, width, scheme, problems: m.problems, cut: m.cut });
           if (shots) {
             await page.screenshot({ path: path.join(shots, `${L.code}-${width}-${scheme}.png`), fullPage: true });
