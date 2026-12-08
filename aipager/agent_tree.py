@@ -10,6 +10,7 @@ never load ``aipager.i18n`` (tests/test_i18n_hook_isolation.py).
 
 from __future__ import annotations
 
+import bisect
 import math
 import re
 
@@ -28,7 +29,6 @@ _AGENT_TOOLS = ("Agent", "Task")
 _TASK_NOTIFICATION_PREFIX = "<task-notification>"
 _TASK_NOTIFICATION_SUFFIX = "</task-notification>"
 _TASK_ID_RE = re.compile(r"<task-id>\s*([A-Za-z0-9_-]+)\s*</task-id>")
-_NOTE_RE = re.compile(r"<note>(.*?)</note>", re.DOTALL)
 _STILL_RUNNING_NOTE = "background work of its own still running"
 _RESULT_OPEN = "<result>"
 _RESULT_CLOSE = "</result>"
@@ -45,49 +45,94 @@ def still_running_task_ids(text: str) -> list[str]:
     return [task_id for task_id, _block in still_running_notes(text)]
 
 
-def _last_result_tag(text: str, pos: int) -> str:
-    """The last ``<result>`` or ``</result>`` before *pos* ("" if none)."""
-    opened = text.rfind(_RESULT_OPEN, 0, pos)
-    closed = text.rfind(_RESULT_CLOSE, 0, pos)
-    if opened < 0 and closed < 0:
-        return ""
-    return _RESULT_OPEN if opened > closed else _RESULT_CLOSE
+class _Tags:
+    """Where the result and closing tags of one text sit, found once, so
+    that reading each notification is a lookup and the whole parse stays
+    linear in the text (review rev-iter4-001: a big result mentioning the
+    tags many times made the per-tag rescans quadratic).
 
+    ``depth[k]`` is the result depth after the k-th result tag (``<result>``
+    +1, ``</result>`` -1); ``low[k]`` the least of ``depth[0..k]``, and
+    ``low_after[k]`` the least of ``depth[k..]``."""
 
-def _results_pair(text: str, start: int = 0, end: int | None = None, *,
-                  closed: bool) -> bool:
-    """Whether the result tags in ``text[start:end]`` never close more than
-    they opened (and, with *closed*, leave none open)."""
-    depth = 0
-    for match in _RESULT_TAG_RE.finditer(text, start, len(text) if end is None else end):
-        depth += -1 if match.group(1) else 1
-        if depth < 0:
+    def __init__(self, text: str) -> None:
+        self.text = text
+        self.pos: list[int] = []
+        self.opens: list[bool] = []
+        self.depth: list[int] = []
+        self.low: list[int] = []
+        depth = 0
+        low = 0
+        for match in _RESULT_TAG_RE.finditer(text):
+            opens = not match.group(1)
+            depth += 1 if opens else -1
+            low = depth if not self.pos else min(low, depth)
+            self.pos.append(match.start())
+            self.opens.append(opens)
+            self.depth.append(depth)
+            self.low.append(low)
+        self.low_after = self.depth[:]
+        for k in range(len(self.low_after) - 2, -1, -1):
+            self.low_after[k] = min(self.low_after[k], self.low_after[k + 1])
+        self.closes = [m.start() for m in re.finditer(re.escape(_TASK_NOTIFICATION_SUFFIX), text)]
+
+    def before(self, pos: int) -> int:
+        """How many result tags start before *pos*."""
+        return bisect.bisect_left(self.pos, pos)
+
+    def last_result_tag(self, pos: int) -> str:
+        """The last ``<result>`` or ``</result>`` before *pos* ("" if none)."""
+        k = self.before(pos)
+        if k == 0:
+            return ""
+        return _RESULT_OPEN if self.opens[k - 1] else _RESULT_CLOSE
+
+    def top_level_at(self, pos: int) -> bool:
+        """Whether the opening tag at *pos*, after some result, sits where a
+        real notification of a batch does: straight after the previous
+        one's closing tag, with every result before it paired and closed,
+        and no result after it closing one opened before it."""
+        text = self.text
+        i = pos
+        while i > 0 and text[i - 1].isspace():
+            i -= 1
+        if not text.endswith(_TASK_NOTIFICATION_SUFFIX, 0, i):
             return False
-    return depth == 0 or not closed
+        k = self.before(pos)
+        base = self.depth[k - 1] if k else 0
+        if k and (base != 0 or self.low[k - 1] < 0):
+            return False  # a result before it left open, or closed unopened
+        return k == len(self.pos) or self.low_after[k] >= base
+
+    def next_close(self, pos: int) -> int:
+        """The first closing tag at or after *pos* (-1 if none)."""
+        k = bisect.bisect_left(self.closes, pos)
+        return self.closes[k] if k < len(self.closes) else -1
+
+    def head_end(self, start: int, nxt: int) -> int:
+        """Where the notification opening at *start* stops being Claude
+        Code's own header (task id, status, summary, note): its first result
+        tag, its closing tag or the next opening tag (*nxt*, -1 if none),
+        whichever comes first."""
+        ends = [i for i in (self.next_close(start), nxt) if i >= 0]
+        k = self.before(start)
+        if k < len(self.pos):
+            ends.append(self.pos[k])
+        return min(ends) if ends else len(self.text)
 
 
-def _top_level_at(text: str, pos: int) -> bool:
-    """Whether the opening tag at *pos*, after some result, sits where a
-    real notification of a batch does: straight after the previous one's
-    closing tag, with every result before it paired and closed, and no
-    result after it closing one opened before it."""
-    if not text[:pos].rstrip().endswith(_TASK_NOTIFICATION_SUFFIX):
-        return False
-    return (_results_pair(text, 0, pos, closed=True)
-            and _results_pair(text, pos, closed=False))
-
-
-def _head_end(text: str, start: int) -> int:
-    """Where the notification opening at *start* stops being Claude Code's
-    own header (task id, status, summary, note): its first result tag, its
-    closing tag or the next opening tag, whichever comes first."""
-    ends = [i for i in (text.find(tag, start) for tag in (
-        _RESULT_OPEN, _RESULT_CLOSE, _TASK_NOTIFICATION_SUFFIX,
-    )) if i >= 0]
-    nxt = text.find(_TASK_NOTIFICATION_PREFIX, start + len(_TASK_NOTIFICATION_PREFIX))
-    if nxt >= 0:
-        ends.append(nxt)
-    return min(ends) if ends else len(text)
+def _note(head: str) -> tuple[int, str] | None:
+    """Where the first ``<note>...</note>`` of *head* starts, and its
+    text: what a lazy ``<note>(.*?)</note>`` search finds (a ``<note>``
+    with no ``</note>`` after it has none after any later one either),
+    without the regex's rescan from every ``<note>``."""
+    start = head.find("<note>")
+    if start < 0:
+        return None
+    end = head.find("</note>", start + len("<note>"))
+    if end < 0:
+        return None
+    return start, head[start + len("<note>"):end]
 
 
 def still_running_notes(text: str) -> list[tuple[str, str]]:
@@ -114,8 +159,8 @@ def still_running_notes(text: str) -> list[tuple[str, str]]:
     * TRUSTED: no result tag before it at all. No quoted text can reach
       here: its own note counts.
     * Otherwise it MAY be quoted. It is taken as top-level when it sits as
-      a batch's next notification does (:func:`_top_level_at`): straight
-      after a closing tag, every result before it paired, and no result
+      a batch's next notification does (:meth:`_Tags.top_level_at`):
+      straight after a closing tag, every result before it paired, and no result
       after it closing more than it opens (an enclosing result's own
       ``</result>`` would). A result quoting a batch verbatim, or quoting
       a lone ``</result>``, fails that. Text crafted to read exactly as a
@@ -133,26 +178,33 @@ def still_running_notes(text: str) -> list[tuple[str, str]]:
         return []
     last: dict[str, tuple[bool, str]] = {}
     start = text.find(_TASK_NOTIFICATION_PREFIX)
+    tags = _Tags(text) if start >= 0 else None
     while start >= 0:
         here = start
         start = text.find(_TASK_NOTIFICATION_PREFIX, here + len(_TASK_NOTIFICATION_PREFIX))
-        before = _last_result_tag(text, here)
+        before = tags.last_result_tag(here)
         if before == _RESULT_OPEN:
             continue  # quoted inside a result
-        head = text[here:_head_end(text, here)]
-        note = _NOTE_RE.search(head)
-        still = note is not None and _STILL_RUNNING_NOTE in note.group(1)
-        match = _TASK_ID_RE.search(head, 0, note.start() if note is not None else len(head))
+        head = text[here:tags.head_end(here, start)]
+        note = _note(head)
+        still = note is not None and _STILL_RUNNING_NOTE in note[1]
+        match = _TASK_ID_RE.search(head, 0, note[0] if note is not None else len(head))
         if not match:
             continue
         task_id = match.group(1)
-        if still and before and not _top_level_at(text, here):
-            continue  # may be quoted: never a pause, nor the end of one
+        if still and before and not tags.top_level_at(here):
+            # May be quoted: never a pause. Only a pause is held back here;
+            # any other notification of the agent ends its pause (the safe
+            # side: the job only closes early).
+            continue
         # To its first closing tag; with none before the next opening tag,
         # up to that one (the text a notification read alone gives too).
-        end = text.find(_TASK_NOTIFICATION_SUFFIX, here, start if start >= 0 else len(text))
+        limit = start if start >= 0 else len(text)
+        end = tags.next_close(here)
+        if end >= 0 and end + len(_TASK_NOTIFICATION_SUFFIX) > limit:
+            end = -1
         block = (text[here:end + len(_TASK_NOTIFICATION_SUFFIX)] if end >= 0
-                 else text[here:start if start >= 0 else len(text)])
+                 else text[here:limit])
         last.pop(task_id, None)  # its newest notification, in text order
         last[task_id] = (still, block.strip())
     return [(task_id, block) for task_id, (still, block) in last.items() if still]
