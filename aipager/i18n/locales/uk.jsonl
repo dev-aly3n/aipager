@@ -72,7 +72,7 @@
 {"k": "app.err.send_failed", "src": "e4349ad3", "v": "Не вдалося надіслати {command}."}
 {"k": "app.fact.context", "src": "cc11b3a2", "v": "Контекст"}
 {"k": "app.fact.cost", "src": "64ae43e8", "v": "Вартість"}
-{"k": "app.fact.cwd", "src": "4b892fe0", "v": "Папка"}
+{"k": "app.fact.cwd", "src": "30baa249", "v": "Папка"}
 {"k": "app.fact.last_active", "src": "b5665ec6", "v": "Остання активність"}
 {"k": "app.fact.mode", "src": "a7b93d21", "v": "Режим"}
 {"k": "app.fact.mode_pending", "src": "d8a50365", "v": "{mode} (чекає на підтвердження Claude Code)"}
@@ -1249,9 +1249,6 @@
 {"k": "ui.btn.start_session", "src": "76684eaf", "v": "Запустити сесію"}
 {"k": "ui.btn.stop_and_switch", "src": "21c1d7af", "v": "Зупинити завдання й перемкнути"}
 {"k": "ui.btn.switch", "src": "3e44c920", "v": "Перемкнути"}
-{"k": "ui.btn.switch_to_ask", "src": "adc38b97", "v": "Увімкнути режим «Питати»"}
-{"k": "ui.btn.switch_to_auto", "src": "6f248734", "v": "Увімкнути режим Авто"}
-{"k": "ui.btn.switch_to_full", "src": "6b0abf06", "v": "Увімкнути режим «Повний доступ»"}
 {"k": "ui.btn.try_again", "src": "042c862e", "v": "Повторити"}
 {"k": "ui.btn.wait_more", "src": "6ffe3082", "v": "Зачекати ще 10 хв"}
 {"k": "ui.confirm.clear", "src": "b164a2b8", "v": "Очистити розмову в {session}?"}
@@ -1268,8 +1265,6 @@
 {"k": "ui.confirm.perms_full", "src": "401fe494", "v": "Перемкнути {session} у режим «Повний доступ»?"}
 {"k": "ui.confirm.perms_full_body", "src": "36f1fb1e", "v": "Усе виконується без жодних перевірок. Сесія перезапуститься, розмова збережеться."}
 {"k": "ui.confirm.perms_leave_full_body", "src": "1159bfd9", "v": "Сесія перезапуститься, розмова збережеться."}
-{"k": "ui.confirm.rename", "src": "92656d63", "v": "Перейменувати {session}?"}
-{"k": "ui.confirm.rename_body", "src": "5f22f72c", "v": "Сесія збереже історію та папку. Зміниться лише назва."}
 {"k": "ui.confirm.reset", "src": "e13d0ebf", "v": "Повернути налаштування за замовчуванням?"}
 {"k": "ui.confirm.reset_body", "src": "f2fd45cf", "v": "Власні налаштування цієї сесії видаляться, і вона знову братиме налаштування чату."}
 {"k": "ui.confirm.restart", "src": "47a0c787", "v": "Перезапустити {session}?"}
@@ -1282,8 +1277,10 @@
 {"k": "ui.conn.session_expired", "src": "c1c71ef8", "v": "Сесія входу закінчилася. Відкрий сторінку знову через {command} у Telegram."}
 {"k": "ui.conn.unreachable", "src": "eb8937f2", "v": "Немає зв'язку із сервером. Перевір тунель."}
 {"k": "ui.daemon.uptime", "src": "18bb02cb", "v": "працює {n} хв"}
+{"k": "ui.detail.info", "src": "4b631f69", "v": "Інформація"}
 {"k": "ui.detail.latest_reply", "src": "455aaef0", "v": "Остання відповідь"}
 {"k": "ui.detail.session_settings", "src": "ed40d944", "v": "Налаштування сесії"}
+{"k": "ui.detail.settings", "src": "c7f73bb5", "v": "Налаштування"}
 {"k": "ui.detail.settings_readonly", "src": "aebade5f", "v": "Змінювати їх може лише той, хто може надсилати цій сесії повідомлення."}
 {"k": "ui.diff.binary", "src": "810945bb", "v": "Двійковий файл (без перегляду)."}
 {"k": "ui.diff.change.added", "src": "172415f0", "v": "додано"}
@@ -1345,10 +1342,13 @@
 {"k": "ui.model.failed", "src": "a8ef2ee3", "v": "Не вдалося змінити модель."}
 {"k": "ui.model.now", "src": "3dd35778", "v": "Тепер модель {model}."}
 {"k": "ui.model.now_default", "src": "adbd22e1", "v": "Тепер модель {model}, і Claude Code зробив її моделлю за замовчуванням для нових сесій."}
+{"k": "ui.model.sheet_title", "src": "0b0597ac", "v": "Модель для {session}"}
 {"k": "ui.model.switching", "src": "4a9961a0", "v": "змінюю…"}
 {"k": "ui.model.title", "src": "68c2cc7f", "v": "Модель"}
 {"k": "ui.model.unconfirmed", "src": "ea52fe20", "v": "не підтверджено (перевір сесію)"}
 {"k": "ui.model.unreachable", "src": "82a93142", "v": "Немає зв'язку із сервером. Перевір модель сесії."}
+{"k": "ui.model.warn_body", "src": "2d486b63", "v": "Зміна моделі змушує Claude перечитати всю цю розмову без кешу запитів."}
+{"k": "ui.model.warn_cheaper", "src": "71abc6ec", "v": "Дешевше так: спершу надішли /compact, потім зміни модель."}
 {"k": "ui.new.chips_recent", "src": "76eec760", "v": "Нещодавні"}
 {"k": "ui.new.chips_suggested", "src": "7fcd8d44", "v": "Радимо"}
 {"k": "ui.new.cli_model", "src": "80e3c49d", "v": "модель за замовчуванням із Claude Code"}

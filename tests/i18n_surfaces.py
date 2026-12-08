@@ -337,6 +337,40 @@ def without_model_effort_page(texts: list) -> list:
     return out
 
 
+#: The Mini App page screens the session page settings redesign
+#: (2026-12-07) changed: the session page screens (the name edits in place, a
+#: Settings card holds Model, Effort and Permissions, Info the plain facts,
+#: and the menu only actions) and "Session created", which opens one. It
+#: added the model sheet, the Full access confirm and a cancelled rename,
+#: and removed the old model picker and menu mode-switch screens.
+SESSION_PAGE_SETTINGS_PAGE_SCREENS = frozenset({
+    "detail.background", "detail.background.busy", "detail.background.failed",
+    "detail.background.forced", "detail.background.left", "detail.background.menu",
+    "detail.busy", "detail.busy.changed", "detail.busy.cleared",
+    "detail.busy.compacting", "detail.busy.diff", "detail.busy.failed",
+    "detail.busy.menu", "detail.busy.mode_sent", "detail.busy.perms",
+    "detail.busy.perms_done", "detail.busy.refused", "detail.busy.rename",
+    "detail.busy.rename_bad", "detail.busy.rename_cancelled",
+    "detail.busy.rename_empty", "detail.busy.rename_failed", "detail.busy.rename_long",
+    "detail.busy.rename_reserved", "detail.busy.renamed", "detail.busy.reset_all",
+    "detail.busy.reset_confirm", "detail.busy.reset_done", "detail.busy.restart",
+    "detail.busy.restarted", "detail.busy.settings_failed",
+    "detail.busy.settings_saved", "detail.busy.stopped", "detail.busy.timeline",
+    "detail.busy.unreachable", "detail.gone", "detail.gone.again", "detail.gone.delete",
+    "detail.gone.delete_refused", "detail.gone.menu", "detail.gone.resumed",
+    "detail.gone.resumed_in_ask", "detail.idle", "detail.idle.diff_cwd_missing",
+    "detail.idle.diff_empty", "detail.idle.diff_error", "detail.idle.diff_git_error",
+    "detail.idle.diff_git_not_installed", "detail.idle.diff_missing",
+    "detail.idle.diff_no_commits_yet", "detail.idle.diff_not_a_git_repo",
+    "detail.idle.diff_something_else", "detail.idle.full_confirm", "detail.idle.kill",
+    "detail.idle.menu", "detail.idle.model", "detail.idle.model_refused",
+    "detail.idle.model_sheet", "detail.idle.model_switched",
+    "detail.idle.model_switching", "detail.idle.model_unconfirmed",
+    "detail.idle.model_unreachable", "detail.idle.perms", "detail.question",
+    "detail.unknown", "detail.unknown.diff_no_repo", "detail.waiting",
+    "detail.waiting.answer_sent", "new.created",
+})
+
 #: The Mini App page screens (tests/golden/miniapp_page_english.json) the
 #: three modes changed or added.
 THREE_MODES_PAGE_SCREENS = frozenset({

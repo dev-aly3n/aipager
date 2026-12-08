@@ -82,6 +82,8 @@ HTML_BODY = """\
   <symbol id="i-spark" viewBox="0 0 24 24"><path d="M11 3.5l1.8 4.9 4.9 1.8-4.9 1.8L11 16.9l-1.8-4.9-4.9-1.8 4.9-1.8z"/><path d="M18 14.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></symbol>
   <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 0 1 13-5.1L19.5 9M19.5 4.5V9H15M19.5 12a7.5 7.5 0 0 1-13 5.1L4.5 15M4.5 19.5V15H9"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+  <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4.5 16.5a7.5 7.5 0 1 1 15 0"/><path d="M12 16.5l3.5-4.5"/></symbol>
 </svg>
 
 <header class="app-head">
@@ -232,10 +234,6 @@ HTML_BODY = """\
     <p id="confirm-body" class="modal-body"></p>
     <!-- A step's own content: the token warning, the per-session report. -->
     <div id="confirm-extra" class="modal-extra" hidden></div>
-    <input id="confirm-rename-input" class="field-input" type="text"
-           autocomplete="off" autocapitalize="none" spellcheck="false"
-           maxlength="64" aria-label="New name" data-i18n-label="ui.shell.new_name_aria" dir="ltr" hidden>
-    <div id="confirm-rename-error" class="field-error" hidden></div>
     <div id="confirm-actions" class="modal-actions">
       <button type="button" id="confirm-cancel" class="modal-btn" data-i18n="ui.btn.cancel">Cancel</button>
       <button type="button" id="confirm-ok" class="modal-btn is-danger"></button>
@@ -326,9 +324,26 @@ HTML_BODY = """\
 
 <section id="view-detail" hidden>
   <div id="detail-header" class="d-head">
-    <div id="detail-ring" class="lamp lamp-lg" aria-hidden="true"></div>
+    <div id="detail-ring" class="lamp lamp-sm" aria-hidden="true"></div>
     <div class="d-title">
-      <div id="detail-label" class="detail-label" dir="ltr"></div>
+      <!-- The name, and its pencil: tap it to rename here (an inline
+           field with Save and Cancel; Escape and Back cancel). -->
+      <div class="d-title-row">
+        <div id="detail-label" class="detail-label" dir="ltr"></div>
+        <button type="button" id="detail-rename-btn" class="d-edit"
+                aria-label="Rename" data-i18n-label="ui.btn.action.rename" hidden><svg class="ic" aria-hidden="true"><use href="#i-rename"></use></svg></button>
+        <div id="detail-rename" class="d-rename" hidden>
+          <input id="detail-rename-input" class="field-input" type="text"
+                 autocomplete="off" autocapitalize="none" spellcheck="false"
+                 maxlength="64" enterkeyhint="done" aria-describedby="detail-rename-error"
+                 aria-label="New name" data-i18n-label="ui.shell.new_name_aria" dir="ltr">
+          <button type="button" id="detail-rename-save" class="d-edit d-edit-ok"
+                  aria-label="Save" data-i18n-label="ui.btn.save"><svg class="ic" aria-hidden="true"><use href="#i-check"></use></svg></button>
+          <button type="button" id="detail-rename-cancel" class="d-edit"
+                  aria-label="Cancel" data-i18n-label="ui.btn.cancel"><svg class="ic" aria-hidden="true"><use href="#i-close"></use></svg></button>
+        </div>
+      </div>
+      <div id="detail-rename-error" class="field-error" aria-live="polite" hidden></div>
       <div class="d-state-row">
         <span id="detail-status" class="status"></span>
         <span id="detail-state" class="d-state"></span>
@@ -359,19 +374,50 @@ HTML_BODY = """\
 
   <h2 class="sect-title" data-i18n="ui.detail.latest_reply">Latest reply</h2>
   <div id="detail-preview" class="preview" dir="auto"></div>
-  <dl id="detail-facts" class="facts"></dl>
-  <!-- Switch the RUNNING session's model (roadmap 8.35). Drawn only for a
-       live session; the note says why the picker is greyed out. -->
-  <div id="detail-model" class="groups" hidden></div>
-  <div id="detail-model-note" class="note" hidden></div>
-  <!-- Its effort level: the same dropdown (Default, low..max). -->
-  <div id="detail-effort" class="groups" hidden></div>
-  <div id="detail-effort-note" class="note" hidden></div>
 
-  <h2 class="sect-title" data-i18n="ui.detail.session_settings">Session settings</h2>
-  <div id="session-settings-groups" class="groups"></div>
-  <div id="session-settings-readonly" class="note" data-i18n="ui.detail.settings_readonly" hidden>Only someone who can prompt this session can change these.</div>
-  <button type="button" class="link-btn" id="session-settings-reset" data-i18n="ui.btn.reset_defaults" hidden>Reset to defaults</button>
+  <!-- What the viewer can change, changed right here (accent coloured):
+       the model (a sheet of choices), the effort (six stops) and the
+       permission mode (Ask | Auto | Full access). Read-only values are
+       plain; a session that is not running shows them off, with why. -->
+  <div id="detail-settings" class="set-sect" hidden>
+    <h2 class="sect-title" data-i18n="ui.detail.settings">Settings</h2>
+    <div class="set-card">
+      <button type="button" id="detail-model-row" class="set-row" aria-haspopup="dialog">
+        <span class="set-ic" aria-hidden="true"><svg class="ic"><use href="#i-spark"></use></svg></span>
+        <span class="set-label" data-i18n="ui.model.title">Model</span>
+        <span id="detail-model-value" class="set-value" dir="ltr"></span>
+        <svg class="ic chev" aria-hidden="true"><use href="#i-chevron"></use></svg>
+      </button>
+      <div id="detail-model-note" class="ctl-note" hidden></div>
+      <div class="set-block">
+        <div class="set-head">
+          <span class="set-ic" aria-hidden="true"><svg class="ic"><use href="#i-gauge"></use></svg></span>
+          <span id="detail-effort-label" class="set-label" data-i18n="ui.effort.title">Effort</span>
+          <span id="detail-effort-value" class="set-value" dir="auto"></span>
+        </div>
+        <div id="detail-effort" class="effort-steps" role="radiogroup"
+             aria-labelledby="detail-effort-label"></div>
+        <div class="effort-caps"><span data-i18n="ui.effort.faster">Faster</span><span data-i18n="ui.effort.smarter">Smarter</span></div>
+        <div id="detail-effort-note" class="ctl-note" hidden></div>
+      </div>
+      <div class="set-block">
+        <div class="set-head">
+          <span class="set-ic" aria-hidden="true"><svg class="ic"><use href="#i-perms"></use></svg></span>
+          <span id="detail-mode-label" class="set-label" data-i18n="ui.new.mode_title">Permission mode</span>
+        </div>
+        <div id="detail-mode" class="mode-seg" role="radiogroup" aria-labelledby="detail-mode-label"></div>
+        <p id="detail-mode-help" class="mode-help"></p>
+        <div id="detail-mode-note" class="ctl-note" hidden></div>
+      </div>
+    </div>
+    <div id="detail-settings-readonly" class="note" data-i18n="ui.detail.settings_readonly" hidden>Only someone who can prompt this session can change these.</div>
+    <div id="detail-settings-note" class="note" hidden></div>
+  </div>
+
+  <div id="detail-info" class="info-card">
+    <h2 class="sect-title" data-i18n="ui.detail.info">Info</h2>
+    <dl id="detail-facts" class="facts"></dl>
+  </div>
 
   <div class="groups disclosures">
     <button type="button" class="sect-toggle" id="tab-diff"></button>
@@ -380,6 +426,11 @@ HTML_BODY = """\
     <div id="timeline-note" class="sect-note" data-i18n="ui.timeline.note" hidden>The timeline only covers the current daemon run. It isn't saved across restarts, so an older session shows nothing here.</div>
     <div id="panel-timeline" class="panel" hidden></div>
   </div>
+
+  <h2 id="session-settings-title" class="sect-title" data-i18n="ui.detail.session_settings" hidden>Session settings</h2>
+  <div id="session-settings-groups" class="groups"></div>
+  <div id="session-settings-readonly" class="note" data-i18n="ui.detail.settings_readonly" hidden>Only someone who can prompt this session can change these.</div>
+  <button type="button" class="link-btn" id="session-settings-reset" data-i18n="ui.btn.reset_defaults" hidden>Reset to defaults</button>
 </section>
 """
 

@@ -257,7 +257,7 @@ def test_facts_and_reasons_follow_the_viewer(server, monkeypatch):
     assert [(f["id"], f["label"], f["value"]) for f in data["facts"]] == [
         ("model", "Model", "Opus 4.6"), ("context", "Context", "45%"), ("cost", "Cost", "$1.50"),
         ("working", "Working for", "3:12"), ("last_active", "Last active", "2m ago"),
-        ("mode", "Mode", "💬 Ask mode"), ("cwd", "Directory", "/home/op/proj")]
+        ("mode", "Mode", "💬 Ask mode"), ("cwd", "Folder", "/home/op/proj")]
     preferences.set_ui_language(VIEWER, "fa")
     data = _call(server, "GET", "/api/sessions/x1")[1]
     facts = {f["id"]: f for f in data["facts"]}

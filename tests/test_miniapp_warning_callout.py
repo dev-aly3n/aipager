@@ -56,13 +56,31 @@ def test_the_page_draws_it_as_an_alert_with_a_warning_sign():
     assert '"⚠️ " + t("ui.warn.title")' in block
 
 
-def test_effort_is_no_segmented_control():
-    """Effort is the Model dropdown (renderOptionGroup) everywhere; the
-    segmented control and its styles are gone."""
+def test_session_page_controls_are_the_new_shape():
+    """The session page's Effort is six stops and its mode a three-way
+    control; the old dropdown key and the old segmented control (and its
+    styles) are gone, while the New session and per-chat forms keep
+    Effort as the Model-style dropdown."""
     assert "renderEffortSegments" not in APP_JS
     assert not re.search(r"\.seg(-btn|-ends)?\b", STYLES_CSS)
-    for key in ("session-effort", "ns:effort", "new:effort"):
+    assert 'key: "session-effort"' not in APP_JS
+    assert "function renderEffortSteps(data)" in APP_JS
+    assert "function renderModeControl(data)" in APP_JS
+    assert ".effort-stop" in STYLES_CSS and ".mode-seg-btn" in STYLES_CSS
+    for key in ("ns:effort", "new:effort"):
         assert f'key: "{key}"' in APP_JS, key
+
+
+def test_the_model_sheet_warning_is_an_alert():
+    """The model sheet carries the same warning callout as the running
+    sessions dialog: role alert, the ⚠️ title, the two sentences."""
+    i = APP_JS.index("function openModelSheet()")
+    body = APP_JS[i:APP_JS.index("\n  function ", i + 10)]
+    assert 'warningCallout(["ui.model.warn_body", "ui.model.warn_cheaper"])' in body
+    j = APP_JS.index("function warningCallout(keys)")
+    block = APP_JS[j:j + 600]
+    assert 'setAttribute("role", "alert")' in block
+    assert '"⚠️ " + t("ui.warn.title")' in block
 
 
 def test_the_question_opens_in_the_confirm_dialog():

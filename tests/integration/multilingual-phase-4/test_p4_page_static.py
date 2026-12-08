@@ -176,7 +176,7 @@ def test_names_stay_untranslated_in_the_markup():
 
 
 @pytest.mark.parametrize("ident", ["new-name", "new-model-name", "new-folder-name",
-                                   "confirm-rename-input", "daemon-line"])
+                                   "detail-rename-input", "daemon-line"])
 def test_an_ltr_island_in_the_markup(ident):
     m = re.search(r"<[a-z]+[^>]*\bid=\"" + ident + r"\"[^>]*>", _markup())
     assert m and 'dir="ltr"' in m.group(0)

@@ -72,7 +72,7 @@
 {"k": "app.err.send_failed", "src": "e4349ad3", "v": "无法发送 {command}。"}
 {"k": "app.fact.context", "src": "cc11b3a2", "v": "上下文"}
 {"k": "app.fact.cost", "src": "64ae43e8", "v": "费用"}
-{"k": "app.fact.cwd", "src": "4b892fe0", "v": "文件夹"}
+{"k": "app.fact.cwd", "src": "30baa249", "v": "文件夹"}
 {"k": "app.fact.last_active", "src": "b5665ec6", "v": "上次活动"}
 {"k": "app.fact.mode", "src": "a7b93d21", "v": "模式"}
 {"k": "app.fact.mode_pending", "src": "d8a50365", "v": "{mode}（等待 Claude Code 确认）"}
@@ -1249,9 +1249,6 @@
 {"k": "ui.btn.start_session", "src": "76684eaf", "v": "启动会话"}
 {"k": "ui.btn.stop_and_switch", "src": "21c1d7af", "v": "停止任务并切换"}
 {"k": "ui.btn.switch", "src": "3e44c920", "v": "切换"}
-{"k": "ui.btn.switch_to_ask", "src": "adc38b97", "v": "切换到询问模式"}
-{"k": "ui.btn.switch_to_auto", "src": "6f248734", "v": "切换到自动模式"}
-{"k": "ui.btn.switch_to_full", "src": "6b0abf06", "v": "切换到完全访问模式"}
 {"k": "ui.btn.try_again", "src": "042c862e", "v": "重试"}
 {"k": "ui.btn.wait_more", "src": "6ffe3082", "v": "再等 10 分钟"}
 {"k": "ui.confirm.clear", "src": "b164a2b8", "v": "要清空 {session} 的对话吗？"}
@@ -1268,8 +1265,6 @@
 {"k": "ui.confirm.perms_full", "src": "401fe494", "v": "要把 {session} 切换到完全访问模式吗？"}
 {"k": "ui.confirm.perms_full_body", "src": "36f1fb1e", "v": "所有操作都不经任何检查直接运行。会话会重启，对话会保留。"}
 {"k": "ui.confirm.perms_leave_full_body", "src": "1159bfd9", "v": "会话会重启，对话会保留。"}
-{"k": "ui.confirm.rename", "src": "92656d63", "v": "要重命名 {session} 吗？"}
-{"k": "ui.confirm.rename_body", "src": "5f22f72c", "v": "会话会保留历史记录和文件夹。只有名称会改变。"}
 {"k": "ui.confirm.reset", "src": "e13d0ebf", "v": "要把设置恢复为默认值吗？"}
 {"k": "ui.confirm.reset_body", "src": "f2fd45cf", "v": "这个会话自己的设置会被清除，并重新沿用这个聊天的默认值。"}
 {"k": "ui.confirm.restart", "src": "47a0c787", "v": "要重启 {session} 吗？"}
@@ -1282,8 +1277,10 @@
 {"k": "ui.conn.session_expired", "src": "c1c71ef8", "v": "登录会话已过期。请在 Telegram 中通过 {command} 重新打开。"}
 {"k": "ui.conn.unreachable", "src": "eb8937f2", "v": "无法连接到服务器。请检查隧道。"}
 {"k": "ui.daemon.uptime", "src": "18bb02cb", "v": "已运行 {n} 分钟"}
+{"k": "ui.detail.info", "src": "4b631f69", "v": "信息"}
 {"k": "ui.detail.latest_reply", "src": "455aaef0", "v": "最新回复"}
 {"k": "ui.detail.session_settings", "src": "ed40d944", "v": "会话设置"}
+{"k": "ui.detail.settings", "src": "c7f73bb5", "v": "设置"}
 {"k": "ui.detail.settings_readonly", "src": "aebade5f", "v": "只有能给这个会话发消息的人才能更改这些设置。"}
 {"k": "ui.diff.binary", "src": "810945bb", "v": "二进制文件（无预览）。"}
 {"k": "ui.diff.change.added", "src": "172415f0", "v": "新增"}
@@ -1345,10 +1342,13 @@
 {"k": "ui.model.failed", "src": "a8ef2ee3", "v": "无法切换模型。"}
 {"k": "ui.model.now", "src": "3dd35778", "v": "模型现在是 {model}。"}
 {"k": "ui.model.now_default", "src": "adbd22e1", "v": "模型现在是 {model}，Claude Code 也把它设成了新会话的默认模型。"}
+{"k": "ui.model.sheet_title", "src": "0b0597ac", "v": "{session} 的模型"}
 {"k": "ui.model.switching", "src": "4a9961a0", "v": "正在更换…"}
 {"k": "ui.model.title", "src": "68c2cc7f", "v": "模型"}
 {"k": "ui.model.unconfirmed", "src": "ea52fe20", "v": "未确认（请检查会话）"}
 {"k": "ui.model.unreachable", "src": "82a93142", "v": "无法连接到服务器。请检查会话的模型。"}
+{"k": "ui.model.warn_body", "src": "2d486b63", "v": "更换模型会让 Claude 在没有请求缓存的情况下重新读取整个对话。"}
+{"k": "ui.model.warn_cheaper", "src": "71abc6ec", "v": "更省的办法：先发送 /compact，再更换模型。"}
 {"k": "ui.new.chips_recent", "src": "76eec760", "v": "最近"}
 {"k": "ui.new.chips_suggested", "src": "7fcd8d44", "v": "推荐"}
 {"k": "ui.new.cli_model", "src": "80e3c49d", "v": "Claude Code 自己的默认模型"}

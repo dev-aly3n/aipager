@@ -72,7 +72,7 @@
 {"k": "app.err.send_failed", "src": "e4349ad3", "v": "{command} gönderilemedi."}
 {"k": "app.fact.context", "src": "cc11b3a2", "v": "Bağlam"}
 {"k": "app.fact.cost", "src": "64ae43e8", "v": "Maliyet"}
-{"k": "app.fact.cwd", "src": "4b892fe0", "v": "Klasör"}
+{"k": "app.fact.cwd", "src": "30baa249", "v": "Klasör"}
 {"k": "app.fact.last_active", "src": "b5665ec6", "v": "Son etkinlik"}
 {"k": "app.fact.mode", "src": "a7b93d21", "v": "Mod"}
 {"k": "app.fact.mode_pending", "src": "d8a50365", "v": "{mode} (Claude Code'un onayı bekleniyor)"}
@@ -1249,9 +1249,6 @@
 {"k": "ui.btn.start_session", "src": "76684eaf", "v": "Oturumu başlat"}
 {"k": "ui.btn.stop_and_switch", "src": "21c1d7af", "v": "Görevi durdur ve geç"}
 {"k": "ui.btn.switch", "src": "3e44c920", "v": "Geç"}
-{"k": "ui.btn.switch_to_ask", "src": "adc38b97", "v": "Sor moduna geç"}
-{"k": "ui.btn.switch_to_auto", "src": "6f248734", "v": "Otomatik moda geç"}
-{"k": "ui.btn.switch_to_full", "src": "6b0abf06", "v": "Tam erişim moduna geç"}
 {"k": "ui.btn.try_again", "src": "042c862e", "v": "Tekrar dene"}
 {"k": "ui.btn.wait_more", "src": "6ffe3082", "v": "10 dk daha bekle"}
 {"k": "ui.confirm.clear", "src": "b164a2b8", "v": "{session} içindeki konuşma temizlensin mi?"}
@@ -1268,8 +1265,6 @@
 {"k": "ui.confirm.perms_full", "src": "401fe494", "v": "{session} Tam erişim moduna geçirilsin mi?"}
 {"k": "ui.confirm.perms_full_body", "src": "36f1fb1e", "v": "Her şey hiçbir denetim olmadan çalışır. Oturum yeniden başlar, konuşma korunur."}
 {"k": "ui.confirm.perms_leave_full_body", "src": "1159bfd9", "v": "Oturum yeniden başlar, konuşma korunur."}
-{"k": "ui.confirm.rename", "src": "92656d63", "v": "{session} yeniden adlandırılsın mı?"}
-{"k": "ui.confirm.rename_body", "src": "5f22f72c", "v": "Oturum geçmişini ve klasörünü korur. Yalnızca adı değişir."}
 {"k": "ui.confirm.reset", "src": "e13d0ebf", "v": "Varsayılan ayarlara dönülsün mü?"}
 {"k": "ui.confirm.reset_body", "src": "f2fd45cf", "v": "Bu oturumun kendi ayarları silinir ve yeniden sohbetin varsayılanlarını izler."}
 {"k": "ui.confirm.restart", "src": "47a0c787", "v": "{session} yeniden başlatılsın mı?"}
@@ -1282,8 +1277,10 @@
 {"k": "ui.conn.session_expired", "src": "c1c71ef8", "v": "Giriş oturumunun süresi doldu. Telegram'da {command} ile yeniden aç."}
 {"k": "ui.conn.unreachable", "src": "eb8937f2", "v": "Sunucuya ulaşılamıyor. Tüneli kontrol et."}
 {"k": "ui.daemon.uptime", "src": "18bb02cb", "v": "{n} dk'dır açık"}
+{"k": "ui.detail.info", "src": "4b631f69", "v": "Bilgi"}
 {"k": "ui.detail.latest_reply", "src": "455aaef0", "v": "Son yanıt"}
 {"k": "ui.detail.session_settings", "src": "ed40d944", "v": "Oturum ayarları"}
+{"k": "ui.detail.settings", "src": "c7f73bb5", "v": "Ayarlar"}
 {"k": "ui.detail.settings_readonly", "src": "aebade5f", "v": "Bunları yalnızca bu oturuma mesaj gönderebilen biri değiştirebilir."}
 {"k": "ui.diff.binary", "src": "810945bb", "v": "İkili dosya (önizleme yok)."}
 {"k": "ui.diff.change.added", "src": "172415f0", "v": "eklendi"}
@@ -1345,10 +1342,13 @@
 {"k": "ui.model.failed", "src": "a8ef2ee3", "v": "Model değiştirilemedi."}
 {"k": "ui.model.now", "src": "3dd35778", "v": "Model artık {model}."}
 {"k": "ui.model.now_default", "src": "adbd22e1", "v": "Model artık {model}; Claude Code bunu yeni oturumlar için varsayılan model de yaptı."}
+{"k": "ui.model.sheet_title", "src": "0b0597ac", "v": "{session} için model"}
 {"k": "ui.model.switching", "src": "4a9961a0", "v": "değiştiriliyor…"}
 {"k": "ui.model.title", "src": "68c2cc7f", "v": "Model"}
 {"k": "ui.model.unconfirmed", "src": "ea52fe20", "v": "onaylanmadı (oturumu kontrol et)"}
 {"k": "ui.model.unreachable", "src": "82a93142", "v": "Sunucuya ulaşılamadı. Oturumun modelini kontrol et."}
+{"k": "ui.model.warn_body", "src": "2d486b63", "v": "Modeli değiştirmek, Claude'un bu konuşmanın tamamını istek önbelleği olmadan baştan okumasına yol açar."}
+{"k": "ui.model.warn_cheaper", "src": "71abc6ec", "v": "Daha ucuz yol: önce /compact gönder, sonra modeli değiştir."}
 {"k": "ui.new.chips_recent", "src": "76eec760", "v": "Son kullanılanlar"}
 {"k": "ui.new.chips_suggested", "src": "7fcd8d44", "v": "Önerilen"}
 {"k": "ui.new.cli_model", "src": "80e3c49d", "v": "Claude Code'un varsayılan modeli"}
