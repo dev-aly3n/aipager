@@ -4,6 +4,7 @@ carries, and the state file's "agents" record (pure, clocks passed in)."""
 from __future__ import annotations
 
 import math
+import time
 
 import pytest
 
@@ -274,10 +275,47 @@ def test_an_unclosed_block_does_not_borrow_the_next_ones_note():
     assert at.still_running_task_ids(shell + _pause("a2d0", None)) == ["a2d0"]
 
 
+def test_an_unclosed_pause_block_ends_before_the_next_one():
+    """With no closing tag before the next opening tag, the block runs up
+    to that tag: never on to the next block's closing tag."""
+    unclosed = _pause("a2d0").rsplit("</task-notification>", 1)[0]
+    text = unclosed + "\n" + _done("b3e1")
+    assert at.still_running_notes(text) == [("a2d0", unclosed.strip())]
+
+
 def test_not_text_names_nothing():
     assert at.still_running_task_ids(None) == []  # type: ignore[arg-type]
     assert at.still_running_task_ids("no notification here") == []
     assert at.still_running_notes(None) == []  # type: ignore[arg-type]
+
+
+# ── parse time stays linear (review rev-iter4-001) ─────────────────────────
+
+_PAUSE_NOTE = "<note>stopped with background work of its own still running</note>"
+_BIG_UNITS = {
+    "close-then-open-tag": "</result> <task-notification>",
+    "open-then-open-tag": "<result> <task-notification>",
+    "batch-like-pauses": ("</result>\n</task-notification>\n<task-notification>"
+                          "<task-id>b3e1</task-id>" + _PAUSE_NOTE),
+    "unclosed-notes": "<note><task-notification>",
+    "mixed-batch-and-result": ("</result></task-notification>\n<task-notification>"
+                               "<task-id>b3e1</task-id>" + _PAUSE_NOTE + "<result>x"),
+}
+
+
+@pytest.mark.parametrize("unit", list(_BIG_UNITS))
+def test_a_big_result_full_of_tags_parses_in_linear_time(unit):
+    """About 250 KB of tag mentions in one result (an agent's final message
+    can be that long) is read in well under half a second; the per-tag
+    rescans of the first version took about 1 to 2 s on it."""
+    text = (_pause("a2d0", None).split("</task-notification>")[0] + "<result>"
+            + _BIG_UNITS[unit] * (250_000 // len(_BIG_UNITS[unit]))
+            + "</result>\n</task-notification>")
+    began = time.perf_counter()
+    ids = at.still_running_task_ids(text)
+    took = time.perf_counter() - began
+    assert "a2d0" in ids
+    assert took < 0.5, f"{took:.3f}s"
 
 
 # ── launched_child ──────────────────────────────────────────────────────────
