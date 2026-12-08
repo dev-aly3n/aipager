@@ -80,6 +80,24 @@ aipager 서버도, 계정도, 열린 포트도 없어요. 내 봇 token, 내 컴
 </tr>
 </table>
 
+## <a id="aipager-vs-claude-code-remote-control"></a>aipager와 Claude Code Remote Control 비교
+
+| | Claude Code Remote Control | aipager |
+|---|---|---|
+| 세션 하나를 쓰는 사람 | 계정 하나, 다른 사람은 링크로 읽기만 | 그룹, 사람마다 역할 |
+| 다른 사람의 승인 | 제공 안 함 | 역할이 허락하는 누구나, 채팅에 이름이 남음 |
+| API 키나 게이트웨이 | 거부됨 | 테스트함 |
+| Bedrock, Vertex, Foundry | 거부됨 | 테스트함, 클라우드 로그인은 건너뜀 |
+| 대화가 저장되는 곳 | Anthropic 서버 | 내 Telegram 채팅 |
+| 터미널을 닫으면 | 오프라인 | 계속 실행 |
+| 휴대폰에서 전체 권한 | 선택할 수 없음 | `/mode` |
+| 설치 | 명령 하나 | 명령 네 개와 내 봇 하나 |
+
+**Remote Control로 충분할 때는?** 혼자 일하고, claude.ai 요금제로 로그인하고, Anthropic 자체 앱을 쓰고 싶다면 Remote Control이 기본으로 들어 있고 명령 하나로 시작해요. 그걸 쓰세요. 두 번째 사람, API 키, 게이트웨이, 클라우드 제공업체가 등장하는 날, 그때부터가 aipager의 일이에요.
+
+**[전체 비교 →](https://aipager.run/ko/vs/claude-code-remote-control)**<br>
+<sub>2026년 12월 9일, Anthropic의 Remote Control 문서와 aipager 1.8.2 기준으로 확인했어요.</sub>
+
 ## <a id="a-quick-tour"></a>짧게 둘러보기
 
 ### <a id="questions-come-to-you"></a>질문이 나에게 와요

@@ -80,6 +80,24 @@ Tanpa server aipager, tanpa akun, tanpa port terbuka. Token bot milikmu, kompute
 </tr>
 </table>
 
+## <a id="aipager-vs-claude-code-remote-control"></a>aipager vs Claude Code Remote Control
+
+| | Claude Code Remote Control | aipager |
+|---|---|---|
+| Orang di satu sesi | Satu akun; orang lain hanya bisa membaca tautan | Satu grup, tiap orang dengan perannya |
+| Orang lain yang menyetujui | Tidak disediakan | Siapa pun yang perannya mengizinkan, disebut namanya di chat |
+| API key atau gateway | Ditolak | Sudah diuji |
+| Bedrock, Vertex atau Foundry | Ditolak | Sudah diuji, login cloud dilewati |
+| Tempat percakapan disimpan | Server Anthropic | Chat Telegram-mu |
+| Menutup terminal | Jadi offline | Tetap jalan |
+| Akses penuh dari ponsel | Tidak bisa dipilih | `/mode` |
+| Penyiapan | Satu perintah | Empat perintah dan bot milikmu sendiri |
+
+**Kapan Remote Control sudah cukup?** Kalau kamu kerja sendiri, login dengan paket claude.ai dan ingin aplikasi Anthropic sendiri, Remote Control sudah jadi bawaan dan bisa dimulai dengan satu perintah. Pakai saja. Begitu muncul orang kedua, API key, gateway atau penyedia cloud, itu tugas aipager.
+
+**[Perbandingan lengkap →](https://aipager.run/id/vs/claude-code-remote-control)**<br>
+<sub>Dicek pada 9 Desember 2026, berdasarkan dokumentasi Remote Control dari Anthropic dan aipager 1.8.2.</sub>
+
 ## <a id="a-quick-tour"></a>Tur singkat
 
 ### <a id="questions-come-to-you"></a>Pertanyaan datang kepadamu

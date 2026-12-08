@@ -82,6 +82,24 @@
 </tr>
 </table>
 
+## &rlm;<a id="aipager-vs-claude-code-remote-control"></a>aipager مقابل Claude Code Remote Control
+
+| | Claude Code Remote Control | aipager |
+|---|---|---|
+| عدد الأشخاص في جلسة واحدة | حساب واحد؛ والآخرون يقرؤون رابطًا فقط | مجموعة، لكل شخص دوره |
+| موافقة شخص آخر | غير متاحة | أي شخص يسمح دوره بذلك، باسمه في الدردشة |
+| مفتاح API أو بوابة | لا يقبله | مُختبَر |
+| Bedrock أو Vertex أو Foundry | لا يقبله | مُختبَر، دون تسجيل الدخول السحابي |
+| أين تُحفظ المحادثة | خوادم Anthropic | دردشات Telegram الخاصة بك |
+| إغلاق الطرفية | يصبح غير متصل | يبقى يعمل |
+| الوصول الكامل من الهاتف | لا يمكن اختياره | &lrm;`/mode` |
+| الإعداد | أمر واحد | أربعة أوامر وبوت خاص بك |
+
+**متى يكفي Remote Control؟** إن كان العمل فرديًا، وتسجيل الدخول بخطة claude.ai، والمطلوب تطبيق Anthropic نفسه، فـ Remote Control مدمج ويبدأ بأمر واحد. يمكنك استخدامه. ويوم يظهر شخص ثانٍ، أو مفتاح API، أو بوابة، أو مزوّد سحابي، يبدأ دور aipager.
+
+**[المقارنة الكاملة ←](https://aipager.run/ar/vs/claude-code-remote-control)**<br>
+<sub>رُوجعت الصفحة في ٩ ديسمبر ٢٠٢٦، على توثيق Remote Control من Anthropic وعلى aipager 1.8.2.</sub>
+
 ## <a id="a-quick-tour"></a>جولة سريعة
 
 ### <a id="questions-come-to-you"></a>الأسئلة تأتي إليك

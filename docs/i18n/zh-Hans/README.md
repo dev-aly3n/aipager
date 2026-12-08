@@ -80,6 +80,24 @@ Claude 此刻在做什么：它运行的工具、上下文、花费和改动的�
 </tr>
 </table>
 
+## <a id="aipager-vs-claude-code-remote-control"></a>aipager 与 Claude Code Remote Control 对比
+
+| | Claude Code Remote Control | aipager |
+|---|---|---|
+| 同一个会话有几个人用 | 一个账号；其他人只能阅读链接 | 一个群组，每人一个角色 |
+| 由别人批准 | 不提供 | 角色允许的任何人，在聊天里署名 |
+| API key 或网关 | 不接受 | 已测试 |
+| Bedrock、Vertex 或 Foundry | 不接受 | 已测试，跳过了云平台登录 |
+| 对话保存在哪里 | Anthropic 的服务器 | 你的 Telegram 聊天 |
+| 关掉终端 | 离线 | 继续运行 |
+| 在手机上用完全访问模式 | 无法选择 | `/mode` |
+| 安装 | 一条命令 | 四条命令，外加一个你自己的机器人 |
+
+**什么时候 Remote Control 就够用了？** 如果你一个人干活，用 claude.ai 套餐登录，又想用 Anthropic 自己的 app，那 Remote Control 是内置的，一条命令就能启动。用它就好。一旦多了第二个人、一个 API key、一个网关或者一个云服务商，那就是 aipager 的活了。
+
+**[完整对比 →](https://aipager.run/zh-Hans/vs/claude-code-remote-control)**<br>
+<sub>2026年12月9日核对，依据 Anthropic 的 Remote Control 文档和 aipager 1.8.2。</sub>
+
 ## <a id="a-quick-tour"></a>快速一览
 
 ### <a id="questions-come-to-you"></a>问题会来找你

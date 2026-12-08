@@ -80,6 +80,24 @@ Pas de serveur aipager, pas de compte, pas de port ouvert. Votre token de bot, v
 </tr>
 </table>
 
+## <a id="aipager-vs-claude-code-remote-control"></a>aipager vs Claude Code Remote Control
+
+| | Claude Code Remote Control | aipager |
+|---|---|---|
+| Personnes sur une session | Un seul compte ; les autres ne peuvent que lire un lien | Un groupe, chaque personne avec un rôle |
+| Validation par quelqu'un d'autre | Non proposé | Toute personne dont le rôle le permet, nommée dans la discussion |
+| Clé API ou passerelle | Refusé | Testé |
+| Bedrock, Vertex ou Foundry | Refusé | Testé, connexion cloud sautée |
+| Où la conversation est conservée | Serveurs d'Anthropic | Vos discussions Telegram |
+| Fermer le terminal | Passe hors ligne | Continue de tourner |
+| Accès complet depuis le téléphone | Impossible à sélectionner | `/mode` |
+| Installation | Une commande | Quatre commandes et votre propre bot |
+
+**Quand Remote Control suffit-il ?** Si personne d'autre ne travaille avec vous, que vous vous connectez avec un forfait claude.ai et que vous voulez l'app d'Anthropic elle-même, Remote Control est intégré et démarre en une commande. Utilisez-le. Le jour où arrivent une deuxième personne, une clé API, une passerelle ou un fournisseur cloud, c'est le terrain d'aipager.
+
+**[La comparaison complète →](https://aipager.run/fr/vs/claude-code-remote-control)**<br>
+<sub>Vérifié le 9 décembre 2026, avec la documentation Remote Control d'Anthropic et aipager 1.8.2.</sub>
+
 ## <a id="a-quick-tour"></a>Petite visite
 
 ### <a id="questions-come-to-you"></a>Les questions viennent à vous

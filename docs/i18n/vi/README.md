@@ -80,6 +80,24 @@ Không máy chủ aipager, không tài khoản, không cổng mở. Token bot c�
 </tr>
 </table>
 
+## <a id="aipager-vs-claude-code-remote-control"></a>aipager vs Claude Code Remote Control
+
+| | Claude Code Remote Control | aipager |
+|---|---|---|
+| Số người trên một phiên | Một tài khoản; người khác chỉ đọc được qua link | Một nhóm, mỗi người một vai trò |
+| Người khác duyệt | Không có | Bất kỳ ai có vai trò cho phép, kèm tên trong chat |
+| API key hoặc gateway | Bị từ chối | Đã kiểm thử |
+| Bedrock, Vertex hoặc Foundry | Bị từ chối | Đã kiểm thử, bỏ qua bước đăng nhập cloud |
+| Cuộc trò chuyện được lưu ở đâu | Máy chủ của Anthropic | Các chat Telegram của bạn |
+| Đóng terminal | Bị offline | Vẫn chạy |
+| Toàn quyền từ điện thoại | Không chọn được | `/mode` |
+| Thiết lập | Một lệnh | Bốn lệnh và một bot của riêng bạn |
+
+**Khi nào Remote Control là đủ?** Nếu bạn làm một mình, đăng nhập bằng gói claude.ai và muốn dùng chính app của Anthropic, Remote Control có sẵn và khởi động bằng một lệnh. Cứ dùng nó. Ngày có thêm người thứ hai, một API key, một gateway hay một nhà cung cấp cloud, đó là việc của aipager.
+
+**[So sánh đầy đủ →](https://aipager.run/vi/vs/claude-code-remote-control)**<br>
+<sub>Kiểm tra ngày 9 tháng 12 năm 2026, đối chiếu với tài liệu Remote Control của Anthropic và aipager 1.8.2.</sub>
+
 ## <a id="a-quick-tour"></a>Một vòng ngắn
 
 ### <a id="questions-come-to-you"></a>Câu hỏi tìm đến bạn
