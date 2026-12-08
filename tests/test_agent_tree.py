@@ -240,6 +240,23 @@ def test_a_genuine_pause_after_a_result_with_a_lone_close_is_lost_safely():
     assert at.still_running_notes(text) == []
 
 
+@pytest.mark.parametrize("text", [
+    # the prefix closes two results it never opened, then opens two and
+    # closes one: its depth ends at 0, but it went below 0 on the way
+    _done("b3e1", "q </result></result> r <result><result> s </result>\n"
+          "</task-notification>\n" + _pause("a2d0", None) + "\n<result> t"),
+    # the prefix closes more results than it opened and ends below 0
+    _done("b3e1", "x </result></result>\n</task-notification>\n"
+          + _pause("a2d0", None) + "\n<result><result> end"),
+], ids=["dips-below-zero-ends-at-zero", "ends-below-zero"])
+def test_a_pause_after_a_prefix_closing_unopened_results_is_no_pause(text):
+    """A prefix closing more results than it opened is quoted text (the
+    enclosing result's prose), so the pause after it revives no one
+    (rev-iter5-001)."""
+    assert at.still_running_task_ids(text) == []
+    assert at.still_running_notes(text) == []
+
+
 def test_crafted_text_reading_exactly_as_a_batch_is_the_accepted_gap():
     """A lone ``</result>``, a closing tag, a block, then a lone
     ``<result>``: the text is the same as a real batch. Pinned so a change
