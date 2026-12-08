@@ -5648,6 +5648,7 @@ function driveSessionSettingsHeadingOnlyOverGroups() {
         fail("a read-only viewer lost the heading or the read-only note over the groups");
       FIXTURES[prefs] = { schema: [], values: {}, can_edit: false };
       api.loadSessionSettings("dev");
+      if (!note.hidden) fail("the read-only note shows while its groups load");
       setTimeoutReal(() => {
         if (groups.children.length) fail("an empty schema still drew groups (nothing tested)");
         if (!title.hidden)
