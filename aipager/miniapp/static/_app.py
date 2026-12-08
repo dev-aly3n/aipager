@@ -1818,9 +1818,15 @@ APP_JS = r"""
   function renderSessionSettings() {
     var root = document.getElementById("session-settings-groups");
     root.innerHTML = "";
+    // The heading and the read-only note show only over groups: with none,
+    // the heading would sit right above Changed files and Timeline and
+    // label them as settings.
+    var title = document.getElementById("session-settings-title");
+    var readOnly = document.getElementById("session-settings-readonly");
+    title.hidden = true;
+    readOnly.hidden = true;
     if (!sessionSettingsData) { return; }
     var canEdit = !!sessionSettingsData.can_edit;
-    document.getElementById("session-settings-readonly").hidden = canEdit;
 
     // The label the LOADED DATA belongs to, not whatever view is current -
     // those can diverge mid-navigation, and a write must target the session
@@ -1845,6 +1851,9 @@ APP_JS = r"""
       });
     });
 
+    var hasGroups = root.children.length > 0;
+    title.hidden = !hasGroups;
+    readOnly.hidden = canEdit || !hasGroups;
     var reset = document.getElementById("session-settings-reset");
     reset.hidden = !(canEdit && anyOverridden);
   }

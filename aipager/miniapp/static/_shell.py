@@ -419,7 +419,7 @@ HTML_BODY = """\
     <dl id="detail-facts" class="facts"></dl>
   </div>
 
-  <h2 class="sect-title" data-i18n="ui.detail.session_settings">Session settings</h2>
+  <h2 id="session-settings-title" class="sect-title" data-i18n="ui.detail.session_settings" hidden>Session settings</h2>
   <div id="session-settings-groups" class="groups"></div>
   <div id="session-settings-readonly" class="note" data-i18n="ui.detail.settings_readonly" hidden>Only someone who can prompt this session can change these.</div>
   <button type="button" class="link-btn" id="session-settings-reset" data-i18n="ui.btn.reset_defaults" hidden>Reset to defaults</button>
