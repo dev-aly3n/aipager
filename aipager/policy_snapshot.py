@@ -369,9 +369,26 @@ def _header_tool_use_id(prompt) -> str | None:
     return m.group(1) if m else None
 
 
+#: The ``<task-id>`` right after a notification's opening tag. A resumed
+#: agent's notifications name only it (the agent id), never the call that
+#: launched it: that is read through the launch link (:func:`launch_pin_for_agent`).
+_HEADER_TASK_ID_RE = re.compile(
+    r"\A\s*<task-notification>\s*<task-id>\s*([A-Za-z0-9_-]{1,64})\s*</task-id>")
+
+
+def _header_task_id(prompt) -> str | None:
+    """The ``<task-id>`` in a task notification's header (right after its
+    opening tag). Never one quoted further on."""
+    if not isinstance(prompt, str):
+        return None
+    m = _HEADER_TASK_ID_RE.match(prompt)
+    return m.group(1) if m else None
+
+
 def _task_blocks(prompt: str) -> list[str]:
     """Each ``<task-notification>`` block of a wake-up prompt, from its
-    opening tag on."""
+    opening tag on, quoted ones included: for rights every block counts
+    and the strictest wins (see :func:`self_woken_snapshot`)."""
     out = []
     start = prompt.find("<task-notification>")
     while start != -1:
@@ -425,9 +442,12 @@ def self_woken_snapshot(session_name: str, current, turn_start_size,
       one or several blocks): never more than any turn that launched one.
       Each block's launch rights pinned (:func:`task_pin_key`, by the id in
       its header) count, with the own rights (when recorded), strictest
-      wins; a block with none (launched before they were recorded, the pin
-      expired, a producer never pinned) adds the own rights (else the
-      floor) and the snapshot it found (*current*).
+      wins; a block whose header names no tool-use-id is resolved through
+      its agent's launch link when one was recorded
+      (:func:`launch_pin_for_agent`; a link that cannot be trusted counts
+      the peer floor). A block with none (launched before they were
+      recorded, the pin expired, a producer never pinned) adds the own
+      rights (else the floor) and the snapshot it found (*current*).
 
     The effective floor lists are added unless the result bypasses it.
     Nothing of the turn before is carried but its style text: no peer
@@ -441,12 +461,28 @@ def self_woken_snapshot(session_name: str, current, turn_start_size,
         # one counts, the strictest wins. A block that names no pinned task
         # brings the fallback in. Text quoted in a result that looks like a
         # block only adds terms, so it can only narrow.
+        #
+        # On purpose, every block counts here, quoted ones included (unlike
+        # agent_tree.still_running_notes, which reads only top-level blocks
+        # for job bookkeeping). Rights must fail closed: a result is the
+        # task's own output and can hold a literal </result> or a whole
+        # crafted block, so a "top-level only" reading could be steered
+        # into dropping a stricter real block. Counting all of them can
+        # only narrow: an owner agent's report quoting a member agent's
+        # block gets the member's rules.
         parts: list[dict] = []
         unpinned = False
         blocks = _task_blocks(prompt)
         for block in blocks:
             tid = _header_tool_use_id(block)
-            pin = read_pin(session_name, task_pin_key(tid)) if tid else None
+            if tid:
+                pin = read_pin(session_name, task_pin_key(tid))
+            else:
+                # A resumed agent's report names only the agent: the call
+                # that launched it is read from the link its PostToolUse
+                # left (never from text quoted further on).
+                agent = _header_task_id(block)
+                pin = launch_pin_for_agent(session_name, agent) if agent else None
             if pin is None:
                 unpinned = True
                 continue
@@ -2685,6 +2721,47 @@ def read_pin(session_name: str, agent_id) -> dict | None:
     except (OSError, ValueError):
         return {}  # pinned but unreadable: no rules, so the caller fails closed
     return data if isinstance(data, dict) else {}
+
+
+def agent_launch_key(agent_id) -> str | None:
+    """The pin name an agent's launch link is kept under
+    (:func:`link_agent_launch`), or None for an id that cannot be one."""
+    if not isinstance(agent_id, str) or not agent_id:
+        return None
+    key = f"launch-{agent_id}"
+    return key if _pin_name(key) is not None else None
+
+
+def link_agent_launch(session_name: str, agent_id, tool_use_id) -> bool:
+    """Record that background agent *agent_id* was launched by the call
+    *tool_use_id*: its later reports name only the agent, and its launch
+    rights are that call's pin (:func:`task_pin_key`). A reference, never
+    a copy, so a live reload narrowing the call's pin narrows them too.
+    False when nothing was written."""
+    key = agent_launch_key(agent_id)
+    pin_key = task_pin_key(tool_use_id)
+    if key is None or pin_key is None or _pin_name(pin_key) is None:
+        return False
+    return write_pin(session_name, key, {"tool_use_id": tool_use_id,
+                                         "at": time.time()})
+
+
+def launch_pin_for_agent(session_name: str, agent_id) -> dict | None:
+    """The launch pin of the call that launched agent *agent_id*
+    (:func:`link_agent_launch`): None when no link was recorded or that
+    pin is gone, ``{}`` when the link or the pin cannot be trusted or read
+    (callers fail closed)."""
+    key = agent_launch_key(agent_id)
+    if key is None:
+        return None
+    link = read_pin(session_name, key)
+    if link is None:
+        return None
+    tool_use_id = link.get("tool_use_id") if isinstance(link, dict) else None
+    pin_key = task_pin_key(tool_use_id) if isinstance(tool_use_id, str) else None
+    if pin_key is None or _pin_name(pin_key) is None:
+        return {}
+    return read_pin(session_name, pin_key)
 
 
 def drop_pin(session_name: str, agent_id) -> None:

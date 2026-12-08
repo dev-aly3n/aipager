@@ -14,6 +14,7 @@ all duplicate notification bugs from the old system.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import itertools
 import json
 import logging
@@ -205,6 +206,15 @@ BG_AGENTS_RETRY_SECONDS: float = 60.0
 # Stopped agents remembered (id -> entry) so the still-running note can
 # restore one. Same bound as the table the ids come from.
 BG_AGENTS_RECENT_CAP: int = 20
+# Still-running notes whose queue line was read, per session (agent id
+# plus the notification's digest -> when Claude Code queued it): the same
+# notification comes again as its later queue lines and as a prompt.
+AGENT_NOTE_STAMPS_CAP: int = 64
+# Seconds a queue line's stamp (Claude Code's wall clock, read back on the
+# monotonic one) may trail an agent's start before its note counts as
+# older than that start: the daemon stamps a start when it handles the
+# hook, a moment after the agent began.
+AGENT_NOTE_STAMP_SLACK: float = 2.0
 # Answers whose status block is still kept current, per session. Each is
 # edited on its own (its final edit gets one retry). Several can be pending when a
 # job's agent reports back more than once or the operator asks something
@@ -1611,6 +1621,9 @@ class TrackedSession:
     # first saw none of its own agents running).
     bg_agents: dict = field(default_factory=dict)
     bg_agents_recent: dict = field(default_factory=dict)
+    # When each still-running note was queued (bg_agent_still_running's
+    # *note*), oldest first, capped at AGENT_NOTE_STAMPS_CAP. Transient.
+    agent_note_stamps: dict = field(default_factory=dict)
     pending_agent_calls: list = field(default_factory=list)
     agents_lines: list = field(default_factory=list)
     # Which agent started which: child id -> parent id, from the parent's
@@ -2252,10 +2265,12 @@ class TrackedSession:
         if info is not None:
             info["label"] = agent_type
             info["last_seen"] = now
+            info["last_start"] = now
             # A waiting agent resuming: it works again.
             info.pop("waiting", None)
             info.pop("paused", None)
             info.pop("children_gone_at", None)
+            info.pop("own_work", None)
         else:
             recent = self.bg_agents_recent.get(agent_id)
             if recent is not None:
@@ -2274,6 +2289,9 @@ class TrackedSession:
                 # Roadmap 8.120: how it was launched, for which of several
                 # open dialogs Claude Code shows first (prompt_stack).
                 "launch": launch,
+                # Its latest start: a note written before it is about an
+                # earlier stop (bg_agent_still_running's *noted_at*).
+                "last_start": now,
             }
         self.bg_agents_recent.pop(agent_id, None)
         while len(self.bg_agents) > ACTIVE_SUBAGENTS_CAP:
@@ -2388,12 +2406,15 @@ class TrackedSession:
                                                        "at": now}
 
     def bg_agent_stopped(self, agent_id: str, now: float, *,
-                         outcome: str = "done") -> bool:
+                         outcome: str = "done", in_job: bool = False) -> bool:
         """SubagentStop: the matching agent stopped. An id never started
         (the constant phantom SubagentStops) matches nothing. Its links go
         with it: an agent finished is nobody's running child, and an id
         used again starts with no children of its own. *outcome* is what
-        the answers listing it show ("stopped" for a kill)."""
+        the answers listing it show ("stopped" for a kill). *in_job*: it
+        was one of the job's agents, so a note saying it only paused for
+        work of its own (:meth:`bg_agent_still_running`) puts it back in
+        the job."""
         info = self.bg_agents.pop(agent_id, None)
         if info is None:
             return False
@@ -2406,6 +2427,10 @@ class TrackedSession:
         info.pop("waiting", None)
         info.pop("paused", None)
         info.pop("children_gone_at", None)
+        info.pop("own_work", None)
+        info.pop("in_job", None)
+        if in_job:
+            info["in_job"] = True
         info["stopped_at"] = now
         self.bg_agents_recent[agent_id] = info
         while len(self.bg_agents_recent) > BG_AGENTS_RECENT_CAP:
@@ -2451,23 +2476,109 @@ class TrackedSession:
         if info is not None:
             info["last_seen"] = now
 
-    def bg_agent_still_running(self, agent_id: str, now: float) -> bool:
+    def bg_agent_still_running(self, agent_id: str, now: float, *,
+                               note: str = "", noted_at: float | None = None,
+                               queued: bool = False) -> bool:
         """The parent's <task-notification> says *agent_id* stopped with
         background work of its own still running: it resumes later, so it
         is still one of this session's running agents. Only an id this
         session saw start can come back — a background shell's task id
-        never had a SubagentStart."""
+        never had a SubagentStart.
+
+        One its stop took off (a stop with no agent of its own running:
+        what it waits on is shells) is marked waiting on its own work
+        (:meth:`agent_waits_on_own_work`, until it resumes, stops, is
+        killed or :meth:`sweep_own_work_agents` drops it), and, when it
+        was one of the job's agents, put back in the job's table: the job
+        waits on it, so a Stop meanwhile is an interim, not the job's
+        Finished. An agent still running (a waiting parent, or a note read
+        after the agent resumed) is only touched. One a kill ended is
+        counted as running again, as before, but neither waits on work of
+        its own nor rejoins a job.
+
+        Only the agent's latest stop counts, never an older one (it may
+        have resumed and finished since: the job must not wait on it
+        again). *noted_at* (monotonic): when Claude Code queued the
+        notification, or a later time (the line or prompt it was read
+        from); one queued before the agent's latest start is about an
+        earlier stop and changes nothing. *note*: the notification's text.
+        Its ``enqueue`` line (*queued*) records when it was queued, and
+        each later copy (its ``remove`` line, its prompt) is dated by
+        that."""
+        if note:
+            key = f"{agent_id}:{hashlib.sha256(note.encode('utf-8', 'replace')).hexdigest()}"
+            if queued and noted_at is not None:
+                self.agent_note_stamps.pop(key, None)
+                self.agent_note_stamps[key] = noted_at
+                while len(self.agent_note_stamps) > AGENT_NOTE_STAMPS_CAP:
+                    self.agent_note_stamps.pop(next(iter(self.agent_note_stamps)))
+            else:
+                earlier = self.agent_note_stamps.get(key)
+                if earlier is not None:
+                    noted_at = earlier if noted_at is None else min(noted_at, earlier)
+        known = self.bg_agents.get(agent_id) or self.bg_agents_recent.get(agent_id)
+        if (noted_at is not None and isinstance(known, dict)
+                and isinstance(known.get("last_start"), (int, float))
+                and known["last_start"] > noted_at + AGENT_NOTE_STAMP_SLACK):
+            return False
         if agent_id in self.bg_agents:
             self.bg_agents[agent_id]["last_seen"] = now
             return True
         info = self.bg_agents_recent.pop(agent_id, None)
         if info is None:
             return False
+        in_job = info.pop("in_job", None) is True
         info["last_seen"] = now
+        if info.get("ended_by") == "killed":
+            # Ended by a kill: not paused (it gets the silence bound).
+            self.bg_agents[agent_id] = info
+            for rec in self.agents_lines:
+                rec.get("ends", {}).pop(agent_id, None)
+            return True
+        info["own_work"] = now
         self.bg_agents[agent_id] = info
         for rec in self.agents_lines:
             rec.get("ends", {}).pop(agent_id, None)
+        if in_job and agent_id not in self.active_subagents:
+            # The shape SubagentStart gives a job entry: a count, no row
+            # until the card draws one.
+            self.add_subagent(agent_id, {
+                "type": info.get("label") or "unknown",
+                "started_at": now,
+                "history_idx": None,
+                "activity": "",
+                "tool_count": 0,
+                "last_tool_at": 0.0,
+                "tools": [],
+            })
         return True
+
+    def agent_waits_on_own_work(self, agent_id: str) -> bool:
+        """Whether *agent_id* stopped with background work of its own still
+        running (its notification's note) and has not resumed since."""
+        info = self.bg_agents.get(agent_id) if agent_id else None
+        return isinstance(info, dict) and info.get("own_work") is not None
+
+    def sweep_own_work_agents(self, now: float, window: float) -> list[str]:
+        """Drop the agents waiting on work of their own for more than
+        *window* seconds since their pause, and return their ids. The
+        parent never sees that work end (an agent's own shells notify the
+        agent), so this is the bound. A dropped agent leaves the running
+        set and the job's table; an answer whose block lists it is left
+        exactly as last shown (silence, never "done")."""
+        dropped = [a for a, info in self.bg_agents.items()
+                   if info.get("own_work") is not None
+                   and now - info["own_work"] > window]
+        for agent_id in dropped:
+            self.bg_agents.pop(agent_id, None)
+            self.active_subagents.pop(agent_id, None)
+            self._forget_agent_links(agent_id)
+        if dropped:
+            self.agents_lines = [
+                rec for rec in self.agents_lines
+                if not set(rec["ids"]) & set(dropped)
+            ]
+        return dropped
 
     def sweep_bg_agents(self, now: float, window: float) -> list[str]:
         """Drop agents not heard from in *window* seconds (a lost
@@ -2710,12 +2821,25 @@ class TrackedSession:
         info["last_seen"] = now
         return children
 
-    def agent_resumed(self, agent_id: str) -> bool:
+    def agent_resumed(self, agent_id: str, *, new_work: bool = True) -> bool:
         """A tool event of *agent_id*'s own: if it was waiting, it works
         again (its resume SubagentStart was lost, or dropped as a repeat).
-        Returns whether it was waiting."""
+        Waiting on work of its own ends the same way, but only on
+        *new_work* (a tool call or dialog starting): each hook is a process
+        of its own, so the end of a tool call (its PostToolUse, a
+        notification) can arrive after the stop and the note, and the
+        payload carries no time to tell. Returns whether it was waiting
+        (either way)."""
         info = self.bg_agents.get(agent_id)
-        if info is None or not info.get("waiting"):
+        if info is None:
+            return False
+        if info.get("own_work") is not None:
+            if not new_work:
+                return False
+            # Waiting on work of its own: it works again too.
+            info.pop("own_work", None)
+            return True
+        if not info.get("waiting"):
             return False
         info.pop("waiting", None)
         info.pop("paused", None)
@@ -2724,11 +2848,16 @@ class TrackedSession:
 
     def agent_shielded(self, agent_id: str, now: float) -> bool:
         """Whether the silence sweeps must leave *agent_id* alone: it is
-        waiting, and an agent of its own runs, or the last of them ended
-        at most WAITING_PARENT_RESUME_SECONDS ago (or that is not stamped
-        yet)."""
+        waiting on work of its own (:meth:`sweep_own_work_agents` bounds
+        it), or it is waiting, and an agent of its own runs, or the last
+        of them ended at most WAITING_PARENT_RESUME_SECONDS ago (or that
+        is not stamped yet)."""
         info = self.bg_agents.get(agent_id)
-        if info is None or not info.get("waiting"):
+        if info is None:
+            return False
+        if info.get("own_work") is not None:
+            return True
+        if not info.get("waiting"):
             return False
         if self.agent_children_running(agent_id):
             return True

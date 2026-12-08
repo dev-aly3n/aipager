@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - The Mini App session page changes things where they are shown: tap ✎ to rename a session in place, and change its model, effort and permission mode in the new Settings card (a switch that restarts the session asks first); the ⋮ menu keeps only actions.
 
+### Fixed
+- A background agent that stops while background work of its own is still running no longer ends its job early, and its later report keeps the rights of the turn that launched it. Before, the job closed at that pause, and when the agent finished later its report could start a turn that was halted by the safety policy.
+
 ## [1.8.2] - 2026-12-06
 
 ### Changed
