@@ -523,6 +523,7 @@ Object.assign(SESSION_DETAIL_FIXTURES, {
   effort_hold_spent_after_restore: SESSION_DETAIL_FIXTURES.effort_stop_pick,
   model_hold_spent_after_restore: SESSION_DETAIL_FIXTURES.effort_stop_pick,
   model_hold_survives_poll_during_pick: SESSION_DETAIL_FIXTURES.effort_stop_pick,
+  session_settings_heading_only_over_groups: SESSION_DETAIL_FIXTURES.effort_stop_pick,
 });
 
 // ---- the Settings card for a viewer who cannot prompt, and a session
@@ -5624,7 +5625,43 @@ function driveModelHoldSurvivesPollDuringPick() {
   }, 10);
 }
 
+// "Session settings" heads its groups only: with none (or while they
+// load) it would sit right above Changed files and Timeline and label
+// them as settings. The read-only note goes with it.
+function driveSessionSettingsHeadingOnlyOverGroups() {
+  const title = byId["session-settings-title"];
+  const groups = byId["session-settings-groups"];
+  const note = byId["session-settings-readonly"];
+  const prefs = "/api/sessions/dev/preferences";
+  const withGroups = FIXTURES[prefs];
+  if (!withGroups.schema.length) fail("the default preferences have no group (nothing tested)");
+  api.openDetail("dev");
+  setTimeoutReal(() => {
+    if (!groups.children.length) fail("the session's groups did not render");
+    if (title.hidden) fail("the Session settings heading is hidden over its groups");
+    if (!note.hidden) fail("the read-only note shows to a viewer who can edit");
+    FIXTURES[prefs] = Object.assign(copyOf(withGroups), { can_edit: false });
+    api.loadSessionSettings("dev");
+    if (!title.hidden) fail("the Session settings heading shows while its groups load");
+    setTimeoutReal(() => {
+      if (title.hidden || note.hidden)
+        fail("a read-only viewer lost the heading or the read-only note over the groups");
+      FIXTURES[prefs] = { schema: [], values: {}, can_edit: false };
+      api.loadSessionSettings("dev");
+      setTimeoutReal(() => {
+        if (groups.children.length) fail("an empty schema still drew groups (nothing tested)");
+        if (!title.hidden)
+          fail("the Session settings heading shows with no groups, right above Changed files");
+        if (!note.hidden) fail("the read-only note shows with no groups under it");
+        console.log("ok: Session settings heading shows only over its groups");
+        process.exit(0);
+      }, 20);
+    }, 20);
+  }, 10);
+}
+
 Object.assign(DRIVERS, {
+  session_settings_heading_only_over_groups: driveSessionSettingsHeadingOnlyOverGroups,
   effort_settled_while_busy_holds_no_focus: driveEffortSettledWhileBusyHoldsNoFocus,
   mode_settled_while_busy_holds_no_focus: driveModeSettledWhileBusyHoldsNoFocus,
   effort_hold_spent_after_restore: driveEffortHoldSpentAfterRestore,

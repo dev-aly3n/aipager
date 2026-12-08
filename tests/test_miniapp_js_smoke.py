@@ -2479,6 +2479,8 @@ _SETTINGS_SCENARIOS = [
      "ok: model -> a hold is spent once the focus is given back"),
     ("model_hold_survives_poll_during_pick",
      "ok: model -> a poll during the pick keeps the row's focus for its end"),
+    ("session_settings_heading_only_over_groups",
+     "ok: Session settings heading shows only over its groups"),
 ]
 
 
@@ -2627,6 +2629,15 @@ _SETTINGS_MUTANTS = [
     pytest.param("      modelFocusHeld = own && (hadFocus || modelFocusHeld);",
                  "      modelFocusHeld = own && hadFocus;",
                  ["model_hold_survives_poll_during_pick"], id="model-hold-survives-poll"),
+    # "Session settings" never heads Changed files and Timeline alone.
+    pytest.param("    title.hidden = !hasGroups;", "    title.hidden = false;",
+                 ["session_settings_heading_only_over_groups"], id="heading-only-over-groups"),
+    pytest.param("    title.hidden = !hasGroups;", "    title.hidden = true;",
+                 ["session_settings_heading_only_over_groups"], id="heading-over-groups"),
+    pytest.param("    title.hidden = true;\n    readOnly.hidden = true;\n", "",
+                 ["session_settings_heading_only_over_groups"], id="heading-hidden-while-loading"),
+    pytest.param("    readOnly.hidden = canEdit || !hasGroups;", "    readOnly.hidden = canEdit;",
+                 ["session_settings_heading_only_over_groups"], id="read-only-note-only-over-groups"),
     pytest.param('    if (document.documentElement.getAttribute("dir") === "rtl" &&',
                  "    if (false &&", ["effort_rtl_arrows"], id="rtl-arrows"),
     # The background job's question still asks in the app from a segment.
