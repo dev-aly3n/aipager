@@ -4,6 +4,8 @@
 
 > Questa pagina è tradotta dalla pagina in inglese; se le due versioni non coincidono, vale quella in inglese. ([English](../../troubleshooting.md))
 
+Come risolvere i problemi più comuni con aipager: un bot che non risponde, sessioni che non partono o non riescono ad accedere, aggiornamenti andati storti e problemi con la Mini App o la lingua.
+
 I guasti più comuni e come si risolvono. Nel dubbio, esegui:
 
 ```sh

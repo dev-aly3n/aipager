@@ -4,6 +4,8 @@
 
 > Esta página es una traducción de la página en inglés; si no coinciden, la versión en inglés es la correcta. ([English](../../security.md))
 
+Cómo decide aipager quién puede manejar tu bot y qué puede hacer el bot una vez que lo manejan, y cómo protege tus secretos, tu inicio de sesión de Claude y tu equipo.
+
 aipager ejecuta Claude Code en tu nombre y se maneja desde Telegram. De ahí salen dos preguntas:
 
 1. ¿Quién puede manejar el bot?

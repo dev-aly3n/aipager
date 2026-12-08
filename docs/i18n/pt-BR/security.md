@@ -4,6 +4,8 @@
 
 > Esta página é uma tradução da página em inglês; se as duas não baterem, vale a versão em inglês. ([English](../../security.md))
 
+Como o aipager decide quem pode controlar o seu bot e o que o bot pode fazer depois de controlado, e como ele protege os seus segredos, o seu login do Claude e a sua máquina.
+
 O aipager roda o Claude Code em seu nome e é controlado pelo Telegram. Daí vêm duas perguntas:
 
 1. Quem pode controlar o bot?

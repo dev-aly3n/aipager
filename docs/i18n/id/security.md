@@ -4,6 +4,8 @@
 
 > Halaman ini diterjemahkan dari bahasa Inggris; kalau keduanya berbeda, versi bahasa Inggris yang berlaku. ([English](../../security.md))
 
+Bagaimana aipager menentukan siapa yang bisa mengendalikan bot kamu dan apa yang bisa dilakukan bot saat dikendalikan, serta bagaimana aipager melindungi rahasia, login Claude, dan komputer kamu.
+
 aipager menjalankan Claude Code atas namamu dan dikendalikan dari Telegram. Dari situ muncul dua pertanyaan:
 
 1. Siapa yang bisa mengendalikan bot?
