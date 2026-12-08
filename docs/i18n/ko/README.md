@@ -19,7 +19,7 @@
 <a href="../../../LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-2aabee?style=flat-square&labelColor=181c20"></a>
 </p>
 
-**[웹사이트](https://aipager.run)** · **[설치](#install)** · **[문서](#documentation)** · **[보안](security.md)** · **[변경 사항](../../../CHANGELOG.md)**
+**[웹사이트](https://aipager.run)** · **[설치](#install)** · **[문서](https://aipager.run/ko/docs)** · **[보안](https://aipager.run/ko/docs/security)** · **[변경 사항](../../../CHANGELOG.md)**
 
 **다른 언어로 읽기:** [English](../../../README.md) · [Español](../es/README.md) · [Русский](../ru/README.md) · [Português (Brasil)](../pt-BR/README.md) · [简体中文](../zh-Hans/README.md) · [Français](../fr/README.md) · [Deutsch](../de/README.md) · [العربية](../ar/README.md) · [Bahasa Indonesia](../id/README.md) · [Українська](../uk/README.md) · [Italiano](../it/README.md) · [Türkçe](../tr/README.md) · [فارسی](../fa/README.md) · [Tiếng Việt](../vi/README.md)
 

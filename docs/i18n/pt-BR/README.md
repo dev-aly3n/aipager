@@ -19,7 +19,7 @@ Elas rodam no seu próprio computador. Você acompanha, responde e passa o próx
 <a href="../../../LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-2aabee?style=flat-square&labelColor=181c20"></a>
 </p>
 
-**[Site](https://aipager.run)** · **[Instalação](#install)** · **[Documentação](#documentation)** · **[Segurança](security.md)** · **[Novidades](../../../CHANGELOG.md)**
+**[Site](https://aipager.run)** · **[Instalação](#install)** · **[Documentação](https://aipager.run/pt-BR/docs)** · **[Segurança](https://aipager.run/pt-BR/docs/security)** · **[Novidades](../../../CHANGELOG.md)**
 
 **Leia em outro idioma:** [English](../../../README.md) · [Español](../es/README.md) · [Русский](../ru/README.md) · [简体中文](../zh-Hans/README.md) · [Français](../fr/README.md) · [Deutsch](../de/README.md) · [한국어](../ko/README.md) · [العربية](../ar/README.md) · [Bahasa Indonesia](../id/README.md) · [Українська](../uk/README.md) · [Italiano](../it/README.md) · [Türkçe](../tr/README.md) · [فارسی](../fa/README.md) · [Tiếng Việt](../vi/README.md)
 

@@ -19,7 +19,7 @@
 <a href="../../../LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-2aabee?style=flat-square&labelColor=181c20"></a>
 </p>
 
-**[网站](https://aipager.run)** · **[安装](#install)** · **[文档](#documentation)** · **[安全](security.md)** · **[更新日志](../../../CHANGELOG.md)**
+**[网站](https://aipager.run)** · **[安装](#install)** · **[文档](https://aipager.run/zh-Hans/docs)** · **[安全](https://aipager.run/zh-Hans/docs/security)** · **[更新日志](../../../CHANGELOG.md)**
 
 **用其他语言阅读：** [English](../../../README.md) · [Español](../es/README.md) · [Русский](../ru/README.md) · [Português (Brasil)](../pt-BR/README.md) · [Français](../fr/README.md) · [Deutsch](../de/README.md) · [한국어](../ko/README.md) · [العربية](../ar/README.md) · [Bahasa Indonesia](../id/README.md) · [Українська](../uk/README.md) · [Italiano](../it/README.md) · [Türkçe](../tr/README.md) · [فارسی](../fa/README.md) · [Tiếng Việt](../vi/README.md)
 
