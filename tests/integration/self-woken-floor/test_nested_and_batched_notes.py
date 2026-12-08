@@ -638,18 +638,35 @@ QUOTED_OWNER_BLOCK = {
 }
 
 
+def _member_y_then_owner_x_report(tmp_path, run_hook, text):
+    """A member launched Y, then the owner launched X. The owner's turn is
+    the latest, so the session's own rights are the owner's: a deny can
+    only come from the report's own blocks, never from the session."""
+    entries = _member_job(tmp_path, run_hook, agent=Y, use=LY)
+    entries = _owner_job(tmp_path, run_hook, entries)
+    _ups(run_hook, _tx(tmp_path, entries), text)
+    entries += [_wake_row(text), _tool_use()]
+    return _pre(run_hook, _tx(tmp_path, entries))
+
+
 @pytest.mark.usefixtures("_long_after")
 @pytest.mark.parametrize("shape", list(QUOTED_OWNER_BLOCK))
 def test_hook_member_agent_report_quoting_an_owner_agent_block_denies_bash(
         tmp_path, run_hook, shape):
-    """The owner launched X, a member launched Y; Y's late report quotes X's
-    block. The quote lends Y nothing: still the member's rules."""
-    entries = _owner_job(tmp_path, run_hook)
-    entries = _member_job(tmp_path, run_hook, entries, agent=Y, use=LY)
-    text = QUOTED_OWNER_BLOCK[shape]()
-    _ups(run_hook, _tx(tmp_path, entries), text)
-    entries += [_wake_row(text), _tool_use()]
-    assert _pre(run_hook, _tx(tmp_path, entries)) == "deny"
+    """A member launched Y, then the owner launched X; Y's late report
+    quotes X's block. The quote lends Y nothing: still the member's rules,
+    though the session's own rights (the owner's) would run Bash."""
+    assert _member_y_then_owner_x_report(
+        tmp_path, run_hook, QUOTED_OWNER_BLOCK[shape]()) == "deny"
+
+
+@pytest.mark.usefixtures("_long_after")
+def test_hook_owner_agent_report_in_the_member_then_owner_setup_runs_bash(
+        tmp_path, run_hook):
+    """Control for the test above: in the same setup X's own report runs
+    Bash, so the session's rights do not deny on their own."""
+    assert _member_y_then_owner_x_report(
+        tmp_path, run_hook, finished_block(X)) is None
 
 
 @pytest.mark.usefixtures("_long_after")
