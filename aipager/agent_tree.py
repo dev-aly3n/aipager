@@ -172,6 +172,13 @@ def still_running_notes(text: str) -> list[tuple[str, str]]:
       pause (the safe side: the job only closes early, and the agent's
       late report keeps its launch rights).
 
+    The accepted fail-safe losses, where a genuine pause that is not a
+    batch's first block is not taken: an earlier report's or its own
+    result holding a stray result tag or an unclosed quoted block, and a
+    later report's lone ``</result>`` (it reads exactly as an enclosing
+    quoted result's own close, so taking the pause there would let quoted
+    text revive an agent).
+
     Only the header (before the block's first result tag, closing tag or
     next opening tag) names the task id and carries the note."""
     if not isinstance(text, str):

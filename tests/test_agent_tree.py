@@ -240,6 +240,20 @@ def test_a_genuine_pause_after_a_result_with_a_lone_close_is_lost_safely():
     assert at.still_running_notes(text) == []
 
 
+@pytest.mark.parametrize("stray", [
+    "a stray </result> in prose",
+    "a stray </result> and </task-notification> in prose",
+], ids=["lone-close", "lone-close-and-closing-tag"])
+def test_a_genuine_pause_before_a_later_reports_lone_close_is_lost_safely(stray):
+    """A later report's lone ``</result>`` reads as an enclosing quoted
+    result's own close, so a pause in the middle of the batch (not its
+    first block) is lost: the safe side, accepted (tester-iter5-001).
+    Pinned so a change of the rule is seen."""
+    text = (_done("c4f2") + "\n" + _pause("a2d0") + "\n"
+            + _done("b3e1", stray))
+    assert at.still_running_notes(text) == []
+
+
 @pytest.mark.parametrize("text", [
     # the prefix closes two results it never opened, then opens two and
     # closes one: its depth ends at 0, but it went below 0 on the way

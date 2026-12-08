@@ -8,7 +8,10 @@ Orchestrator decisions in force:
 (2) a genuine batched pause after an earlier block whose result holds a
     literal ``</result>``, ``<result>`` or an unclosed quoted block may be
     lost: the job closes, no agent is revived, launch rights are kept, the
-    owner's turn is not halted;
+    owner's turn is not halted. Iteration 6 widens it to a pause in the
+    middle of a batch before a LATER report whose result holds a lone
+    ``</result>`` (tester-iter5-001): it reads as an enclosing quoted
+    result's own close, so the parser is not loosened for it;
 (3) ``still_running_task_ids`` / ``still_running_notes`` parse a ~250 KB
     pathological prompt in well under 0.5 s.
 
@@ -314,18 +317,48 @@ def padded(text: str, where: str) -> str:
     return PADDING() + "\n" + text if where == "before" else text + "\n" + PADDING()
 
 
-@pytest.mark.parametrize("where", ["before", "after"])
-@pytest.mark.parametrize("case", list(SMALL_KEPT))
+# Padding BEFORE "pause, then a report with a lone </result>" makes the
+# pause a batch's middle block: the later lone </result> then reads as an
+# enclosing quoted result's close and the pause is lost, the accepted
+# fail-safe (tester-iter5-001, same class as decision (2)).
+PADDED_LOST = {("pause-then-quoted-close-tags", "before")}
+PADDED_KEPT = [pytest.param(c, w, id=f"{c}-{w}")
+               for c in SMALL_KEPT for w in ("before", "after")
+               if (c, w) not in PADDED_LOST]
+
+
+@pytest.mark.parametrize(("case", "where"), PADDED_KEPT)
 def test_big_padded_kept_batch_gives_the_small_answer(case, where):
     small = set(agent_tree.still_running_task_ids(SMALL_KEPT[case]())) & {X, Y, Z}
     big = set(agent_tree.still_running_task_ids(padded(SMALL_KEPT[case](), where)))
     assert big & {X, Y, Z} == small
 
 
-@pytest.mark.parametrize("where", ["before", "after"])
-@pytest.mark.parametrize("case", list(SMALL_KEPT))
+@pytest.mark.parametrize(("case", "where"), PADDED_KEPT)
 def test_big_padded_kept_batch_finds_x(case, where):
     assert X in agent_tree.still_running_task_ids(padded(SMALL_KEPT[case](), where))
+
+
+@pytest.mark.parametrize(("case", "where"), sorted(PADDED_LOST),
+                         ids=[f"{c}-{w}" for c, w in sorted(PADDED_LOST)])
+def test_big_padded_lost_batch_names_no_one_but_x(case, where):
+    """Padding can only lose the pause, never name anyone new."""
+    small = set(agent_tree.still_running_task_ids(SMALL_KEPT[case]()))
+    big = set(agent_tree.still_running_task_ids(padded(SMALL_KEPT[case](), where)))
+    assert big <= small <= {X}
+
+
+@pytest.mark.parametrize(("case", "where"), sorted(PADDED_LOST),
+                         ids=[f"{c}-{w}" for c, w in sorted(PADDED_LOST)])
+def test_ups_padded_lost_batch_revives_no_one_and_closes(rig, case, where):
+    sess = batched(rig, padded(SMALL_KEPT[case](), where))
+    assert Y not in sess.active_subagents
+    rig.hook("SubagentStart", agent_id=X, agent_type=KIND)
+    rig.hook("SubagentStop", agent_id=X, agent_type=KIND)
+    rig.hook("UserPromptSubmit", prompt=finished_block(X))
+    stop(rig, "Shipped.", background_tasks=[])
+    assert not ({X, Y} & set(sess.active_subagents))
+    assert not sess.job_background_open()
 
 
 @pytest.mark.parametrize("where", ["before", "after"])
@@ -334,28 +367,50 @@ def test_big_padded_quoted_pause_is_still_not_found(case, where):
     assert X not in agent_tree.still_running_task_ids(padded(SMALL_QUOTED[case](), where))
 
 
-# A pause in the MIDDLE of a batch, before (not after) a report whose
-# prose holds a stray tag. Decision (2) accepts a loss only for a pause
-# AFTER such a report; these are expected to be found.
+# A pause in the MIDDLE of a batch, before a report whose prose holds a
+# stray tag. A later stray <result> leaves it found. A later lone
+# </result> reads exactly as an enclosing quoted result's own close, so
+# the pause may be lost: accepted as the same fail-safe class as decision
+# (2) (tester-iter5-001). The parser is never loosened for it: quoted text
+# must never revive an agent more easily.
 MIDDLE_PAUSE = {
-    "finished-pause-stray-close": lambda: (
-        finished_block(Z) + "\n" + pause_block(X) + "\n"
-        + finished_block(Y, "a stray </result> in prose")),
-    "pause-pause-stray-close": lambda: (
-        pause_block(Z) + "\n" + pause_block(X) + "\n"
-        + finished_block(Y, "a stray </result> in prose")),
-    "finished-pause-stray-close-tags": lambda: (
-        finished_block(Z) + "\n" + pause_block(X) + "\n"
-        + finished_block(Y, "a stray </result> and </task-notification> in prose")),
     "finished-pause-stray-open": lambda: (
         finished_block(Z) + "\n" + pause_block(X) + "\n"
         + finished_block(Y, "it read <result> early")),
+}
+# case -> (prompt, the ids it may name). Z's pause in pause-pause is the
+# batch's first block (trusted), so it is kept.
+MIDDLE_LOST = {
+    "finished-pause-stray-close": (lambda: (
+        finished_block(Z) + "\n" + pause_block(X) + "\n"
+        + finished_block(Y, "a stray </result> in prose")), {X}),
+    "pause-pause-stray-close": (lambda: (
+        pause_block(Z) + "\n" + pause_block(X) + "\n"
+        + finished_block(Y, "a stray </result> in prose")), {X, Z}),
+    "finished-pause-stray-close-tags": (lambda: (
+        finished_block(Z) + "\n" + pause_block(X) + "\n"
+        + finished_block(Y, "a stray </result> and </task-notification> in prose")), {X}),
 }
 
 
 @pytest.mark.parametrize("case", list(MIDDLE_PAUSE))
 def test_parser_a_middle_pause_before_a_stray_tag_report_is_found(case):
     assert X in agent_tree.still_running_task_ids(MIDDLE_PAUSE[case]())
+
+
+@pytest.mark.parametrize("case", list(MIDDLE_LOST))
+def test_parser_a_middle_pause_before_a_lone_close_names_no_one_else(case):
+    make, allowed = MIDDLE_LOST[case]
+    ids = agent_tree.still_running_task_ids(make())
+    assert set(ids) <= allowed
+    assert len(ids) == len(set(ids))
+
+
+def test_parser_a_trusted_first_pause_survives_a_later_lone_close():
+    """The loss is the middle pause only: the batch's first block keeps
+    its pause."""
+    make, _ = MIDDLE_LOST["pause-pause-stray-close"]
+    assert Z in agent_tree.still_running_task_ids(make())
 
 
 def test_big_a_batch_of_many_genuine_pauses_names_every_agent():
@@ -429,14 +484,41 @@ def test_ups_big_genuine_pause_keeps_the_job_open(rig, case):
     assert sess.job_background_open()
 
 
-@pytest.mark.parametrize("case", list(MIDDLE_PAUSE))
-def test_ups_a_middle_pause_before_a_stray_tag_report_keeps_the_agent_in_the_job(rig, case):
+def _middle_batch(rig, prompt):
     sess = launched(rig, X, Y, Z)
     for a in (X, Y, Z):
         rig.hook("SubagentStop", agent_id=a, agent_type=KIND)
-    rig.hook("UserPromptSubmit", prompt=MIDDLE_PAUSE[case]())
+    rig.hook("UserPromptSubmit", prompt=prompt)
     stop(rig, "One waits.", background_tasks=[])
+    return sess
+
+
+@pytest.mark.parametrize("case", list(MIDDLE_PAUSE))
+def test_ups_a_middle_pause_before_a_stray_tag_report_keeps_the_agent_in_the_job(rig, case):
+    sess = _middle_batch(rig, MIDDLE_PAUSE[case]())
     assert X in sess.active_subagents
+
+
+@pytest.mark.parametrize("case", list(MIDDLE_LOST))
+def test_ups_a_middle_pause_before_a_lone_close_revives_no_one_else(rig, case):
+    make, allowed = MIDDLE_LOST[case]
+    sess = _middle_batch(rig, make())
+    assert not ({X, Y, Z} - allowed) & set(sess.active_subagents)
+    assert not sess.agent_waits_on_own_work(Y)
+
+
+@pytest.mark.parametrize("case", list(MIDDLE_LOST))
+def test_ups_a_middle_pause_before_a_lone_close_ends_cleanly_after_x_reports(rig, case):
+    """X resumes and reports finished: X and Y are gone; the job closes
+    unless Z's trusted pause still holds it open."""
+    make, allowed = MIDDLE_LOST[case]
+    sess = _middle_batch(rig, make())
+    rig.hook("SubagentStart", agent_id=X, agent_type=KIND)
+    rig.hook("SubagentStop", agent_id=X, agent_type=KIND)
+    rig.hook("UserPromptSubmit", prompt=finished_block(X))
+    stop(rig, "Shipped.", background_tasks=[])
+    assert not ({X, Y} & set(sess.active_subagents))
+    assert sess.job_background_open() == (Z in allowed)
 
 
 @pytest.mark.parametrize("shape", list(QUOTED_DEEP))
@@ -735,6 +817,14 @@ LOST = {
     "small-middle-pause-before-stray-close": lambda: (
         pause_block(Y) + "\n" + pause_block(X) + "\n"
         + finished_block(Y, "a stray </result> in prose")),
+    # MIDDLE_LOST and the padded-before shape with Y in Z's place (an
+    # unlinked Z would bring in the fallback rights on its own)
+    "small-middle-finished-pause-stray-close": lambda: (
+        finished_block(Y) + "\n" + pause_block(X) + "\n"
+        + finished_block(Y, "a stray </result> in prose")),
+    "small-middle-finished-pause-stray-close-tags": lambda: (
+        finished_block(Y) + "\n" + pause_block(X) + "\n"
+        + finished_block(Y, "a stray </result> and </task-notification> in prose")),
     **{f"big-{k}": v for k, v in BIG_LOST.items()},
 }
 
