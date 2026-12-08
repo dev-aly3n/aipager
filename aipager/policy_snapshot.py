@@ -387,7 +387,8 @@ def _header_task_id(prompt) -> str | None:
 
 def _task_blocks(prompt: str) -> list[str]:
     """Each ``<task-notification>`` block of a wake-up prompt, from its
-    opening tag on."""
+    opening tag on, quoted ones included: for rights every block counts
+    and the strictest wins (see :func:`self_woken_snapshot`)."""
     out = []
     start = prompt.find("<task-notification>")
     while start != -1:
@@ -460,6 +461,15 @@ def self_woken_snapshot(session_name: str, current, turn_start_size,
         # one counts, the strictest wins. A block that names no pinned task
         # brings the fallback in. Text quoted in a result that looks like a
         # block only adds terms, so it can only narrow.
+        #
+        # On purpose, every block counts here, quoted ones included (unlike
+        # agent_tree.still_running_notes, which reads only top-level blocks
+        # for job bookkeeping). Rights must fail closed: a result is the
+        # task's own output and can hold a literal </result> or a whole
+        # crafted block, so a "top-level only" reading could be steered
+        # into dropping a stricter real block. Counting all of them can
+        # only narrow: an owner agent's report quoting a member agent's
+        # block gets the member's rules.
         parts: list[dict] = []
         unpinned = False
         blocks = _task_blocks(prompt)
