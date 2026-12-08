@@ -19,7 +19,7 @@
 <a href="../../../LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-2aabee?style=flat-square&labelColor=181c20"></a>
 </p>
 
-**[网站](https://aipager.run)** · **[安装](#install)** · **[文档](#documentation)** · **[安全](security.md)** · **[更新日志](../../../CHANGELOG.md)**
+**[网站](https://aipager.run)** · **[安装](#install)** · **[文档](https://aipager.run/zh-Hans/docs)** · **[安全](https://aipager.run/zh-Hans/docs/security)** · **[更新日志](../../../CHANGELOG.md)**
 
 **用其他语言阅读：** [English](../../../README.md) · [Español](../es/README.md) · [Русский](../ru/README.md) · [Português (Brasil)](../pt-BR/README.md) · [Français](../fr/README.md) · [Deutsch](../de/README.md) · [한국어](../ko/README.md) · [العربية](../ar/README.md) · [Bahasa Indonesia](../id/README.md) · [Українська](../uk/README.md) · [Italiano](../it/README.md) · [Türkçe](../tr/README.md) · [فارسی](../fa/README.md) · [Tiếng Việt](../vi/README.md)
 
@@ -221,7 +221,7 @@ docker run -d --restart=unless-stopped --name aipager \
 
 把希望 Claude 编辑的文件夹挂载到 `/workspace` 下。挂载 `~/.claude` 会带上你的 Claude 凭据和保存的对话：在主机上运行一次 `claude` 登录，或者用 `docker exec -it aipager claude` 在容器里登录。
 
-标签：`latest`、`1.8`、`1.8.1`（一个对应精确版本，一个对应次版本）。
+标签：`latest`、`1.8`、`1.8.2`（一个对应精确版本，一个对应次版本）。
 
 ### <a id="nix"></a>Nix
 

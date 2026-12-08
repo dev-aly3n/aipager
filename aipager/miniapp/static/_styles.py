@@ -772,6 +772,8 @@ CSS = """
   .tile-project.tile-none { white-space: normal; overflow-wrap: break-word; }
   /* Korean wraps between words, never inside one. */
   :root:lang(ko) .tile-state, :root:lang(ko) .tile-age { word-break: keep-all; }
+  /* Korean breaks between words on the session page, as it is read. */
+  :root:lang(ko) #view-detail { word-break: keep-all; }
   /* 320px: a little less padding, so one long word ("desconhecido") fits. */
   @media (max-width: 359px) {
     .tile { padding-inline: 12px; }
@@ -928,11 +930,19 @@ CSS = """
   /* In the header the status is a dot leading the state sentence; its
      word stays in the DOM for screen readers. */
   .d-state-row .status { gap: 0; padding: 0; font-size: 0; line-height: 0; background: none; }
-  .d-state-row .status::before { width: 8px; height: 8px; background: var(--lamp-rest); }
-  .d-state-row .status-busy::before { background: var(--lamp-work); box-shadow: 0 0 0 3px var(--lamp-work-soft); }
-  .d-state-row .status-tasks::before { background: var(--lamp-work); box-shadow: 0 0 0 3px var(--lamp-work-soft); }
-  .d-state-row .status-waiting::before { background: var(--lamp-need); box-shadow: 0 0 0 3px var(--need-soft); }
-  .d-state-row .status-gone::before { background: var(--lamp-out); }
+  .d-state-row .status::before { display: none; }
+  /* The header lamp is a dot in the state's colour (no context number:
+     Context has its meter in Info). */
+  .d-head .lamp-sm { --ring: 10px; width: 20px; height: 20px; margin-block-start: 3px; }
+  /* The pencil and the rename field's Save and Cancel: 44px targets
+     around a small accent tile. Not .icon-btn, so the pencil never
+     mirrors in a right-to-left page. */
+  .d-edit { flex: 0 0 auto; display: grid; place-items: center; min-width: 44px; min-height: 44px; margin-block: -8px; border-radius: var(--r-ctl); color: var(--accent); }
+  .d-edit .ic { width: 32px; height: 32px; padding: 7px; border-radius: 10px; background: var(--lamp-work-soft); }
+  .d-edit-ok .ic { color: var(--on-accent); background: var(--accent); }
+  .d-edit:disabled { opacity: 0.45; }
+  .d-rename { flex: 1 1 auto; display: flex; align-items: center; gap: var(--s1); min-width: 0; }
+  .d-rename .field-input { flex: 1 1 auto; min-width: 0; min-height: 44px; font-weight: 600; }
   .d-title .pill { margin-top: var(--s2); }
   .pill {
     flex: 0 0 auto;
@@ -1116,7 +1126,56 @@ CSS = """
     overflow-wrap: anywhere;
   }
   .fact-mono dd { font-family: var(--mono); font-size: 13px; font-weight: 500; }
-  #detail-model, #detail-effort { margin-top: var(--s3); }
+  .info-card .facts { margin-top: 0; }
+  .fact-meter { margin-top: 6px; block-size: 4px; }
+
+  /* ---- the session's Settings card: changed where it is shown -----------
+     What the viewer can change is accent coloured; a read-only or
+     disabled value is ink, with no chevron. */
+  .set-card { border-radius: var(--r-card); overflow: hidden; background: var(--surface); border: 1px solid var(--line); }
+  .set-row { display: flex; align-items: center; gap: var(--s3); width: 100%; min-height: 56px; padding: var(--s2) var(--s4); text-align: start; }
+  .set-ic { flex: 0 0 auto; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; color: var(--accent); background: var(--lamp-work-soft); }
+  .set-ic .ic { width: 18px; height: 18px; }
+  /* Read-only or not live: the icons go quiet too, nothing reads tappable. */
+  #detail-settings:not([data-state="on"]) .set-ic { color: var(--ink-3); background: var(--fill); }
+  /* The label keeps its word (up to half the row); the value takes the
+     rest and ends in an ellipsis when it must. */
+  .set-label { flex: 0 0 auto; max-inline-size: 50%; font-weight: 500; overflow-wrap: anywhere; }
+  .set-head .set-label:last-child { flex: 1 1 auto; max-inline-size: none; }
+  .set-value { flex: 1 1 auto; min-width: 0; font-weight: 600; text-align: end; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .set-value.is-off { color: var(--ink-2); }
+  .set-row:disabled .chev { display: none; }
+  .set-card > .ctl-note { margin: 0; padding: 0 var(--s4) var(--s3); }
+  .set-block { padding: var(--s3) var(--s4) var(--s4); border-top: 1px solid var(--line); }
+  .set-head { display: flex; align-items: center; gap: var(--s3); min-height: 32px; }
+  .ctl-note { margin: var(--s2) 0 0; font-size: 13px; line-height: 18px; color: var(--ink-3); }
+  /* Effort: six stops on a track, filled up to the level in force (--at). */
+  .effort-steps { position: relative; display: flex; margin-top: var(--s2); }
+  .effort-steps::before, .effort-steps::after { content: ""; position: absolute; top: 50%; block-size: 4px; margin-top: -2px; border-radius: 2px; inset-inline-start: calc(100% / 12); }
+  .effort-steps::before { inset-inline-end: calc(100% / 12); background: var(--meter-track); }
+  .effort-steps::after { inline-size: calc((100% - 100% / 6) * var(--at, 0) / 5); background: var(--accent); }
+  .effort-stop { position: relative; z-index: 1; flex: 1 1 0; min-width: 0; min-height: 44px; display: grid; place-items: center; border-radius: var(--r-chip); }
+  .effort-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--meter-track); }
+  .effort-stop.is-fill .effort-dot { background: var(--accent); }
+  .effort-stop[aria-checked="true"] .effort-dot { width: 22px; height: 22px; background: var(--on-accent); border: 4px solid var(--accent); }
+  .effort-steps:not([data-state="on"])::after, .effort-steps:not([data-state="on"]) .is-fill .effort-dot { background: var(--ink-3); }
+  .effort-steps:not([data-state="on"]) [aria-checked="true"] .effort-dot { background: var(--surface); border-color: var(--ink-3); }
+  .effort-caps { display: flex; justify-content: space-between; gap: var(--s2); font-size: var(--fs-cap); line-height: var(--lh-cap); color: var(--ink-3); }
+  /* Permissions: Ask | Auto | Full access; Full access in force is amber. */
+  /* Each segment as wide as its words, the room left shared out; a
+     segment whose word cannot fit moves to its own row (French at 320 px)
+     instead of breaking it. */
+  .mode-seg { display: flex; flex-wrap: wrap; gap: 2px; margin-top: var(--s3); padding: 3px; border-radius: var(--r-ctl); background: var(--fill); }
+  .mode-seg-btn { flex: 1 1 auto; min-width: min-content; min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 2px 4px; border-radius: 11px; font-size: 13px; line-height: 17px; font-weight: 600; text-align: center; color: var(--accent); border: 1px solid transparent; }
+  .mode-seg-btn .ic { width: 14px; height: 14px; }
+  .mode-word { min-width: 0; }
+  .mode-seg-btn[aria-checked="true"] { color: var(--ink); background: var(--surface); border-color: var(--line); }
+  .mode-seg-btn.mode-full[aria-checked="true"] { color: var(--warn-ink); background: var(--warn-soft); border-color: var(--warn-line); }
+  .mode-seg-btn:disabled { opacity: 0.45; }
+  .mode-seg:not([data-state="on"]) .mode-seg-btn { color: var(--ink-2); }
+  .mode-seg .mode-seg-btn[aria-checked="true"]:disabled { opacity: 1; }
+  .mode-help { margin: var(--s2) 0 0; font-size: 13px; line-height: 18px; color: var(--ink-2); }
+  .mode-help.is-warn { color: var(--warn-ink); }
   .link-btn {
     min-height: 44px;
     margin-top: var(--s1);
@@ -1601,8 +1660,23 @@ CSS = """
   }
   .modal-title { margin: 0 0 var(--s2); font-size: 18px; line-height: 24px; font-weight: 700; }
   .modal-body { margin: 0 0 var(--s5); font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--ink-2); }
-  #confirm-rename-input { margin: 0 0 6px; text-align: start; }
-  #confirm-rename-error { margin: 0 0 var(--s4); text-align: start; }
+  /* A sheet: the same dialog, risen from the bottom edge (the session
+     page's model choices and its mode switch confirm). */
+  .overlay.is-sheet { align-items: flex-end; padding-inline: 0; padding-block-end: 0; }
+  .modal.is-sheet {
+    max-width: 560px;
+    max-height: calc(100vh - var(--s6));
+    overflow-y: auto;
+    padding-block-end: calc(var(--s4) + var(--safe-bottom));
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+    text-align: start;
+    animation: sheet-up var(--t-enter) var(--ease);
+  }
+  .sheet-list { display: flex; flex-direction: column; gap: var(--s2); margin-bottom: var(--s3); }
+  .sheet-choice { display: flex; flex-direction: column; justify-content: center; width: 100%; min-height: 56px; padding: var(--s2) var(--s4); border-radius: var(--r-ctl); text-align: start; background: var(--fill); }
+  .sheet-name { font-weight: 600; color: var(--accent); }
+  .sheet-hint { font-size: 13px; line-height: 18px; color: var(--ink-3); overflow-wrap: anywhere; }
   .modal-actions { display: flex; gap: 10px; }
   /* Long button words (the running-sessions question): one per row, the
      main answer on top. */
@@ -1644,12 +1718,13 @@ CSS = """
   @keyframes view-in { from { opacity: 0; transform: translateY(8px); } }
   @keyframes rise-in { from { opacity: 0; transform: translateY(6px) scale(0.98); } }
   @keyframes sheet-in { from { opacity: 0; transform: translateY(16px) scale(0.98); } }
+  @keyframes sheet-up { from { transform: translateY(100%); } }
   @keyframes pop-in { from { opacity: 0; transform: scale(0.94); } }
   @keyframes fade-in { from { opacity: 0; } }
 
   @media (hover: hover) {
     .tile:hover, .shelf-row:hover, .chip:hover { border-color: color-mix(in srgb, var(--ink) 22%, var(--surface)); }
-    .menu-item:hover, .grp-head:hover, .choice:hover, .sect-toggle:hover { background: var(--fill); }
+    .menu-item:hover, .grp-head:hover, .choice:hover, .sect-toggle:hover, .set-row:not(:disabled):hover { background: var(--fill); }
   }
 
   /* Reduced motion: every loop stops on a state that still reads (a
@@ -1661,7 +1736,7 @@ CSS = """
     .skel::after { animation: none; display: none; }
     .lamp-spin::before { animation: none; }
     .updates-check.is-checking .ic { animation: none; }
-    section:not([hidden]), .is-new, .menu, .modal, .overlay, .grp-body { animation: none; }
+    section:not([hidden]), .is-new, .menu, .modal, .modal.is-sheet, .overlay, .grp-body { animation: none; }
     #notice, .tile, .fab, .primary, .chip, .grp-caret::before, .chev { transition: none; }
     .tile:active, .primary:active, .fab:active, .pill:active, .chip:active,
     .beacon-body:active, .icon-btn:active, .shelf-row:active, .kebab:active { transform: none; }

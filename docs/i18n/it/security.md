@@ -4,6 +4,8 @@
 
 > Questa pagina è tradotta dalla pagina in inglese; se le due versioni non coincidono, vale quella in inglese. ([English](../../security.md))
 
+Come aipager decide chi può comandare il tuo bot e cosa può fare il bot quando viene comandato, e come protegge i tuoi segreti, il tuo accesso a Claude e il tuo computer.
+
 aipager esegue Claude Code per conto tuo e si comanda da Telegram. Da qui nascono due domande:
 
 1. Chi può comandare il bot?

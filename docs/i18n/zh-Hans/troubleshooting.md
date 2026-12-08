@@ -1,8 +1,10 @@
 # 故障排除
 
-<!-- i18n-source: docs/troubleshooting.md @ f3d5b335 -->
+<!-- i18n-source: docs/troubleshooting.md @ 28363ea9 -->
 
 > 本页译自英文；如果两者不一致，以英文版为准。（[English](../../troubleshooting.md)）
+
+如何解决使用 aipager 时最常见的问题：机器人没有回应、会话无法启动或登录、更新出错，以及 Mini App 或语言方面的问题。
 
 常见故障和修复方法。拿不准的时候，运行：
 

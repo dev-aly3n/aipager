@@ -17,7 +17,7 @@ They run on your own computer. You follow them, answer them and steer them from 
 <a href="https://github.com/dev-aly3n/aipager/blob/main/LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-2aabee?style=flat-square&labelColor=181c20"></a>
 </p>
 
-**[Website](https://aipager.run)** · **[Install](#install)** · **[Docs](https://github.com/dev-aly3n/aipager/tree/main/docs)** · **[Security](https://github.com/dev-aly3n/aipager/blob/main/docs/security.md)** · **[Changelog](https://github.com/dev-aly3n/aipager/blob/main/CHANGELOG.md)**
+**[Website](https://aipager.run)** · **[Install](#install)** · **[Docs](https://aipager.run/en/docs)** · **[Security](https://aipager.run/en/docs/security)** · **[Changelog](https://github.com/dev-aly3n/aipager/blob/main/CHANGELOG.md)**
 
 **Read this in:** [Español](https://github.com/dev-aly3n/aipager/tree/main/docs/i18n/es) · [Русский](https://github.com/dev-aly3n/aipager/tree/main/docs/i18n/ru) · [Português (Brasil)](https://github.com/dev-aly3n/aipager/tree/main/docs/i18n/pt-BR) · [简体中文](https://github.com/dev-aly3n/aipager/tree/main/docs/i18n/zh-Hans) · [Français](https://github.com/dev-aly3n/aipager/tree/main/docs/i18n/fr) · [Deutsch](https://github.com/dev-aly3n/aipager/tree/main/docs/i18n/de) · [한국어](https://github.com/dev-aly3n/aipager/tree/main/docs/i18n/ko) · [العربية](https://github.com/dev-aly3n/aipager/tree/main/docs/i18n/ar) · [Bahasa Indonesia](https://github.com/dev-aly3n/aipager/tree/main/docs/i18n/id) · [Українська](https://github.com/dev-aly3n/aipager/tree/main/docs/i18n/uk) · [Italiano](https://github.com/dev-aly3n/aipager/tree/main/docs/i18n/it) · [Türkçe](https://github.com/dev-aly3n/aipager/tree/main/docs/i18n/tr) · [فارسی](https://github.com/dev-aly3n/aipager/tree/main/docs/i18n/fa) · [Tiếng Việt](https://github.com/dev-aly3n/aipager/tree/main/docs/i18n/vi)
 
@@ -218,7 +218,7 @@ docker run -d --restart=unless-stopped --name aipager \
 
 Mount the folders you want Claude to edit under `/workspace`. The `~/.claude` mount carries your Claude credentials and conversation history: run `claude` on the host once to log in, or `docker exec -it aipager claude` to log in inside the container.
 
-Tags: `latest`, `1.8`, `1.8.1` (semver track + minor track).
+Tags: `latest`, `1.8`, `1.8.2` (semver track + minor track).
 
 ### Nix
 

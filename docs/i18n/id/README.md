@@ -19,7 +19,7 @@ Semuanya berjalan di komputermu sendiri. Kamu bisa memantau, menjawab, dan membe
 <a href="../../../LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-2aabee?style=flat-square&labelColor=181c20"></a>
 </p>
 
-**[Situs](https://aipager.run)** · **[Pemasangan](#install)** · **[Dokumentasi](#documentation)** · **[Keamanan](security.md)** · **[Catatan perubahan](../../../CHANGELOG.md)**
+**[Situs](https://aipager.run)** · **[Pemasangan](#install)** · **[Dokumentasi](https://aipager.run/id/docs)** · **[Keamanan](https://aipager.run/id/docs/security)** · **[Catatan perubahan](../../../CHANGELOG.md)**
 
 **Baca dalam bahasa lain:** [English](../../../README.md) · [Español](../es/README.md) · [Русский](../ru/README.md) · [Português (Brasil)](../pt-BR/README.md) · [简体中文](../zh-Hans/README.md) · [Français](../fr/README.md) · [Deutsch](../de/README.md) · [한국어](../ko/README.md) · [العربية](../ar/README.md) · [Українська](../uk/README.md) · [Italiano](../it/README.md) · [Türkçe](../tr/README.md) · [فارسی](../fa/README.md) · [Tiếng Việt](../vi/README.md)
 
@@ -221,7 +221,7 @@ docker run -d --restart=unless-stopped --name aipager \
 
 Mount folder yang ingin diedit Claude di bawah `/workspace`. Mount `~/.claude` membawa kredensial Claude dan riwayat percakapanmu: jalankan `claude` sekali di host untuk login, atau `docker exec -it aipager claude` untuk login di dalam kontainer.
 
-Tag: `latest`, `1.8`, `1.8.1` (satu per versi persis dan satu per versi minor).
+Tag: `latest`, `1.8`, `1.8.2` (satu per versi persis dan satu per versi minor).
 
 ### <a id="nix"></a>Nix
 

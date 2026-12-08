@@ -8,14 +8,22 @@ page (``aipager.bot.usage_cmd``):
    none at all for an API key or a gateway without a spend limit).
    ``aipager-statusline`` writes that payload to the session's status file
    before it sends the daemon a ``statusline`` datagram, and the daemon's
-   handler passes the parsed windows to :func:`note_plan`. aipager NEVER
-   fetches plan usage itself: no Anthropic or claude.ai request, no extra
-   use of anyone's credential (a request made with a person's credential
-   that Claude Code did not make can get the account banned). A payload
+   handler passes the parsed windows to :func:`note_plan`. On ``/usage``
+   and the Mini App's Usage page aipager also asks Claude Code itself
+   (``aipager.usage_refresh``), which reads plan usage with its own
+   sign-in; that answer is kept by :func:`note_check` as a "check"
+   reading. aipager itself makes no Anthropic or claude.ai request and
+   uses no credential (a request made with a person's credential that
+   Claude Code did not make can get the account banned). A payload
    without ``rate_limits`` changes nothing (absence never erases: the
    first payload of every session has none). Readings are kept per sign-in
    (:func:`login_for`, kind plus source plus config home) and never merged:
    one sign-in's limits must never be shown as another's.
+
+   A status-line reading replaces a checked one only when it is really
+   newer (:func:`newer_than_check`): Claude Code re-runs an idle session's
+   status line with the numbers of its last answer, which can predate the
+   check.
 
 2. **The token tally.** Per local day, per chat scope and per model, the
    input, output, cache read and cache write tokens Claude Code recorded
@@ -128,6 +136,15 @@ SYNTHETIC_MODEL = "<synthetic>"
 #: (:func:`limit_level`).
 NEAR_LIMIT_PERCENT = 90
 LIMIT_REACHED_PERCENT = 100
+#: Two readings of one window whose reset times are at most this far
+#: apart are taken as the same window (the status line's header time and
+#: Claude Code's usage answer may round it differently); far below the
+#: 5-hour window's length (:func:`newer_than_check`).
+SAME_WINDOW_SLACK = 3600
+#: Where a reading came from: Claude Code's status line, or a check
+#: aipager asked Claude Code for (``aipager.usage_refresh``).
+SOURCE_STATUSLINE = "statusline"
+SOURCE_CHECK = "check"
 #: A count above this is not a token count.
 COUNT_MAX = 10**9
 #: A stored sum above this is not ours.
@@ -176,6 +193,9 @@ class Reading:
     #: The chat scope of the session it came from: the session's name (and
     #: a gateway's host) is shown only to who may see that chat.
     scope: int = 0
+    #: ``statusline`` (a session's status line) or ``check`` (aipager asked
+    #: Claude Code: no session, scope 0).
+    source: str = SOURCE_STATUSLINE
 
 
 Counts = tuple[int, int, int, int]   # input, output, cache read, cache write
@@ -321,6 +341,64 @@ def _scope_value(scope: Any) -> int:
     return scope if type(scope) is int and abs(scope) < 10**20 else 0
 
 
+def _doc_windows(doc: dict[str, dict]) -> dict[str, Window]:
+    return {n: Window(pct=w["pct"], resets_at=w["resets_at"]) for n, w in doc.items()}
+
+
+def newer_than_check(new: dict[str, Window], checked: dict[str, Window], now: float) -> bool:
+    """Whether a status-line reading *new* is newer than the *checked*
+    reading of the same sign-in, seen at *now*. Within one window plan use
+    only rises, and an idle session's status line repeats the numbers of
+    its last answer (which may predate the check), so *new* wins only when:
+
+    1. it has a window the check lacks;
+    2. a window both have has ended by the check's reset time and not by
+       *new*'s;
+    3. a window both have resets more than ``SAME_WINDOW_SLACK`` later in
+       *new* (a later window); or
+    4. a window both have is the same window (reset times within the
+       slack) and *new* shows a higher rounded percentage.
+
+    An earlier window, or the same window at an equal or lower shown
+    percentage, does not win."""
+    if any(name not in checked for name in new):
+        return True
+    for name, c in checked.items():
+        n = new.get(name)
+        if n is None:
+            continue
+        if c.resets_at <= now < n.resets_at:
+            return True
+        if n.resets_at > c.resets_at + SAME_WINDOW_SLACK:
+            return True
+        if abs(n.resets_at - c.resets_at) <= SAME_WINDOW_SLACK and round(n.pct) > round(c.pct):
+            return True
+    return False
+
+
+def _store_reading(key: str, kind: str, host: str, session: str, scope: int, ts: float,
+                   doc: dict[str, dict], source: str) -> bool:
+    """Put one reading in, replacing the key's previous one; under _lock."""
+    global _dirty
+    old = _plan.pop(key, None)
+    entry = {"key": key, "kind": kind, "host": host, "session": session, "scope": scope,
+             "seen_at": ts, "windows": doc}
+    if source == SOURCE_CHECK:
+        entry["source"] = SOURCE_CHECK
+    _plan[key] = entry   # most recently seen last
+    changed = (old is None or old["windows"] != doc
+               or old["session"] != entry["session"]
+               or old.get("scope") != entry["scope"]
+               or old.get("source") != entry.get("source")
+               or ts - _plan_marked.get(key, 0.0) >= PLAN_RESAVE_SECONDS)
+    while len(_plan) > MAX_READINGS:
+        _drop_reading(min(_plan, key=lambda k: _plan[k]["seen_at"]))
+    if changed:
+        _plan_marked[key] = ts
+        _dirty = True
+    return changed
+
+
 def note_plan(session_label: str, windows: dict[str, Window], login: SessionLogin, *,
               scope: Any = 0, now: float | None = None) -> bool:
     """Keep *windows* as the newest reading of *login*'s sign-in, seen now
@@ -328,8 +406,10 @@ def note_plan(session_label: str, windows: dict[str, Window], login: SessionLogi
     only the owner and a personal-mode operator see by name). It wholly
     replaces that sign-in's previous reading (a window Claude Code stopped
     reporting is no longer shown); other sign-ins' readings are untouched.
-    Returns whether the stored document changed. Never raises."""
-    global _dirty
+    When that previous reading is a checked one (:func:`note_check`), it
+    is replaced only if *windows* are newer (:func:`newer_than_check`);
+    otherwise nothing changes. Returns whether the stored document
+    changed. Never raises."""
     try:
         if not windows:
             return False
@@ -342,24 +422,52 @@ def note_plan(session_label: str, windows: dict[str, Window], login: SessionLogi
         host = clean_text(str(login.source))[:255] if kind == "gateway" else ""
         with _lock:
             _ensure_loaded()
-            old = _plan.pop(key, None)
-            entry = {"key": key, "kind": kind, "host": host,
-                     "session": clean_text(str(session_label)[:128]), "scope": _scope_value(scope),
-                     "seen_at": ts, "windows": doc}
-            _plan[key] = entry   # most recently seen last
-            changed = (old is None or old["windows"] != doc
-                       or old["session"] != entry["session"]
-                       or old.get("scope") != entry["scope"]
-                       or ts - _plan_marked.get(key, 0.0) >= PLAN_RESAVE_SECONDS)
-            while len(_plan) > MAX_READINGS:
-                _drop_reading(min(_plan, key=lambda k: _plan[k]["seen_at"]))
-            if changed:
-                _plan_marked[key] = ts
-                _dirty = True
-            return changed
+            old = _plan.get(key)
+            if (old is not None and old.get("source") == SOURCE_CHECK
+                    and not newer_than_check(_doc_windows(doc), _doc_windows(old["windows"]),
+                                             ts)):
+                return False
+            return _store_reading(key, kind, host, clean_text(str(session_label)[:128]),
+                                  _scope_value(scope), ts, doc, SOURCE_STATUSLINE)
     except Exception:  # noqa: BLE001 - a reading must never break the handler
         log.debug("usage: plan reading not kept", exc_info=True)
         return False
+
+
+def note_check(windows: dict[str, Window], login: SessionLogin, *,
+               now: float | None = None) -> bool:
+    """Keep *windows*, the answer Claude Code gave aipager's check
+    (``aipager.usage_refresh``), as the newest reading of *login*'s
+    sign-in: no session, scope 0, source ``check``. It always replaces
+    that sign-in's previous reading, whatever its source. Returns whether
+    the stored document changed. Never raises."""
+    try:
+        if not windows:
+            return False
+        ts = _now(now)
+        doc = _windows_doc(windows)
+        if not doc:
+            return False
+        key = _plan_key(login)
+        kind = login.kind if key != "unknown" else "unknown"
+        host = clean_text(str(login.source))[:255] if kind == "gateway" else ""
+        with _lock:
+            _ensure_loaded()
+            return _store_reading(key, kind, host, "", 0, ts, doc, SOURCE_CHECK)
+    except Exception:  # noqa: BLE001 - a check must never break the view
+        log.debug("usage: checked reading not kept", exc_info=True)
+        return False
+
+
+def plan_keys() -> frozenset[str]:
+    """The keys of the stored readings. Never raises."""
+    try:
+        with _lock:
+            _ensure_loaded()
+            return frozenset(_plan)
+    except Exception:  # noqa: BLE001 - nothing known
+        log.debug("usage: plan keys not read", exc_info=True)
+        return frozenset()
 
 
 def _drop_reading(key: str) -> None:
@@ -685,6 +793,7 @@ def snapshot(scopes: frozenset[int] | None, *, now: float | None = None) -> Snap
             plan = tuple(
                 Reading(key=r["key"], kind=r["kind"], host=r["host"], session=r["session"],
                         seen_at=r["seen_at"], scope=r.get("scope", 0),
+                        source=r.get("source", SOURCE_STATUSLINE),
                         windows={n: Window(pct=w["pct"], resets_at=w["resets_at"])
                                  for n, w in r["windows"].items()})
                 for r in sorted(_plan.values(), key=lambda r: -r["seen_at"])
@@ -770,10 +879,15 @@ def _clean_reading(raw: Any) -> dict | None:
             clean[name] = {"pct": float(pct), "resets_at": resets}
     if not clean:
         return None
-    return {"key": clean_text(key), "kind": kind,
-            "host": clean_text(host) if kind == "gateway" else "",
-            "session": clean_text(session), "scope": scope, "seen_at": float(raw["seen_at"]),
-            "windows": clean}
+    reading = {"key": clean_text(key), "kind": kind,
+               "host": clean_text(host) if kind == "gateway" else "",
+               "session": clean_text(session), "scope": scope, "seen_at": float(raw["seen_at"]),
+               "windows": clean}
+    # Any other source (or none: files written before checks) is a
+    # status-line reading.
+    if raw.get("source") == SOURCE_CHECK:
+        reading["source"] = SOURCE_CHECK
+    return reading
 
 
 def _clean_counts(raw: Any) -> list[int] | None:

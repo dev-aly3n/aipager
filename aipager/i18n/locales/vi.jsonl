@@ -72,7 +72,7 @@
 {"k": "app.err.send_failed", "src": "e4349ad3", "v": "Không gửi được {command}."}
 {"k": "app.fact.context", "src": "cc11b3a2", "v": "Ngữ cảnh"}
 {"k": "app.fact.cost", "src": "64ae43e8", "v": "Chi phí"}
-{"k": "app.fact.cwd", "src": "4b892fe0", "v": "Thư mục"}
+{"k": "app.fact.cwd", "src": "30baa249", "v": "Thư mục"}
 {"k": "app.fact.last_active", "src": "b5665ec6", "v": "Hoạt động lần cuối"}
 {"k": "app.fact.mode", "src": "a7b93d21", "v": "Chế độ"}
 {"k": "app.fact.mode_pending", "src": "d8a50365", "v": "{mode} (đang chờ Claude Code xác nhận)"}
@@ -1249,9 +1249,6 @@
 {"k": "ui.btn.start_session", "src": "76684eaf", "v": "Bắt đầu phiên"}
 {"k": "ui.btn.stop_and_switch", "src": "21c1d7af", "v": "Dừng việc và chuyển"}
 {"k": "ui.btn.switch", "src": "3e44c920", "v": "Chuyển"}
-{"k": "ui.btn.switch_to_ask", "src": "adc38b97", "v": "Chuyển sang Chế độ Hỏi"}
-{"k": "ui.btn.switch_to_auto", "src": "6f248734", "v": "Chuyển sang Chế độ Auto"}
-{"k": "ui.btn.switch_to_full", "src": "6b0abf06", "v": "Chuyển sang Chế độ Toàn quyền"}
 {"k": "ui.btn.try_again", "src": "042c862e", "v": "Thử lại"}
 {"k": "ui.btn.wait_more", "src": "6ffe3082", "v": "Chờ thêm 10 phút"}
 {"k": "ui.confirm.clear", "src": "b164a2b8", "v": "Xóa cuộc trò chuyện trong {session}?"}
@@ -1268,8 +1265,6 @@
 {"k": "ui.confirm.perms_full", "src": "401fe494", "v": "Chuyển {session} sang Chế độ Toàn quyền?"}
 {"k": "ui.confirm.perms_full_body", "src": "36f1fb1e", "v": "Mọi thứ chạy mà không có kiểm tra nào. Phiên sẽ khởi động lại, cuộc trò chuyện vẫn được giữ."}
 {"k": "ui.confirm.perms_leave_full_body", "src": "1159bfd9", "v": "Phiên sẽ khởi động lại, cuộc trò chuyện vẫn được giữ."}
-{"k": "ui.confirm.rename", "src": "92656d63", "v": "Đổi tên {session}?"}
-{"k": "ui.confirm.rename_body", "src": "5f22f72c", "v": "Phiên giữ nguyên lịch sử và thư mục. Chỉ có tên thay đổi."}
 {"k": "ui.confirm.reset", "src": "e13d0ebf", "v": "Đặt lại cài đặt về mặc định?"}
 {"k": "ui.confirm.reset_body", "src": "f2fd45cf", "v": "Các cài đặt riêng của phiên này bị xóa và phiên quay lại theo mặc định của chat."}
 {"k": "ui.confirm.restart", "src": "47a0c787", "v": "Khởi động lại {session}?"}
@@ -1282,8 +1277,10 @@
 {"k": "ui.conn.session_expired", "src": "c1c71ef8", "v": "Phiên đăng nhập đã hết hạn. Hãy mở lại từ {command} trong Telegram."}
 {"k": "ui.conn.unreachable", "src": "eb8937f2", "v": "Không kết nối được máy chủ. Hãy kiểm tra tunnel."}
 {"k": "ui.daemon.uptime", "src": "18bb02cb", "v": "đã chạy {n} phút"}
+{"k": "ui.detail.info", "src": "4b631f69", "v": "Thông tin"}
 {"k": "ui.detail.latest_reply", "src": "455aaef0", "v": "Câu trả lời mới nhất"}
 {"k": "ui.detail.session_settings", "src": "ed40d944", "v": "Cài đặt phiên"}
+{"k": "ui.detail.settings", "src": "c7f73bb5", "v": "Cài đặt"}
 {"k": "ui.detail.settings_readonly", "src": "aebade5f", "v": "Chỉ người có thể gửi tin nhắn cho phiên này mới đổi được các mục này."}
 {"k": "ui.diff.binary", "src": "810945bb", "v": "File nhị phân (không xem trước được)."}
 {"k": "ui.diff.change.added", "src": "172415f0", "v": "đã thêm"}
@@ -1345,10 +1342,13 @@
 {"k": "ui.model.failed", "src": "a8ef2ee3", "v": "Không đổi được mô hình."}
 {"k": "ui.model.now", "src": "3dd35778", "v": "Mô hình giờ là {model}."}
 {"k": "ui.model.now_default", "src": "adbd22e1", "v": "Mô hình giờ là {model}, và Claude Code cũng đặt nó làm mặc định cho các phiên mới."}
+{"k": "ui.model.sheet_title", "src": "0b0597ac", "v": "Mô hình cho {session}"}
 {"k": "ui.model.switching", "src": "4a9961a0", "v": "đang đổi…"}
 {"k": "ui.model.title", "src": "68c2cc7f", "v": "Mô hình"}
 {"k": "ui.model.unconfirmed", "src": "ea52fe20", "v": "chưa xác nhận (hãy kiểm tra phiên)"}
 {"k": "ui.model.unreachable", "src": "82a93142", "v": "Không kết nối được máy chủ. Hãy kiểm tra mô hình của phiên."}
+{"k": "ui.model.warn_body", "src": "2d486b63", "v": "Đổi mô hình khiến Claude đọc lại toàn bộ cuộc trò chuyện này mà không có bộ nhớ đệm yêu cầu."}
+{"k": "ui.model.warn_cheaper", "src": "71abc6ec", "v": "Cách rẻ hơn: gửi /compact trước, rồi đổi mô hình."}
 {"k": "ui.new.chips_recent", "src": "76eec760", "v": "Gần đây"}
 {"k": "ui.new.chips_suggested", "src": "7fcd8d44", "v": "Gợi ý"}
 {"k": "ui.new.cli_model", "src": "80e3c49d", "v": "mô hình mặc định của Claude Code"}
@@ -1713,6 +1713,7 @@
 {"k": "upd.watchdog", "src": "3bcff8f7", "v": "⚠️ Việc khởi động lại đã lên lịch không xảy ra - bản mới đã được cài nhưng bản cũ vẫn đang chạy. Hãy tự khởi động lại: {command}"}
 {"k": "usage.chart.aria", "src": "0dcfca19", "v": "Token vào và ra của từng ngày trong 7 ngày qua."}
 {"k": "usage.chart.note", "src": "2c0694a3", "v": "Các cột chỉ tính token vào và ra, vì đọc và ghi cache lớn hơn nhiều."}
+{"k": "usage.check.failed", "src": "db59f006", "v": "Claude Code chưa kiểm tra được giới hạn gói lúc này."}
 {"k": "usage.col.cache_read", "src": "62df4f2a", "v": "Đọc cache"}
 {"k": "usage.col.cache_write", "src": "d725b361", "v": "Ghi cache"}
 {"k": "usage.col.input", "src": "aef36502", "v": "Vào"}
@@ -1723,6 +1724,10 @@
 {"k": "usage.fresh.hours", "src": "38dea47a", "v": {"one": "Tính đến {time} ({n} giờ trước), từ phiên {session}.", "other": "Tính đến {time} ({n} giờ trước), từ phiên {session}."}}
 {"k": "usage.fresh.minutes", "src": "f10d9a1b", "v": {"one": "Tính đến {time} ({n} phút trước), từ phiên {session}.", "other": "Tính đến {time} ({n} phút trước), từ phiên {session}."}}
 {"k": "usage.fresh.now", "src": "eb614feb", "v": "Tính đến {time} (vừa xong), từ phiên {session}."}
+{"k": "usage.fresh_checked.days", "src": "d6da35e9", "v": {"one": "Tính đến {time} ({n} ngày trước), kiểm tra trực tiếp qua Claude Code.", "other": "Tính đến {time} ({n} ngày trước), kiểm tra trực tiếp qua Claude Code."}}
+{"k": "usage.fresh_checked.hours", "src": "0ce94e2c", "v": {"one": "Tính đến {time} ({n} giờ trước), kiểm tra trực tiếp qua Claude Code.", "other": "Tính đến {time} ({n} giờ trước), kiểm tra trực tiếp qua Claude Code."}}
+{"k": "usage.fresh_checked.minutes", "src": "6dcb87f5", "v": {"one": "Tính đến {time} ({n} phút trước), kiểm tra trực tiếp qua Claude Code.", "other": "Tính đến {time} ({n} phút trước), kiểm tra trực tiếp qua Claude Code."}}
+{"k": "usage.fresh_checked.now", "src": "37ea21bb", "v": "Tính đến {time} (vừa xong), kiểm tra trực tiếp qua Claude Code."}
 {"k": "usage.fresh_other.days", "src": "1eed0e3c", "v": {"one": "Tính đến {time} ({n} ngày trước), từ một phiên trong chat khác.", "other": "Tính đến {time} ({n} ngày trước), từ một phiên trong chat khác."}}
 {"k": "usage.fresh_other.hours", "src": "22640cde", "v": {"one": "Tính đến {time} ({n} giờ trước), từ một phiên trong chat khác.", "other": "Tính đến {time} ({n} giờ trước), từ một phiên trong chat khác."}}
 {"k": "usage.fresh_other.minutes", "src": "6d89dd0b", "v": {"one": "Tính đến {time} ({n} phút trước), từ một phiên trong chat khác.", "other": "Tính đến {time} ({n} phút trước), từ một phiên trong chat khác."}}

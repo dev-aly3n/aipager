@@ -1,5 +1,7 @@
 # Troubleshooting
 
+How to fix the problems people hit most often with aipager: a bot that does not answer, sessions that will not start or sign in, updates that go wrong, and Mini App or language trouble.
+
 Common failures and the fix. When in doubt, run:
 
 ```sh

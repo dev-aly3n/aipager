@@ -48,7 +48,10 @@ HHMM = r"\b\d{1,2}:\d{2}\b"
 
 
 @pytest.fixture(autouse=True)
-def _configured_bot_token(monkeypatch):
+def _configured_bot_token(monkeypatch, quiet_usage_check):
+    # quiet_usage_check: /usage and /api/usage ask Claude Code for fresh
+    # plan limits first (aipager.usage_refresh); here it answers nothing
+    # new, so these scenarios see the readings they stored.
     monkeypatch.setattr("aipager.config.BOT_TOKEN", BOT_TOKEN)
 
 
@@ -247,7 +250,8 @@ def sent_texts(bot, update) -> list[str]:
 def run_usage(bot, run_async, *, user_id, chat_id, text="/usage") -> str:
     from aipager.bot import usage_cmd
     u = tg_update(text, user_id=user_id, chat_id=chat_id)
-    run_async(usage_cmd.handle_usage_cmd(bot, u, ctx()))
+    from tests.usage_check_kit import usage_and_replies
+    run_async(usage_and_replies(usage_cmd.handle_usage_cmd, bot, u, ctx()))
     return "\n".join(sent_texts(bot, u))
 
 

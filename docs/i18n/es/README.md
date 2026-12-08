@@ -19,7 +19,7 @@ Se ejecutan en tu propia computadora. Las sigues, les respondes y les das el sig
 <a href="../../../LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-2aabee?style=flat-square&labelColor=181c20"></a>
 </p>
 
-**[Sitio web](https://aipager.run)** · **[Instalación](#install)** · **[Documentación](#documentation)** · **[Seguridad](security.md)** · **[Cambios](../../../CHANGELOG.md)**
+**[Sitio web](https://aipager.run)** · **[Instalación](#install)** · **[Documentación](https://aipager.run/es/docs)** · **[Seguridad](https://aipager.run/es/docs/security)** · **[Cambios](../../../CHANGELOG.md)**
 
 **Leer en otro idioma:** [English](../../../README.md) · [Русский](../ru/README.md) · [Português (Brasil)](../pt-BR/README.md) · [简体中文](../zh-Hans/README.md) · [Français](../fr/README.md) · [Deutsch](../de/README.md) · [한국어](../ko/README.md) · [العربية](../ar/README.md) · [Bahasa Indonesia](../id/README.md) · [Українська](../uk/README.md) · [Italiano](../it/README.md) · [Türkçe](../tr/README.md) · [فارسی](../fa/README.md) · [Tiếng Việt](../vi/README.md)
 
@@ -221,7 +221,7 @@ docker run -d --restart=unless-stopped --name aipager \
 
 Monta bajo `/workspace` las carpetas que quieres que Claude edite. El montaje de `~/.claude` lleva tus credenciales de Claude y el historial de conversaciones: ejecuta `claude` una vez en el host para autenticarte, o `docker exec -it aipager claude` para autenticarte dentro del contenedor.
 
-Etiquetas: `latest`, `1.8`, `1.8.1` (una por versión exacta y una por versión menor).
+Etiquetas: `latest`, `1.8`, `1.8.2` (una por versión exacta y una por versión menor).
 
 ### <a id="nix"></a>Nix
 

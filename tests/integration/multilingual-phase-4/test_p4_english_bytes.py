@@ -106,6 +106,11 @@ EFFORT_DETAIL_BODIES = {
                                    "after its next answer."),
     "get_detail_viewer": ("forbidden", "You don't have permission to control this session."),
 }
+#: The scenarios whose body the session page's Settings card (2026-12-07)
+#: gave "can_act" (may this viewer change things) and "controls_reason"
+#: (why a session that is not live has its controls off: none here).
+SESSION_PAGE_BODIES = {"get_detail_busy": True, "get_detail_idle": True,
+                       "get_detail_viewer": False}
 #: ...and the session options' Claude Code effort levels and the chat's
 #: effort for new sessions ("" = Claude Code's default).
 EFFORT_OPTION_BODIES = {"get_session_options"}
@@ -140,6 +145,10 @@ def test_english_body_is_todays(env, golden, name):
         assert body.pop("effort_switch") == {"available": False, "code": code,
                                              "reason": reason,
                                              "levels": _EFFORT_LEVELS + ["auto"]}
+    if name in SESSION_PAGE_BODIES:
+        body = dict(body)
+        assert body.pop("can_act") is SESSION_PAGE_BODIES[name]
+        assert body.pop("controls_reason") is None
     if name in EFFORT_OPTION_BODIES:
         body = dict(body)
         assert body.pop("efforts") == _EFFORT_LEVELS

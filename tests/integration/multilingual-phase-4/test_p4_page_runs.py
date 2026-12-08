@@ -322,9 +322,12 @@ def test_fa_queued_count_uses_persian_digits(fa):
     assert form.replace("{n}", "\u06f2") in texts
 
 
-def test_fa_detail_ring_reads_persian_percent(fa):
+def test_fa_detail_header_shows_no_percent(fa):
+    """Since the session page's Settings card (2026-12-07) the header's lamp
+    carries no number: the context is a fact in Info, as the server words
+    it. The grid's ring still reads Persian digits (above)."""
     texts = [x["text"] for x in visible_leaves(fa["detail"])]
-    assert "\u06f4\u06f5\u066a" in texts
+    assert "\u06f4\u06f5\u066a" not in texts and "45%" not in texts
 
 
 # ---- Russian -------------------------------------------------------------------------------
@@ -527,6 +530,19 @@ def test_en_script_built_text_equals_the_base_page(en):
     # nothing else the script builds changed.
     at = want["detail"].index("Message layout")
     want["detail"][at:at] = ["Effort", "-"]
+    # The session page's Settings card (2026-12-07): the model shows once,
+    # in the Settings card's row (markup the script fills, so not built
+    # here), never again as a fact; Effort is six stops under a heading
+    # from the markup; the mode is a three-way control whose words the
+    # script builds; the folder's label reads "Folder".
+    d = want["detail"]
+    at = d.index("Mode")
+    assert d[at - 2:at] == ["Model", "claude-opus-5"]
+    d[at - 2:at + 2] = ["Ask", "Auto", "Full access"]
+    d[d.index("Directory")] = "Folder"
+    at = d.index("Effort")
+    assert d[at - 2:at + 2] == ["Model", "claude-opus-5", "Effort", "-"]
+    del d[at - 2:at + 2]
     assert {v: _dynamic(en[v])["texts"] for v in ("grid", "detail")} == want
 
 
@@ -539,11 +555,14 @@ def test_en_requests_equal_the_base_page(en):
 #: out as "Create this folder") became the text button "Create folder",
 #: whose visible text is its name (2026-10-12).
 REMOVED_ARIAS = {"Create this folder"}
+#: Labels a later change added on purpose: the session page's ✎ and its
+#: inline field's Save and Cancel (2026-12-07), read out by name.
+ADDED_ARIAS = {"Rename", "Save", "Cancel"}
 
 
 def test_en_dynamic_aria_labels_equal_the_base_page(en):
     base = json.loads(BASE_PAGE.read_text(encoding="utf-8"))
-    dyn = [a for a in _dynamic(en["grid"])["arias"]]
+    dyn = [a for a in _dynamic(en["grid"])["arias"] if a not in ADDED_ARIAS]
     assert dyn == [a for a in base["grid"]["arias"] if a not in REMOVED_ARIAS]
 
 

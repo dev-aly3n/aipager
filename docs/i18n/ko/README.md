@@ -19,7 +19,7 @@
 <a href="../../../LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-2aabee?style=flat-square&labelColor=181c20"></a>
 </p>
 
-**[웹사이트](https://aipager.run)** · **[설치](#install)** · **[문서](#documentation)** · **[보안](security.md)** · **[변경 사항](../../../CHANGELOG.md)**
+**[웹사이트](https://aipager.run)** · **[설치](#install)** · **[문서](https://aipager.run/ko/docs)** · **[보안](https://aipager.run/ko/docs/security)** · **[변경 사항](../../../CHANGELOG.md)**
 
 **다른 언어로 읽기:** [English](../../../README.md) · [Español](../es/README.md) · [Русский](../ru/README.md) · [Português (Brasil)](../pt-BR/README.md) · [简体中文](../zh-Hans/README.md) · [Français](../fr/README.md) · [Deutsch](../de/README.md) · [العربية](../ar/README.md) · [Bahasa Indonesia](../id/README.md) · [Українська](../uk/README.md) · [Italiano](../it/README.md) · [Türkçe](../tr/README.md) · [فارسی](../fa/README.md) · [Tiếng Việt](../vi/README.md)
 
@@ -221,7 +221,7 @@ docker run -d --restart=unless-stopped --name aipager \
 
 Claude가 고칠 폴더를 `/workspace` 아래에 마운트하세요. `~/.claude` 마운트로 Claude 로그인 정보와 저장된 대화가 함께 들어가요. 로그인하려면 호스트에서 `claude`를 한 번 실행하거나, 컨테이너 안에서 `docker exec -it aipager claude`로 로그인하세요.
 
-태그: `latest`, `1.8`, `1.8.1`(정확한 버전마다 하나, 마이너 버전마다 하나).
+태그: `latest`, `1.8`, `1.8.2`(정확한 버전마다 하나, 마이너 버전마다 하나).
 
 ### <a id="nix"></a>Nix
 

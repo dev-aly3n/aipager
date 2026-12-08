@@ -1,6 +1,6 @@
 [project]
 name = "aipager"
-version = "1.8.1"
+version = "1.8.2"
 description = "Telegram remote-control daemon for Claude Code CLI sessions running in dtach"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -68,9 +68,9 @@ voice = ["faster-whisper>=1.0", "av<19"]
 # those fail with "unknown extra"; an empty extra keeps them all working
 # and installs exactly the same thing. Do not delete.
 #
-# (The Mini App server itself is still OFF by default — see
-# aipager.config.MINIAPP_ENABLED. This is about the dependency being
-# present, not the feature being on.)
+# (Whether the Mini App server runs is a separate setting, on by default:
+# see aipager.config.MINIAPP_ENABLED and aipager.scope._MINIAPP_DEFAULTS.
+# This is about the dependency being present, not the feature being on.)
 miniapp = []
 
 [project.scripts]
@@ -81,9 +81,11 @@ aipager-hook       = "aipager.dtach.notify_hook:main"
 aipager-statusline = "aipager.dtach.statusline_notify:main"
 
 [project.urls]
-Source    = "https://github.com/dev-aly3n/aipager"
-Issues    = "https://github.com/dev-aly3n/aipager/issues"
-Changelog = "https://github.com/dev-aly3n/aipager/blob/main/CHANGELOG.md"
+Homepage      = "https://aipager.run"
+Documentation = "https://aipager.run/en/docs"
+Source        = "https://github.com/dev-aly3n/aipager"
+Issues        = "https://github.com/dev-aly3n/aipager/issues"
+Changelog     = "https://github.com/dev-aly3n/aipager/blob/main/CHANGELOG.md"
 
 [build-system]
 requires = ["hatchling"]

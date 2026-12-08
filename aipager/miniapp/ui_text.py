@@ -255,6 +255,13 @@ DETAIL_LATEST_REPLY = Msg("ui.detail.latest_reply", "Latest reply",
                           note="Mini App session page: Claude's last message (a heading)")
 DETAIL_SESSION_SETTINGS = Msg("ui.detail.session_settings", "Session settings",
                               note="Mini App session page: a heading")
+DETAIL_SETTINGS = Msg("ui.detail.settings", "Settings",
+                      note="Mini App session page: the heading over this session's model, effort "
+                           "and permission mode, changed right there. Not the Settings tab, and "
+                           "not \"Session settings\" (the answer style and the like) further down")
+DETAIL_INFO = Msg("ui.detail.info", "Info",
+                  note="Mini App session page: the heading over the facts that cannot be "
+                       "changed there (context, cost, folder)")
 DETAIL_SETTINGS_READONLY = Msg("ui.detail.settings_readonly",
                                "Only someone who can prompt this session can change these.")
 BTN_RESET_DEFAULTS = Msg("ui.btn.reset_defaults", "Reset to defaults", note="Mini App button")
@@ -281,6 +288,17 @@ MODEL_NOW_DEFAULT = Msg(
     eg={"model": "opus"},
     note="after a model switch: Claude Code itself saves a switched model as the default "
          "for every new session")
+MODEL_SHEET_TITLE = Msg("ui.model.sheet_title", "Model for {session}", eg={"session": "x1"},
+                        note="Mini App session page: the title of the sheet listing the models "
+                             "this session can switch to")
+MODEL_WARN_BODY = Msg(
+    "ui.model.warn_body",
+    "Switching the model makes Claude read this whole conversation again without the prompt "
+    "cache.", note="Mini App: under the model choices of one running session, a warning")
+MODEL_WARN_CHEAPER = Msg(
+    "ui.model.warn_cheaper", "The cheaper way: send /compact first, then switch the model.",
+    note="Mini App: under the model choices of one running session; /compact is a command, "
+         "kept as it is")
 MODEL_FAILED = Msg("ui.model.failed", "Couldn't switch the model.")
 MODEL_UNREACHABLE = Msg("ui.model.unreachable",
                         "Couldn't reach the server. Check the session's model.")
@@ -415,12 +433,6 @@ BTN_BG_FORCE = Msg("ui.btn.bg_force", "Stop and bring back",
 BTN_BG_LEAVE = Msg("ui.btn.bg_leave", "Leave it",
                    note="Mini App: a button under app.err.bg_busy: leave the background work "
                         "running")
-BTN_TO_ASK = Msg("ui.btn.switch_to_ask", "Switch to Ask mode",
-                 note="Mini App session menu: Ask is the permission mode (as in /mode)")
-BTN_TO_AUTO = Msg("ui.btn.switch_to_auto", "Switch to Auto mode",
-                  note="Mini App session menu: Auto is the permission mode (as in /mode)")
-BTN_TO_FULL = Msg("ui.btn.switch_to_full", "Switch to Full access mode",
-                  note="Mini App session menu: Full access is the permission mode (as in /mode)")
 DONE_STOP = Msg("ui.done.stop", "Stopped.", note="Mini App: a short confirmation")
 DONE_RESUME = Msg("ui.done.resume", "Resumed.", note="Mini App: a short confirmation")
 DONE_CLEARQUEUE = Msg("ui.done.clearqueue", "Cleared.",
@@ -504,10 +516,6 @@ CONFIRM_DELETE = Msg("ui.confirm.delete", "Delete {session}?", eg={"session": "x
 CONFIRM_DELETE_BODY = Msg("ui.confirm.delete_body",
                           "This removes the session from your list. Its transcript stays on "
                           "disk.")
-CONFIRM_RENAME = Msg("ui.confirm.rename", "Rename {session}?", eg={"session": "x1"})
-CONFIRM_RENAME_BODY = Msg("ui.confirm.rename_body",
-                          "The session keeps its history and working directory. Only the name "
-                          "changes.")
 CONFIRM_RESET = Msg("ui.confirm.reset", "Reset settings to defaults?")
 CONFIRM_RESET_BODY = Msg("ui.confirm.reset_body",
                          "This session's own settings are cleared and it goes back to "

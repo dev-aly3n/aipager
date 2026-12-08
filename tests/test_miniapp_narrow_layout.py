@@ -29,7 +29,7 @@ import pytest
 from aipager.i18n import locales
 from aipager.miniapp import ui_text
 from aipager.miniapp.fonts import FONTS_DIR
-from aipager.miniapp.sessions import grid_totals, session_summary
+from aipager.miniapp.sessions import grid_totals, session_detail, session_summary
 from aipager.miniapp.static import index_html
 from aipager.state import Status, TrackedSession
 
@@ -79,6 +79,29 @@ def _rows() -> dict:
             "totals": totals, "sessions": rows, "can_act": True}
 
 
+# The session page: a folder may end in an ellipsis (it is a path, shown
+# whole nowhere else, but never the page's own words).
+DETAIL_ELLIPSIS_OK = [".fact-mono dd", ".set-value", ".detail-label", ".daemon-line"]
+
+
+def _detail(code: str) -> dict:
+    """An idle session's page payload in *code*, for an admin who may act."""
+    from aipager import i18n
+    now = time.monotonic()
+    s = TrackedSession(name="claude-frontend", label="frontend", status=Status.IDLE,
+                       cwd="/home/alice/web", model_name="claude-opus-4-6",
+                       last_token_pct=27, last_cost_usd=12.40)
+    s.last_hook_at = now - 75
+    s.effort_level = "high"
+    return session_detail(s, now, can_act=True, is_admin=True, tr=i18n.get(code))
+
+
+def _options() -> dict:
+    from aipager.config import MODEL_CHOICES, model_hint
+    return {"models": [{"label": label, "hint": model_hint(label)}
+                       for label, _send in MODEL_CHOICES]}
+
+
 def _langs(only=None, page_fn=index_html) -> list[dict]:
     out = []
     for code in locales.LOCALES:
@@ -98,10 +121,16 @@ def _langs(only=None, page_fn=index_html) -> list[dict]:
 
 
 def run_layout(node_bin, tmp_path, *, langs=None, schemes=("light",), shots="",
-               page_fn=index_html):
-    """The harness's result for *langs* (all when None)."""
+               page_fn=index_html, view="grid"):
+    """The harness's result for *langs* (all when None), on the Sessions
+    view or (``view="detail"``) an idle session's page and its model sheet."""
     cfg = {"langs": _langs(langs, page_fn), "widths": WIDTHS, "schemes": list(schemes),
            "sessions": _rows(), "fonts_dir": str(FONTS_DIR), "ellipsis_ok": ELLIPSIS_OK}
+    if view == "detail":
+        for lang in cfg["langs"]:
+            lang["detail"] = _detail(lang["code"])
+        cfg.update(view="detail", options=_options(), ellipsis_ok=DETAIL_ELLIPSIS_OK,
+                   prefs={"schema": [], "values": {}, "can_edit": True})
     path = tmp_path / "cfg.json"
     path.write_text(json.dumps(cfg), encoding="utf-8")
     env = dict(os.environ, TMPDIR=str(tmp_path))
@@ -134,3 +163,29 @@ def test_the_harness_sees_a_clipped_pill(node_bin, tmp_path):
     out = run_layout(node_bin, tmp_path, langs={"vi"}, page_fn=lambda **kw: broken)
     assert out["errors"] == []
     assert all(any("tile-state" in p for p in r["problems"]) for r in out["runs"]), out["runs"]
+
+
+def test_session_page_fits_every_language_at_phone_widths(node_bin, tmp_path):
+    """The session page (name and pencil, the Settings card with its six
+    effort stops and three mode segments, Info) and its model sheet: no
+    sideways scroll, nothing clipped or drawn past its card, in every
+    language at 320, 360 and 390 px."""
+    out = run_layout(node_bin, tmp_path, view="detail",
+                     shots=os.environ.get("AIPAGER_LAYOUT_SHOTS", ""))
+    assert out["errors"] == []
+    assert len(out["runs"]) == len(locales.LOCALES) * len(WIDTHS)
+    bad = {f"{r['lang']}@{r['width']}": r["problems"] for r in out["runs"] if r["problems"]}
+    assert bad == {}, json.dumps(bad, ensure_ascii=False, indent=1)
+
+
+def test_the_harness_sees_an_overflowing_session_control(node_bin, tmp_path):
+    """Guard the guard: a mode control forced wider than a phone must be
+    reported at every width, so a green run above means the measuring
+    works on the session page too."""
+    page = index_html(lang="de")
+    broken = page.replace("</style>", ".mode-seg{min-width:420px}</style>", 1)
+    assert broken != page
+    out = run_layout(node_bin, tmp_path, langs={"de"}, page_fn=lambda **kw: broken,
+                     view="detail")
+    assert out["errors"] == []
+    assert out["runs"] and all(r["problems"] for r in out["runs"]), out["runs"]

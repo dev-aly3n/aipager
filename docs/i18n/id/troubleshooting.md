@@ -1,8 +1,10 @@
 # Pemecahan masalah
 
-<!-- i18n-source: docs/troubleshooting.md @ f3d5b335 -->
+<!-- i18n-source: docs/troubleshooting.md @ 28363ea9 -->
 
 > Halaman ini diterjemahkan dari bahasa Inggris; kalau keduanya berbeda, versi bahasa Inggris yang berlaku. ([English](../../troubleshooting.md))
+
+Cara mengatasi masalah yang paling sering muncul di aipager: bot yang tidak merespons, sesi yang gagal dimulai atau tidak bisa login, pembaruan yang bermasalah, serta masalah Mini App atau bahasa.
 
 Kegagalan yang sering terjadi dan cara memperbaikinya. Kalau ragu, jalankan:
 

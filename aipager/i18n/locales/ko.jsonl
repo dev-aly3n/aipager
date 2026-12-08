@@ -72,7 +72,7 @@
 {"k": "app.err.send_failed", "src": "e4349ad3", "v": "{command} 명령을 보내지 못했어요."}
 {"k": "app.fact.context", "src": "cc11b3a2", "v": "컨텍스트"}
 {"k": "app.fact.cost", "src": "64ae43e8", "v": "비용"}
-{"k": "app.fact.cwd", "src": "4b892fe0", "v": "폴더"}
+{"k": "app.fact.cwd", "src": "30baa249", "v": "폴더"}
 {"k": "app.fact.last_active", "src": "b5665ec6", "v": "마지막 활동"}
 {"k": "app.fact.mode", "src": "a7b93d21", "v": "모드"}
 {"k": "app.fact.mode_pending", "src": "d8a50365", "v": "{mode} (Claude Code 확인 대기 중)"}
@@ -1249,9 +1249,6 @@
 {"k": "ui.btn.start_session", "src": "76684eaf", "v": "세션 시작"}
 {"k": "ui.btn.stop_and_switch", "src": "21c1d7af", "v": "작업 중지 후 전환"}
 {"k": "ui.btn.switch", "src": "3e44c920", "v": "전환"}
-{"k": "ui.btn.switch_to_ask", "src": "adc38b97", "v": "확인 모드로 전환"}
-{"k": "ui.btn.switch_to_auto", "src": "6f248734", "v": "자동 모드로 전환"}
-{"k": "ui.btn.switch_to_full", "src": "6b0abf06", "v": "전체 권한 모드로 전환"}
 {"k": "ui.btn.try_again", "src": "042c862e", "v": "다시 시도"}
 {"k": "ui.btn.wait_more", "src": "6ffe3082", "v": "10분 더 기다리기"}
 {"k": "ui.confirm.clear", "src": "b164a2b8", "v": "{session} 세션의 대화를 지울까요?"}
@@ -1268,8 +1265,6 @@
 {"k": "ui.confirm.perms_full", "src": "401fe494", "v": "{session} 세션을 전체 권한 모드로 바꿀까요?"}
 {"k": "ui.confirm.perms_full_body", "src": "36f1fb1e", "v": "모든 작업이 아무 확인 없이 실행돼요. 세션은 재시작되고 대화는 유지돼요."}
 {"k": "ui.confirm.perms_leave_full_body", "src": "1159bfd9", "v": "세션이 재시작되고 대화는 유지돼요."}
-{"k": "ui.confirm.rename", "src": "92656d63", "v": "{session} 세션의 이름을 바꿀까요?"}
-{"k": "ui.confirm.rename_body", "src": "5f22f72c", "v": "세션의 기록과 폴더는 그대로예요. 이름만 바뀌어요."}
 {"k": "ui.confirm.reset", "src": "e13d0ebf", "v": "설정을 기본값으로 초기화할까요?"}
 {"k": "ui.confirm.reset_body", "src": "f2fd45cf", "v": "이 세션만의 설정이 지워지고, 다시 채팅의 기본값을 따라요."}
 {"k": "ui.confirm.restart", "src": "47a0c787", "v": "{session} 세션을 재시작할까요?"}
@@ -1282,8 +1277,10 @@
 {"k": "ui.conn.session_expired", "src": "c1c71ef8", "v": "로그인 세션이 만료됐어요. Telegram에서 {command} 명령으로 다시 여세요."}
 {"k": "ui.conn.unreachable", "src": "eb8937f2", "v": "서버에 연결할 수 없어요. 터널을 확인하세요."}
 {"k": "ui.daemon.uptime", "src": "18bb02cb", "v": "{n}분째 실행 중"}
+{"k": "ui.detail.info", "src": "4b631f69", "v": "정보"}
 {"k": "ui.detail.latest_reply", "src": "455aaef0", "v": "최근 답변"}
 {"k": "ui.detail.session_settings", "src": "ed40d944", "v": "세션 설정"}
+{"k": "ui.detail.settings", "src": "c7f73bb5", "v": "설정"}
 {"k": "ui.detail.settings_readonly", "src": "aebade5f", "v": "이 세션에 메시지를 보낼 수 있는 사람만 이 설정을 바꿀 수 있어요."}
 {"k": "ui.diff.binary", "src": "810945bb", "v": "바이너리 파일 (미리 보기 없음)."}
 {"k": "ui.diff.change.added", "src": "172415f0", "v": "추가됨"}
@@ -1345,10 +1342,13 @@
 {"k": "ui.model.failed", "src": "a8ef2ee3", "v": "모델을 바꾸지 못했어요."}
 {"k": "ui.model.now", "src": "3dd35778", "v": "이제 모델은 {model}이에요."}
 {"k": "ui.model.now_default", "src": "adbd22e1", "v": "이제 모델은 {model}이에요. Claude Code가 이 모델을 새 세션의 기본 모델로도 정했어요."}
+{"k": "ui.model.sheet_title", "src": "0b0597ac", "v": "{session}의 모델"}
 {"k": "ui.model.switching", "src": "4a9961a0", "v": "바꾸는 중…"}
 {"k": "ui.model.title", "src": "68c2cc7f", "v": "모델"}
 {"k": "ui.model.unconfirmed", "src": "ea52fe20", "v": "확인 안 됨 (세션을 확인하세요)"}
 {"k": "ui.model.unreachable", "src": "82a93142", "v": "서버에 연결하지 못했어요. 세션의 모델을 확인하세요."}
+{"k": "ui.model.warn_body", "src": "2d486b63", "v": "모델을 바꾸면 Claude가 요청 캐시 없이 이 대화 전체를 다시 읽어요."}
+{"k": "ui.model.warn_cheaper", "src": "71abc6ec", "v": "더 저렴한 방법: 먼저 /compact를 보낸 다음 모델을 바꾸세요."}
 {"k": "ui.new.chips_recent", "src": "76eec760", "v": "최근"}
 {"k": "ui.new.chips_suggested", "src": "7fcd8d44", "v": "추천"}
 {"k": "ui.new.cli_model", "src": "80e3c49d", "v": "Claude Code 자체 기본 모델"}
@@ -1713,6 +1713,7 @@
 {"k": "upd.watchdog", "src": "3bcff8f7", "v": "⚠️ 예약된 재시작이 일어나지 않았어요. 새 버전은 설치됐지만 이전 버전이 아직 실행 중이에요. 직접 재시작하세요: {command}"}
 {"k": "usage.chart.aria", "src": "0dcfca19", "v": "최근 7일 동안 날마다 쓴 입력 토큰과 출력 토큰이에요."}
 {"k": "usage.chart.note", "src": "2c0694a3", "v": "막대는 입력 토큰과 출력 토큰만 세요. 캐시 읽기와 쓰기는 훨씬 커서 빼 두었어요."}
+{"k": "usage.check.failed", "src": "db59f006", "v": "지금은 Claude Code가 요금제 한도를 확인하지 못했어요."}
 {"k": "usage.col.cache_read", "src": "62df4f2a", "v": "캐시 읽기"}
 {"k": "usage.col.cache_write", "src": "d725b361", "v": "캐시 쓰기"}
 {"k": "usage.col.input", "src": "aef36502", "v": "입력"}
@@ -1723,6 +1724,10 @@
 {"k": "usage.fresh.hours", "src": "38dea47a", "v": {"other": "{time} 기준 ({n}시간 전), {session} 세션에서 받았어요."}}
 {"k": "usage.fresh.minutes", "src": "f10d9a1b", "v": {"other": "{time} 기준 ({n}분 전), {session} 세션에서 받았어요."}}
 {"k": "usage.fresh.now", "src": "eb614feb", "v": "{time} 기준 (방금), {session} 세션에서 받았어요."}
+{"k": "usage.fresh_checked.days", "src": "d6da35e9", "v": {"other": "{time} 기준 ({n}일 전), Claude Code로 직접 확인했어요."}}
+{"k": "usage.fresh_checked.hours", "src": "0ce94e2c", "v": {"other": "{time} 기준 ({n}시간 전), Claude Code로 직접 확인했어요."}}
+{"k": "usage.fresh_checked.minutes", "src": "6dcb87f5", "v": {"other": "{time} 기준 ({n}분 전), Claude Code로 직접 확인했어요."}}
+{"k": "usage.fresh_checked.now", "src": "37ea21bb", "v": "{time} 기준 (방금), Claude Code로 직접 확인했어요."}
 {"k": "usage.fresh_other.days", "src": "1eed0e3c", "v": {"other": "{time} 기준 ({n}일 전), 다른 채팅의 세션에서 받았어요."}}
 {"k": "usage.fresh_other.hours", "src": "22640cde", "v": {"other": "{time} 기준 ({n}시간 전), 다른 채팅의 세션에서 받았어요."}}
 {"k": "usage.fresh_other.minutes", "src": "6d89dd0b", "v": {"other": "{time} 기준 ({n}분 전), 다른 채팅의 세션에서 받았어요."}}

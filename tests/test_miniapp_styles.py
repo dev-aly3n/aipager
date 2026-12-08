@@ -345,6 +345,8 @@ _TAP_TARGETS = (
     ".gone-toggle", ".sect-toggle", ".pill", ".icon-btn", ".primary",
     ".grp-head", ".shelf-row", ".beacon-body", ".disclosure", ".link-btn",
     ".updates-again", ".activity", ".chat-chip",
+    # The session page's Settings card, its model sheet and the name's ✎.
+    ".set-row", ".effort-stop", ".mode-seg-btn", ".sheet-choice", ".d-edit",
 )
 
 
@@ -356,7 +358,7 @@ def test_every_control_is_at_least_44px_tall(selector):
     assert int(m.group(1)) >= 44, f"{selector} is {m.group(1)}px"
 
 
-@pytest.mark.parametrize("selector", [".tile", ".fab", ".kebab", ".icon-btn"])
+@pytest.mark.parametrize("selector", [".tile", ".fab", ".kebab", ".icon-btn", ".d-edit"])
 def test_fixed_size_controls_are_at_least_44px_on_both_axes(selector):
     body = _block(selector)
     h = re.search(r"(?<![-\w])(?:min-)?height:\s*(\d+)px", body)
@@ -457,6 +459,26 @@ def test_every_infinite_animation_stops_under_reduced_motion():
             stopped.update(s.strip() for s in sel.split(","))
     missing = [s for s in looping if s not in stopped]
     assert not missing, f"still looping under reduced motion: {missing}"
+
+
+def test_every_entry_animation_stops_under_reduced_motion():
+    """Not only the loops: a one-shot entry (a view sliding in, the model
+    sheet rising) is motion too. Each selector that animates is set to
+    `animation: none` under reduced motion by its own exact selector,
+    since a reset on `.modal` loses to the more specific `.modal.is-sheet`."""
+    reduced = "\n".join(_reduced_motion_blocks())
+    animated = []
+    for sel, body in re.findall(r"([^{}]+)\{([^}]*)\}", _CODE):
+        m = re.search(r"animation:\s*([^;]+)", body)
+        if m and m.group(1).strip() != "none":
+            animated.extend(s.strip() for s in sel.split(","))
+    assert ".modal.is-sheet" in animated, "the extraction is blind to the sheet"
+    stopped = set()
+    for sel, body in re.findall(r"([^{}]+)\{([^}]*)\}", reduced):
+        if "animation: none" in body:
+            stopped.update(s.strip() for s in sel.split(","))
+    missing = [s for s in animated if s not in stopped]
+    assert not missing, f"still moving under reduced motion: {missing}"
 
 
 def test_the_only_continuous_loops_are_state_signals():

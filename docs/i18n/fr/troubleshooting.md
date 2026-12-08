@@ -1,8 +1,10 @@
 # Dépannage
 
-<!-- i18n-source: docs/troubleshooting.md @ f3d5b335 -->
+<!-- i18n-source: docs/troubleshooting.md @ 28363ea9 -->
 
 > Cette page est une traduction de la page anglaise ; si les deux ne disent pas la même chose, c'est la version anglaise qui fait foi. ([English](../../troubleshooting.md))
+
+Comment régler les problèmes les plus courants avec aipager : un bot qui ne répond pas, des sessions qui ne démarrent pas ou n'arrivent pas à se connecter, des mises à jour qui tournent mal, et les soucis de Mini App ou de langue.
 
 Les pannes courantes et leur solution. En cas de doute, lancez :
 

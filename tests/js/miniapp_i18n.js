@@ -421,6 +421,7 @@ function detail(label, status, extra) {
     busy_elapsed_unit: "s", mode: "ask", mode_pending: false, modes: modes("ask", false),
     queue_depth: 0, last_message: "",
     timeline: [], facts: [], model_switch: null, answer: null, actions: {},
+    can_act: true, controls_reason: null,
   }, extra || {});
 }
 const TIMELINE = [
@@ -436,7 +437,7 @@ const DETAILS = {
     last_message: sv("Ran `pytest` and fixed it."), timeline: TIMELINE,
     facts: facts([["model", "Model", "Opus 4.6"], ["context", "Context", "64%"],
                   ["cost", "Cost", "$1.50"], ["working", "Working for", "3:12"],
-                  ["last_active", "Last active", "30s ago"], ["cwd", "Directory", "/home/op/proj"]]),
+                  ["last_active", "Last active", "30s ago"], ["cwd", "Folder", "/home/op/proj"]]),
     model_switch: { available: false, reason: sv("Claude is working - switch the model when this turn ends.") },
     actions: actions(["stop", "clearqueue", "rename", "perms", "restart"],
                      { compact: "Nothing to compact - context is already empty." }),
@@ -449,31 +450,35 @@ const DETAILS = {
     actions: actions(["stop", "rename", "perms", "restart"],
                      { clearqueue: "Nothing queued to clear." }),
   }),
+  // A viewer who may read but not prompt it: the Settings card is plain.
   bravo: detail("bravo", "waiting", {
-    waiting_kind: "question", answer: { available: false, reason: sv("You don't have permission to control this session.") },
+    waiting_kind: "question", can_act: false, answer: { available: false, reason: sv("You don't have permission to control this session.") },
     actions: actions([], { stop: "You don't have permission to control this session." }),
   }),
   echo: detail("echo", "idle", {
     model: "Sonnet 5", context_pct: 9, cost_usd: 0.25, cwd: "/home/op/other",
     last_active_seconds_ago: 7200, mode: "full", modes: modes("full", true),
     facts: facts([["model", "Model", "Sonnet 5"], ["context", "Context", "9%"],
-                  ["last_active", "Last active", "2h ago"], ["cwd", "Directory", "/home/op/other"]]),
+                  ["last_active", "Last active", "2h ago"], ["cwd", "Folder", "/home/op/other"]]),
     model_switch: { available: true, reason: null },
     actions: actions(["compact", "rename", "kill", "perms", "restart"]),
   }),
-  foxtrot: detail("foxtrot", "unknown"),
+  foxtrot: detail("foxtrot", "unknown", {
+    controls_reason: sv("aipager hasn't seen this session's state yet - try again in a moment.") }),
   // Its conversation moved into a Claude Code background job.
   golf: detail("golf", "background", {
     model: "Opus 4.6", context_pct: 30, cwd: "/home/op/proj", last_active_seconds_ago: 90,
     parked: true, parked_seconds_ago: 90,
+    controls_reason: sv("Bring golf back from Claude Code's background first."),
     facts: facts([["model", "Model", "Opus 4.6"], ["context", "Context", "30%"],
-                  ["last_active", "Last active", "1m ago"], ["cwd", "Directory", "/home/op/proj"]]),
+                  ["last_active", "Last active", "1m ago"], ["cwd", "Folder", "/home/op/proj"]]),
     actions: actions(["bringback", "rename", "kill", "restart"],
                      { stop: "This session isn't busy right now - nothing to stop." }),
   }),
   old1: detail("old1", "gone", {
     last_active_seconds_ago: 90000, cwd: "/home/op/proj",
-    facts: facts([["last_active", "Last active", "1d ago"], ["cwd", "Directory", "/home/op/proj"]]),
+    controls_reason: sv("Session isn't running."),
+    facts: facts([["last_active", "Last active", "1d ago"], ["cwd", "Folder", "/home/op/proj"]]),
     actions: actions(["rename", "delete"],
                      { resume: "No resumable transcript - start a fresh session instead." }),
   }),
@@ -645,11 +650,14 @@ function findText(root, text) {
   }
   return null;
 }
+// A segment of the session page's Permissions control.
 function modeItem(id) {
-  const n = q(".mode-" + id)[0];
-  if (!n) { fail("no mode item " + id); }
+  const n = el("detail-mode").querySelectorAll(".mode-" + id)[0];
+  if (!n) { fail("no mode segment " + id); }
   return n;
 }
+// A choice in the open model sheet.
+function sheetChoices() { return el("confirm-extra").querySelectorAll(".sheet-choice"); }
 function menuItem(key) {
   const n = q(".act-" + key)[0];
   if (!n) { fail("no menu item " + key); }
@@ -728,7 +736,6 @@ step("detail.busy.perms", async () => {
     modes: modes("ask", true) }) };
   el("overlay").click();
   await open("charlie");
-  el("detail-menu-btn").click(); await wait();
   modeItem("full").click(); await wait();
 });
 step("detail.busy.restart", async () => {
@@ -764,12 +771,12 @@ step("detail.busy.unreachable", async () => {
 step("detail.busy.perms_done", async () => {
   R["POST /api/sessions/charlie/perms"] = { status: 200, body: { status: "switched" } };
   confirmAnswer = false;
-  clearNotice(); el("detail-menu-btn").click(); modeItem("full").click(); await wait();
+  clearNotice(); modeItem("full").click(); await wait();
   el("confirm-ok").click(); await wait();
 });
 step("detail.busy.mode_sent", async () => {
   R["POST /api/sessions/charlie/perms"] = { status: 200, body: { status: "sent", pending: true } };
-  clearNotice(); el("detail-menu-btn").click(); modeItem("auto").click(); await wait();
+  clearNotice(); modeItem("auto").click(); await wait();
 });
 step("detail.busy.restarted", async () => {
   R["POST /api/sessions/charlie/restart"] = { status: 200, body: { status: "restarted" } };
@@ -824,21 +831,24 @@ step("detail.busy.reset_all", async () => {
   clearNotice(); el("session-settings-reset").click(); el("confirm-ok").click(); await wait(20);
 });
 step("detail.busy.rename", async () => {
-  clearNotice(); el("detail-menu-btn").click(); menuItem("rename").click(); await wait();
+  clearNotice(); el("detail-rename-btn").click(); await wait();
 });
-step("detail.busy.rename_empty", async () => { type("confirm-rename-input", " "); await wait(); });
-step("detail.busy.rename_long", async () => { type("confirm-rename-input", "a".repeat(70)); await wait(); });
-step("detail.busy.rename_bad", async () => { type("confirm-rename-input", "a b"); await wait(); });
-step("detail.busy.rename_reserved", async () => { type("confirm-rename-input", "Status"); await wait(); });
+step("detail.busy.rename_empty", async () => { type("detail-rename-input", " "); await wait(); });
+step("detail.busy.rename_long", async () => { type("detail-rename-input", "a".repeat(70)); await wait(); });
+step("detail.busy.rename_bad", async () => { type("detail-rename-input", "a b"); await wait(); });
+step("detail.busy.rename_reserved", async () => { type("detail-rename-input", "Status"); await wait(); });
 step("detail.busy.renamed", async () => {
   R["POST /api/sessions/charlie/rename"] = { status: 200, body: { status: "renamed", label: "charlie", changed: false } };
-  type("confirm-rename-input", "charlie");
-  el("confirm-ok").click(); await wait(20);
+  type("detail-rename-input", "charlie");
+  el("detail-rename-save").click(); await wait(20);
 });
 step("detail.busy.rename_failed", async () => {
   R["POST /api/sessions/charlie/rename"] = { status: 409, body: { error: "conflict" } };
-  clearNotice(); el("detail-menu-btn").click(); menuItem("rename").click();
-  type("confirm-rename-input", "zulu"); el("confirm-ok").click(); await wait(20);
+  clearNotice(); el("detail-rename-btn").click();
+  type("detail-rename-input", "zulu"); el("detail-rename-save").click(); await wait(20);
+});
+step("detail.busy.rename_cancelled", async () => {
+  el("detail-rename-cancel").click(); await wait();
 });
 step("detail.waiting", async () => { await open("alpha"); });
 step("detail.waiting.answer_sent", async () => {
@@ -847,32 +857,34 @@ step("detail.waiting.answer_sent", async () => {
 });
 step("detail.question", async () => { await open("bravo"); });
 step("detail.idle", async () => { await open("echo"); });
-step("detail.idle.model", async () => {
-  groupHeads("detail-model")[0].click(); await wait();
+step("detail.idle.model_sheet", async () => {
+  el("detail-model-row").click(); await wait();
 });
 step("detail.idle.model_switching", async () => {
   R["POST /api/sessions/echo/model"] = { hold: true, status: 200, body: { status: "switched", model: "Opus" } };
-  clearNotice(); choices("detail-model")[0].click(); await wait();
+  clearNotice(); sheetChoices()[0].click(); await wait();
 });
 step("detail.idle.model_switched", async () => { held.shift()(); await wait(); });
 step("detail.idle.model_unconfirmed", async () => {
   R["POST /api/sessions/echo/model"] = { status: 200, body: { status: "unconfirmed", model: "Sonnet 5" } };
-  groupHeads("detail-model")[0].click(); await wait();
-  clearNotice(); choices("detail-model")[0].click(); await wait();
+  el("detail-model-row").click(); await wait();
+  clearNotice(); sheetChoices()[0].click(); await wait();
 });
 step("detail.idle.model_refused", async () => {
   R["POST /api/sessions/echo/model"] = { status: 400, body: {} };
   api.openDetail("echo"); await wait();
-  groupHeads("detail-model")[0].click(); await wait();
-  clearNotice(); choices("detail-model")[0].click(); await wait();
+  el("detail-model-row").click(); await wait();
+  clearNotice(); sheetChoices()[0].click(); await wait();
 });
 step("detail.idle.model_unreachable", async () => {
   R["POST /api/sessions/echo/model"] = "reject";
-  groupHeads("detail-model")[0].click(); await wait();
-  clearNotice(); choices("detail-model")[0].click(); await wait();
+  el("detail-model-row").click(); await wait();
+  clearNotice(); sheetChoices()[0].click(); await wait();
 });
 step("detail.idle.menu", async () => { clearNotice(); el("detail-menu-btn").click(); await wait(); });
-step("detail.idle.perms", async () => { modeItem("ask").click(); await wait(); });
+step("detail.idle.full_confirm", async () => {
+  el("overlay").click(); modeItem("ask").click(); await wait();
+});
 step("detail.idle.kill", async () => {
   el("confirm-cancel").click(); el("detail-menu-btn").click(); menuItem("kill").click(); await wait();
 });
@@ -1267,7 +1279,7 @@ function islands() {
     new_name: el("new-name").getAttribute("dir"),
     new_model_name: el("new-model-name").getAttribute("dir"),
     new_folder_name: el("new-folder-name").getAttribute("dir"),
-    rename_input: el("confirm-rename-input").getAttribute("dir"),
+    rename_input: el("detail-rename-input").getAttribute("dir"),
     chat_chip: first(".chat-chip"),
     // Not a direction: the ring's percent sign, in the language's sign.
     pct_sign: q(".lamp-pct")[0] ? q(".lamp-pct")[0].textContent : "missing",

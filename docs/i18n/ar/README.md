@@ -21,7 +21,7 @@
 <a href="../../../LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-2aabee?style=flat-square&labelColor=181c20"></a>
 </p>
 
-**[الموقع](https://aipager.run)** · **[التثبيت](#install)** · **[التوثيق](#documentation)** · **[الأمان](security.md)** · **[سجل التغييرات](../../../CHANGELOG.md)**
+**[الموقع](https://aipager.run)** · **[التثبيت](#install)** · **[التوثيق](https://aipager.run/ar/docs)** · **[الأمان](https://aipager.run/ar/docs/security)** · **[سجل التغييرات](../../../CHANGELOG.md)**
 
 **اقرأ بلغة أخرى:** [English](../../../README.md) ·&rlm; [Español](../es/README.md) ·&rlm; [Русский](../ru/README.md) ·&rlm; [Português (Brasil)](../pt-BR/README.md) ·&rlm; [简体中文](../zh-Hans/README.md) ·&rlm; [Français](../fr/README.md) ·&rlm; [Deutsch](../de/README.md) ·&rlm; [한국어](../ko/README.md) ·&rlm; [Bahasa Indonesia](../id/README.md) ·&rlm; [Українська](../uk/README.md) ·&rlm; [Italiano](../it/README.md) ·&rlm; [Türkçe](../tr/README.md) · [فارسی](../fa/README.md) · [Tiếng Việt](../vi/README.md)
 
@@ -243,7 +243,7 @@ docker run -d --restart=unless-stopped --name aipager \
 
 المجلدات التي سيعدّلها Claude تُربط تحت &lrm;`/workspace`. ربط &lrm;`~/.claude` ينقل بيانات دخولك إلى Claude وسجل محادثاتك: لتسجيل الدخول يكفي تشغيل `claude` مرة واحدة على الكمبيوتر نفسه (خارج الحاوية)، أو `docker exec -it aipager claude` داخل الحاوية.
 
-الوسوم: `latest`،&rlm; `1.8`،&rlm; `1.8.1` (واحد لكل إصدار بعينه وواحد لكل إصدار فرعي).
+الوسوم: `latest`،&rlm; `1.8`،&rlm; `1.8.2` (واحد لكل إصدار بعينه وواحد لكل إصدار فرعي).
 
 ### <a id="nix"></a>Nix
 

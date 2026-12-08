@@ -72,7 +72,7 @@
 {"k": "app.err.send_failed", "src": "e4349ad3", "v": "No se pudo enviar {command}."}
 {"k": "app.fact.context", "src": "cc11b3a2", "v": "Contexto"}
 {"k": "app.fact.cost", "src": "64ae43e8", "v": "Costo"}
-{"k": "app.fact.cwd", "src": "4b892fe0", "v": "Carpeta"}
+{"k": "app.fact.cwd", "src": "30baa249", "v": "Carpeta"}
 {"k": "app.fact.last_active", "src": "b5665ec6", "v": "Última actividad"}
 {"k": "app.fact.mode", "src": "a7b93d21", "v": "Modo"}
 {"k": "app.fact.mode_pending", "src": "d8a50365", "v": "{mode} (esperando a Claude Code)"}
@@ -1249,9 +1249,6 @@
 {"k": "ui.btn.start_session", "src": "76684eaf", "v": "Crear sesión"}
 {"k": "ui.btn.stop_and_switch", "src": "21c1d7af", "v": "Detener la tarea y cambiar"}
 {"k": "ui.btn.switch", "src": "3e44c920", "v": "Cambiar"}
-{"k": "ui.btn.switch_to_ask", "src": "adc38b97", "v": "Cambiar a Modo Preguntar"}
-{"k": "ui.btn.switch_to_auto", "src": "6f248734", "v": "Cambiar a Modo Automático"}
-{"k": "ui.btn.switch_to_full", "src": "6b0abf06", "v": "Cambiar a Modo Acceso total"}
 {"k": "ui.btn.try_again", "src": "042c862e", "v": "Reintentar"}
 {"k": "ui.btn.wait_more", "src": "6ffe3082", "v": "Esperar 10 min más"}
 {"k": "ui.confirm.clear", "src": "b164a2b8", "v": "¿Borrar la conversación de {session}?"}
@@ -1268,8 +1265,6 @@
 {"k": "ui.confirm.perms_full", "src": "401fe494", "v": "¿Cambiar {session} a Modo Acceso total?"}
 {"k": "ui.confirm.perms_full_body", "src": "36f1fb1e", "v": "Todo se ejecuta sin ninguna comprobación. La sesión se reinicia y la conversación se conserva."}
 {"k": "ui.confirm.perms_leave_full_body", "src": "1159bfd9", "v": "La sesión se reinicia y la conversación se conserva."}
-{"k": "ui.confirm.rename", "src": "92656d63", "v": "¿Cambiar el nombre de {session}?"}
-{"k": "ui.confirm.rename_body", "src": "5f22f72c", "v": "La sesión conserva su historial y su carpeta. Solo cambia el nombre."}
 {"k": "ui.confirm.reset", "src": "e13d0ebf", "v": "¿Volver a los ajustes por defecto?"}
 {"k": "ui.confirm.reset_body", "src": "f2fd45cf", "v": "Se borran los ajustes propios de esta sesión y vuelve a seguir los del chat."}
 {"k": "ui.confirm.restart", "src": "47a0c787", "v": "¿Reiniciar {session}?"}
@@ -1282,8 +1277,10 @@
 {"k": "ui.conn.session_expired", "src": "c1c71ef8", "v": "Tu sesión de acceso caducó. Vuelve a abrir la página desde {command} en Telegram."}
 {"k": "ui.conn.unreachable", "src": "eb8937f2", "v": "No se puede conectar con el servidor. Revisa el túnel."}
 {"k": "ui.daemon.uptime", "src": "18bb02cb", "v": "en marcha {n} min"}
+{"k": "ui.detail.info", "src": "4b631f69", "v": "Información"}
 {"k": "ui.detail.latest_reply", "src": "455aaef0", "v": "Última respuesta"}
 {"k": "ui.detail.session_settings", "src": "ed40d944", "v": "Ajustes de la sesión"}
+{"k": "ui.detail.settings", "src": "c7f73bb5", "v": "Ajustes"}
 {"k": "ui.detail.settings_readonly", "src": "aebade5f", "v": "Solo quien puede enviar mensajes a esta sesión puede cambiar esto."}
 {"k": "ui.diff.binary", "src": "810945bb", "v": "Archivo binario (sin vista previa)."}
 {"k": "ui.diff.change.added", "src": "172415f0", "v": "añadido"}
@@ -1345,10 +1342,13 @@
 {"k": "ui.model.failed", "src": "a8ef2ee3", "v": "No se pudo cambiar el modelo."}
 {"k": "ui.model.now", "src": "3dd35778", "v": "El modelo ahora es {model}."}
 {"k": "ui.model.now_default", "src": "adbd22e1", "v": "El modelo ahora es {model}, y Claude Code también lo dejó como predeterminado para las sesiones nuevas."}
+{"k": "ui.model.sheet_title", "src": "0b0597ac", "v": "Modelo de {session}"}
 {"k": "ui.model.switching", "src": "4a9961a0", "v": "cambiando…"}
 {"k": "ui.model.title", "src": "68c2cc7f", "v": "Modelo"}
 {"k": "ui.model.unconfirmed", "src": "ea52fe20", "v": "no confirmado (revisa la sesión)"}
 {"k": "ui.model.unreachable", "src": "82a93142", "v": "No se pudo contactar con el servidor. Revisa el modelo de la sesión."}
+{"k": "ui.model.warn_body", "src": "2d486b63", "v": "Cambiar el modelo hace que Claude vuelva a leer toda esta conversación sin la caché de prompts."}
+{"k": "ui.model.warn_cheaper", "src": "71abc6ec", "v": "Lo más barato: envía primero /compact y luego cambia el modelo."}
 {"k": "ui.new.chips_recent", "src": "76eec760", "v": "Recientes"}
 {"k": "ui.new.chips_suggested", "src": "7fcd8d44", "v": "Sugeridos"}
 {"k": "ui.new.cli_model", "src": "80e3c49d", "v": "el modelo por defecto de Claude Code"}
@@ -1713,6 +1713,7 @@
 {"k": "upd.watchdog", "src": "3bcff8f7", "v": "⚠️ El reinicio programado no ocurrió: la nueva versión está instalada, pero la antigua sigue funcionando. Reinícialo tú mismo: {command}"}
 {"k": "usage.chart.aria", "src": "0dcfca19", "v": "Tokens de entrada y de salida de cada uno de los últimos 7 días."}
 {"k": "usage.chart.note", "src": "2c0694a3", "v": "Las barras cuentan solo los tokens de entrada y de salida, porque las lecturas y escrituras de caché son mucho mayores."}
+{"k": "usage.check.failed", "src": "db59f006", "v": "Claude Code no pudo consultar los límites del plan ahora mismo."}
 {"k": "usage.col.cache_read", "src": "62df4f2a", "v": "Caché leída"}
 {"k": "usage.col.cache_write", "src": "d725b361", "v": "Caché escrita"}
 {"k": "usage.col.input", "src": "aef36502", "v": "Entrada"}
@@ -1723,6 +1724,10 @@
 {"k": "usage.fresh.hours", "src": "38dea47a", "v": {"many": "Dato de las {time} (hace {n} horas), de la sesión {session}.", "one": "Dato de las {time} (hace {n} hora), de la sesión {session}.", "other": "Dato de las {time} (hace {n} horas), de la sesión {session}."}}
 {"k": "usage.fresh.minutes", "src": "f10d9a1b", "v": {"many": "Dato de las {time} (hace {n} minutos), de la sesión {session}.", "one": "Dato de las {time} (hace {n} minuto), de la sesión {session}.", "other": "Dato de las {time} (hace {n} minutos), de la sesión {session}."}}
 {"k": "usage.fresh.now", "src": "eb614feb", "v": "Dato de las {time} (ahora mismo), de la sesión {session}."}
+{"k": "usage.fresh_checked.days", "src": "d6da35e9", "v": {"many": "Dato de las {time} (hace {n} días), consultado a Claude Code.", "one": "Dato de las {time} (hace {n} día), consultado a Claude Code.", "other": "Dato de las {time} (hace {n} días), consultado a Claude Code."}}
+{"k": "usage.fresh_checked.hours", "src": "0ce94e2c", "v": {"many": "Dato de las {time} (hace {n} horas), consultado a Claude Code.", "one": "Dato de las {time} (hace {n} hora), consultado a Claude Code.", "other": "Dato de las {time} (hace {n} horas), consultado a Claude Code."}}
+{"k": "usage.fresh_checked.minutes", "src": "6dcb87f5", "v": {"many": "Dato de las {time} (hace {n} minutos), consultado a Claude Code.", "one": "Dato de las {time} (hace {n} minuto), consultado a Claude Code.", "other": "Dato de las {time} (hace {n} minutos), consultado a Claude Code."}}
+{"k": "usage.fresh_checked.now", "src": "37ea21bb", "v": "Dato de las {time} (ahora mismo), consultado a Claude Code."}
 {"k": "usage.fresh_other.days", "src": "1eed0e3c", "v": {"many": "Dato de las {time} (hace {n} días), de una sesión de otro chat.", "one": "Dato de las {time} (hace {n} día), de una sesión de otro chat.", "other": "Dato de las {time} (hace {n} días), de una sesión de otro chat."}}
 {"k": "usage.fresh_other.hours", "src": "22640cde", "v": {"many": "Dato de las {time} (hace {n} horas), de una sesión de otro chat.", "one": "Dato de las {time} (hace {n} hora), de una sesión de otro chat.", "other": "Dato de las {time} (hace {n} horas), de una sesión de otro chat."}}
 {"k": "usage.fresh_other.minutes", "src": "6d89dd0b", "v": {"many": "Dato de las {time} (hace {n} minutos), de una sesión de otro chat.", "one": "Dato de las {time} (hace {n} minuto), de una sesión de otro chat.", "other": "Dato de las {time} (hace {n} minutos), de una sesión de otro chat."}}

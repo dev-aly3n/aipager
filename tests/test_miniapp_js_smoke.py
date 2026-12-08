@@ -494,8 +494,13 @@ def test_the_harness_detects_back_leaving_the_page_with_a_modal_open(
     back handler and the scenario must fail rather than pass."""
     from aipager.miniapp.static import SOURCE_INDEX_HTML
 
+    # (2026-12-07: the rename cancel sits between the layer close and
+    # showGrid, so the close is removed on its own.)
     broken = SOURCE_INDEX_HTML.replace(
-        "      if (overlayCloser) { overlayCloser(); return; }\n      showGrid();",
+        "      if (overlayCloser) { overlayCloser(); return; }\n"
+        '      if (renameEdit && currentView.type === "detail") { cancelRenameInline(); return; }\n'
+        "      showGrid();",
+        '      if (renameEdit && currentView.type === "detail") { cancelRenameInline(); return; }\n'
         "      showGrid();", 1,
     )
     assert broken != SOURCE_INDEX_HTML, "back-handler code not found — page changed shape"
@@ -645,8 +650,7 @@ def test_the_harness_detects_a_menu_that_ignores_a_changed_session(
     from aipager.miniapp.static import SOURCE_INDEX_HTML
 
     broken = SOURCE_INDEX_HTML.replace(
-        "    if (overlayCloser && menuSignature &&\n"
-        "        actionsSignature(data) !== menuSignature) {\n"
+        "    if (overlayCloser && overlayGuard && overlayGuard.fn(data) !== overlayGuard.sig) {\n"
         "      closeOverlay();\n"
         '      showNotice(t("ui.menu.changed"));\n'
         "    }", "", 1,
@@ -738,132 +742,6 @@ def test_the_action_menu_icons_are_inline_svg_symbols():
 # reason, then confirm the mutation actually reproduces the defect
 # (the mutated string genuinely differs, not an accidental no-op) —
 # see implementation.md's guard -> mutation -> failing-test table.
-
-def test_perms_idle_opens_confirm_and_posts(node_bin, tmp_path):
-    from aipager.miniapp.static import INDEX_HTML
-
-    proc = _drive_controls(node_bin, tmp_path, INDEX_HTML, "perms_idle")
-    assert proc.returncode == 0, (
-        f"perms_idle scenario failed:\nstdout: {proc.stdout}\nstderr: {proc.stderr}"
-    )
-    assert "ok: perms idle -> menu -> modal -> POST /api/sessions/dev/perms" \
-        in proc.stdout, proc.stdout
-
-
-def test_perms_busy_uses_stop_task_wording(node_bin, tmp_path):
-    from aipager.miniapp.static import INDEX_HTML
-
-    proc = _drive_controls(node_bin, tmp_path, INDEX_HTML, "perms_busy")
-    assert proc.returncode == 0, (
-        f"perms_busy scenario failed:\nstdout: {proc.stdout}\nstderr: {proc.stderr}"
-    )
-    assert "ok: perms busy -> Stop task & switch wording -> POST /api/sessions/dev/perms" \
-        in proc.stdout, proc.stdout
-
-
-def test_the_harness_detects_perms_busy_falling_back_to_idle_wording(node_bin, tmp_path):
-    """Guard the guard: drop the busy-specific title branch so perms
-    always uses the idle wording, and the busy scenario must catch it."""
-    from aipager.miniapp.static import SOURCE_INDEX_HTML
-
-    old = '        title: t((busy ? PERMS_BUSY_TITLES : PERMS_TITLES)[mode], session),\n'
-    new = '        title: t(PERMS_TITLES[mode], session),\n'
-    assert old in SOURCE_INDEX_HTML, "perms busy-wording branch not found — page changed shape"
-    broken = SOURCE_INDEX_HTML.replace(old, new, 1)
-    assert broken != SOURCE_INDEX_HTML, "mutation was a no-op"
-
-    proc = _drive_controls(
-        node_bin, tmp_path, broken, "perms_busy", name="broken-perms-busy.html",
-    )
-    assert proc.returncode != 0, (
-        "harness passed a page where busy perms uses the idle wording"
-    )
-
-
-def test_perms_tasks_uses_stop_task_wording(node_bin, tmp_path):
-    """Roadmap 8.121: a session waiting for its own background agents is
-    still working, and a Full access switch restarts it (stopping them):
-    the confirm asks in the busy wording."""
-    from aipager.miniapp.static import INDEX_HTML
-
-    proc = _drive_controls(node_bin, tmp_path, INDEX_HTML, "perms_tasks")
-    assert proc.returncode == 0, (
-        f"perms_tasks scenario failed:\nstdout: {proc.stdout}\nstderr: {proc.stderr}"
-    )
-    assert "ok: perms tasks -> Stop task & switch wording -> POST /api/sessions/dev/perms" \
-        in proc.stdout, proc.stdout
-
-
-def test_the_harness_detects_perms_tasks_falling_back_to_idle_wording(node_bin, tmp_path):
-    """Guard the guard: count only busy as working in the perms confirm and
-    the waiting-for-agents scenario must catch it."""
-    from aipager.miniapp.static import SOURCE_INDEX_HTML
-
-    old = "      var busy = isWorking(data.status);\n"
-    new = '      var busy = data.status === "busy";\n'
-    assert SOURCE_INDEX_HTML.count(old) == 1, "perms busy check not found once: page changed shape"
-    broken = SOURCE_INDEX_HTML.replace(old, new, 1)
-
-    proc = _drive_controls(
-        node_bin, tmp_path, broken, "perms_tasks", name="broken-perms-tasks.html",
-    )
-    assert proc.returncode != 0, (
-        "harness passed a page where a waiting-for-agents session gets the idle wording"
-    )
-    busy = _drive_controls(
-        node_bin, tmp_path, broken, "perms_busy", name="broken-perms-busy.html",
-    )
-    assert busy.returncode == 0, f"the mutant broke busy too:\n{busy.stdout}\n{busy.stderr}"
-
-
-def test_perms_full_requires_admin_is_inert_with_reason(node_bin, tmp_path):
-    from aipager.miniapp.static import INDEX_HTML
-
-    proc = _drive_controls(
-        node_bin, tmp_path, INDEX_HTML, "perms_full_requires_admin",
-    )
-    assert proc.returncode == 0, (
-        f"perms_full_requires_admin scenario failed:\n"
-        f"stdout: {proc.stdout}\nstderr: {proc.stderr}"
-    )
-    assert "ok: perms full access requires admin -> disabled with reason, no fetch" \
-        in proc.stdout, proc.stdout
-
-
-def test_perms_ask_to_auto_is_sent_in_place_without_a_confirm(node_bin, tmp_path):
-    from aipager.miniapp.static import INDEX_HTML
-
-    proc = _drive_controls(node_bin, tmp_path, INDEX_HTML, "perms_in_place")
-    assert proc.returncode == 0, (
-        f"perms_in_place scenario failed:\nstdout: {proc.stdout}\nstderr: {proc.stderr}"
-    )
-    assert "ok: perms ask -> auto in place -> one POST, no modal, sent toast" \
-        in proc.stdout, proc.stdout
-
-
-def test_the_harness_detects_an_in_place_switch_asking_to_confirm(node_bin, tmp_path):
-    """Guard the guard: make every mode item confirm, and the in-place
-    scenario must catch it."""
-    from aipager.miniapp.static import SOURCE_INDEX_HTML
-
-    old = "      if (!entry || !entry.restarts) {\n"
-    new = "      if (false) {\n"
-    assert old in SOURCE_INDEX_HTML, "in-place branch not found — page changed shape"
-    broken = SOURCE_INDEX_HTML.replace(old, new, 1)
-    proc = _drive_controls(node_bin, tmp_path, broken, "perms_in_place",
-                           name="broken-perms-in-place.html")
-    assert proc.returncode != 0, "harness passed a page where Ask -> Auto asks to confirm"
-
-
-def test_perms_leaving_full_access_confirms_without_an_admin(node_bin, tmp_path):
-    from aipager.miniapp.static import INDEX_HTML
-
-    proc = _drive_controls(node_bin, tmp_path, INDEX_HTML, "perms_leave_full")
-    assert proc.returncode == 0, (
-        f"perms_leave_full scenario failed:\nstdout: {proc.stdout}\nstderr: {proc.stderr}"
-    )
-    assert "ok: perms leave full access -> confirm -> POST mode ask" in proc.stdout, proc.stdout
-
 
 def test_restart_idle_opens_confirm_and_posts(node_bin, tmp_path):
     from aipager.miniapp.static import INDEX_HTML
@@ -992,106 +870,6 @@ def test_compact_queue_full_is_inert_with_reason(node_bin, tmp_path):
     assert "ok: compact queue full -> disabled with reason, no fetch" in proc.stdout, proc.stdout
 
 
-def test_rename_valid_prefills_and_posts_the_new_label(node_bin, tmp_path):
-    from aipager.miniapp.static import INDEX_HTML
-
-    proc = _drive_controls(node_bin, tmp_path, INDEX_HTML, "rename_valid")
-    assert proc.returncode == 0, (
-        f"rename_valid scenario failed:\nstdout: {proc.stdout}\nstderr: {proc.stderr}"
-    )
-    assert "ok: rename valid -> menu -> modal -> POST /api/sessions/dev/rename" \
-        in proc.stdout, proc.stdout
-
-
-def test_the_harness_detects_a_rename_field_that_is_not_prefilled(node_bin, tmp_path):
-    """Guard the guard: drop the pre-fill so the rename field opens
-    empty instead of showing the current label."""
-    from aipager.miniapp.static import SOURCE_INDEX_HTML
-
-    old = "    input.value = label;\n"
-    new = '    input.value = "";\n'
-    assert old in SOURCE_INDEX_HTML, "rename pre-fill line not found — page changed shape"
-    broken = SOURCE_INDEX_HTML.replace(old, new, 1)
-    assert broken != SOURCE_INDEX_HTML, "mutation was a no-op"
-
-    proc = _drive_controls(
-        node_bin, tmp_path, broken, "rename_valid", name="broken-rename-prefill.html",
-    )
-    assert proc.returncode != 0, (
-        "harness passed a page whose rename field opens without the current label"
-    )
-
-
-def test_rename_client_side_invalid_disables_save_and_sends_nothing(node_bin, tmp_path):
-    from aipager.miniapp.static import INDEX_HTML
-
-    proc = _drive_controls(node_bin, tmp_path, INDEX_HTML, "rename_client_side_invalid")
-    assert proc.returncode == 0, (
-        f"rename_client_side_invalid scenario failed:\n"
-        f"stdout: {proc.stdout}\nstderr: {proc.stderr}"
-    )
-    assert "ok: rename client-side invalid -> Save disabled, no fetch" \
-        in proc.stdout, proc.stdout
-
-
-def test_the_harness_detects_a_disabled_save_that_still_submits(node_bin, tmp_path):
-    """Guard the guard, and the regression test for the shape of bug
-    this project has shipped before: a disabled Confirm/Save button
-    that a test harness (which does not enforce HTML `disabled`
-    semantics the way a real browser does) can still click straight
-    through to a submit."""
-    from aipager.miniapp.static import SOURCE_INDEX_HTML
-
-    old = '    if (document.getElementById("confirm-ok").disabled) { return; }\n'
-    assert old in SOURCE_INDEX_HTML, "onConfirmTap's disabled guard not found — page changed shape"
-    broken = SOURCE_INDEX_HTML.replace(old, "", 1)
-    assert broken != SOURCE_INDEX_HTML, "mutation was a no-op"
-
-    proc = _drive_controls(
-        node_bin, tmp_path, broken, "rename_client_side_invalid",
-        name="broken-confirm-guard.html",
-    )
-    assert proc.returncode != 0, (
-        "harness passed a page whose disabled Save button still submits"
-    )
-
-
-def test_rename_server_conflict_shows_the_detail_verbatim(node_bin, tmp_path):
-    from aipager.miniapp.static import INDEX_HTML
-
-    proc = _drive_controls(node_bin, tmp_path, INDEX_HTML, "rename_server_conflict")
-    assert proc.returncode == 0, (
-        f"rename_server_conflict scenario failed:\n"
-        f"stdout: {proc.stdout}\nstderr: {proc.stderr}"
-    )
-    assert "ok: rename server conflict -> notice shows the server detail verbatim" \
-        in proc.stdout, proc.stdout
-
-
-def test_the_harness_detects_a_dropped_server_detail_on_rename_failure(node_bin, tmp_path):
-    """Guard the guard: a rename failure that shows a generic message
-    instead of the server's own `detail` would silently hide WHY the
-    rename was refused (which label is already taken, etc.)."""
-    from aipager.miniapp.static import SOURCE_INDEX_HTML
-
-    # The detail goes through plain() since roadmap 8.44 (em dashes in
-    # server strings are shown as " - ").
-    old = ('      showNotice(plain((r.data && r.data.detail) || t("ui.rename.failed")), '
-           '"err");\n')
-    new = '      showNotice(t("ui.rename.failed"), "err");\n'
-    assert old in SOURCE_INDEX_HTML, "rename failure-notice line not found — page changed shape"
-    broken = SOURCE_INDEX_HTML.replace(old, new, 1)
-    assert broken != SOURCE_INDEX_HTML, "mutation was a no-op"
-
-    proc = _drive_controls(
-        node_bin, tmp_path, broken, "rename_server_conflict",
-        name="broken-rename-detail.html",
-    )
-    assert proc.returncode != 0, (
-        "harness passed a page that drops the server's rename-failure detail"
-    )
-
-
 def test_menu_grouping_divider_sits_between_the_two_groups(node_bin, tmp_path):
     from aipager.miniapp.static import INDEX_HTML
 
@@ -1216,57 +994,6 @@ def test_every_notice_states_whether_it_worked():
         idx = INDEX_HTML.index(phrase)
         tail = INDEX_HTML[idx:idx + 120]
         assert f'"{kind}"' in tail, f"{phrase} is not classified as {kind}"
-
-
-# ===== running-session model picker (roadmap 8.35) ==========================
-
-def test_picking_a_model_posts_it_and_shows_switching_then_the_new_model(
-    node_bin, tmp_path,
-):
-    """The session page's Model control: tap a row, exactly one POST to
-    this session's model route carrying the row's label, "switching…"
-    while the request is open, the new model once the server confirms."""
-    from aipager.miniapp.static import INDEX_HTML
-
-    proc = _drive_controls(node_bin, tmp_path, INDEX_HTML, "model_switch")
-    assert proc.returncode == 0, (
-        f"model_switch scenario failed:\nstdout: {proc.stdout}\nstderr: {proc.stderr}"
-    )
-    assert "ok: model pick -> POST /api/sessions/dev/model -> switching… -> Opus 5.5" \
-        in proc.stdout, proc.stdout
-
-
-def test_an_unconfirmed_switch_says_so(node_bin, tmp_path):
-    from aipager.miniapp.static import INDEX_HTML
-
-    proc = _drive_controls(node_bin, tmp_path, INDEX_HTML, "model_unconfirmed")
-    assert proc.returncode == 0, (
-        f"model_unconfirmed scenario failed:\nstdout: {proc.stdout}\nstderr: {proc.stderr}"
-    )
-    # Was "not confirmed — check the session": no em dash in page text
-    # (roadmap 8.44); the header now reads "not confirmed (check the session)".
-    assert "-> not confirmed (check the session)" in proc.stdout, proc.stdout
-
-
-def test_the_model_picker_is_inert_while_busy_with_the_reason(node_bin, tmp_path):
-    from aipager.miniapp.static import INDEX_HTML
-
-    proc = _drive_controls(node_bin, tmp_path, INDEX_HTML, "model_busy")
-    assert proc.returncode == 0, (
-        f"model_busy scenario failed:\nstdout: {proc.stdout}\nstderr: {proc.stderr}"
-    )
-    assert "ok: model picker inert while busy, with the reason" in proc.stdout, proc.stdout
-
-
-def test_the_model_harness_detects_a_missing_switching_state(node_bin, tmp_path):
-    """Guard the guard: a page that never shows "switching…" must fail."""
-    from aipager.miniapp.static import SOURCE_INDEX_HTML
-
-    broken = SOURCE_INDEX_HTML.replace('var MODEL_SWITCHING_TEXT = "ui.model.switching";',
-                                'var MODEL_SWITCHING_TEXT = "";', 1)
-    assert broken != SOURCE_INDEX_HTML, "switching text not found — page changed shape"
-    proc = _drive_controls(node_bin, tmp_path, broken, "model_switch")
-    assert proc.returncode != 0, "harness passed a page with no switching state"
 
 
 # ----- Settings -> Updates (admin self-update, roadmap 8.36) ------------------
@@ -1793,9 +1520,11 @@ def test_the_harness_detects_a_model_reason_shown_with_its_em_dash(node_bin, tmp
     """Same guard for the model control's disabled reason."""
     from aipager.miniapp.static import SOURCE_INDEX_HTML
 
+    old = ('    setNote("detail-model-note",\n'
+           '            view === "on" && state && !state.available ? plain(state.reason || "") : "");')
+    assert SOURCE_INDEX_HTML.count(old) == 1
     broken = SOURCE_INDEX_HTML.replace(
-        'var reason = state.available ? "" : plain(state.reason || "");',
-        'var reason = state.available ? "" : (state.reason || "");', 1,
+        old, old.replace('plain(state.reason || "")', '(state.reason || "")'), 1,
     )
     assert broken != SOURCE_INDEX_HTML, "model-note normalisation not found"
 
@@ -1990,7 +1719,7 @@ def test_the_harness_rejects_a_fetch_outside_the_api(node_bin, tmp_path):
     ("detail_unchanged", "ok: an unchanged detail poll touches nothing"),
     # A session in Claude Code's background (claude-background-sessions).
     ("bg_quick_bringback", "ok: quick bringback -> one POST /api/sessions/dev/bringback"),
-    ("bg_menu", "ok: background menu -> bringback, stop, rename, kill, restart"),
+    ("bg_menu", "ok: background menu -> bringback, stop, kill, restart"),
     ("bg_busy_asks_in_app", "ok: a busy job asks in the app, then one POST with force"),
     ("bg_busy_leave_it", "ok: Leave it closes the question and sends nothing"),
     ("bg_restart_busy_asks",
@@ -2056,8 +1785,9 @@ _DETAIL_MUTANTS = [
         '      confirmLabel: t("ui.btn.bg_force"),',
         "bg_busy_leave_it", id="bg-leave-it-label"),
     pytest.param(
-        '    if (detailChanged("facts", data.facts)) { renderFacts(data.facts || []); }',
-        "    renderFacts(data.facts || []);",
+        '    if (detailChanged("facts", [data.facts, data.status, data.context_pct])) '
+        '{ renderFacts(data); }',
+        "    renderFacts(data);",
         "detail_unchanged", id="detail-section-gate"),
 ]
 
@@ -2456,6 +2186,8 @@ def test_the_report_harness_detects_a_broken_page(node_bin, tmp_path):
     ("chats_usage_late_refusal", "ok: a late refusal for the old chat never shows its line"),
     ("chats_usage_settings", "ok: settings tab + chat switch -> the Usage tab stays in the bar"),
     ("usage_no_tokens", "ok: no tokens -> no chart"),
+    ("usage_check_notes",
+     "ok: a failed check's notes show under the sign-in and for the plan"),
     ("usage_near_flag", "ok: the server's near flag decides the amber bar"),
     ("usage_chart_fits", "ok: chart labels usage_chart_fits"),
     ("usage_chart_today", "ok: chart labels usage_chart_today"),
@@ -2610,6 +2342,18 @@ _USAGE_MUTANTS = [
 ]
 
 
+_USAGE_MUTANTS += [
+    pytest.param(
+        '        usageText(card, "usage-sub", login.note);\n',
+        "",
+        "usage_check_notes", id="a-sign-ins-check-note-is-drawn"),
+    pytest.param(
+        '      usageText(host, "sect-note", plan.note);\n',
+        "",
+        "usage_check_notes", id="a-plan-check-note-is-drawn"),
+]
+
+
 @pytest.mark.parametrize("old, new, scenario", _USAGE_MUTANTS)
 def test_the_usage_harness_detects_a_broken_page(node_bin, tmp_path, old, new, scenario):
     from aipager.miniapp.static import SOURCE_INDEX_HTML
@@ -2663,14 +2407,257 @@ def test_new_sessions_dropdown_and_dialog(node_bin, tmp_path, scenario):
     assert _NS_SCENARIOS[scenario] in proc.stdout, proc.stdout
 
 
-def test_a_sessions_effort_is_the_model_dropdown(node_bin, tmp_path):
-    """The session page's Effort is the same dropdown as its Model: the
-    current level in the header, Default then low..max as rows, a tap posts
-    that level to the session's effort route. No segmented control."""
+# ===== the session page: changed where it is shown (option A) ==============
+#
+# The name renames in place (its pencil), the Settings card holds Model (a
+# sheet with the cost warning), Effort (six stops) and Permissions (Ask |
+# Auto | Full access, a confirm sheet for a switch that restarts), Info the
+# facts that cannot change there, and ⋮ only actions. Each scenario below
+# has a mutant in _SETTINGS_MUTANTS that breaks the guard it names.
+
+_SETTINGS_SCENARIOS = [
+    ("mode_full_confirms",
+     "ok: mode full access -> confirm sheet -> one POST /api/sessions/dev/perms"),
+    ("mode_busy_wording", "ok: mode busy -> Stop task & switch wording -> POST perms"),
+    ("mode_tasks_wording", "ok: mode tasks -> Stop task & switch wording -> POST perms"),
+    ("mode_full_needs_admin",
+     "ok: mode full access needs admin -> disabled with reason, nothing sent"),
+    ("mode_in_place", "ok: mode ask -> auto in place -> one POST, no confirm, sent toast"),
+    ("mode_leave_full", "ok: mode leave full access -> confirm -> POST mode ask"),
+    ("mode_restart_flag_confirms", "ok: mode restarts flag -> Ask to Auto asks first"),
+    ("rename_inline_valid", "ok: rename inline -> Enter -> one POST /api/sessions/dev/rename"),
+    ("rename_inline_cancel",
+     "ok: rename inline -> Escape and Cancel restore the name, nothing sent"),
+    ("rename_inline_back", "ok: rename inline -> Back cancels the edit and stays on the page"),
+    ("rename_inline_poll", "ok: rename inline -> a poll keeps the typed text"),
+    ("rename_inline_invalid",
+     "ok: rename inline invalid -> Save disabled with the reason, nothing sent"),
+    ("rename_inline_conflict",
+     "ok: rename inline conflict -> the field stays with the server's reason"),
+    ("model_sheet_pick",
+     "ok: model sheet -> POST /api/sessions/dev/model -> switching… -> Opus 5.5"),
+    ("model_unconfirmed", "-> not confirmed (check the session)"),
+    ("model_busy", "ok: model row inert while busy, with the reason"),
+    ("model_sheet_closes_on_change", "ok: a changed session closes the model sheet and says so"),
+    ("model_sheet_escape_returns_focus",
+     "ok: Escape, Back and the backdrop close the sheet, focus back on the row"),
+    ("effort_stop_pick", "ok: session effort -> stop high -> POST /api/sessions/dev/effort"),
+    ("effort_same_level_noop", "ok: session effort -> the level in force sends nothing"),
+    ("settings_read_only",
+     "ok: read-only viewer -> plain values, nothing tappable, the read-only note"),
+    ("settings_not_live", "ok: not live -> the Settings card is off with the server's reason"),
+    ("detail_no_duplicate_model",
+     "ok: Info -> context (meter), cost, folder; the model once, in Settings"),
+    ("detail_header_lamp_plain", "ok: header lamp -> the state only, no context number"),
+    ("menu_idle_actions", "ok: idle menu -> compact, clear, kill, restart"),
+    ("menu_never_rename_or_modes", "ok: no status puts rename or a mode in the menu"),
+    ("rename_back_closes_layer_first",
+     "ok: rename inline -> Back closes the sheet or menu on top first"),
+    ("effort_focus_survives_poll",
+     "ok: effort -> a poll's rebuild keeps the focus on the same stop"),
+    ("effort_rtl_arrows",
+     "ok: effort -> arrow keys follow the page's direction (rtl reversed)"),
+    ("effort_pick_keeps_focus",
+     "ok: effort -> after a pick the focus is back on the picked stop"),
+    ("mode_pick_keeps_focus",
+     "ok: mode -> after a switch the focus is back on the picked segment"),
+    ("model_pick_keeps_focus", "ok: model -> after a pick the focus is back on the Model row"),
+    ("focus_restore_never_scrolls",
+     "ok: the focus given back after a pick never scrolls the page"),
+    ("status_lock_never_refocuses",
+     "ok: a lock from a poll holds no focus, so idle again takes none back"),
+    ("focus_moved_on_stays", "ok: the focus moved on during a pick stays where it went"),
+    ("focus_hold_reset_other_session",
+     "ok: opening another session drops the focus held for the last one"),
+    ("effort_settled_while_busy_holds_no_focus",
+     "ok: effort -> a pick settled while busy holds no focus for the turn end"),
+    ("mode_settled_while_busy_holds_no_focus",
+     "ok: mode -> a switch settled while busy holds no focus for the turn end"),
+    ("effort_hold_spent_after_restore",
+     "ok: effort -> a hold is spent once the focus is given back"),
+    ("model_hold_spent_after_restore",
+     "ok: model -> a hold is spent once the focus is given back"),
+    ("model_hold_survives_poll_during_pick",
+     "ok: model -> a poll during the pick keeps the row's focus for its end"),
+    ("session_settings_heading_only_over_groups",
+     "ok: Session settings heading shows only over its groups"),
+]
+
+
+@pytest.mark.parametrize("scenario, expected", _SETTINGS_SCENARIOS,
+                         ids=[s for s, _ in _SETTINGS_SCENARIOS])
+def test_session_page_settings_scenarios(node_bin, tmp_path, scenario, expected):
     from aipager.miniapp.static import INDEX_HTML
 
-    proc = _drive_controls(node_bin, tmp_path, INDEX_HTML, "effort_pick")
-    assert proc.returncode == 0, (
-        f"effort_pick failed:\nstdout: {proc.stdout}\nstderr: {proc.stderr}")
-    assert "ok: session effort -> dropdown -> high -> POST /api/sessions/dev/effort" \
-        in proc.stdout, proc.stdout
+    proc = _drive_smoke(node_bin, tmp_path, INDEX_HTML, scenario)
+    assert proc.returncode == 0, f"stdout: {proc.stdout}\nstderr: {proc.stderr}"
+    assert expected in proc.stdout, proc.stdout
+
+
+_SETTINGS_MUTANTS = [
+    # ⋮ holds actions only.
+    pytest.param("    MENU_KEYS.forEach(function (key) {",
+                 "    ACTION_ORDER.forEach(function (key) {",
+                 ["menu_idle_actions", "bg_menu"], id="menu-from-menu-keys"),
+    pytest.param('    return k !== "rename" && k !== "perms";',
+                 '    return k !== "rename";',
+                 ["menu_never_rename_or_modes"], id="menu-without-perms"),
+    # No value twice; the header lamp has no number.
+    pytest.param("      return !!INFO_FACTS[f.id];", "      return true;",
+                 ["detail_no_duplicate_model"], id="info-filter"),
+    pytest.param('    setHtml(ring, "");',
+                 '    setHtml(ring, \'<span class="lamp-num">\' + status + "</span>");',
+                 ["detail_header_lamp_plain"], id="lamp-plain"),
+    # Read-only and not live.
+    pytest.param("    var plainView = data.can_act === false;", "    var plainView = false;",
+                 ["settings_read_only"], id="read-only-is-plain"),
+    pytest.param('    return data.controls_reason ? "off" : "on";', '    return "on";',
+                 ["settings_not_live"], id="not-live-is-off"),
+    # Permissions.
+    pytest.param("    if (m.restarts) {", '    if (m.id === "full") {',
+                 ["mode_restart_flag_confirms"], id="confirm-by-restarts"),
+    pytest.param("    if (m.restarts) {", "    if (true) {",
+                 ["mode_in_place"], id="in-place-no-confirm"),
+    pytest.param("    if (m.restarts) {", "    if (false) {",
+                 ["mode_full_confirms", "mode_leave_full"], id="full-confirms"),
+    pytest.param("    var busy = isWorking(data.status);",
+                 '    var busy = data.status === "busy";',
+                 ["mode_tasks_wording"], id="tasks-wording"),
+    pytest.param('    setNote("detail-mode-note", reasons.join(" "));', "",
+                 ["mode_full_needs_admin"], id="disabled-mode-reason"),
+    pytest.param("      btn.disabled = !usable;", "      btn.disabled = false;",
+                 ["mode_full_needs_admin"], id="disabled-mode-inert"),
+    pytest.param("    modeSwitch = { label: label };", "",
+                 ["mode_in_place"], id="mode-locks-while-sending"),
+    # Model.
+    pytest.param('    box.appendChild(warningCallout(["ui.model.warn_body", '
+                 '"ui.model.warn_cheaper"]));', "",
+                 ["model_sheet_pick"], id="sheet-warning"),
+    pytest.param('var MODEL_SWITCHING_TEXT = "ui.model.switching";',
+                 'var MODEL_SWITCHING_TEXT = "";',
+                 ["model_sheet_pick"], id="model-switching-text"),
+    pytest.param("    if (overlayCloser && overlayGuard && overlayGuard.fn(data) !== "
+                 "overlayGuard.sig) {", "    if (false) {",
+                 ["model_sheet_closes_on_change"], id="sheet-closes-on-change"),
+    pytest.param("    var back = overlayReturn || kebab;", "    var back = kebab;",
+                 ["model_sheet_escape_returns_focus"], id="focus-returns"),
+    # Effort.
+    pytest.param('    if (level === (data.effort || "")) { return; }', "",
+                 ["effort_same_level_noop"], id="effort-same-level"),
+    pytest.param("    var on = view === \"on\" && !!state && !!state.available && !sw;",
+                 "    var on = view === \"on\" && !!state && !!state.available;",
+                 ["effort_stop_pick"], id="effort-locks-while-sending"),
+    # Rename in place.
+    pytest.param('    if (e.key === "Escape") {', "    if (false) {",
+                 ["rename_inline_cancel"], id="rename-escape"),
+    pytest.param('      if (renameEdit && currentView.type === "detail") '
+                 '{ cancelRenameInline(); return; }', "",
+                 ["rename_inline_back"], id="rename-back"),
+    pytest.param("    setText(document.getElementById(\"detail-label\"), d.label || \"\");",
+                 "    setText(document.getElementById(\"detail-label\"), d.label || \"\");\n"
+                 "    document.getElementById(\"detail-rename-input\").value = d.label;",
+                 ["rename_inline_poll"], id="rename-poll"),
+    pytest.param("  function renameValidationError(value) {\n",
+                 "  function renameValidationError(value) {\n    return \"\";\n",
+                 ["rename_inline_invalid"], id="rename-validation"),
+    pytest.param('    if (!renameEdit || document.getElementById("detail-rename-save").disabled) '
+                 '{ return; }', "    if (!renameEdit) { return; }",
+                 ["rename_inline_invalid"], id="rename-disabled-save"),
+    pytest.param('      if (!edit) { showNotice(why, "err"); return; }',
+                 '      cancelRenameInline(true);\n      if (!edit) { showNotice(why, "err"); return; }',
+                 ["rename_inline_conflict"], id="rename-conflict-keeps-field"),
+    pytest.param("    input.value = data.label;", '    input.value = "";',
+                 ["rename_inline_valid"], id="rename-prefill"),
+    # Back closes the layer on top before it cancels a rename.
+    pytest.param("      if (overlayCloser) { overlayCloser(); return; }\n"
+                 '      if (renameEdit && currentView.type === "detail") '
+                 "{ cancelRenameInline(); return; }\n",
+                 '      if (renameEdit && currentView.type === "detail") '
+                 "{ cancelRenameInline(); return; }\n"
+                 "      if (overlayCloser) { overlayCloser(); return; }\n",
+                 ["rename_back_closes_layer_first"], id="back-closes-layer-first"),
+    # The keyboard focus: kept across a rebuild, given back after a pick,
+    # arrows follow the page's direction.
+    pytest.param("    focusQuietly(target);\n", "",
+                 ["effort_focus_survives_poll"], id="refocus-after-rebuild"),
+    pytest.param("heldFocus = own ? { host: host, value: value } : null;", "heldFocus = null;",
+                 ["effort_pick_keeps_focus", "mode_pick_keeps_focus"], id="focus-held-while-locked"),
+    pytest.param("      modelFocusHeld = own && (hadFocus || modelFocusHeld);",
+                 "      modelFocusHeld = false;",
+                 ["model_pick_keeps_focus"], id="model-focus-held"),
+    # The focus given back never scrolls the page, is held only for this
+    # page's own request, never taken from where the operator moved it,
+    # and never carried to another session's page.
+    pytest.param("    try { el.focus({ preventScroll: true }); }", "    try { el.focus(); }",
+                 ["focus_restore_never_scrolls"], id="focus-prevent-scroll"),
+    pytest.param("heldFocus = own ? { host: host, value: value } : null;",
+                 "heldFocus = { host: host, value: value };",
+                 ["status_lock_never_refocuses"], id="hold-only-own-request"),
+    pytest.param('    refocus(host, "data-level", had, !!sw);',
+                 '    refocus(host, "data-level", had, true);',
+                 ["status_lock_never_refocuses"], id="effort-own-request"),
+    pytest.param('    refocus(host, "data-mode", had, sending);',
+                 '    refocus(host, "data-mode", had, true);',
+                 ["status_lock_never_refocuses"], id="mode-own-request"),
+    pytest.param("      modelFocusHeld = own && (hadFocus || modelFocusHeld);",
+                 "      modelFocusHeld = hadFocus || modelFocusHeld;",
+                 ["status_lock_never_refocuses"], id="model-hold-only-own-request"),
+    pytest.param('    if (detailChanged("settings-mode", gate.concat([data.modes,',
+                 '    if (detailChanged("settings-mode", gate.concat([data.status, data.modes,',
+                 ["status_lock_never_refocuses"], id="mode-not-rebuilt-on-status"),
+    pytest.param("      if (!focusLost()) { heldFocus = null; return; }\n", "",
+                 ["focus_moved_on_stays"], id="refocus-unless-moved-on"),
+    pytest.param("      if (focusLost()) { focusQuietly(row); }",
+                 "      focusQuietly(row);",
+                 ["focus_moved_on_stays"], id="model-refocus-unless-moved-on"),
+    pytest.param("    heldFocus = null;\n    modelFocusHeld = false;\n", "    modelFocusHeld = false;\n",
+                 ["focus_hold_reset_other_session"], id="open-detail-drops-held-focus"),
+    pytest.param("    heldFocus = null;\n    modelFocusHeld = false;\n", "    heldFocus = null;\n",
+                 ["focus_hold_reset_other_session"], id="open-detail-drops-model-hold"),
+    # A hold ends: a pick that settles while a poll has the session busy
+    # drops it, a hold given back is spent, and a poll during the page's
+    # own model pick keeps it.
+    pytest.param("heldFocus = own ? { host: host, value: value } : null;",
+                 "heldFocus = own ? { host: host, value: value } : heldFocus;",
+                 ["effort_settled_while_busy_holds_no_focus",
+                  "mode_settled_while_busy_holds_no_focus"], id="settle-while-busy-drops-hold"),
+    pytest.param("    if (held) { heldFocus = null; }\n", "",
+                 ["effort_hold_spent_after_restore"], id="hold-spent-after-restore"),
+    pytest.param("    } else if (modelFocusHeld) {\n      modelFocusHeld = false;\n",
+                 "    } else if (modelFocusHeld) {\n",
+                 ["model_hold_spent_after_restore"], id="model-hold-spent-after-restore"),
+    pytest.param("      modelFocusHeld = own && (hadFocus || modelFocusHeld);",
+                 "      modelFocusHeld = own && hadFocus;",
+                 ["model_hold_survives_poll_during_pick"], id="model-hold-survives-poll"),
+    # "Session settings" never shows with no groups under it.
+    pytest.param("    title.hidden = !hasGroups;", "    title.hidden = false;",
+                 ["session_settings_heading_only_over_groups"], id="heading-only-over-groups"),
+    pytest.param("    title.hidden = !hasGroups;", "    title.hidden = true;",
+                 ["session_settings_heading_only_over_groups"], id="heading-over-groups"),
+    pytest.param("    title.hidden = true;\n    readOnly.hidden = true;\n", "",
+                 ["session_settings_heading_only_over_groups"], id="heading-hidden-while-loading"),
+    pytest.param("    title.hidden = true;\n    readOnly.hidden = true;\n", "    title.hidden = true;\n",
+                 ["session_settings_heading_only_over_groups"],
+                 id="read-only-note-hidden-while-loading"),
+    pytest.param("    readOnly.hidden = canEdit || !hasGroups;", "    readOnly.hidden = canEdit;",
+                 ["session_settings_heading_only_over_groups"], id="read-only-note-only-over-groups"),
+    pytest.param('    if (document.documentElement.getAttribute("dir") === "rtl" &&',
+                 "    if (false &&", ["effort_rtl_arrows"], id="rtl-arrows"),
+    # The background job's question still asks in the app from a segment.
+    pytest.param('      if (r.status === 409 && r.data && r.data.error === "bg_busy" && '
+                 "r.data.can_force &&", "      if (false &&",
+                 ["bg_perms_busy_asks"], id="bg-perms-asks"),
+]
+
+
+@pytest.mark.parametrize("old, new, scenarios", _SETTINGS_MUTANTS)
+def test_the_settings_harness_detects_a_broken_guard(node_bin, tmp_path, old, new, scenarios):
+    from aipager.miniapp.static import SOURCE_INDEX_HTML
+
+    assert SOURCE_INDEX_HTML.count(old) == 1, f"mutation site not found once: {old!r}"
+    broken = SOURCE_INDEX_HTML.replace(old, new, 1)
+    for scenario in scenarios:
+        proc = _drive_smoke(node_bin, tmp_path, broken, scenario)
+        assert proc.returncode != 0, (
+            f"{scenario} passed a page with {old!r} broken\nstdout: {proc.stdout}"
+        )

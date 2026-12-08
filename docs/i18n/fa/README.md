@@ -21,7 +21,7 @@
 <a href="../../../LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-2aabee?style=flat-square&labelColor=181c20"></a>
 </p>
 
-**[وب‌سایت](https://aipager.run)** · **[نصب](#install)** · **[مستندات](#documentation)** · **[امنیت](security.md)** · **[تغییرات نسخه‌ها](../../../CHANGELOG.md)**
+**[وب‌سایت](https://aipager.run)** · **[نصب](#install)** · **[مستندات](https://aipager.run/fa/docs)** · **[امنیت](https://aipager.run/fa/docs/security)** · **[تغییرات نسخه‌ها](../../../CHANGELOG.md)**
 
 **به زبان‌های دیگر:** [English](../../../README.md) ·&rlm; [Español](../es/README.md) ·&rlm; [Русский](../ru/README.md) ·&rlm; [Português (Brasil)](../pt-BR/README.md) ·&rlm; [简体中文](../zh-Hans/README.md) ·&rlm; [Français](../fr/README.md) ·&rlm; [Deutsch](../de/README.md) ·&rlm; [한국어](../ko/README.md) · [العربية](../ar/README.md) · [Bahasa Indonesia](../id/README.md) ·&rlm; [Українська](../uk/README.md) ·&rlm; [Italiano](../it/README.md) ·&rlm; [Türkçe](../tr/README.md) ·&rlm; [Tiếng Việt](../vi/README.md)
 
@@ -243,7 +243,7 @@ docker run -d --restart=unless-stopped --name aipager \
 
 پوشه‌هایی را که می‌خواهید Claude ویرایششان کند زیر &lrm;`/workspace` مونت کنید. مونت &lrm;`~/.claude` اطلاعات ورود Claude و تاریخچهٔ گفتگوهایتان را به کانتینر می‌برد؛ برای لاگین، یک بار `claude` را روی خود سیستم اجرا کنید، یا با `docker exec -it aipager claude` داخل کانتینر لاگین کنید.
 
-تگ‌ها: `latest`،&rlm; `1.8`،&rlm; `1.8.1` (یکی برای هر نسخهٔ دقیق و یکی برای هر نسخهٔ minor).
+تگ‌ها: `latest`،&rlm; `1.8`،&rlm; `1.8.2` (یکی برای هر نسخهٔ دقیق و یکی برای هر نسخهٔ minor).
 
 ### <a id="nix"></a>Nix
 

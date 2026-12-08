@@ -316,6 +316,10 @@ def _isolate_home_paths(tmp_path, monkeypatch):
         # The outbox of files Claude sends (aipager.bot.outbox): read LATE.
         "aipager.config.OUTBOX_DIR":
             home / ".local" / "state" / "aipager" / "outbox",
+        # The plan-limits check's private folder (aipager.usage_refresh):
+        # read LATE.
+        "aipager.config.USAGE_CHECK_DIR":
+            home / ".local" / "state" / "aipager" / "usage-check",
         "aipager.config._KEYBOARD_CONFIG_PATH": cfg / "keyboard.json",
         # migrate.upgrade_to_v3() reads this (and its .retired.* siblings)
         # to recover Mini App settings — without a redirect it would read
@@ -415,10 +419,12 @@ def _isolate_problem_report_sends(tmp_path, monkeypatch):
 def _reset_usage_store(_isolate_home_paths):
     """The usage store (8.131) is module state too: every test starts with
     it empty and unread (it reads the redirected file)."""
-    from aipager import usage_store
+    from aipager import usage_refresh, usage_store
     usage_store.reset_for_tests()
+    usage_refresh.reset_for_tests()
     yield
     usage_store.reset_for_tests()
+    usage_refresh.reset_for_tests()
 
 
 @pytest.fixture(autouse=True)
@@ -1411,6 +1417,7 @@ SPAWN_SEAMS = (
     "aipager.bot.handlers._create_subprocess_exec",
     "aipager.claude_jobs._create_subprocess_exec",
     "aipager.dtach.inject._create_subprocess_exec",
+    "aipager.usage_refresh._create_subprocess_exec",
 )
 
 
@@ -1487,6 +1494,218 @@ def _never_run_real_claude_commands(monkeypatch):
 
     monkeypatch.setattr("aipager.claude_jobs._create_subprocess_exec", _refuse_exec)
     monkeypatch.setattr("aipager.claude_jobs._subprocess_run", _refuse_run)
+
+
+@pytest.fixture(autouse=True)
+def _never_run_real_usage_check(monkeypatch):
+    """``aipager.usage_refresh`` runs the real ``claude`` (the resolved
+    binary, else ``claude`` on PATH) to ask for plan limits, and signals
+    its process group. Both seams refuse in every test; a test that runs
+    a check sets its own fake (``fake_usage_check``, a later setattr
+    wins). The check turns a refusal into a quiet "failed", so every
+    refusal is recorded and fails the test at teardown."""
+    refused: list[str] = []
+
+    async def _refuse_exec(*_args, **_kwargs):
+        refused.append("spawn")
+        raise AssertionError("a test ran a real claude (usage_refresh)")
+
+    def _refuse_killpg(*_args, **_kwargs):
+        refused.append("killpg")
+        raise AssertionError("a test signalled a real process group (usage_refresh)")
+
+    monkeypatch.setattr("aipager.usage_refresh._create_subprocess_exec", _refuse_exec)
+    monkeypatch.setattr("aipager.usage_refresh._killpg", _refuse_killpg)
+    yield
+    assert not refused, (f"usage_refresh tried {refused} with no fake set: use the "
+                         "fake_usage_check fixture")
+
+
+class FakeUsageStream:
+    """The stdout of a fake check process: lines handed out one by one,
+    then the answer, then EOF; ``hang`` gives no answer and makes
+    ``readline`` wait until the process is killed."""
+
+    def __init__(self, proc):
+        self._proc = proc
+
+    async def readline(self) -> bytes:
+        proc = self._proc
+        while True:
+            if proc.lines:
+                item = proc.lines.pop(0)
+                if isinstance(item, BaseException):
+                    raise item
+                return item
+            if proc.request_id is not None and proc.answer is not None and not proc.hang:
+                answer, proc.answer = proc.answer, None
+                return proc.render(answer)
+            if proc.returncode is not None or not proc.hang:
+                return b""
+            await proc.killed.wait()
+
+    async def read(self, _n: int = -1) -> bytes:
+        return b""
+
+
+class FakeUsageStdin:
+    def __init__(self, proc):
+        self._proc = proc
+        self.closed = False
+
+    def write(self, data: bytes) -> None:
+        import json as _json
+        self._proc.written.append(data)
+        try:
+            self._proc.request_id = _json.loads(data)["request_id"]
+        except (ValueError, KeyError, TypeError):
+            pass
+
+    async def drain(self) -> None:
+        return None
+
+    def close(self) -> None:
+        self.closed = True
+
+
+class FakeUsageProcess:
+    """A ``claude -p`` check process. ``answer`` is the inner response
+    body (``{"rate_limits": ...}``), an ``("error", text)`` pair for an
+    error reply, or None (no answer: EOF, or a hang)."""
+
+    def __init__(self, pid, answer, *, hang=False, exit_on_close=True, lines=()):
+        import asyncio as _asyncio
+        self.pid = pid
+        self.answer = answer
+        self.hang = hang
+        self.exit_on_close = exit_on_close
+        self.lines = list(lines)
+        self.written: list[bytes] = []
+        self.request_id = None
+        self.returncode = None
+        self.killed = _asyncio.Event()
+        self.stdin = FakeUsageStdin(self)
+        self.stdout = FakeUsageStream(self)
+        self.waits = 0
+
+    def render(self, answer) -> bytes:
+        import json as _json
+        if isinstance(answer, tuple) and answer[0] == "error":
+            response = {"subtype": "error", "request_id": self.request_id, "error": answer[1]}
+        else:
+            response = {"subtype": "success", "request_id": self.request_id,
+                        "response": answer}
+        return (_json.dumps({"type": "control_response", "response": response})
+                + "\n").encode()
+
+    def exit(self, code: int) -> None:
+        if self.returncode is None:
+            self.returncode = code
+        self.killed.set()
+
+    async def wait(self) -> int:
+        self.waits += 1
+        if self.returncode is None and self.exit_on_close and self.stdin.closed \
+                and not self.hang:
+            self.returncode = 0
+        while self.returncode is None:
+            await self.killed.wait()
+        return self.returncode
+
+    async def communicate(self, _input=None):
+        self.stdin.close()
+        await self.wait()
+        return b"", b""
+
+
+class FakeUsageCheck:
+    """``fake_usage_check``: the check's spawn and killpg seams, faked.
+    Set ``answer`` (see :class:`FakeUsageProcess`), ``hang``,
+    ``exit_on_close``, ``ignore_term``, ``lines`` or ``spawn_error``
+    before the check;
+    ``spawns`` holds ``(argv, kwargs)`` per spawn, ``signals`` every
+    ``(pgid, sig)``, ``procs`` the processes. The default answer is plan
+    limits like Claude Code's (42% and 61%)."""
+
+    def __init__(self):
+        import time as _time
+        from datetime import datetime, timezone
+        now = int(_time.time())
+
+        def iso(ts):
+            return datetime.fromtimestamp(ts, timezone.utc).isoformat()
+        self.five_resets = now + 3 * 3600
+        self.week_resets = now + 2 * 86400
+        self.answer = {"rate_limits_available": True, "subscription_type": "max",
+                       "rate_limits": {
+                           "five_hour": {"utilization": 42, "resets_at": iso(self.five_resets)},
+                           "seven_day": {"utilization": 61, "resets_at": iso(self.week_resets)},
+                           "seven_day_opus": None}}
+        self.hang = False
+        self.exit_on_close = True
+        self.lines: list = []
+        self.spawn_error: BaseException | None = None
+        #: The process ignores SIGTERM (only SIGKILL ends it).
+        self.ignore_term = False
+        self.spawns: list = []
+        self.signals: list = []
+        self.procs: list = []
+        self._pids = 4_000_000
+
+    def unsupported(self):
+        self.answer = ("error", "Unsupported control request subtype: get_usage")
+
+    def unavailable(self):
+        self.answer = {"rate_limits_available": False, "subscription_type": None,
+                       "rate_limits": None}
+
+    def no_windows(self):
+        self.answer = {"rate_limits_available": True, "rate_limits": None}
+
+    async def spawn(self, *argv, **kwargs):
+        self.spawns.append((argv, kwargs))
+        if self.spawn_error is not None:
+            raise self.spawn_error
+        self._pids += 1
+        proc = FakeUsageProcess(self._pids, self.answer, hang=self.hang,
+                                exit_on_close=self.exit_on_close, lines=list(self.lines))
+        proc.ignore_term = self.ignore_term
+        self.procs.append(proc)
+        return proc
+
+    def killpg(self, pgid, sig):
+        import signal as _signal
+        self.signals.append((pgid, sig))
+        for proc in self.procs:
+            if proc.pid == pgid and (sig == _signal.SIGKILL or not getattr(
+                    proc, "ignore_term", False)):
+                proc.exit(-int(sig))
+
+
+@pytest.fixture
+def fake_usage_check(monkeypatch):
+    """Fake the plan-limits check's process (``aipager.usage_refresh``):
+    by default Claude Code answers 42% (five_hour) and 61% (seven_day)."""
+    fake = FakeUsageCheck()
+
+    async def _binary_in_thread(fn, *args):
+        return fn(*args) if fn is not _real_binary else "/fake/bin/claude"
+
+    from aipager import usage_refresh
+    _real_binary = usage_refresh._binary
+    monkeypatch.setattr(usage_refresh, "_create_subprocess_exec", fake.spawn)
+    monkeypatch.setattr(usage_refresh, "_killpg", fake.killpg)
+    monkeypatch.setattr(usage_refresh, "_to_thread", _binary_in_thread)
+    return fake
+
+
+@pytest.fixture
+def quiet_usage_check(fake_usage_check):
+    """A plan-limits check that changes nothing shown: Claude Code answers
+    that it does not know the request (no reading, no line). For tests of
+    /usage and /api/usage written before checks existed."""
+    fake_usage_check.unsupported()
+    return fake_usage_check
 
 
 @pytest.fixture(autouse=True)

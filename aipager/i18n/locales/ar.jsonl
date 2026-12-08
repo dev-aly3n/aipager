@@ -72,7 +72,7 @@
 {"k": "app.err.send_failed", "src": "e4349ad3", "v": "تعذّر إرسال {command}."}
 {"k": "app.fact.context", "src": "cc11b3a2", "v": "السياق"}
 {"k": "app.fact.cost", "src": "64ae43e8", "v": "التكلفة"}
-{"k": "app.fact.cwd", "src": "4b892fe0", "v": "المجلد"}
+{"k": "app.fact.cwd", "src": "30baa249", "v": "المجلد"}
 {"k": "app.fact.last_active", "src": "b5665ec6", "v": "آخر نشاط"}
 {"k": "app.fact.mode", "src": "a7b93d21", "v": "الوضع"}
 {"k": "app.fact.mode_pending", "src": "d8a50365", "v": "{mode} (بانتظار تأكيد Claude Code)"}
@@ -1249,9 +1249,6 @@
 {"k": "ui.btn.start_session", "src": "76684eaf", "v": "بدء الجلسة"}
 {"k": "ui.btn.stop_and_switch", "src": "21c1d7af", "v": "إيقاف المهمة والتبديل"}
 {"k": "ui.btn.switch", "src": "3e44c920", "v": "تبديل"}
-{"k": "ui.btn.switch_to_ask", "src": "adc38b97", "v": "التبديل إلى وضع «اسأل»"}
-{"k": "ui.btn.switch_to_auto", "src": "6f248734", "v": "التبديل إلى الوضع التلقائي"}
-{"k": "ui.btn.switch_to_full", "src": "6b0abf06", "v": "التبديل إلى وضع الوصول الكامل"}
 {"k": "ui.btn.try_again", "src": "042c862e", "v": "إعادة المحاولة"}
 {"k": "ui.btn.wait_more", "src": "6ffe3082", "v": "الانتظار ١٠ د أخرى"}
 {"k": "ui.confirm.clear", "src": "b164a2b8", "v": "مسح المحادثة في {session}؟"}
@@ -1268,8 +1265,6 @@
 {"k": "ui.confirm.perms_full", "src": "401fe494", "v": "تبديل {session} إلى وضع الوصول الكامل؟"}
 {"k": "ui.confirm.perms_full_body", "src": "36f1fb1e", "v": "يعمل كل شيء دون أي فحص. ستُعاد تشغيل الجلسة وتبقى المحادثة كما هي."}
 {"k": "ui.confirm.perms_leave_full_body", "src": "1159bfd9", "v": "ستُعاد تشغيل الجلسة وتبقى المحادثة كما هي."}
-{"k": "ui.confirm.rename", "src": "92656d63", "v": "إعادة تسمية {session}؟"}
-{"k": "ui.confirm.rename_body", "src": "5f22f72c", "v": "تحتفظ الجلسة بسجلها ومجلدها. يتغير الاسم فقط."}
 {"k": "ui.confirm.reset", "src": "e13d0ebf", "v": "إعادة الإعدادات إلى الافتراضي؟"}
 {"k": "ui.confirm.reset_body", "src": "f2fd45cf", "v": "تُمسح إعدادات هذه الجلسة الخاصة، وتعود لاتباع إعدادات الدردشة الافتراضية."}
 {"k": "ui.confirm.restart", "src": "47a0c787", "v": "إعادة تشغيل {session}؟"}
@@ -1282,8 +1277,10 @@
 {"k": "ui.conn.session_expired", "src": "c1c71ef8", "v": "انتهت جلسة الدخول. يمكنك فتحها من جديد عبر {command} في Telegram."}
 {"k": "ui.conn.unreachable", "src": "eb8937f2", "v": "تعذّر الاتصال بالخادم. يمكنك التحقق من النفق."}
 {"k": "ui.daemon.uptime", "src": "18bb02cb", "v": "يعمل منذ {n} د"}
+{"k": "ui.detail.info", "src": "4b631f69", "v": "معلومات"}
 {"k": "ui.detail.latest_reply", "src": "455aaef0", "v": "آخر رد"}
 {"k": "ui.detail.session_settings", "src": "ed40d944", "v": "إعدادات الجلسة"}
+{"k": "ui.detail.settings", "src": "c7f73bb5", "v": "الإعدادات"}
 {"k": "ui.detail.settings_readonly", "src": "aebade5f", "v": "لا يغيّر هذه الإعدادات إلا من يمكنه إرسال رسالة إلى هذه الجلسة."}
 {"k": "ui.diff.binary", "src": "810945bb", "v": "ملف ثنائي (بلا معاينة)."}
 {"k": "ui.diff.change.added", "src": "172415f0", "v": "مضاف"}
@@ -1345,10 +1342,13 @@
 {"k": "ui.model.failed", "src": "a8ef2ee3", "v": "تعذّر تغيير النموذج."}
 {"k": "ui.model.now", "src": "3dd35778", "v": "النموذج الآن {model}."}
 {"k": "ui.model.now_default", "src": "adbd22e1", "v": "النموذج الآن {model}، وجعله Claude Code أيضًا النموذج الافتراضي للجلسات الجديدة."}
+{"k": "ui.model.sheet_title", "src": "0b0597ac", "v": "نموذج {session}"}
 {"k": "ui.model.switching", "src": "4a9961a0", "v": "يجري التغيير…"}
 {"k": "ui.model.title", "src": "68c2cc7f", "v": "النموذج"}
 {"k": "ui.model.unconfirmed", "src": "ea52fe20", "v": "لم يُؤكَّد (يمكنك التحقق من الجلسة)"}
 {"k": "ui.model.unreachable", "src": "82a93142", "v": "تعذّر الاتصال بالخادم. يمكنك التحقق من نموذج الجلسة."}
+{"k": "ui.model.warn_body", "src": "2d486b63", "v": "تبديل النموذج يجعل Claude يعيد قراءة هذه المحادثة كلها دون ذاكرة التخزين المؤقت للطلبات."}
+{"k": "ui.model.warn_cheaper", "src": "71abc6ec", "v": "الطريقة الأوفر: أرسل /compact أولًا، ثم بدّل النموذج."}
 {"k": "ui.new.chips_recent", "src": "76eec760", "v": "الأخيرة"}
 {"k": "ui.new.chips_suggested", "src": "7fcd8d44", "v": "مقترحة"}
 {"k": "ui.new.cli_model", "src": "80e3c49d", "v": "النموذج الافتراضي في Claude Code"}
@@ -1713,6 +1713,7 @@
 {"k": "upd.watchdog", "src": "3bcff8f7", "v": "⚠️ لم تحدث إعادة التشغيل المجدولة - الإصدار الجديد مثبت لكن القديم لا يزال يعمل. يُرجى إعادة تشغيله يدويًا: {command}"}
 {"k": "usage.chart.aria", "src": "0dcfca19", "v": "عدد tokens الإدخال والإخراج لكل يوم من آخر ٧ أيام."}
 {"k": "usage.chart.note", "src": "2c0694a3", "v": "تحسب الأعمدة tokens الإدخال والإخراج فقط، لأن القراءة من الكاش والكتابة فيه أكبر بكثير."}
+{"k": "usage.check.failed", "src": "db59f006", "v": "لم يتمكن Claude Code من التحقق من حدود الاشتراك الآن."}
 {"k": "usage.col.cache_read", "src": "62df4f2a", "v": "قراءة الكاش"}
 {"k": "usage.col.cache_write", "src": "d725b361", "v": "كتابة الكاش"}
 {"k": "usage.col.input", "src": "aef36502", "v": "إدخال"}
@@ -1723,6 +1724,10 @@
 {"k": "usage.fresh.hours", "src": "38dea47a", "v": {"few": "حتى الساعة {time} (قبل {n} ساعات)، من الجلسة {session}.", "many": "حتى الساعة {time} (قبل {n} ساعة)، من الجلسة {session}.", "one": "حتى الساعة {time} (قبل ساعة)، من الجلسة {session}.", "other": "حتى الساعة {time} (قبل {n} ساعة)، من الجلسة {session}.", "two": "حتى الساعة {time} (قبل ساعتين)، من الجلسة {session}.", "zero": "حتى الساعة {time} (الآن)، من الجلسة {session}."}}
 {"k": "usage.fresh.minutes", "src": "f10d9a1b", "v": {"few": "حتى الساعة {time} (قبل {n} دقائق)، من الجلسة {session}.", "many": "حتى الساعة {time} (قبل {n} دقيقة)، من الجلسة {session}.", "one": "حتى الساعة {time} (قبل دقيقة)، من الجلسة {session}.", "other": "حتى الساعة {time} (قبل {n} دقيقة)، من الجلسة {session}.", "two": "حتى الساعة {time} (قبل دقيقتين)، من الجلسة {session}.", "zero": "حتى الساعة {time} (الآن)، من الجلسة {session}."}}
 {"k": "usage.fresh.now", "src": "eb614feb", "v": "حتى الساعة {time} (الآن)، من الجلسة {session}."}
+{"k": "usage.fresh_checked.days", "src": "d6da35e9", "v": {"few": "حتى الساعة {time} (قبل {n} أيام)، حسب تحقق Claude Code.", "many": "حتى الساعة {time} (قبل {n} يومًا)، حسب تحقق Claude Code.", "one": "حتى الساعة {time} (قبل يوم)، حسب تحقق Claude Code.", "other": "حتى الساعة {time} (قبل {n} يوم)، حسب تحقق Claude Code.", "two": "حتى الساعة {time} (قبل يومين)، حسب تحقق Claude Code.", "zero": "حتى الساعة {time} (اليوم)، حسب تحقق Claude Code."}}
+{"k": "usage.fresh_checked.hours", "src": "0ce94e2c", "v": {"few": "حتى الساعة {time} (قبل {n} ساعات)، حسب تحقق Claude Code.", "many": "حتى الساعة {time} (قبل {n} ساعة)، حسب تحقق Claude Code.", "one": "حتى الساعة {time} (قبل ساعة)، حسب تحقق Claude Code.", "other": "حتى الساعة {time} (قبل {n} ساعة)، حسب تحقق Claude Code.", "two": "حتى الساعة {time} (قبل ساعتين)، حسب تحقق Claude Code.", "zero": "حتى الساعة {time} (الآن)، حسب تحقق Claude Code."}}
+{"k": "usage.fresh_checked.minutes", "src": "6dcb87f5", "v": {"few": "حتى الساعة {time} (قبل {n} دقائق)، حسب تحقق Claude Code.", "many": "حتى الساعة {time} (قبل {n} دقيقة)، حسب تحقق Claude Code.", "one": "حتى الساعة {time} (قبل دقيقة)، حسب تحقق Claude Code.", "other": "حتى الساعة {time} (قبل {n} دقيقة)، حسب تحقق Claude Code.", "two": "حتى الساعة {time} (قبل دقيقتين)، حسب تحقق Claude Code.", "zero": "حتى الساعة {time} (الآن)، حسب تحقق Claude Code."}}
+{"k": "usage.fresh_checked.now", "src": "37ea21bb", "v": "حتى الساعة {time} (الآن)، حسب تحقق Claude Code."}
 {"k": "usage.fresh_other.days", "src": "1eed0e3c", "v": {"few": "حتى الساعة {time} (قبل {n} أيام)، من جلسة في دردشة أخرى.", "many": "حتى الساعة {time} (قبل {n} يومًا)، من جلسة في دردشة أخرى.", "one": "حتى الساعة {time} (قبل يوم)، من جلسة في دردشة أخرى.", "other": "حتى الساعة {time} (قبل {n} يوم)، من جلسة في دردشة أخرى.", "two": "حتى الساعة {time} (قبل يومين)، من جلسة في دردشة أخرى.", "zero": "حتى الساعة {time} (اليوم)، من جلسة في دردشة أخرى."}}
 {"k": "usage.fresh_other.hours", "src": "22640cde", "v": {"few": "حتى الساعة {time} (قبل {n} ساعات)، من جلسة في دردشة أخرى.", "many": "حتى الساعة {time} (قبل {n} ساعة)، من جلسة في دردشة أخرى.", "one": "حتى الساعة {time} (قبل ساعة)، من جلسة في دردشة أخرى.", "other": "حتى الساعة {time} (قبل {n} ساعة)، من جلسة في دردشة أخرى.", "two": "حتى الساعة {time} (قبل ساعتين)، من جلسة في دردشة أخرى.", "zero": "حتى الساعة {time} (الآن)، من جلسة في دردشة أخرى."}}
 {"k": "usage.fresh_other.minutes", "src": "6d89dd0b", "v": {"few": "حتى الساعة {time} (قبل {n} دقائق)، من جلسة في دردشة أخرى.", "many": "حتى الساعة {time} (قبل {n} دقيقة)، من جلسة في دردشة أخرى.", "one": "حتى الساعة {time} (قبل دقيقة)، من جلسة في دردشة أخرى.", "other": "حتى الساعة {time} (قبل {n} دقيقة)، من جلسة في دردشة أخرى.", "two": "حتى الساعة {time} (قبل دقيقتين)، من جلسة في دردشة أخرى.", "zero": "حتى الساعة {time} (الآن)، من جلسة في دردشة أخرى."}}

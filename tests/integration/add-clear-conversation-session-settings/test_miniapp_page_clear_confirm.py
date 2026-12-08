@@ -126,10 +126,12 @@ def test_clear_conversation_sits_right_after_the_divider(confirmed):
     assert "divider" in kids[at - 1]["cls"]
 
 
-def test_clear_conversation_sits_after_rename_and_before_kill(confirmed):
+def test_clear_conversation_sits_after_compact_and_before_kill(confirmed):
+    """Rename left ⋮ for the page's ✎ (2026-12-07): Clear follows Compact."""
     texts = [k["text"] for k in confirmed["kids"] if "menu-item" in k["cls"]]
     at = texts.index("Clear conversation")
-    assert (texts[at - 1], texts[at + 1]) == ("Rename", "Kill")
+    assert (texts[at - 1], texts[at + 1]) == ("Compact now", "Kill")
+    assert "Rename" not in texts
 
 
 def test_tapping_clear_sends_no_request(confirmed):

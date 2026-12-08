@@ -19,7 +19,7 @@
 <a href="../../../LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-2aabee?style=flat-square&labelColor=181c20"></a>
 </p>
 
-**[Сайт](https://aipager.run)** · **[Встановлення](#install)** · **[Документація](#documentation)** · **[Безпека](security.md)** · **[Зміни](../../../CHANGELOG.md)**
+**[Сайт](https://aipager.run)** · **[Встановлення](#install)** · **[Документація](https://aipager.run/uk/docs)** · **[Безпека](https://aipager.run/uk/docs/security)** · **[Зміни](../../../CHANGELOG.md)**
 
 **Читати іншою мовою:** [English](../../../README.md) · [Español](../es/README.md) · [Русский](../ru/README.md) · [Português (Brasil)](../pt-BR/README.md) · [简体中文](../zh-Hans/README.md) · [Français](../fr/README.md) · [Deutsch](../de/README.md) · [한국어](../ko/README.md) · [العربية](../ar/README.md) · [Bahasa Indonesia](../id/README.md) · [Italiano](../it/README.md) · [Türkçe](../tr/README.md) · [فارسی](../fa/README.md) · [Tiếng Việt](../vi/README.md)
 
@@ -221,7 +221,7 @@ docker run -d --restart=unless-stopped --name aipager \
 
 Змонтуй у `/workspace` папки, які Claude має правити. Монтування `~/.claude` переносить твої облікові дані Claude та історію розмов: один раз запусти `claude` на хості, щоб увійти, або `docker exec -it aipager claude`, щоб увійти всередині контейнера.
 
-Теги: `latest`, `1.8`, `1.8.1` (по одному на точну версію та на мінорну).
+Теги: `latest`, `1.8`, `1.8.2` (по одному на точну версію та на мінорну).
 
 ### <a id="nix"></a>Nix
 

@@ -7,7 +7,13 @@ pinned here instead of only being observable in a browser.
 
 import pytest
 
-from aipager.miniapp.sessions import display_facts, preview_lines, session_detail
+from aipager.miniapp.sessions import (
+    MODEL_SWITCH_NOT_LIVE_REASON,
+    controls_reason,
+    display_facts,
+    preview_lines,
+    session_detail,
+)
 from aipager.state import SessionRegistry, Status
 
 
@@ -86,13 +92,13 @@ def test_live_session_shows_every_populated_fact():
         "busy_elapsed_seconds": 90,
     })
     labels = [f["label"] for f in facts]
-    assert labels == ["Model", "Context", "Cost", "Working for", "Last active", "Directory"]
+    assert labels == ["Model", "Context", "Cost", "Working for", "Last active", "Folder"]
     by_label = {f["label"]: f["value"] for f in facts}
     assert by_label["Context"] == "34%"
     assert by_label["Cost"] == "$1.50"
     assert by_label["Working for"] == "1:30"
     assert by_label["Last active"] == "2m ago"
-    assert by_label["Directory"] == "/home/alice/aipager"
+    assert by_label["Folder"] == "/home/alice/aipager"
 
 
 def test_zero_seconds_ago_is_shown_but_null_is_omitted():
@@ -139,7 +145,7 @@ def test_detail_payload_carries_preview_and_facts():
     )
     detail = session_detail(sess, 1000.0)
     assert detail["last_message"] == "Done — the tests pass."
-    assert {f["label"] for f in detail["facts"]} >= {"Model", "Directory"}
+    assert {f["label"] for f in detail["facts"]} >= {"Model", "Folder"}
 
 
 def test_detail_payload_preview_is_empty_when_nothing_captured():
@@ -149,3 +155,53 @@ def test_detail_payload_preview_is_empty_when_nothing_captured():
     assert detail["last_message"] == ""
     # And a finished session with nothing recorded produces no noisy facts.
     assert detail["facts"] == []
+
+
+# ===== can_act and the Settings card's not-live reason =====================
+
+def test_detail_carries_can_act():
+    """The page decides "read-only" from this flag, not from a reason's
+    text: a viewer who may not prompt gets False, one who may gets True."""
+    registry = SessionRegistry()
+    sess = _sess(registry, status=Status.IDLE)
+    assert session_detail(sess, 1000.0, can_act=True)["can_act"] is True
+    assert session_detail(sess, 1000.0, can_act=False)["can_act"] is False
+
+
+@pytest.mark.parametrize("status,parked,expected", [
+    ("idle", False, None),
+    ("busy", False, None),
+    ("tasks", False, None),
+    ("waiting", False, None),
+    ("gone", False, "Session isn't running."),
+    ("background", True, "Bring x back from Claude Code's background first."),
+    ("waiting", True, "Bring x back from Claude Code's background first."),
+    ("unknown", False,
+     "aipager hasn't seen this session's state yet - try again in a moment."),
+])
+def test_controls_reason_per_status(status, parked, expected):
+    assert controls_reason(status, parked=parked, label="x") == expected
+
+
+def test_controls_reason_reaches_the_payload():
+    registry = SessionRegistry()
+    gone = _sess(registry, status=Status.GONE)
+    assert session_detail(gone, 1000.0)["controls_reason"] == "Session isn't running."
+    idle = _sess(registry, status=Status.IDLE)
+    assert session_detail(idle, 1000.0)["controls_reason"] is None
+
+
+def test_controls_reason_background_session_payload():
+    registry = SessionRegistry()
+    sess = _sess(registry, status=Status.IDLE, parked_job="job-1")
+    detail = session_detail(sess, 1000.0)
+    assert detail["status"] == "background"
+    assert detail["controls_reason"] == "Bring x back from Claude Code's background first."
+
+
+def test_controls_reason_in_the_viewers_language():
+    from aipager import i18n
+    fa = i18n.get("fa")
+    text = controls_reason("gone", parked=False, label="x", tr=fa)
+    assert text and text != "Session isn't running."
+    assert text == fa.text(MODEL_SWITCH_NOT_LIVE_REASON)

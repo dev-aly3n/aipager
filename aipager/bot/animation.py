@@ -395,6 +395,49 @@ def _log_typing_429_once(chat, label: str, exc: Exception) -> None:
     )
 
 
+async def send_typing_action(bot, chat, label: str) -> bool:
+    """The one place aipager sends a chat action (the typing bubble):
+    the busy card's :meth:`_send_typing` and ``/usage`` while it asks
+    Claude Code for plan limits (``usage_cmd``). *bot* is the app's
+    limiter-bound bot; *label* names the sender in logs. The callers do
+    their own gates (BUSY, the mute) first. Never raises. Returns whether
+    a call reached Telegram (answered or refused BY Telegram).
+
+    SKIP KIND, ORNAMENT (8.30); a BAN answered to it mutes the chat; a
+    small 429 is logged once per chat per hour (see :meth:`_send_typing`).
+    """
+    try:
+        await bot.send_chat_action(
+            chat_id=chat, action=TYPING_ACTION,
+            # SKIP + ORNAMENT (8.30): the most disposable thing this
+            # daemon sends, and never worth a wait.
+            rate_limit_args=_rl_args(kind="skip",
+                                     priority=PRIORITY_ORNAMENT),
+        )
+    except FloodSkipped:
+        log.debug("[%s] typing indicator skipped — chat budget short",
+                  label)
+        return False
+    except FloodMuted:
+        return False
+    except RetryAfter as exc:
+        secs = _retry_after_secs(exc)
+        if secs > TELEGRAM_MAX_RETRY_AFTER:
+            # A BAN, answered to the bubble. Since 8.30 the bubble is
+            # metered with the chat's messages, so this is a ban on
+            # the CHAT: arm the mute exactly as `transport` and
+            # `rich_message` do for theirs (review rev-iter1-001).
+            # Before this, `note_ban` dropped the rate — which only
+            # suspended ORNAMENTS — and the next answer went straight
+            # into the ban.
+            MUTE.mute(chat, secs, source="sendChatAction")
+        else:
+            _log_typing_429_once(chat, label, exc)
+    except Exception:
+        log.debug("[%s] typing indicator failed", label, exc_info=True)
+    return True
+
+
 def card_age_decay_enabled(sess: TrackedSession) -> bool:
     """Does this session's busy card decay with turn age (8.30 R4)?
 
@@ -1872,36 +1915,7 @@ class AnimationMixin:
         """
         if sess.status is not Status.BUSY or MUTE.is_muted(chat):
             return False
-        try:
-            await self._app.bot.send_chat_action(
-                chat_id=chat, action=TYPING_ACTION,
-                # SKIP + ORNAMENT (8.30): the most disposable thing this
-                # daemon sends, and never worth a wait.
-                rate_limit_args=_rl_args(kind="skip",
-                                         priority=PRIORITY_ORNAMENT),
-            )
-        except FloodSkipped:
-            log.debug("[%s] typing indicator skipped — chat budget short",
-                      sess.label)
-            return False
-        except FloodMuted:
-            return False
-        except RetryAfter as exc:
-            secs = _retry_after_secs(exc)
-            if secs > TELEGRAM_MAX_RETRY_AFTER:
-                # A BAN, answered to the bubble. Since 8.30 the bubble is
-                # metered with the chat's messages, so this is a ban on
-                # the CHAT: arm the mute exactly as `transport` and
-                # `rich_message` do for theirs (review rev-iter1-001).
-                # Before this, `note_ban` dropped the rate — which only
-                # suspended ORNAMENTS — and the next answer went straight
-                # into the ban.
-                MUTE.mute(chat, secs, source="sendChatAction")
-            else:
-                _log_typing_429_once(chat, sess.label, exc)
-        except Exception:
-            log.debug("[%s] typing indicator failed", sess.label, exc_info=True)
-        return True
+        return await send_typing_action(self._app.bot, chat, sess.label)
 
     def _typing_key(self, sess: TrackedSession):
         """The normalised chat a session's bubble belongs to, or ``None``.
