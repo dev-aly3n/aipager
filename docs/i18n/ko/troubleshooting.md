@@ -1,8 +1,10 @@
 # 문제 해결
 
-<!-- i18n-source: docs/troubleshooting.md @ f3d5b335 -->
+<!-- i18n-source: docs/troubleshooting.md @ 28363ea9 -->
 
 > 이 페이지는 영어 문서를 번역한 거예요. 내용이 서로 다르면 영어 문서가 맞아요. ([English](../../troubleshooting.md))
+
+봇이 응답하지 않거나, 세션이 시작되지 않거나 로그인하지 못하거나, 업데이트가 잘못되거나, Mini App이나 언어에 문제가 있을 때처럼 aipager에서 자주 겪는 문제를 해결하는 방법이에요.
 
 흔한 문제와 해결 방법이에요. 잘 모르겠으면 이것을 실행하세요:
 

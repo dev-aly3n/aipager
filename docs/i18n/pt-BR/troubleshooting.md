@@ -1,8 +1,10 @@
 # Solução de problemas
 
-<!-- i18n-source: docs/troubleshooting.md @ f3d5b335 -->
+<!-- i18n-source: docs/troubleshooting.md @ 28363ea9 -->
 
 > Esta página é uma tradução da página em inglês; se as duas não baterem, vale a versão em inglês. ([English](../../troubleshooting.md))
+
+Como resolver os problemas mais comuns com o aipager: um bot que não responde, sessões que não iniciam ou não conseguem fazer login, atualizações que dão errado e problemas com o Mini App ou o idioma.
 
 Falhas comuns e como resolver. Na dúvida, rode:
 

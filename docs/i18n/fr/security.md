@@ -4,6 +4,8 @@
 
 > Cette page est une traduction de la page anglaise ; si les deux ne disent pas la même chose, c'est la version anglaise qui fait foi. ([English](../../security.md))
 
+Comment aipager décide qui peut piloter votre bot et ce que le bot peut faire une fois piloté, et comment il protège vos secrets, votre connexion à Claude et votre machine.
+
 aipager fait tourner Claude Code pour vous et se pilote depuis Telegram. Deux questions en découlent :
 
 1. Qui peut piloter le bot ?

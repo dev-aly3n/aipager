@@ -19,7 +19,7 @@ Kendi bilgisayarında çalışırlar. Nerede olursan ol onları takip eder, soru
 <a href="../../../LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-2aabee?style=flat-square&labelColor=181c20"></a>
 </p>
 
-**[Web sitesi](https://aipager.run)** · **[Kurulum](#install)** · **[Belgeler](#documentation)** · **[Güvenlik](security.md)** · **[Değişiklik günlüğü](../../../CHANGELOG.md)**
+**[Web sitesi](https://aipager.run)** · **[Kurulum](#install)** · **[Belgeler](https://aipager.run/tr/docs)** · **[Güvenlik](https://aipager.run/tr/docs/security)** · **[Değişiklik günlüğü](../../../CHANGELOG.md)**
 
 **Başka bir dilde oku:** [English](../../../README.md) · [Español](../es/README.md) · [Русский](../ru/README.md) · [Português (Brasil)](../pt-BR/README.md) · [简体中文](../zh-Hans/README.md) · [Français](../fr/README.md) · [Deutsch](../de/README.md) · [한국어](../ko/README.md) · [العربية](../ar/README.md) · [Bahasa Indonesia](../id/README.md) · [Українська](../uk/README.md) · [Italiano](../it/README.md) · [فارسی](../fa/README.md) · [Tiếng Việt](../vi/README.md)
 

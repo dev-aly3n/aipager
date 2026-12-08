@@ -4,6 +4,8 @@
 
 > Trang này được dịch từ tiếng Anh; nếu hai bản khác nhau, bản tiếng Anh là bản đúng. ([English](../../security.md))
 
+Cách aipager quyết định ai có thể điều khiển bot của bạn và bot làm được gì khi được điều khiển, cùng cách nó bảo vệ thông tin bí mật, phiên đăng nhập Claude và máy tính của bạn.
+
 aipager chạy Claude Code thay mặt bạn và được điều khiển từ Telegram. Từ đó có hai câu hỏi:
 
 1. Ai có thể điều khiển bot?

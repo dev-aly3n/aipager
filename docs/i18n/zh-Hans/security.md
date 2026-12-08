@@ -4,6 +4,8 @@
 
 > 本页译自英文；如果两者不一致，以英文版为准。（[English](../../security.md)）
 
+aipager 如何决定谁能控制你的机器人、机器人被控制时能做什么，以及它如何保护你的机密信息、Claude 登录和你的电脑。
+
 aipager 代表你运行 Claude Code，并从 Telegram 控制。这带来两个问题：
 
 1. 谁能控制机器人？

@@ -1,8 +1,10 @@
 # Xử lý sự cố
 
-<!-- i18n-source: docs/troubleshooting.md @ f3d5b335 -->
+<!-- i18n-source: docs/troubleshooting.md @ 28363ea9 -->
 
 > Trang này được dịch từ tiếng Anh; nếu hai bản khác nhau, bản tiếng Anh là bản đúng. ([English](../../troubleshooting.md))
+
+Cách khắc phục những sự cố hay gặp nhất với aipager: bot không phản hồi, phiên không khởi động được hoặc không đăng nhập được, cập nhật bị lỗi, và các vấn đề với Mini App hay ngôn ngữ.
 
 Các lỗi hay gặp và cách khắc phục. Khi không chắc, hãy chạy:
 

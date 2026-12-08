@@ -1,8 +1,10 @@
 # Sorun giderme
 
-<!-- i18n-source: docs/troubleshooting.md @ f3d5b335 -->
+<!-- i18n-source: docs/troubleshooting.md @ 28363ea9 -->
 
 > Bu sayfa İngilizceden çevrildi; ikisi birbirini tutmazsa İngilizce sürüm geçerlidir. ([English](../../troubleshooting.md))
+
+aipager ile en sık karşılaşılan sorunlar ve çözümleri: yanıt vermeyen bot, başlamayan ya da giriş yapamayan oturumlar, ters giden güncellemeler, Mini App ve dil sorunları.
 
 Sık karşılaşılan arızalar ve nasıl düzeltileceği. Emin değilsen şunu çalıştır:
 

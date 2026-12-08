@@ -1,5 +1,7 @@
 # Security model
 
+How aipager decides who can drive your bot and what the bot can do once driven, and how it protects your secrets, your Claude sign-in and your machine.
+
 aipager runs Claude Code on your behalf and is driven from Telegram.
 Two questions follow:
 

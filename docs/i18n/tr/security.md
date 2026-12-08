@@ -4,6 +4,8 @@
 
 > Bu sayfa İngilizceden çevrildi; ikisi birbirini tutmazsa İngilizce sürüm geçerlidir. ([English](../../security.md))
 
+aipager botunu kimin yönetebileceğine ve yönetildiğinde botun ne yapabileceğine nasıl karar verir; gizli bilgilerini, Claude girişini ve bilgisayarını nasıl korur.
+
 aipager Claude Code'u senin yerine çalıştırır ve Telegram'dan yönetilir. Buradan iki soru çıkar:
 
 1. Botu kim yönetebilir?

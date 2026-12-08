@@ -4,6 +4,8 @@
 
 > Diese Seite ist eine Übersetzung der englischen Seite; wenn die beiden voneinander abweichen, gilt die englische Fassung. ([English](../../security.md))
 
+Wie aipager entscheidet, wer deinen Bot steuern kann und was der Bot dann tun kann, und wie es deine Geheimnisse, deine Claude-Anmeldung und deinen Rechner schützt.
+
 aipager führt Claude Code für dich aus und wird aus Telegram gesteuert. Daraus folgen zwei Fragen:
 
 1. Wer kann den Bot steuern?
