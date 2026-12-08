@@ -99,6 +99,14 @@ def test_settings_card_comes_before_info(run):
     assert 0 <= settings < info
 
 
+def test_changed_files_and_timeline_come_after_info_and_before_session_settings(run):
+    """Rendered order: Latest reply, Settings, Info, Changed files,
+    Timeline, then the Session settings heading and its groups."""
+    order = run("look_idle")["section_order"]
+    assert min(order) >= 0, order
+    assert order == sorted(order), order
+
+
 def test_model_name_appears_once_on_the_page(run):
     assert run("look_idle")["visible_text"].count("claude-opus-4-6") == 1
 

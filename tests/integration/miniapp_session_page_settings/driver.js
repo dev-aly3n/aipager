@@ -264,6 +264,12 @@ const SCENARIOS = {
       const all = [...document.querySelectorAll("#view-detail *")];
       return ids.map((i) => all.indexOf(document.getElementById(i)));
     });
+    o.section_order = await p.evaluate(() => {
+      const ids = ["detail-preview", "detail-settings", "detail-info", "tab-diff",
+                   "tab-timeline", "session-settings-title", "session-settings-groups"];
+      const all = [...document.querySelectorAll("#view-detail *")];
+      return ids.map((i) => all.indexOf(document.getElementById(i)));
+    });
     await p.setViewportSize({ width: 320, height: 900 });
     await sleep(200);
     o.scroll_320 = await p.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
