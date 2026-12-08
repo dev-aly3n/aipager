@@ -2469,6 +2469,16 @@ _SETTINGS_SCENARIOS = [
     ("focus_moved_on_stays", "ok: the focus moved on during a pick stays where it went"),
     ("focus_hold_reset_other_session",
      "ok: opening another session drops the focus held for the last one"),
+    ("effort_settled_while_busy_holds_no_focus",
+     "ok: effort -> a pick settled while busy holds no focus for the turn end"),
+    ("mode_settled_while_busy_holds_no_focus",
+     "ok: mode -> a switch settled while busy holds no focus for the turn end"),
+    ("effort_hold_spent_after_restore",
+     "ok: effort -> a hold is spent once the focus is given back"),
+    ("model_hold_spent_after_restore",
+     "ok: model -> a hold is spent once the focus is given back"),
+    ("model_hold_survives_poll_during_pick",
+     "ok: model -> a poll during the pick keeps the row's focus for its end"),
 ]
 
 
@@ -2602,6 +2612,21 @@ _SETTINGS_MUTANTS = [
                  ["focus_hold_reset_other_session"], id="open-detail-drops-held-focus"),
     pytest.param("    heldFocus = null;\n    modelFocusHeld = false;\n", "    heldFocus = null;\n",
                  ["focus_hold_reset_other_session"], id="open-detail-drops-model-hold"),
+    # A hold ends: a pick that settles while a poll has the session busy
+    # drops it, a hold given back is spent, and a poll during the page's
+    # own model pick keeps it.
+    pytest.param("heldFocus = own ? { host: host, value: value } : null;",
+                 "heldFocus = own ? { host: host, value: value } : heldFocus;",
+                 ["effort_settled_while_busy_holds_no_focus",
+                  "mode_settled_while_busy_holds_no_focus"], id="settle-while-busy-drops-hold"),
+    pytest.param("    if (held) { heldFocus = null; }\n", "",
+                 ["effort_hold_spent_after_restore"], id="hold-spent-after-restore"),
+    pytest.param("    } else if (modelFocusHeld) {\n      modelFocusHeld = false;\n",
+                 "    } else if (modelFocusHeld) {\n",
+                 ["model_hold_spent_after_restore"], id="model-hold-spent-after-restore"),
+    pytest.param("      modelFocusHeld = own && (hadFocus || modelFocusHeld);",
+                 "      modelFocusHeld = own && hadFocus;",
+                 ["model_hold_survives_poll_during_pick"], id="model-hold-survives-poll"),
     pytest.param('    if (document.documentElement.getAttribute("dir") === "rtl" &&',
                  "    if (false &&", ["effort_rtl_arrows"], id="rtl-arrows"),
     # The background job's question still asks in the app from a segment.

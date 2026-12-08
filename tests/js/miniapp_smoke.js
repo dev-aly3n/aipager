@@ -213,6 +213,10 @@ let FETCH_REJECT_PATH = null;
 // itself (heldPuts[i].settle(status, body)), to answer writes out of order.
 let HOLD_PUT_PREFIX = null;
 const heldPuts = [];
+// The same for every POST to one exact path (heldPosts[i].settle(...)):
+// a scenario can let a poll land while the page's own write still runs.
+let HOLD_POST_PATH = null;
+const heldPosts = [];
 // A scenario can have every fixture answered as a fresh copy, so a page
 // that edits what it was given does not edit the next answer too.
 let COPY_FIXTURES = false;
@@ -223,6 +227,11 @@ global.fetch = (url, opts) => {
   const path = url.split("?")[0];
   if (HOLD_PUT_PREFIX && method === "PUT" && path.indexOf(HOLD_PUT_PREFIX) === 0) {
     return new Promise(resolve => heldPuts.push({ path, body: opts.body,
+      settle: (status, body) => resolve({ ok: status < 400, status,
+                                          json: () => Promise.resolve(body) }) }));
+  }
+  if (HOLD_POST_PATH && method === "POST" && path === HOLD_POST_PATH) {
+    return new Promise(resolve => heldPosts.push({ path, body: opts.body,
       settle: (status, body) => resolve({ ok: status < 400, status,
                                           json: () => Promise.resolve(body) }) }));
   }
@@ -509,6 +518,11 @@ Object.assign(SESSION_DETAIL_FIXTURES, {
   status_lock_never_refocuses: SESSION_DETAIL_FIXTURES.effort_stop_pick,
   focus_moved_on_stays: SESSION_DETAIL_FIXTURES.effort_stop_pick,
   focus_hold_reset_other_session: SESSION_DETAIL_FIXTURES.effort_stop_pick,
+  effort_settled_while_busy_holds_no_focus: SESSION_DETAIL_FIXTURES.effort_stop_pick,
+  mode_settled_while_busy_holds_no_focus: SESSION_DETAIL_FIXTURES.mode_in_place,
+  effort_hold_spent_after_restore: SESSION_DETAIL_FIXTURES.effort_stop_pick,
+  model_hold_spent_after_restore: SESSION_DETAIL_FIXTURES.effort_stop_pick,
+  model_hold_survives_poll_during_pick: SESSION_DETAIL_FIXTURES.effort_stop_pick,
 });
 
 // ---- the Settings card for a viewer who cannot prompt, and a session
@@ -5475,7 +5489,147 @@ function driveFocusHoldResetOnOtherSession() {
   }, 10);
 }
 
+// A poll that lands while the page's own pick runs, then a later one.
+function pollThen(d, then) { DETAIL_OVERRIDE = d; api.pollTick(); setTimeoutReal(then, 20); }
+function copyOf(o) { return JSON.parse(JSON.stringify(o)); }
+function busyFrom(idle) {
+  const b = Object.assign(copyOf(idle), { status: "busy",
+    effort_switch: { available: false, reason: "busy" },
+    model_switch: { available: false, reason: MODEL_SWITCH_BUSY_REASON } });
+  b.actions.perms = { available: false, reason: "busy" };
+  return b;
+}
+
+// The page's own effort pick settles while a poll has the session busy:
+// the stops stay locked, and the hold is dropped then, so the end of the
+// turn does not pull the focus (and the page) back to the stop.
+function driveEffortSettledWhileBusyHoldsNoFocus() {
+  const idle = SESSION_DETAIL_FIXTURES.effort_stop_pick;
+  HOLD_POST_PATH = "/api/sessions/dev/effort";
+  api.openDetail("dev");
+  setTimeoutReal(() => {
+    stopAt("high").focus();
+    stopAt("high").click();
+    if (heldPosts.length !== 1) fail("the effort pick sent no held POST");
+    pollThen(busyFrom(idle), () => {
+      if (!stopAt("high").disabled) fail("the stops are not locked while busy (nothing tested)");
+      heldPosts[0].settle(200, { status: "switched", effort: "high", detail: "ok" });
+      setTimeoutReal(() => {
+        pollThen(Object.assign(copyOf(idle), { effort: "high" }), () => {
+          if (stopAt("high").disabled) fail("the stops are not usable again (nothing tested)");
+          if (focusedLevel() !== null)
+            fail("the " + focusedLevel() + " stop took the focus at the end of the turn " +
+                 "after its pick settled while busy");
+          console.log("ok: effort -> a pick settled while busy holds no focus for the turn end");
+          process.exit(0);
+        });
+      }, 20);
+    });
+  }, 10);
+}
+
+// The same for a mode switch.
+function driveModeSettledWhileBusyHoldsNoFocus() {
+  const idle = SESSION_DETAIL_FIXTURES.mode_in_place;
+  HOLD_POST_PATH = "/api/sessions/dev/perms";
+  api.openDetail("dev");
+  setTimeoutReal(() => {
+    modeBtn("auto").focus();
+    modeBtn("auto").click();
+    if (heldPosts.length !== 1) fail("the mode switch sent no held POST");
+    pollThen(busyFrom(idle), () => {
+      if (!modeBtn("auto").disabled) fail("the segments are not locked while busy (nothing tested)");
+      heldPosts[0].settle(200, { status: "sent" });
+      setTimeoutReal(() => {
+        pollThen(copyOf(idle), () => {
+          if (modeBtn("auto").disabled) fail("the segments are not usable again (nothing tested)");
+          if (document.activeElement === modeBtn("auto"))
+            fail("the mode segment took the focus at the end of the turn " +
+                 "after its switch settled while busy");
+          console.log("ok: mode -> a switch settled while busy holds no focus for the turn end");
+          process.exit(0);
+        });
+      }, 20);
+    });
+  }, 10);
+}
+
+// A hold is spent once the focus is given back: when the operator then
+// moves away, a later rebuild of the stops does not take the focus again.
+function driveEffortHoldSpentAfterRestore() {
+  const idle = SESSION_DETAIL_FIXTURES.effort_stop_pick;
+  api.openDetail("dev");
+  setTimeoutReal(() => {
+    stopAt("high").focus();
+    stopAt("high").click();
+    setTimeoutReal(() => {
+      if (focusedLevel() !== "high") fail("the pick did not give the focus back (nothing tested)");
+      global.__active = null;   // the operator tapped plain text
+      pollThen(Object.assign(copyOf(idle), { effort: "low" }), () => {
+        if (stopAt("low").attrs["aria-checked"] !== "true")
+          fail("the poll did not rebuild the stops (nothing tested)");
+        if (focusedLevel() !== null)
+          fail("a later rebuild took the focus back on the " + focusedLevel() + " stop");
+        console.log("ok: effort -> a hold is spent once the focus is given back");
+        process.exit(0);
+      });
+    }, 20);
+  }, 10);
+}
+
+// The same for the Model row.
+function driveModelHoldSpentAfterRestore() {
+  const idle = SESSION_DETAIL_FIXTURES.effort_stop_pick;
+  api.openDetail("dev");
+  setTimeoutReal(() => {
+    const row = modelRow();
+    openModelSheet().children[0].children[1].click();
+    setTimeoutReal(() => {
+      if (document.activeElement !== row) fail("the pick did not give the focus back (nothing tested)");
+      global.__active = null;   // the operator tapped plain text
+      pollThen(Object.assign(copyOf(idle), { model: "other-model-x" }), () => {
+        if (document.activeElement === modelRow())
+          fail("a later render of the Model row took the focus back");
+        console.log("ok: model -> a hold is spent once the focus is given back");
+        process.exit(0);
+      });
+    }, 20);
+  }, 10);
+}
+
+// A poll that lands while the page's own model pick runs (the row locked,
+// the focus already dropped by the disabled row) keeps the hold, so the
+// row has the focus again when the pick settles.
+function driveModelHoldSurvivesPollDuringPick() {
+  const idle = SESSION_DETAIL_FIXTURES.effort_stop_pick;
+  HOLD_POST_PATH = "/api/sessions/dev/model";
+  api.openDetail("dev");
+  setTimeoutReal(() => {
+    const row = modelRow();
+    openModelSheet().children[0].children[1].click();
+    if (heldPosts.length !== 1) fail("the model pick sent no held POST");
+    if (!row.disabled) fail("the Model row is not locked while the switch runs");
+    const d = copyOf(idle);
+    d.model_switch = Object.assign({}, d.model_switch, { note: "x" });
+    pollThen(d, () => {
+      heldPosts[0].settle(200, { status: "switched", model: "claude-x" });
+      setTimeoutReal(() => {
+        if (row.disabled) fail("the switch did not settle");
+        if (document.activeElement !== row)
+          fail("a poll during the pick dropped the Model row's focus");
+        console.log("ok: model -> a poll during the pick keeps the row's focus for its end");
+        process.exit(0);
+      }, 20);
+    });
+  }, 10);
+}
+
 Object.assign(DRIVERS, {
+  effort_settled_while_busy_holds_no_focus: driveEffortSettledWhileBusyHoldsNoFocus,
+  mode_settled_while_busy_holds_no_focus: driveModeSettledWhileBusyHoldsNoFocus,
+  effort_hold_spent_after_restore: driveEffortHoldSpentAfterRestore,
+  model_hold_spent_after_restore: driveModelHoldSpentAfterRestore,
+  model_hold_survives_poll_during_pick: driveModelHoldSurvivesPollDuringPick,
   focus_restore_never_scrolls: driveFocusRestoreNeverScrolls,
   status_lock_never_refocuses: driveStatusLockNeverRefocuses,
   focus_moved_on_stays: driveFocusMovedOnStays,
