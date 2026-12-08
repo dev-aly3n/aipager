@@ -1818,9 +1818,9 @@ APP_JS = r"""
   function renderSessionSettings() {
     var root = document.getElementById("session-settings-groups");
     root.innerHTML = "";
-    // The heading and the read-only note show only over groups: with none,
-    // the heading would sit right above Changed files and Timeline and
-    // label them as settings.
+    // The heading and the read-only note show only over groups: with none
+    // (or while they load) the heading would close the page with nothing
+    // under it.
     var title = document.getElementById("session-settings-title");
     var readOnly = document.getElementById("session-settings-readonly");
     title.hidden = true;

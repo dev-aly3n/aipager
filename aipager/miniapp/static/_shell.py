@@ -419,11 +419,6 @@ HTML_BODY = """\
     <dl id="detail-facts" class="facts"></dl>
   </div>
 
-  <h2 id="session-settings-title" class="sect-title" data-i18n="ui.detail.session_settings" hidden>Session settings</h2>
-  <div id="session-settings-groups" class="groups"></div>
-  <div id="session-settings-readonly" class="note" data-i18n="ui.detail.settings_readonly" hidden>Only someone who can prompt this session can change these.</div>
-  <button type="button" class="link-btn" id="session-settings-reset" data-i18n="ui.btn.reset_defaults" hidden>Reset to defaults</button>
-
   <div class="groups disclosures">
     <button type="button" class="sect-toggle" id="tab-diff"></button>
     <div id="panel-diff" class="panel" hidden></div>
@@ -431,6 +426,11 @@ HTML_BODY = """\
     <div id="timeline-note" class="sect-note" data-i18n="ui.timeline.note" hidden>The timeline only covers the current daemon run. It isn't saved across restarts, so an older session shows nothing here.</div>
     <div id="panel-timeline" class="panel" hidden></div>
   </div>
+
+  <h2 id="session-settings-title" class="sect-title" data-i18n="ui.detail.session_settings" hidden>Session settings</h2>
+  <div id="session-settings-groups" class="groups"></div>
+  <div id="session-settings-readonly" class="note" data-i18n="ui.detail.settings_readonly" hidden>Only someone who can prompt this session can change these.</div>
+  <button type="button" class="link-btn" id="session-settings-reset" data-i18n="ui.btn.reset_defaults" hidden>Reset to defaults</button>
 </section>
 """
 

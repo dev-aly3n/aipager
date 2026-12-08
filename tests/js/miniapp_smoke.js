@@ -5626,8 +5626,8 @@ function driveModelHoldSurvivesPollDuringPick() {
 }
 
 // "Session settings" heads its groups only: with none (or while they
-// load) it would sit right above Changed files and Timeline and label
-// them as settings. The read-only note goes with it.
+// load) it would close the page with nothing under it. The read-only
+// note goes with it.
 function driveSessionSettingsHeadingOnlyOverGroups() {
   const title = byId["session-settings-title"];
   const groups = byId["session-settings-groups"];
@@ -5652,7 +5652,7 @@ function driveSessionSettingsHeadingOnlyOverGroups() {
       setTimeoutReal(() => {
         if (groups.children.length) fail("an empty schema still drew groups (nothing tested)");
         if (!title.hidden)
-          fail("the Session settings heading shows with no groups, right above Changed files");
+          fail("the Session settings heading shows with no groups under it");
         if (!note.hidden) fail("the read-only note shows with no groups under it");
         console.log("ok: Session settings heading shows only over its groups");
         process.exit(0);

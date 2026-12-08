@@ -2629,7 +2629,7 @@ _SETTINGS_MUTANTS = [
     pytest.param("      modelFocusHeld = own && (hadFocus || modelFocusHeld);",
                  "      modelFocusHeld = own && hadFocus;",
                  ["model_hold_survives_poll_during_pick"], id="model-hold-survives-poll"),
-    # "Session settings" never heads Changed files and Timeline alone.
+    # "Session settings" never shows with no groups under it.
     pytest.param("    title.hidden = !hasGroups;", "    title.hidden = false;",
                  ["session_settings_heading_only_over_groups"], id="heading-only-over-groups"),
     pytest.param("    title.hidden = !hasGroups;", "    title.hidden = true;",
