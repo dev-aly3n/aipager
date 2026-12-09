@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-09
+
 ### Changed
 - The Mini App session page changes things where they are shown: tap ✎ to rename a session in place, and change its model, effort and permission mode in the new Settings card (a switch that restarts the session asks first); the ⋮ menu keeps only actions.
 
