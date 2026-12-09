@@ -12,6 +12,7 @@ turns its result into a Claude Code deny decision + a daemon notify.
 
 from __future__ import annotations
 
+import errno
 import hashlib
 import json
 import os
@@ -96,6 +97,17 @@ _TASK_NOTIFICATION_PREFIX = "<task-notification>"
 _COMMAND_NAME = re.compile(r"<command-name>\s*(/[^<\s]+)\s*</command-name>")
 
 
+def _open_path(path):
+    """``open(path, "rb")`` for a file *path* only. A number (``bool``
+    included) is refused with ``OSError(EINVAL)`` before ``open``, which
+    would take it as a file descriptor the hook already owns (1 is its
+    stdout, where the decision goes) and close it on exit; every reader
+    here treats OSError as an unreadable file."""
+    if not isinstance(path, (str, bytes, os.PathLike)):
+        raise OSError(errno.EINVAL, os.strerror(errno.EINVAL), repr(path))
+    return open(path, "rb")
+
+
 def _iter_raw_lines_reversed(
     path: str | Path, chunk_bytes: int = 65536,
 ) -> Iterator[bytes]:
@@ -115,7 +127,7 @@ def _iter_raw_lines_reversed(
     which was quadratic in the line's length and took seconds on one
     40 MB line. Peak memory is about twice the longest line plus a chunk.
     """
-    with open(path, "rb") as f:
+    with _open_path(path) as f:
         f.seek(0, os.SEEK_END)
         pos = f.tell()
         pending: list[bytes] = []  # pieces of the open line, newest first
@@ -472,7 +484,7 @@ def _foreign_input_near_end(path: str | None) -> bool:
     if not path:
         return False
     try:
-        with open(path, "rb") as fh:
+        with _open_path(path) as fh:
             size = fh.seek(0, os.SEEK_END)
             start_at = max(0, size - OWNER_TAIL_BYTES)
             fh.seek(start_at)
@@ -510,7 +522,7 @@ def _turn_region(path: str | None, start, note_bodies=(), wake_sha=None) -> dict
     if not path or not isinstance(start, int) or isinstance(start, bool) or start < 0:
         return None
     try:
-        with open(path, "rb") as fh:
+        with _open_path(path) as fh:
             size = fh.seek(0, os.SEEK_END)
             if size < start:
                 return None  # rewritten or cut: nothing to go by
@@ -720,7 +732,7 @@ def _own_row_before(path, start, sha) -> int | None:
             or isinstance(start, bool) or start <= 0):
         return None
     try:
-        with open(path, "rb") as fh:
+        with _open_path(path) as fh:
             begin = max(0, start - OWN_ROW_BEFORE_BYTES)
             fh.seek(begin)
             data = fh.read(start - begin)

@@ -15,6 +15,7 @@ which then reached Telegram. When no stamped path exists, callers fail closed.
 
 from __future__ import annotations
 
+import errno
 import hashlib
 import json
 import os
@@ -24,6 +25,16 @@ import re
 from collections import deque
 
 log = logging.getLogger(__name__)
+
+
+def _open_path(path, mode: str = "rb", **kwargs):
+    """``open(path, mode)`` for a file *path* only. A number (``bool``
+    included) is refused with ``OSError(EINVAL)`` before ``open``, which
+    would take it as a file descriptor the process already owns and close
+    it on exit; every reader here treats OSError as an unreadable file."""
+    if not isinstance(path, (str, bytes, os.PathLike)):
+        raise OSError(errno.EINVAL, os.strerror(errno.EINVAL), repr(path))
+    return open(path, mode, **kwargs)
 
 
 SYNTHETIC_MODEL = "<synthetic>"
@@ -223,7 +234,7 @@ def _last_response(
     transcript_path: str, since: float | None,
 ) -> tuple[str | None, float | None, bool]:
     try:
-        with open(transcript_path, "r") as f:
+        with _open_path(transcript_path, "r") as f:
             tail = deque(f, maxlen=20)
     except (FileNotFoundError, PermissionError, OSError) as e:
         log.debug("Cannot read transcript %s: %s", transcript_path, e)
@@ -311,8 +322,8 @@ def turn_appears_complete(transcript_path: str) -> bool:
     try:
         # Undecodable bytes are replaced, never raised: the line then
         # fails to parse and is skipped like a torn one.
-        with open(transcript_path, "r", encoding="utf-8",
-                  errors="replace") as f:
+        with _open_path(transcript_path, "r", encoding="utf-8",
+                        errors="replace") as f:
             tail = deque(f, maxlen=40)
     except (FileNotFoundError, PermissionError, OSError):
         return False
@@ -379,7 +390,7 @@ TAIL_READ_BYTES: int = 256 * 1024
 def _tail_bytes(path: str, max_bytes: int = TAIL_READ_BYTES) -> tuple[bytes, int]:
     """The last *max_bytes* of *path* and the offset they start at. Raises
     OSError like ``open``."""
-    with open(path, "rb") as f:
+    with _open_path(path, "rb") as f:
         f.seek(0, os.SEEK_END)
         size = f.tell()
         start = max(0, size - max_bytes)
@@ -891,7 +902,7 @@ def read_turn_blocks(
     if not transcript_path:
         return ([], offset)
     try:
-        with open(transcript_path, "rb") as fh:
+        with _open_path(transcript_path, "rb") as fh:
             fh.seek(offset)
             raw = fh.read()
     except (FileNotFoundError, PermissionError, OSError) as exc:
@@ -1003,7 +1014,7 @@ def read_queue_events(
     if not transcript_path:
         return ([], offset)
     try:
-        with open(transcript_path, "rb") as fh:
+        with _open_path(transcript_path, "rb") as fh:
             fh.seek(offset)
             raw = fh.read()
     except (FileNotFoundError, PermissionError, OSError) as exc:
@@ -1070,7 +1081,7 @@ def read_still_queued(
     if not transcript_path:
         return []
     try:
-        with open(transcript_path, "rb") as fh:
+        with _open_path(transcript_path, "rb") as fh:
             size = fh.seek(0, os.SEEK_END)
             start = max(0, size - window)
             fh.seek(start)
@@ -1183,7 +1194,7 @@ def last_real_assistant_text(transcript_path: str) -> str | None:
     if not transcript_path:
         return None
     try:
-        with open(transcript_path, "rb") as fh:
+        with _open_path(transcript_path, "rb") as fh:
             fh.seek(0, 2)
             end = fh.tell()
             pos = end

@@ -5543,9 +5543,13 @@ class SessionRegistry:
             # session running across a restart load as ended (its / menu
             # entry missing until the first scan revived it).
             backfilled = False
+            # A path only: a number would stat (and later open) one of
+            # the daemon's own descriptors.
+            tp = sd.get("transcript_path", "")
+            if not isinstance(tp, str):
+                tp = ""
             if (gone_at is None and sd.get("claude_session_id")
                     and name not in live_sockets):
-                tp = sd.get("transcript_path", "")
                 if tp:
                     try:
                         gone_at = Path(tp).stat().st_mtime
@@ -5564,7 +5568,7 @@ class SessionRegistry:
                 label=sd.get("label", name),
                 status=initial_status,
                 last_msg_id=sd.get("last_msg_id"),
-                transcript_path=sd.get("transcript_path", ""),
+                transcript_path=tp,
                 trigger_msg_id=sd.get("trigger_msg_id"),
                 last_prompt=sd.get("last_prompt", ""),
                 last_prompt_driver_user_id=sd.get("last_prompt_driver_user_id"),

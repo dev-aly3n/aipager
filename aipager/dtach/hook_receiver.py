@@ -1761,6 +1761,8 @@ class HookReceiver:
         event = msg.get("notification_type") or msg.get("hook_event_name") or msg.get("type", "")
         session_name = msg.get("session", "")
         transcript_path = msg.get("transcript_path", "")
+        if not isinstance(transcript_path, str):
+            transcript_path = ""    # a number would open as one of our fds
 
         if not session_name or not event:
             return
