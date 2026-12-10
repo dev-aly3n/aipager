@@ -48,6 +48,15 @@ READ_PARTS_LIMIT = 40              # read_artifact parts per page at most
 TICKET_TTL = 60.0
 TICKETS_MAX = 64
 SHARES_VERSION = 1
+#: A forced list read (the owner's "fresh") at most this often.
+FRESH_EVERY = 30.0
+#: After the helper could not serve artifacts, how long before it is tried
+#: again (no helper starts meanwhile), by its reason: a missing sign-in, an
+#: old Claude Code or no connector will not change in a minute; a timeout
+#: or a dead process may.
+BACKOFF = {"no_login": 600.0, "unsupported": 600.0, "not_found": 600.0,
+           "needs_auth": 600.0, "failed": 600.0}
+BACKOFF_OTHER = 60.0
 
 #: A slug: the connector's id (a UUID today). Anything else is refused
 #: before it reaches the connector or the share file.
@@ -69,6 +78,9 @@ class Item:
     version: str
     url: str
     updated: float | None = None   # unix seconds, when the connector says
+    #: The owner's own artifact (the connector's "mine"), not one someone
+    #: else shared with the owner: only these can be shared onward.
+    mine: bool = False
 
 
 @dataclass
@@ -156,23 +168,44 @@ def _json_values(text: str):
         i = end
 
 
-def _entries(value: Any, depth: int = 0) -> list | None:
-    """The first list of objects with a ``slug`` inside *value*."""
+def _entries(value: Any, hint: str = "", depth: int = 0) -> list[tuple[list, str]]:
+    """Every list of objects with a ``slug`` inside *value*, each with the
+    key it sits under (``mine`` / ``shared`` when the connector groups
+    them that way)."""
     if depth > 4:
-        return None
+        return []
     if isinstance(value, list):
         if value and all(isinstance(v, dict) for v in value) and any("slug" in v for v in value):
-            return value
+            return [(value, hint)]
+        out: list[tuple[list, str]] = []
         for v in value:
-            found = _entries(v, depth + 1)
-            if found is not None:
-                return found
-    elif isinstance(value, dict):
-        for v in value.values():
-            found = _entries(v, depth + 1)
-            if found is not None:
-                return found
-    return None
+            out += _entries(v, hint, depth + 1)
+        return out
+    if isinstance(value, dict):
+        out = []
+        for k, v in value.items():
+            out += _entries(v, k if isinstance(k, str) else "", depth + 1)
+        return out
+    return []
+
+
+_OWNERSHIP_KEYS = ("ownership", "owner", "relation", "source", "whose", "kind", "access",
+                   "role", "origin")
+
+
+def _is_mine(entry: dict, hint: str) -> bool:
+    """Whether the connector marks *entry* as the owner's own ("mine").
+    Unknown means not: an artifact that cannot be told apart is never
+    shared onward."""
+    if isinstance(entry.get("mine"), bool):
+        return entry["mine"]
+    if isinstance(entry.get("is_mine"), bool):
+        return entry["is_mine"]
+    for key in _OWNERSHIP_KEYS:
+        value = entry.get(key)
+        if isinstance(value, str) and value.lower() in ("mine", "shared"):
+            return value.lower() == "mine"
+    return hint.lower() in ("mine", "own", "owned")
 
 
 def _cursor(value: Any) -> str:
@@ -185,29 +218,34 @@ def _cursor(value: Any) -> str:
 
 def parse_list(text: str) -> tuple[list[Item], str]:
     """``list_artifacts``'s answer: its items (own deleted ones left out,
-    unknown shapes skipped) and its next cursor (``""``: the last page)."""
+    unknown shapes skipped; every list it holds, so own and shared kept
+    together) and its next cursor (``""``: the last page)."""
     items: list[Item] = []
+    seen: set[str] = set()
     cursor = ""
     for value in _json_values(text or ""):
-        found = _entries(value)
-        if found is None:
+        groups = _entries(value)
+        if not groups:
             continue
         cursor = cursor or _cursor(value)
-        for entry in found:
-            slug = entry.get("slug")
-            if not isinstance(slug, str) or not SLUG_RE.fullmatch(slug):
-                continue
-            if entry.get("soft_deleted") is True:
-                continue
-            version = entry.get("version")
-            items.append(Item(
-                slug=slug,
-                title=clean_title(entry.get("title")) or slug,
-                version=version if isinstance(version, str) else "",
-                url=_url(entry.get("url")),
-                updated=_timestamp(entry.get("updated_at") or entry.get("last_changed")
-                                   or entry.get("changed_at") or entry.get("updated")),
-            ))
+        for found, hint in groups:
+            for entry in found:
+                slug = entry.get("slug")
+                if not isinstance(slug, str) or not SLUG_RE.fullmatch(slug) or slug in seen:
+                    continue
+                if entry.get("soft_deleted") is True:
+                    continue
+                seen.add(slug)
+                version = entry.get("version")
+                items.append(Item(
+                    slug=slug,
+                    title=clean_title(entry.get("title")) or slug,
+                    version=version if isinstance(version, str) else "",
+                    url=_url(entry.get("url")),
+                    updated=_timestamp(entry.get("updated_at") or entry.get("last_changed")
+                                       or entry.get("changed_at") or entry.get("updated")),
+                    mine=_is_mine(entry, hint),
+                ))
         break
     return items, cursor
 
@@ -327,26 +365,59 @@ class ArtifactService:
         self._listed_at = 0.0
         self._list_task: asyncio.Task | None = None
         self._pages: collections.OrderedDict[str, Page] = collections.OrderedDict()
-        self._tickets: dict[str, tuple[str, float, Page]] = {}
+        #: ticket -> (slug, version, expires, owner, person): no page copy
+        #: (a page is looked up in memory when the ticket is used).
+        self._tickets: dict[str, tuple[str, str, float, bool, int | None]] = {}
         self._reads: dict[str, asyncio.Task] = {}
-        self._lock: asyncio.Lock | None = None
+        #: The last time the helper could not serve: until then no helper
+        #: starts (``BACKOFF``), and the reason it gave.
+        self._blocked_until = 0.0
+        self._blocked_reason = ""
+        self._last_fresh = -FRESH_EVERY
 
     # -- the list --------------------------------------------------------------
 
     def mark_stale(self) -> None:
         """A session published or edited an artifact (a hint only): the
-        next list is read again."""
+        next list is read again, and a back-off is over (the connector
+        evidently works)."""
         self._listed_at = 0.0
+        self._blocked_until = 0.0
+
+    def _blocked(self) -> str:
+        """The reason the helper is not tried now, or ``""``."""
+        return self._blocked_reason if _monotonic() < self._blocked_until else ""
+
+    def _note_unavailable(self, reason: str) -> None:
+        self._blocked_reason = reason
+        self._blocked_until = _monotonic() + BACKOFF.get(reason, BACKOFF_OTHER)
 
     def _fresh(self) -> bool:
         return (self._listing is not None and self._listing.status == "ok"
                 and 0 <= _monotonic() - self._listed_at < LIST_TTL)
 
+    def cached(self) -> Listing | None:
+        """The last good list, however old, or None (never asks)."""
+        if self._listing is not None and self._listing.status == "ok":
+            return self._listing
+        return None
+
     async def listing(self, *, fresh: bool = False) -> Listing:
-        """The artifacts list (``LIST_TTL`` old at most, or read now when
-        *fresh*). Callers at the same time share one read. Never raises."""
+        """The artifacts list (``LIST_TTL`` old at most). *fresh* (the
+        owner's) reads it now, at most every ``FRESH_EVERY`` seconds, and
+        ends a back-off. During a back-off the helper is not started: the
+        list is ``unavailable`` with the reason it gave. Callers at the same
+        time share one read. Never raises."""
+        if fresh and _monotonic() - self._last_fresh >= FRESH_EVERY:
+            self._last_fresh = _monotonic()
+            self._blocked_until = 0.0
+        else:
+            fresh = False
         if not fresh and self._fresh():
             return self._listing
+        blocked = self._blocked()
+        if blocked:
+            return Listing("unavailable", reason=blocked)
         task = self._list_task
         if task is None or task.done():
             task = asyncio.get_running_loop().create_task(self._read_list())
@@ -378,6 +449,7 @@ class ArtifactService:
             listing = Listing("unavailable", reason=e.reason)
             log.info("artifacts: list unavailable (%s)", e.reason)
             self._listing, self._listed_at = listing, 0.0
+            self._note_unavailable(e.reason)
             return listing
         except _helper.ToolError:
             log.info("artifacts: list refused by the connector")
@@ -431,6 +503,11 @@ class ArtifactService:
             offset = part.next_offset
         else:
             return "too_big"
+        # read_artifact pages by LINES (offset/limit count lines; next_offset
+        # is the next line), and a part does not end with a newline: checked
+        # with a real 222-line artifact (parts 1-40 and 41-222, the first
+        # without a trailing newline), which "\n" between parts rebuilt
+        # exactly.
         joined = ""
         for body in bodies:
             joined += body if not joined or joined.endswith("\n") else "\n" + body
@@ -469,6 +546,8 @@ class ArtifactService:
             return "failed"
 
     async def _page(self, slug: str) -> Page | str:
+        if self._blocked():
+            return "unavailable"
         try:
             version = await self._current_version(slug)
             kept = self._pages.get(slug)
@@ -479,6 +558,7 @@ class ArtifactService:
             got = await self._read_page(slug)
         except _helper.Unavailable as e:
             log.info("artifacts: page unavailable (%s)", e.reason)
+            self._note_unavailable(e.reason)
             return "unavailable"
         except _helper.ToolError:
             return "not_found"
@@ -491,27 +571,43 @@ class ArtifactService:
 
     # -- tickets -------------------------------------------------------------------
 
-    def issue_ticket(self, page: Page) -> str:
+    def _purge_tickets(self) -> None:
         now = _monotonic()
-        for key, (_slug, expires, _page) in list(self._tickets.items()):
-            if expires <= now:
+        for key, entry in list(self._tickets.items()):
+            if entry[2] <= now:
                 del self._tickets[key]
+
+    def issue_ticket(self, page: Page, *, owner: bool, person: int | None) -> str:
+        """A one-use ticket for *page*, for *person*. It holds no copy of
+        the page: the page is looked up in memory when it is used."""
+        self._purge_tickets()
         while len(self._tickets) >= TICKETS_MAX:
             self._tickets.pop(next(iter(self._tickets)))
         ticket = secrets.token_urlsafe(24)
-        self._tickets[ticket] = (page.slug, now + TICKET_TTL, page)
+        self._tickets[ticket] = (page.slug, page.version, _monotonic() + TICKET_TTL,
+                                 owner, person)
         return ticket
 
     def redeem(self, ticket: str) -> Page | None:
-        """The page a ticket was issued for, once; None when unknown, used
-        or expired."""
+        """The page a ticket was issued for, once; None when unknown, used,
+        expired, no longer in memory at that version, or no longer for the
+        person it was issued to (a share taken back meanwhile). The frame's
+        request carries no Telegram sign-in, so the ticket is the gate: 192
+        random bits, one use, ``TICKET_TTL`` seconds, given only to a viewer
+        who could see the page, and checked again here."""
         if not isinstance(ticket, str):
             return None
+        self._purge_tickets()
         entry = self._tickets.pop(ticket, None)
         if entry is None:
             return None
-        _slug, expires, page = entry
-        return page if _monotonic() < expires else None
+        slug, version, _expires, owner, person = entry
+        if not self.may_view(slug, owner=owner, person=person):
+            return None
+        page = self._pages.get(slug)
+        if page is None or page.version != version:
+            return None
+        return page
 
     # -- who sees what -----------------------------------------------------------------
 
@@ -522,8 +618,9 @@ class ArtifactService:
             return list(items)
         if not isinstance(person, int) or isinstance(person, bool):
             return []
-        mine = load_shares().get(person, set())
-        return [i for i in items if i.slug in mine]
+        theirs = load_shares().get(person, set())
+        # Only the owner's own artifacts are ever shared onward.
+        return [i for i in items if i.slug in theirs and i.mine]
 
     def may_view(self, slug: str, *, owner: bool, person: int | None) -> bool:
         if owner:
@@ -545,12 +642,13 @@ class ArtifactService:
             listing = await self.listing()
             if listing.status != "ok":
                 return Opened(listing.status, reason=listing.reason)
-            if self.known(slug) is None:
+            item = self.known(slug)
+            if item is None or not item.mine:
                 return Opened("not_found")
         got = await self.page(slug)
         if isinstance(got, str):
             return Opened(got)
-        return Opened("ok", ticket=self.issue_ticket(got), page=got)
+        return Opened("ok", ticket=self.issue_ticket(got, owner=owner, person=person), page=got)
 
 
 #: The daemon's one service.

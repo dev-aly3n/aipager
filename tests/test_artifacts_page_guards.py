@@ -1,0 +1,89 @@
+"""The Mini App page's own guards around an artifact's frame (static/_app.py):
+the frame's sandbox, which messages it may send, which links open (and
+only on the person's tap), the frame leaving with its page, and a frame
+that navigates itself being closed. Read from the page's source; the link
+check also runs in node."""
+
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import subprocess
+
+import pytest
+
+from aipager.miniapp.static._app import APP_JS
+
+
+def _function(name: str) -> str:
+    """The source of ``function <name>(...) {...}`` in the page script."""
+    start = APP_JS.index(f"function {name}(")
+    depth = 0
+    for i in range(APP_JS.index("{", start), len(APP_JS)):
+        if APP_JS[i] == "{":
+            depth += 1
+        elif APP_JS[i] == "}":
+            depth -= 1
+            if depth == 0:
+                return APP_JS[start:i + 1]
+    raise AssertionError(name)
+
+
+def test_the_frame_is_sandboxed_with_scripts_only():
+    show = _function("artShowFrame")
+    assert re.findall(r'setAttribute\("sandbox", "([^"]*)"\)', show) == ["allow-scripts"]
+    for loose in ("allow-same-origin", "allow-popups", "allow-top-navigation", "allow-forms",
+                  "allow-modals"):
+        assert loose not in APP_JS, loose
+
+
+def test_a_message_counts_only_from_the_frames_own_window():
+    handler = _function("onFrameMessage")
+    assert "if (!art.frame || e.source !== art.frame.contentWindow) { return; }" in handler
+
+
+def test_a_link_from_the_page_waits_for_the_persons_tap():
+    handler = _function("onFrameMessage")
+    assert "openExternal(" not in handler.split("onConfirm")[0]
+    assert "openConfirm(" in handler
+    assert "onConfirm: function () { openExternal(url); }" in handler
+    assert "if (!artLinkOk(url)" in handler
+
+
+def test_leaving_the_page_removes_the_frame():
+    show_view = _function("showView")
+    assert 'if (currentView.type === "artifact" && name !== "artifact") { artClearFrame(); }' \
+        in show_view
+    clear = _function("artClearFrame")
+    assert "art.frame.parentNode.removeChild(art.frame)" in clear
+    assert "art.frame = null;" in clear
+
+
+def test_a_frame_that_loads_a_second_time_is_closed():
+    show = _function("artShowFrame")
+    assert "if (loads === 1) { artWait(\"none\"); return; }" in show
+    after = show.split("if (loads === 1)")[1]
+    assert "artClearFrame();" in after and "ui.artifacts.navigated" in after
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="no node")
+@pytest.mark.parametrize("url, ok", [
+    ("https://example.org/x", True), ("HTTPS://example.org", True),
+    ("http://example.org", False), ("javascript:alert(1)", False),
+    ("data:text/html,x", False), (" https://example.org", False),
+    ("https://" + "a" * 2050, False), (5, False), (None, False)])
+def test_only_https_links_are_offered(url, ok):
+    script = _function("artLinkOk") + f"\nprocess.stdout.write(String(artLinkOk({json.dumps(url)})));"
+    out = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30)
+    assert out.stdout == ("true" if ok else "false"), out.stderr
+
+
+def test_the_owner_sees_why_artifacts_are_unavailable():
+    pick = _function("artReasonKey")
+    for reason, key in (("no_login", "ui.artifacts.unavailable"),
+                        ("unsupported", "ui.artifacts.too_old"),
+                        ("not_found", "ui.artifacts.no_connector")):
+        assert f'reason === "{reason}"' in pick and key in pick
+    assert pick.rstrip().endswith('return "ui.artifacts.unreachable";\n  }') or \
+        'return "ui.artifacts.unreachable";' in pick

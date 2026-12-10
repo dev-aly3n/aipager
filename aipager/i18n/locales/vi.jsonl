@@ -1217,7 +1217,11 @@
 {"k": "ui.artifacts.empty", "src": "bfff49a2", "v": "Chưa có artifact nào. Khi Claude đăng một trang, trang đó sẽ hiện ở đây."}
 {"k": "ui.artifacts.failed", "src": "39af03a3", "v": "Không tải được artifact. Hãy thử lại sau giây lát."}
 {"k": "ui.artifacts.gone", "src": "f52af180", "v": "Artifact này không còn nữa."}
+{"k": "ui.artifacts.link_open", "src": "cf9b7706", "v": "Mở"}
+{"k": "ui.artifacts.link_title", "src": "6c558380", "v": "Mở liên kết này trong trình duyệt?"}
 {"k": "ui.artifacts.loading", "src": "e4c5727b", "v": "Chờ chút nhé, đang tải artifact."}
+{"k": "ui.artifacts.navigated", "src": "b347b301", "v": "Trang này đã cố mở một địa chỉ khác nên đã bị đóng. Hãy mở trên claude.ai."}
+{"k": "ui.artifacts.no_connector", "src": "655b9cfb", "v": "Hiện Claude Code không có trình kết nối artifact cho tài khoản claude.ai này."}
 {"k": "ui.artifacts.open_failed", "src": "29f5edf5", "v": "Không tải được artifact này. Hãy thử lại."}
 {"k": "ui.artifacts.open_site", "src": "547cdc93", "v": "Mở trên claude.ai"}
 {"k": "ui.artifacts.partial", "src": "8f29b864", "v": "Một số phần của artifact này chỉ hoạt động trên claude.ai."}
@@ -1226,7 +1230,9 @@
 {"k": "ui.artifacts.slow", "src": "2f91e20f", "v": "Việc này lâu hơn bình thường."}
 {"k": "ui.artifacts.title", "src": "a5b79f59", "v": "Artifact"}
 {"k": "ui.artifacts.too_big", "src": "f93f366a", "v": "Artifact này quá lớn để hiện ở đây. Hãy mở trên claude.ai."}
+{"k": "ui.artifacts.too_old", "src": "1c856482", "v": "Artifact cần Claude Code phiên bản mới hơn. Hãy cập nhật rồi thử lại."}
 {"k": "ui.artifacts.unavailable", "src": "29088c45", "v": "Để dùng artifact, Claude Code cần đăng nhập bằng tài khoản claude.ai."}
+{"k": "ui.artifacts.unreachable", "src": "8e6d87db", "v": "Không kết nối được Claude Code để lấy artifact. Hãy thử lại sau giây lát."}
 {"k": "ui.beacon.asking", "src": "a9aba81f", "v": "Claude đang hỏi bạn điều gì đó."}
 {"k": "ui.beacon.open_aria", "src": "6aebd26f", "v": "Mở {session}"}
 {"k": "ui.beacon.peer_message", "src": "2d88ee65", "v": "Một phiên khác đã gửi tin nhắn cần bạn duyệt."}
@@ -1548,7 +1554,7 @@
 {"k": "ui.settings.save_failed", "src": "cdb1d51d", "v": "Không lưu được. Giá trị trên màn hình là giá trị đang được lưu."}
 {"k": "ui.settings.saved", "src": "9d4af690", "v": "Đã lưu."}
 {"k": "ui.share.count", "src": "648760c3", "v": {"one": "{n} artifact", "other": "{n} artifact"}}
-{"k": "ui.share.done", "src": "43625ae4", "v": "Đã chia sẻ. Giờ họ có thể mở trong Mini App của họ."}
+{"k": "ui.share.done", "src": "14ee70de", "v": "Đã chia sẻ. Giờ họ có thể xem trong Mini App của họ."}
 {"k": "ui.share.failed", "src": "e4e7bf30", "v": "Không lưu được. Hãy thử lại."}
 {"k": "ui.share.nobody", "src": "0adf44b2", "v": "Chưa có ai để chia sẻ. Những người bạn thêm vào các cuộc chat bằng aipager config sẽ hiện ở đây."}
 {"k": "ui.share.now", "src": "10e05e6e", "v": "Đang chia sẻ"}

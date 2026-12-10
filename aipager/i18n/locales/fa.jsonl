@@ -1217,7 +1217,11 @@
 {"k": "ui.artifacts.empty", "src": "bfff49a2", "v": "هنوز آرتیفکتی نیست. وقتی Claude صفحه‌ای منتشر کند، اینجا نشان داده می‌شود."}
 {"k": "ui.artifacts.failed", "src": "39af03a3", "v": "آرتیفکت‌ها لود نشدند. چند لحظه دیگر دوباره امتحان کنید."}
 {"k": "ui.artifacts.gone", "src": "f52af180", "v": "این آرتیفکت دیگر در دسترس نیست."}
+{"k": "ui.artifacts.link_open", "src": "cf9b7706", "v": "باز کن"}
+{"k": "ui.artifacts.link_title", "src": "6c558380", "v": "این لینک در مرورگرتان باز شود؟"}
 {"k": "ui.artifacts.loading", "src": "e4c5727b", "v": "چند لحظه صبر کنید، داریم آرتیفکت را لود می‌کنیم."}
+{"k": "ui.artifacts.navigated", "src": "b347b301", "v": "این صفحه خواست آدرس دیگری را باز کند، برای همین بسته شد. آن را در claude.ai باز کنید."}
+{"k": "ui.artifacts.no_connector", "src": "655b9cfb", "v": "Claude Code فعلاً برای این حساب claude.ai کانکتور آرتیفکت ندارد."}
 {"k": "ui.artifacts.open_failed", "src": "29f5edf5", "v": "این آرتیفکت لود نشد. دوباره امتحان کنید."}
 {"k": "ui.artifacts.open_site", "src": "547cdc93", "v": "باز کردن در claude.ai"}
 {"k": "ui.artifacts.partial", "src": "8f29b864", "v": "بعضی بخش‌های این آرتیفکت فقط در claude.ai کار می‌کنند."}
@@ -1226,7 +1230,9 @@
 {"k": "ui.artifacts.slow", "src": "2f91e20f", "v": "لود شدن بیشتر از همیشه طول کشیده."}
 {"k": "ui.artifacts.title", "src": "a5b79f59", "v": "آرتیفکت‌ها"}
 {"k": "ui.artifacts.too_big", "src": "f93f366a", "v": "این آرتیفکت برای نمایش در اینجا خیلی بزرگ است. آن را در claude.ai باز کنید."}
+{"k": "ui.artifacts.too_old", "src": "1c856482", "v": "برای آرتیفکت‌ها نسخهٔ جدیدتری از Claude Code لازم است. آن را آپدیت کنید و دوباره امتحان کنید."}
 {"k": "ui.artifacts.unavailable", "src": "29088c45", "v": "برای آرتیفکت‌ها، Claude Code باید با یک حساب claude.ai وارد شده باشد."}
+{"k": "ui.artifacts.unreachable", "src": "8e6d87db", "v": "برای آرتیفکت‌ها به Claude Code دسترسی پیدا نشد. چند لحظه دیگر دوباره امتحان کنید."}
 {"k": "ui.beacon.asking", "src": "a9aba81f", "v": "Claude از شما چیزی می‌پرسد."}
 {"k": "ui.beacon.open_aria", "src": "6aebd26f", "v": "باز کردن {session}"}
 {"k": "ui.beacon.peer_message", "src": "2d88ee65", "v": "یک سشن دیگر پیامی ارسال کرده که منتظر تأیید شماست."}
@@ -1548,7 +1554,7 @@
 {"k": "ui.settings.save_failed", "src": "cdb1d51d", "v": "ذخیره نشد. چیزی که روی صفحه می‌بینید، همان مقدار ذخیره‌شده است."}
 {"k": "ui.settings.saved", "src": "9d4af690", "v": "ذخیره شد."}
 {"k": "ui.share.count", "src": "648760c3", "v": {"one": "{n} آرتیفکت", "other": "{n} آرتیفکت"}}
-{"k": "ui.share.done", "src": "43625ae4", "v": "به اشتراک گذاشته شد. حالا می‌توانند آن را در Mini App خودشان باز کنند."}
+{"k": "ui.share.done", "src": "14ee70de", "v": "به اشتراک گذاشته شد. حالا می‌توانند آن‌ها را در Mini App خودشان ببینند."}
 {"k": "ui.share.failed", "src": "e4e7bf30", "v": "ذخیره نشد. دوباره امتحان کنید."}
 {"k": "ui.share.nobody", "src": "0adf44b2", "v": "هنوز کسی برای اشتراک‌گذاری نیست. کسانی که با aipager config به چت‌هایتان اضافه کنید، اینجا نشان داده می‌شوند."}
 {"k": "ui.share.now", "src": "10e05e6e", "v": "به اشتراک گذاشته‌شده"}

@@ -133,6 +133,8 @@ def _safety() -> dict[str, str]:
         out[f"bash.{i}"] = repr(safety.bash_violation(cmd, safety.DENY_BASH_PATTERNS))
     out["tool.deny"] = repr(safety.tool_violation("Bash", ("Bash",), ()))
     out["tool.allow"] = repr(safety.tool_violation("Write", (), ("Read",)))
+    out["artifacts.deny"] = repr(safety.artifacts_violation("mcp__claude-artifacts__read_artifact"))
+    out["artifacts.deny_builtin"] = repr(safety.artifacts_violation("Artifact"))
     paths = (
         ("Read", {"file_path": "/home/u/.claude/settings.json"}),
         ("Write", {"file_path": "/home/u/.config/aipager/x"}),

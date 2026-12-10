@@ -977,6 +977,27 @@ ART_UNAVAILABLE = Msg("ui.artifacts.unavailable",
                       note="Mini App, owner only: artifacts cannot be listed with an API key, "
                            "a gateway or another provider")
 ART_FAILED = Msg("ui.artifacts.failed", "Couldn't load the artifacts. Try again in a moment.")
+ART_TOO_OLD = Msg("ui.artifacts.too_old",
+                  "Artifacts need a newer Claude Code. Update it, then try again.",
+                  note="Mini App, owner only: the installed Claude Code cannot fetch artifacts")
+ART_NO_CONNECTOR = Msg("ui.artifacts.no_connector",
+                       "Claude Code has no artifacts connector for this claude.ai account "
+                       "right now.",
+                       note="Mini App, owner only: Claude Code is signed in to claude.ai, but "
+                            "its artifacts connector is missing or not usable")
+ART_UNREACHABLE = Msg("ui.artifacts.unreachable",
+                      "Couldn't reach Claude Code for the artifacts. Try again in a moment.",
+                      note="Mini App, owner only: the background Claude Code did not answer")
+ART_NAVIGATED = Msg("ui.artifacts.navigated",
+                    "This page tried to open another address, so it was closed. Open it on "
+                    "claude.ai.",
+                    note="Mini App: an artifact's page tried to load another web page inside "
+                         "the app, so aipager closed it")
+ART_LINK_TITLE = Msg("ui.artifacts.link_title", "Open this link in your browser?",
+                     note="Mini App: a link was tapped inside an artifact; the address is "
+                          "shown below this question")
+ART_LINK_OPEN = Msg("ui.artifacts.link_open", "Open",
+                    note="Mini App button: open the link shown in the browser")
 ART_SHARED_WITH = Plural("ui.artifacts.shared_with", one="Shared with {n} person",
                          other="Shared with {n} people",
                          note="Mini App, owner only: under an artifact's title, how many people "
@@ -1009,7 +1030,7 @@ SHARE_NOBODY = Msg("ui.share.nobody",
                    "aipager config show up here.",
                    note="Mini App: the owner has no other people in aipager's chats; "
                         "aipager config is a command, kept as it is")
-SHARE_DONE = Msg("ui.share.done", "Shared. They can open it in their Mini App now.",
+SHARE_DONE = Msg("ui.share.done", "Shared. They can see them in their Mini App now.",
                  note="Mini App: after the owner shared artifacts")
 SHARE_FAILED = Msg("ui.share.failed", "Couldn't save that. Try again.")
 SHARE_NOW = Msg("ui.share.now", "Shared now",

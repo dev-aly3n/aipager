@@ -5347,7 +5347,7 @@ APP_JS = r"""
     wrap.hidden = false;
     document.getElementById("art-share-btn").hidden = !d.can_share;
     var msg = "";
-    if (d.state === "unavailable") { msg = t("ui.artifacts.unavailable"); }
+    if (d.state === "unavailable") { msg = t(artReasonKey(d.reason)); }
     else if (d.state === "failed") { msg = t("ui.artifacts.failed"); }
     else if (!items.length) { msg = t("ui.artifacts.empty"); }
     var note = document.getElementById("art-note");
@@ -5357,6 +5357,16 @@ APP_JS = r"""
     list.hidden = !items.length;
     list.innerHTML = "";
     items.forEach(function (it) { list.appendChild(artRow(it, d.owner)); });
+  }
+
+  // Why artifacts cannot be fetched, for the owner (the helper's reason).
+  function artReasonKey(reason) {
+    if (reason === "no_login") { return "ui.artifacts.unavailable"; }
+    if (reason === "unsupported") { return "ui.artifacts.too_old"; }
+    if (reason === "not_found" || reason === "needs_auth" || reason === "failed") {
+      return "ui.artifacts.no_connector";
+    }
+    return "ui.artifacts.unreachable";
   }
 
   function artRow(it, owner) {
@@ -5435,7 +5445,7 @@ APP_JS = r"""
       var owner = !!(art.data && art.data.owner);
       var key = r.status === 404 ? "ui.artifacts.gone"
         : r.status === 413 ? "ui.artifacts.too_big"
-        : (r.status === 503 && owner) ? "ui.artifacts.unavailable" : "ui.artifacts.open_failed";
+        : (r.status === 503 && owner) ? artReasonKey(d.reason) : "ui.artifacts.open_failed";
       artWait("error", t(key), r.status !== 404 && r.status !== 413);
       if (r.status === 404) { art.loadedAt = 0; }     // the list is read again
     }, function () {
@@ -5450,7 +5460,16 @@ APP_JS = r"""
     f.setAttribute("sandbox", "allow-scripts");
     f.setAttribute("referrerpolicy", "no-referrer");
     f.setAttribute("title", document.getElementById("art-title").textContent);
-    f.addEventListener("load", function () { if (seq === art.seq) { artWait("none"); } });
+    // The first load is the page; a second means it navigated its own
+    // frame to another address: it is closed, never shown in the app.
+    var loads = 0;
+    f.addEventListener("load", function () {
+      if (seq !== art.seq) { return; }
+      loads += 1;
+      if (loads === 1) { artWait("none"); return; }
+      artClearFrame();
+      artWait("error", t("ui.artifacts.navigated"), false);
+    });
     f.src = "/artifact-view/" + encodeURIComponent(ticket);
     art.frame = f;
     document.getElementById("art-stage").appendChild(f);
@@ -5458,18 +5477,31 @@ APP_JS = r"""
 
   // A link tapped in the page: only https, only from our own frame, opened
   // by Telegram in the same handler (it allows that only right after a tap).
+  function artLinkOk(url) {
+    return typeof url === "string" && url.length <= 2048 && /^https:/i.test(url);
+  }
+
   function openExternal(url) {
-    if (typeof url !== "string" || url.length > 2048 || !/^https:/i.test(url)) { return; }
+    if (!artLinkOk(url)) { return; }
     if (tg && typeof tg.openLink === "function") {
       try { tg.openLink(url); return; } catch (e) { /* older client */ }
     }
     try { window.open(url, "_blank", "noopener"); } catch (e2) { /* blocked */ }
   }
 
+  // A link tapped in the page asks to be opened: the app shows the address
+  // and opens it only on the person's own tap (never straight from the
+  // page's message, which the page could send at any time).
   function onFrameMessage(e) {
     if (!art.frame || e.source !== art.frame.contentWindow) { return; }
     var data = e.data;
-    if (data && typeof data === "object") { openExternal(data[ART_LINK_KEY]); }
+    var url = data && typeof data === "object" ? data[ART_LINK_KEY] : null;
+    if (!artLinkOk(url) || overlayCloser) { return; }
+    openConfirm({
+      title: t("ui.artifacts.link_title"), body: url,
+      confirmLabel: t("ui.artifacts.link_open"), okClass: "",
+      onConfirm: function () { openExternal(url); }
+    });
   }
   if (typeof window.addEventListener === "function") {
     window.addEventListener("message", onFrameMessage);
@@ -5516,7 +5548,11 @@ APP_JS = r"""
     });
   }
 
-  function personName(p) { return p.label ? "@" + p.label : String(p.id); }
+  // A label that is a username reads as @name; a display name as it is.
+  function personName(p) {
+    if (!p.label) { return String(p.id); }
+    return /\s/.test(p.label) ? p.label : "@" + p.label;
+  }
 
   function renderShare() {
     var d = shr.data || {};

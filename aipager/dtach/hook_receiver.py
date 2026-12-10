@@ -276,7 +276,9 @@ def _extract_token_usage(transcript_path: str) -> dict | None:
 def artifact_list_may_change(tool_name) -> bool:
     """Whether a finished call of *tool_name* may have changed the owner's
     artifacts (a publish, an edit, a delete of the claude.ai connector)."""
-    if not safety.is_artifacts_tool(tool_name):
+    if tool_name in ("Artifact", "ArtifactData"):
+        return True                     # the built-in tools that publish
+    if not safety.is_artifacts_tool(tool_name) or "__" not in tool_name:
         return False
     return tool_name.rsplit("__", 1)[-1] in safety.ARTIFACTS_WRITE_TOOLS
 

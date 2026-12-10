@@ -1217,7 +1217,11 @@
 {"k": "ui.artifacts.empty", "src": "bfff49a2", "v": "Henüz artifact yok. Claude bir sayfa yayınladığında burada görünür."}
 {"k": "ui.artifacts.failed", "src": "39af03a3", "v": "Artifact'ler yüklenemedi. Biraz sonra tekrar dene."}
 {"k": "ui.artifacts.gone", "src": "f52af180", "v": "Bu artifact artık kullanılamıyor."}
+{"k": "ui.artifacts.link_open", "src": "cf9b7706", "v": "Aç"}
+{"k": "ui.artifacts.link_title", "src": "6c558380", "v": "Bu bağlantı tarayıcında açılsın mı?"}
 {"k": "ui.artifacts.loading", "src": "e4c5727b", "v": "Biraz bekle, artifact yükleniyor."}
+{"k": "ui.artifacts.navigated", "src": "b347b301", "v": "Bu sayfa başka bir adresi açmaya çalıştı, bu yüzden kapatıldı. claude.ai'de aç."}
+{"k": "ui.artifacts.no_connector", "src": "655b9cfb", "v": "Claude Code'un şu an bu claude.ai hesabı için artifact bağlayıcısı yok."}
 {"k": "ui.artifacts.open_failed", "src": "29f5edf5", "v": "Bu artifact yüklenemedi. Tekrar dene."}
 {"k": "ui.artifacts.open_site", "src": "547cdc93", "v": "claude.ai'de aç"}
 {"k": "ui.artifacts.partial", "src": "8f29b864", "v": "Bu artifact'in bazı bölümleri yalnızca claude.ai'de çalışır."}
@@ -1226,7 +1230,9 @@
 {"k": "ui.artifacts.slow", "src": "2f91e20f", "v": "Bu, her zamankinden uzun sürüyor."}
 {"k": "ui.artifacts.title", "src": "a5b79f59", "v": "Artifact'ler"}
 {"k": "ui.artifacts.too_big", "src": "f93f366a", "v": "Bu artifact burada gösterilemeyecek kadar büyük. claude.ai'de aç."}
+{"k": "ui.artifacts.too_old", "src": "1c856482", "v": "Artifact'ler için daha yeni bir Claude Code gerekiyor. Güncelle ve tekrar dene."}
 {"k": "ui.artifacts.unavailable", "src": "29088c45", "v": "Artifact'ler için Claude Code'da bir claude.ai hesabıyla oturum açılmış olmalı."}
+{"k": "ui.artifacts.unreachable", "src": "8e6d87db", "v": "Artifact'ler için Claude Code'a ulaşılamadı. Biraz sonra tekrar dene."}
 {"k": "ui.beacon.asking", "src": "a9aba81f", "v": "Claude sana bir şey soruyor."}
 {"k": "ui.beacon.open_aria", "src": "6aebd26f", "v": "{session} oturumunu aç"}
 {"k": "ui.beacon.peer_message", "src": "2d88ee65", "v": "Başka bir oturum, onayına ihtiyaç duyan bir mesaj gönderdi."}
@@ -1548,7 +1554,7 @@
 {"k": "ui.settings.save_failed", "src": "cdb1d51d", "v": "Kaydedilemedi. Ekranda gördüğün değer kayıtlı olan."}
 {"k": "ui.settings.saved", "src": "9d4af690", "v": "Kaydedildi."}
 {"k": "ui.share.count", "src": "648760c3", "v": {"one": "{n} artifact", "other": "{n} artifact"}}
-{"k": "ui.share.done", "src": "43625ae4", "v": "Paylaşıldı. Artık kendi Mini App'lerinde açabilirler."}
+{"k": "ui.share.done", "src": "14ee70de", "v": "Paylaşıldı. Artık kendi Mini App'lerinde görebilirler."}
 {"k": "ui.share.failed", "src": "e4e7bf30", "v": "Kaydedilemedi. Tekrar dene."}
 {"k": "ui.share.nobody", "src": "0adf44b2", "v": "Henüz paylaşacak kimse yok. aipager config ile sohbetlerine eklediğin kişiler burada görünür."}
 {"k": "ui.share.now", "src": "10e05e6e", "v": "Şu an paylaşılanlar"}

@@ -21,6 +21,13 @@ from tests.test_miniapp_preferences_api import BOT_TOKEN, _init_data
 
 OWNER, ADMIN, BOB, CAROL = 111, 555, 222, 333
 GROUP = -100
+#: design.md section 5, word for word: any change to the sandbox, a source
+#: list or a 'none' fails here.
+PINNED_CSP = ("default-src 'none'; script-src 'unsafe-inline'; "
+              "style-src 'unsafe-inline' https://fonts.googleapis.com; "
+              "font-src https://fonts.gstatic.com data:; img-src data: blob:; "
+              "media-src data: blob:; connect-src 'none'; form-action 'none'; "
+              "base-uri 'none'; frame-src 'none'; worker-src 'none'; sandbox allow-scripts")
 
 
 @pytest.fixture(autouse=True)
@@ -134,7 +141,7 @@ def test_an_unavailable_helper_shows_the_owner_why_and_hides_from_others(
     owner, bob = _requests(run_async, srv, [("GET", "/api/artifacts", _hdr(OWNER), None),
                                             ("GET", "/api/artifacts", _hdr(BOB), None)])
     assert (owner[1]["state"], owner[1]["reason"]) == ("unavailable", "no_login")
-    assert (bob[1]["state"], bob[1].get("reason")) == ("hidden", "")
+    assert bob[1]["state"] == "hidden" and "reason" not in bob[1]
 
 
 def test_the_list_needs_a_signed_in_member(mk_bot, run_async, fake):
@@ -155,11 +162,12 @@ def test_open_gives_a_ticket_and_the_view_serves_it_once_isolated(mk_bot, run_as
         ("GET", f"/artifact-view/{ticket}", {}, None),
         ("GET", f"/artifact-view/{ticket}", {}, None)])
     assert first[0] == 200
-    assert first[2]["Content-Security-Policy"] == art_page.CSP
-    assert "sandbox allow-scripts" in first[2]["Content-Security-Policy"]
-    assert "connect-src 'none'" in first[2]["Content-Security-Policy"]
+    assert first[2]["Content-Security-Policy"] == PINNED_CSP
     assert first[2]["Cache-Control"] == "no-store"
+    assert first[2]["Referrer-Policy"] == "no-referrer"
+    assert first[2]["X-Content-Type-Options"] == "nosniff"
     assert "X-Frame-Options" not in first[2]
+    assert "frame-ancestors" not in first[2]["Content-Security-Policy"]
     assert first[1].startswith("<html><body>") is False      # the shim went in first
     assert "aipagerOpenLink" in first[1] and "one</body>" in first[1]
     assert second[0] == 404
@@ -274,3 +282,77 @@ def test_share_writes_are_rate_limited(mk_bot, run_async, fake, monkeypatch):
     assert _one(run_async, srv, "POST", "/api/artifacts/shares", _hdr(OWNER),
                 {"add": {"people": ["222"], "slugs": ["s1"]}})[0] == 429
     assert sv.load_shares() == {}
+
+
+# ---- review 1 -------------------------------------------------------------------------
+
+def test_the_share_routes_are_for_the_owners_private_chat(mk_bot, run_async, fake):
+    srv = _server(mk_bot)
+    got = _one(run_async, srv, "GET", "/api/artifacts/shares", _hdr(OWNER, GROUP))
+    assert got[0] == 403 and got[1] == {"error": "private_only"}
+    body = {"add": {"people": ["222"], "slugs": ["s1"]}}
+    assert _one(run_async, srv, "POST", "/api/artifacts/shares", _hdr(OWNER, GROUP),
+                body)[0] == 403
+    assert sv.load_shares() == {}
+
+
+def test_removing_access_never_asks_claude_ai(mk_bot, run_async, fake):
+    from aipager.artifacts import helper
+    sv.save_shares({BOB: {"s1", "s2"}})
+    fake.raise_on["list_artifacts"] = helper.Unavailable("timeout")
+    status, data, _ = _one(run_async, _server(mk_bot), "POST", "/api/artifacts/shares",
+                           _hdr(OWNER), {"remove": {"person": "222", "slugs": ["s1"]}})
+    assert status == 200 and sv.load_shares() == {BOB: {"s2"}}
+    assert fake.calls == []
+
+
+def test_only_the_owner_can_force_a_fresh_list(mk_bot, run_async, fake):
+    sv.save_shares({BOB: {"s1"}})
+    srv = _server(mk_bot)
+    _requests(run_async, srv, [("GET", "/api/artifacts", _hdr(BOB), None)])
+    _requests(run_async, srv, [("GET", "/api/artifacts?fresh=1", _hdr(BOB), None),
+                               ("GET", "/api/artifacts?fresh=1", _hdr(BOB), None)])
+    assert len([c for c in fake.calls if c[0] == "list_artifacts"]) == 1
+    _requests(run_async, srv, [("GET", "/api/artifacts?fresh=1", _hdr(OWNER), None)])
+    assert len([c for c in fake.calls if c[0] == "list_artifacts"]) == 2
+
+
+def test_an_artifact_shared_with_the_owner_stays_off_the_share_page(mk_bot, run_async, fake):
+    from tests.test_artifacts_service import _entry, _list_answer
+    fake.lists = [_list_answer(_entry("s1", "Report"), _entry("s2", "Theirs", ownership="shared"))]
+    srv = _server(mk_bot)
+    listed, shares, refused = _requests(run_async, srv, [
+        ("GET", "/api/artifacts", _hdr(OWNER), None),
+        ("GET", "/api/artifacts/shares", _hdr(OWNER), None),
+        ("POST", "/api/artifacts/shares", _hdr(OWNER),
+         {"add": {"people": ["222"], "slugs": ["s2"]}})])
+    assert {i["slug"]: i["mine"] for i in listed[1]["items"]} == {"s1": True, "s2": False}
+    assert [a["slug"] for a in shares[1]["artifacts"]] == ["s1"]
+    assert refused[0] == 400 and sv.load_shares() == {}
+
+
+def test_the_owner_is_told_why_artifacts_are_unavailable(mk_bot, run_async, fake):
+    from aipager.artifacts import helper
+    fake.raise_on["list_artifacts"] = helper.Unavailable("unsupported")
+    fake.raise_on["get_artifact"] = helper.Unavailable("unsupported")
+    srv = _server(mk_bot)
+    listed, opened = _requests(run_async, srv, [
+        ("GET", "/api/artifacts", _hdr(OWNER), None),
+        ("POST", "/api/artifacts/open", _hdr(OWNER), {"slug": "s1"})])
+    assert (listed[1]["state"], listed[1]["reason"]) == ("unavailable", "unsupported")
+    assert opened[0] == 503 and opened[1]["reason"] == "unsupported"
+
+
+@pytest.mark.parametrize("html, starts", [
+    (b"<!doctype html><html><head><title>t</title></head><body>x</body></html>",
+     b"<!doctype html><html><head><script>"),
+    (b"<html><body>x</body></html>", b"<html><script>"),
+    (b"<!DOCTYPE html><p>x</p>", b"<!DOCTYPE html><script>"),
+    (b"<p>x</p>", b"<script>"),
+    (b"<body><p>&lt;head&gt; <head> in the text</p></body>", b"<script>"),
+], ids=["head", "html-only", "doctype-only", "fragment", "head-after-body"])
+def test_the_shim_goes_first(html, starts):
+    built = art_page.build(html)
+    assert built.startswith(starts)
+    assert built.count(art_page.SHIM.encode()) == 1
+    assert built.replace(art_page.SHIM.encode(), b"") == html

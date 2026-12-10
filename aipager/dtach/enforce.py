@@ -2520,7 +2520,7 @@ def _decide(data: dict):
         or safety.tool_violation(tool_name, deny_tools, allow_tools)
         # The claude.ai artifacts connector reads the owner's whole account:
         # only the owner's rights (the bypass above) may use it.
-        or safety.artifacts_violation(tool_name)
+        or safety.artifacts_violation(tool_name, tool_input)
     )
     if (not reason and tool_name == "SendMessage" and confined
             and not _target_is_aipager_session(tool_input.get("to"))):

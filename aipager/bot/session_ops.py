@@ -1788,6 +1788,12 @@ class SessionOpsMixin:
         (``AuthMixin._attribution_chat``); ``None``, nobody (refused).
         """
         if self.scopes is None:
+            # Legacy team mode: /artifacts is still the owner's only (it
+            # opens the owner's claude.ai artifacts). Personal mode has one
+            # person.
+            if getattr(self, "team", None) is not None and _owner_only_command(text.strip()):
+                from aipager.bot import report_flow
+                return not report_flow.is_owner(self, driver_user_id)
             return False
         stripped = text.strip()
         if not stripped.startswith("/"):

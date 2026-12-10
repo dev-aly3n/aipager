@@ -1217,7 +1217,11 @@
 {"k": "ui.artifacts.empty", "src": "bfff49a2", "v": "Ancora nessun artefatto. Quando Claude pubblica una pagina, compare qui."}
 {"k": "ui.artifacts.failed", "src": "39af03a3", "v": "Impossibile caricare gli artefatti. Riprova tra un momento."}
 {"k": "ui.artifacts.gone", "src": "f52af180", "v": "Questo artefatto non è più disponibile."}
+{"k": "ui.artifacts.link_open", "src": "cf9b7706", "v": "Apri"}
+{"k": "ui.artifacts.link_title", "src": "6c558380", "v": "Aprire questo link nel browser?"}
 {"k": "ui.artifacts.loading", "src": "e4c5727b", "v": "Un attimo, stiamo caricando l'artefatto."}
+{"k": "ui.artifacts.navigated", "src": "b347b301", "v": "Questa pagina ha provato ad aprire un altro indirizzo, quindi è stata chiusa. Aprila su claude.ai."}
+{"k": "ui.artifacts.no_connector", "src": "655b9cfb", "v": "Claude Code al momento non ha un connettore per gli artefatti per questo account claude.ai."}
 {"k": "ui.artifacts.open_failed", "src": "29f5edf5", "v": "Impossibile caricare questo artefatto. Riprova."}
 {"k": "ui.artifacts.open_site", "src": "547cdc93", "v": "Apri su claude.ai"}
 {"k": "ui.artifacts.partial", "src": "8f29b864", "v": "Alcune parti di questo artefatto funzionano solo su claude.ai."}
@@ -1226,7 +1230,9 @@
 {"k": "ui.artifacts.slow", "src": "2f91e20f", "v": "Ci sta mettendo più del solito."}
 {"k": "ui.artifacts.title", "src": "a5b79f59", "v": "Artefatti"}
 {"k": "ui.artifacts.too_big", "src": "f93f366a", "v": "Questo artefatto è troppo grande per mostrarlo qui. Aprilo su claude.ai."}
+{"k": "ui.artifacts.too_old", "src": "1c856482", "v": "Per gli artefatti serve una versione più recente di Claude Code. Aggiornalo e riprova."}
 {"k": "ui.artifacts.unavailable", "src": "29088c45", "v": "Per gli artefatti, Claude Code deve avere l'accesso con un account claude.ai."}
+{"k": "ui.artifacts.unreachable", "src": "8e6d87db", "v": "Impossibile raggiungere Claude Code per gli artefatti. Riprova tra un momento."}
 {"k": "ui.beacon.asking", "src": "a9aba81f", "v": "Claude ti sta chiedendo qualcosa."}
 {"k": "ui.beacon.open_aria", "src": "6aebd26f", "v": "Apri {session}"}
 {"k": "ui.beacon.peer_message", "src": "2d88ee65", "v": "Un'altra sessione ha inviato un messaggio che aspetta la tua approvazione."}
@@ -1548,7 +1554,7 @@
 {"k": "ui.settings.save_failed", "src": "cdb1d51d", "v": "Non è stato possibile salvare. Quello che vedi sullo schermo è il valore salvato."}
 {"k": "ui.settings.saved", "src": "9d4af690", "v": "Salvato."}
 {"k": "ui.share.count", "src": "648760c3", "v": {"many": "{n} artefatti", "one": "{n} artefatto", "other": "{n} artefatti"}}
-{"k": "ui.share.done", "src": "43625ae4", "v": "Condiviso. Ora possono aprirlo nella loro Mini App."}
+{"k": "ui.share.done", "src": "14ee70de", "v": "Condiviso. Ora li vedono nella loro Mini App."}
 {"k": "ui.share.failed", "src": "e4e7bf30", "v": "Impossibile salvare. Riprova."}
 {"k": "ui.share.nobody", "src": "0adf44b2", "v": "Ancora nessuno con cui condividere. Le persone che aggiungi alle tue chat con aipager config compaiono qui."}
 {"k": "ui.share.now", "src": "10e05e6e", "v": "Condiviso ora"}

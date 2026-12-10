@@ -16,7 +16,14 @@
 
 Owner = ``report_flow.is_owner`` (one person). Every refusal of the share
 routes follows ``_report_gate``'s order: 401, 403 (not a member), 409 (no
-single owner), 403 (not the owner), 429 (writes).
+single owner), 403 (not the owner), 403 (not the private chat), 429
+(writes). Only the owner's own artifacts ("mine") can be shared onward;
+ones others shared with the owner are the owner's to see only.
+
+The view route's ticket is the only gate a frame request can carry (no
+initData): issued only to a viewer who may see that artifact, 192 random
+bits, one use, 60 seconds, and the viewer's right checked again when it is
+used (a share taken back meanwhile serves nothing).
 """
 
 from __future__ import annotations
@@ -93,11 +100,14 @@ class ArtifactRoutesMixin:
             # Nothing shared with this person: no list, no helper started.
             return web.json_response({"state": "hidden", "owner": False, "items": []})
         svc = _service()
-        listing = await svc.listing(fresh=request.query.get("fresh") == "1")
+        # Only the owner may force a fresh read (and the service allows
+        # one every FRESH_EVERY seconds): a member gets the kept list.
+        listing = await svc.listing(fresh=owner and request.query.get("fresh") == "1")
         if listing.status != "ok":
-            state = listing.status if owner or listing.status == "failed" else "hidden"
-            return web.json_response({"state": state, "reason": listing.reason if owner else "",
-                                      "owner": owner, "items": []})
+            if not owner:
+                return web.json_response({"state": "hidden", "owner": False, "items": []})
+            return web.json_response({"state": listing.status, "reason": listing.reason,
+                                      "owner": True, "items": []})
         shares = sv.load_shares() if owner else {}
         counts: dict[str, int] = {}
         if owner:
@@ -112,11 +122,12 @@ class ArtifactRoutesMixin:
             row = {"slug": item.slug, "title": item.title, "updated": item.updated}
             if owner:
                 row["shared"] = counts.get(item.slug, 0)
+                row["mine"] = item.mine
             items.append(row)
         if not owner and not items:
             return web.json_response({"state": "hidden", "owner": False, "items": []})
         return web.json_response({"state": "ok", "owner": owner, "items": items,
-                                  "can_share": owner and bool(items)})
+                                  "can_share": owner and any(i.get("mine") for i in items)})
 
     async def _handle_artifacts_open(self, request):
         from aiohttp import web
@@ -146,8 +157,10 @@ class ArtifactRoutesMixin:
         url = known.url if known is not None else ""
         status = {"not_found": 404, "too_big": 413, "unavailable": 503}.get(opened.status, 502)
         log.info("miniapp: artifact open refused (%d) - %s", status, opened.status)
-        return web.json_response({"error": opened.status,
-                                  "url": url if status == 413 else ""}, status=status)
+        body = {"error": opened.status, "url": url if status == 413 else ""}
+        if status == 503 and self._art_owner(user_id):
+            body["reason"] = svc._blocked() or "error"
+        return web.json_response(body, status=status)
 
     async def _handle_artifact_view(self, request):
         from aiohttp import web
@@ -169,13 +182,17 @@ class ArtifactRoutesMixin:
         result = await self._authenticate_user(request, route_name)
         if isinstance(result, web.Response):
             return result
-        _scope_chat_id, user_id = result
+        scope_chat_id, user_id = result
         if report_flow.resolve_owner(self.bot) is None:
             log.info("miniapp: %s refused (409) - no single owner", route_name)
             return web.json_response({"error": "no_owner"}, status=409)
         if not self._art_owner(user_id):
             log.info("miniapp: %s refused (403) - not the owner", route_name)
             return web.json_response({"error": "forbidden"}, status=403)
+        # The report routes' rule: from the owner's private chat only.
+        if not (type(scope_chat_id) is int and scope_chat_id > 0):
+            log.info("miniapp: %s refused (403) - not a private chat", route_name)
+            return web.json_response({"error": "private_only"}, status=403)
         if write and not self._allow_write(user_id):
             log.info("miniapp: %s refused (429) - rate limited", route_name)
             return web.json_response({"error": "too_many_requests"}, status=429)
@@ -187,7 +204,8 @@ class ArtifactRoutesMixin:
         people = self._share_people(tr)
         valid = {p["id"] for p in people}
         shares = {str(p): sorted(s) for p, s in sv.load_shares().items() if str(p) in valid}
-        items = [{"slug": i.slug, "title": i.title} for i in listing.items] \
+        # Only the owner's own artifacts can be shared onward.
+        items = [{"slug": i.slug, "title": i.title} for i in listing.items if i.mine] \
             if listing.status == "ok" else []
         return {"state": listing.status, "people": people, "artifacts": items,
                 "shares": shares}
@@ -218,8 +236,12 @@ class ArtifactRoutesMixin:
             return web.json_response({"error": "bad_request"}, status=400)
         valid = {int(p["id"]) for p in self._share_people()}
         shares = sv.load_shares()
-        listing = await _service().listing()
+        svc = _service()
         add, remove = body.get("add"), body.get("remove")
+        # Taking access away never waits on claude.ai: only an add reads
+        # the list; a removal answers from the list already kept.
+        listing = (await svc.listing() if isinstance(add, dict)
+                   else svc.cached() or sv.Listing("unavailable"))
         if isinstance(add, dict) and remove is None:
             people = add.get("people")
             slugs = add.get("slugs")
@@ -232,7 +254,7 @@ class ArtifactRoutesMixin:
                 return web.json_response({"error": "bad_request"}, status=400)
             if listing.status != "ok":
                 return web.json_response({"error": listing.status}, status=503)
-            listed = {i.slug for i in listing.items}
+            listed = {i.slug for i in listing.items if i.mine}
             if not all(isinstance(s, str) and s in listed for s in slugs):
                 return web.json_response({"error": "bad_request"}, status=400)
             for person in ids:

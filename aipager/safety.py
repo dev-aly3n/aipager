@@ -2299,23 +2299,48 @@ def tool_violation(
     return None
 
 
-#: Claude's artifacts connector (claude.ai pages): its tools are named
-#: ``mcp__<server>__<tool>`` where the server's name holds
-#: ``claude-artifacts`` (``claude_ai_claude-artifacts`` and the like). The
-#: sessions run under the owner's own claude.ai sign-in, so these tools read
-#: and change every artifact of the owner's account: only a turn with the
-#: owner's rights (bypass_safety, or the terminal) may use them. Everyone
-#: else sees artifacts only through the Mini App, which shows each person
-#: what the owner shared with them.
-_ARTIFACTS_TOOL_RE = re.compile(r"mcp__[A-Za-z0-9_-]*claude[-_]artifacts[A-Za-z0-9_-]*__.+")
+#: Claude's artifacts (claude.ai pages). The sessions run under the owner's
+#: own claude.ai sign-in, so these tools read and change every artifact of
+#: the owner's account: only a turn with the owner's rights (bypass_safety,
+#: or the terminal) may use them. Everyone else sees artifacts only through
+#: the Mini App, which shows each person what the owner shared with them.
+#:
+#: - the connector's MCP tools, ``mcp__<server>__<tool>``: the server's name
+#:   holds claude-artifacts, Claude_Pages or Claude_Docs in any case, with an
+#:   optional ``claude_ai_`` prefix and ``-xxxxxxxx`` suffixes (Claude Code
+#:   2.1.341's own name rule for that server);
+#: - Claude Code's built-in Artifact tools, which call claude.ai themselves
+#:   when the connector is not mounted;
+#: - the MCP resource tools aimed at such a server.
+_ARTIFACTS_SERVER_WORD = r"claude[-_\x20](?:artifacts|pages|docs)"
+_ARTIFACTS_SERVER_RE = re.compile(r"(?i)(?:[a-z0-9_.\x20-]*[-_.\x20])?" + _ARTIFACTS_SERVER_WORD
+                                  + r"(?:[-_.\x20][a-z0-9]+)*")
+_ARTIFACTS_TOOL_RE = re.compile(r"(?i)mcp__(?:[a-z0-9_-]*[-_])?" + _ARTIFACTS_SERVER_WORD
+                                + r"(?:[-_][a-z0-9]+)*__.+")
+BUILTIN_ARTIFACT_TOOLS = frozenset({"Artifact", "ArtifactComments", "ArtifactData",
+                                    "ArtifactCheck"})
+MCP_RESOURCE_TOOLS = frozenset({"ListMcpResourcesTool", "ReadMcpResourceTool",
+                                "ListMcpResources", "ReadMcpResource"})
 #: The artifacts tools whose call may change the list (a hint only).
 ARTIFACTS_WRITE_TOOLS = ("publish_version", "publish_files", "edit_version",
                          "delete_artifact")
 
 
-def is_artifacts_tool(tool_name) -> bool:
-    """Whether *tool_name* is a tool of the claude.ai artifacts connector."""
-    return isinstance(tool_name, str) and _ARTIFACTS_TOOL_RE.fullmatch(tool_name) is not None
+def is_artifacts_server(name) -> bool:
+    """Whether an MCP server *name* is the claude.ai artifacts connector."""
+    return isinstance(name, str) and _ARTIFACTS_SERVER_RE.fullmatch(name) is not None
+
+
+def is_artifacts_tool(tool_name, tool_input=None) -> bool:
+    """Whether a call of *tool_name* (with *tool_input*) reaches the
+    owner's claude.ai artifacts."""
+    if not isinstance(tool_name, str):
+        return False
+    if tool_name in BUILTIN_ARTIFACT_TOOLS or _ARTIFACTS_TOOL_RE.fullmatch(tool_name):
+        return True
+    if tool_name in MCP_RESOURCE_TOOLS and isinstance(tool_input, dict):
+        return is_artifacts_server(tool_input.get("server"))
+    return False
 
 
 REASON_ARTIFACTS_OWNER_ONLY = "artifacts_owner_only"
@@ -2325,10 +2350,11 @@ _ARTIFACTS_OWNER_ONLY_WORDS = ("{tool}", "reads", "or", "changes", "the", "owner
 _SHAPE_ARTIFACTS_OWNER_ONLY = reason_shape(*_ARTIFACTS_OWNER_ONLY_WORDS)
 
 
-def artifacts_violation(tool_name: str) -> str | None:
+def artifacts_violation(tool_name: str, tool_input=None) -> str | None:
     """The reason a turn without the owner's rights may not run
-    *tool_name*, or None when it is not an artifacts tool."""
-    if not is_artifacts_tool(tool_name):
+    *tool_name* (with *tool_input*), or None when it does not reach the
+    owner's artifacts."""
+    if not is_artifacts_tool(tool_name, tool_input):
         return None
     return " ".join(_ARTIFACTS_OWNER_ONLY_WORDS).replace("{tool}", tool_name)
 

@@ -49,13 +49,17 @@ def _data(tmp_path, cwd, tool, *, terminal=False):
 @pytest.mark.parametrize("name", [
     "mcp__claude-artifacts__read_artifact", "mcp__claude-artifacts__list_artifacts",
     "mcp__claude_ai_claude-artifacts__publish_version",
-    "mcp__claude-artifacts-1a2b3c4d__get_artifact"])
+    "mcp__claude-artifacts-1a2b3c4d__get_artifact",
+    "mcp__claude_ai_Claude_Pages__read_artifact", "mcp__Claude_Docs__read_artifact",
+    "mcp__Claude-Artifacts__read_artifact", "mcp__claude_ai_Claude_Docs-0a1b2c3d__x",
+    "Artifact", "ArtifactComments", "ArtifactData", "ArtifactCheck"])
 def test_the_connectors_tools_are_recognised(name):
     assert safety.is_artifacts_tool(name)
 
 
 @pytest.mark.parametrize("name", ["Read", "mcp__github__list_issues",
-                                  "mcp__claude-artifactsx", "artifacts", None, 5])
+                                  "mcp__claude-artifactsx", "artifacts", None, 5, "artifact",
+                                  "ArtifactX", "mcp__claude_pagesmith__x"])
 def test_other_tools_are_not(name):
     assert not safety.is_artifacts_tool(name)
 
@@ -163,3 +167,62 @@ def test_a_publish_marks_the_list_stale_and_a_read_does_not(run_async):
     assert svc._fresh()
     run_async(recv._on_datagram(_post_tool_use("mcp__claude-artifacts__publish_version")))
     assert not svc._fresh()
+
+
+# ---- review 1: built-in tools, every name form, MCP resources, team mode -------------
+
+def _data_input(tmp_path, cwd, tool, tool_input):
+    data = _data(tmp_path, cwd, tool)
+    data["tool_input"] = tool_input
+    return data
+
+
+@pytest.mark.parametrize("tool", ["Artifact", "ArtifactComments", "ArtifactData", "ArtifactCheck",
+                                  "mcp__claude_ai_Claude_Pages__read_artifact"])
+def test_an_admins_turn_is_refused_every_artifacts_tool(tmp_path, home, tool):
+    _role("admin")
+    block = enforce.decide(_data(tmp_path, home, tool))
+    assert block is not None and block["reason"] == safety.artifacts_violation(tool)
+
+
+@pytest.mark.parametrize("tool", ["ReadMcpResourceTool", "ListMcpResourcesTool"])
+def test_mcp_resources_of_the_artifacts_server_are_refused(tmp_path, home, tool):
+    _role("admin")
+    block = enforce.decide(_data_input(tmp_path, home, tool,
+                                       {"server": "claude_ai_Claude_Pages", "uri": "ui://x"}))
+    assert block is not None and "claude.ai artifacts" in block["reason"]
+    assert enforce.decide(_data_input(tmp_path, home, tool, {"server": "github"})) is None
+
+
+@pytest.mark.parametrize("name, connected", [
+    ("claude-artifacts", True), ("claude_ai_Claude_Pages", True), ("Claude_Docs-1a2b3c4d", True),
+    ("github", False)])
+def test_the_helper_finds_every_name_form(name, connected):
+    from aipager.artifacts import helper
+    row = helper._find_server({"mcpServers": [{"name": name, "status": "connected"}]})
+    assert (row is not None) is connected
+
+
+def test_the_helper_prefers_a_connected_server():
+    from aipager.artifacts import helper
+    rows = [{"name": "claude-artifacts", "status": "failed"},
+            {"name": "claude_ai_Claude_Pages", "status": "connected"}]
+    assert helper._find_server({"mcpServers": rows})["name"] == "claude_ai_Claude_Pages"
+
+
+def test_a_builtin_publish_marks_the_list_stale():
+    assert artifact_list_may_change("Artifact")
+    assert not artifact_list_may_change("ArtifactCheck")
+
+
+def test_artifacts_command_is_the_owners_only_in_team_mode(mk_bot, monkeypatch):
+    from aipager.bot import report_flow
+    from aipager.state import SessionRegistry
+    from aipager.team import Role, Team, User
+    team = Team(group_id=0, users={111: User(id=111, label="alice", role=Role.ADMIN),
+                       555: User(id=555, label="ada", role=Role.ADMIN)})
+    bot = mk_bot(SessionRegistry(), team=team)
+    monkeypatch.setattr(report_flow, "resolve_owner", lambda b: 111)
+    assert bot._command_needs_admin("/artifacts", 555, chat_id=111) is True
+    assert bot._command_needs_admin("/artifacts", 111, chat_id=111) is False
+    assert bot._command_needs_admin("/usage", 555, chat_id=111) is False

@@ -73,7 +73,6 @@ LINE_LIMIT = 32 * 1024 * 1024
 HELPER_DIR_MODE = 0o700
 
 CAPABILITY = "mcp_call_result_not_for_model_v1"
-SERVER_WORD = "claude-artifacts"
 _BASE_ARGS = ("-p", "--input-format", "stream-json", "--output-format", "stream-json",
               "--verbose", "--no-session-persistence",
               "--settings", '{"disableAllHooks":true}')
@@ -130,15 +129,20 @@ def tool_prefix(server_name: str) -> str:
 
 
 def _find_server(status_body: Any) -> dict | None:
-    """The artifacts server's row of an ``mcp_status`` answer, or None."""
+    """The artifacts server's row of an ``mcp_status`` answer (a name
+    ``safety.is_artifacts_server`` knows: claude-artifacts, Claude_Pages,
+    Claude_Docs, any case, prefixed or suffixed), a connected one first;
+    None when there is none."""
+    from aipager import safety
     rows = status_body.get("mcpServers") if isinstance(status_body, dict) else None
     if not isinstance(rows, list):
         return None
-    for row in rows:
-        if isinstance(row, dict) and isinstance(row.get("name"), str) \
-                and SERVER_WORD in row["name"].replace("_", "-"):
+    found = [row for row in rows if isinstance(row, dict)
+             and safety.is_artifacts_server(row.get("name"))]
+    for row in found:
+        if row.get("status") == "connected":
             return row
-    return None
+    return found[0] if found else None
 
 
 def result_text(body: Any) -> str:

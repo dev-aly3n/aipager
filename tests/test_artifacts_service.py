@@ -35,7 +35,8 @@ def _list_answer(*entries, cursor="") -> str:
 
 
 def _entry(slug, title="T", version="v1", **extra):
-    return {"slug": slug, "title": title, "version": version,
+    """An entry of the owner's own ("mine") unless *extra* says otherwise."""
+    return {"slug": slug, "title": title, "version": version, "ownership": "mine",
             "url": f"https://claude.ai/artifact/{slug}", **extra}
 
 
@@ -213,7 +214,7 @@ def test_the_list_version_spares_the_version_ask(svc, fake, run_async):
 
 def test_a_ticket_is_good_once(svc, fake, run_async):
     page = run_async(svc.page("s1"))
-    ticket = svc.issue_ticket(page)
+    ticket = svc.issue_ticket(page, owner=True, person=OWNER)
     assert svc.redeem(ticket) is page
     assert svc.redeem(ticket) is None
 
@@ -222,7 +223,7 @@ def test_a_ticket_expires(svc, fake, run_async, monkeypatch):
     page = run_async(svc.page("s1"))
     now = [1000.0]
     monkeypatch.setattr(sv, "_monotonic", lambda: now[0])
-    ticket = svc.issue_ticket(page)
+    ticket = svc.issue_ticket(page, owner=True, person=OWNER)
     now[0] += sv.TICKET_TTL + 1
     assert svc.redeem(ticket) is None
 
@@ -250,7 +251,7 @@ def test_a_broken_share_file_shares_nothing():
     assert sv.load_shares() == {BOB: {"ok"}}
 
 
-def test_the_owner_sees_all_and_others_only_what_is_shared(svc, run_async):
+def test_the_owner_sees_all_and_others_only_what_is_shared(svc, fake, run_async):
     items = run_async(svc.listing()).items
     assert len(svc.visible(items, owner=True, person=OWNER)) == 2
     assert svc.visible(items, owner=False, person=BOB) == []
@@ -278,3 +279,101 @@ def test_a_shared_artifact_gone_from_the_owners_list_is_not_found(svc, fake, run
 def test_open_refuses_a_bad_slug_before_the_connector(svc, fake, run_async):
     assert run_async(svc.open("../x", owner=True, person=OWNER)).status == "not_found"
     assert fake.calls == []
+
+
+# ---- review 1: mine only, back-off, fresh, tickets by reference -----------------------
+
+def test_the_connectors_own_and_shared_marks_are_read():
+    items, _ = sv.parse_list(_list_answer(
+        _entry("s1"), _entry("s2", ownership="shared"), {"slug": "s3", "title": "x", "mine": True},
+        {"slug": "s4", "title": "y"}))
+    assert {i.slug: i.mine for i in items} == {"s1": True, "s2": False, "s3": True, "s4": False}
+
+
+def test_separate_own_and_shared_lists_are_both_kept():
+    text = json.dumps({"mine": [{"slug": "a1", "title": "A"}],
+                       "shared": [{"slug": "b1", "title": "B"}]})
+    items, _ = sv.parse_list(text)
+    assert [(i.slug, i.mine) for i in items] == [("a1", True), ("b1", False)]
+
+
+def test_an_artifact_shared_with_the_owner_is_never_shared_onward(svc, fake, run_async):
+    fake.lists = [_list_answer(_entry("s1"), _entry("s2", ownership="shared"))]
+    sv.save_shares({BOB: {"s1", "s2"}})
+    items = run_async(svc.listing()).items
+    assert [i.slug for i in svc.visible(items, owner=False, person=BOB)] == ["s1"]
+    assert run_async(svc.open("s2", owner=False, person=BOB)).status == "not_found"
+    assert len(svc.visible(items, owner=True, person=OWNER)) == 2
+
+
+@pytest.mark.parametrize("reason, wait", [
+    ("no_login", 600.0), ("unsupported", 600.0), ("not_found", 600.0), ("needs_auth", 600.0),
+    ("timeout", 60.0), ("eof", 60.0)])
+def test_an_unavailable_helper_is_not_asked_again_for_a_while(svc, fake, run_async, monkeypatch,
+                                                              reason, wait):
+    now = [1000.0]
+    monkeypatch.setattr(sv, "_monotonic", lambda: now[0])
+    fake.raise_on["list_artifacts"] = art_helper.Unavailable(reason)
+    for _ in range(5):
+        listing = run_async(svc.listing())
+        assert (listing.status, listing.reason) == ("unavailable", reason)
+    assert run_async(svc.page("s1")) == "unavailable"
+    assert len(fake.calls) == 1
+    now[0] += wait - 1
+    run_async(svc.listing())
+    assert len(fake.calls) == 1
+    now[0] += 2
+    run_async(svc.listing())
+    assert len(fake.calls) == 2
+
+
+def test_fresh_and_a_publish_end_a_back_off(svc, fake, run_async):
+    fake.raise_on["list_artifacts"] = art_helper.Unavailable("not_found")
+    run_async(svc.listing())
+    del fake.raise_on["list_artifacts"]
+    assert run_async(svc.listing()).status == "unavailable"
+    assert run_async(svc.listing(fresh=True)).status == "ok"
+    fake.raise_on["list_artifacts"] = art_helper.Unavailable("not_found")
+    svc.mark_stale()
+    run_async(svc.listing())
+    del fake.raise_on["list_artifacts"]
+    svc.mark_stale()
+    assert run_async(svc.listing()).status == "ok"
+
+
+def test_fresh_reads_at_most_every_so_often(svc, fake, run_async, monkeypatch):
+    now = [1000.0]
+    monkeypatch.setattr(sv, "_monotonic", lambda: now[0])
+    run_async(svc.listing(fresh=True))
+    run_async(svc.listing(fresh=True))
+    run_async(svc.listing(fresh=True))
+    assert len([c for c in fake.calls if c[0] == "list_artifacts"]) == 1
+    now[0] += sv.FRESH_EVERY
+    run_async(svc.listing(fresh=True))
+    assert len([c for c in fake.calls if c[0] == "list_artifacts"]) == 2
+
+
+def test_a_ticket_holds_no_copy_of_its_page(svc, fake, run_async, monkeypatch):
+    page = run_async(svc.page("s1"))
+    ticket = svc.issue_ticket(page, owner=True, person=OWNER)
+    assert all(not isinstance(v, sv.Page) for entry in svc._tickets.values() for v in entry)
+    svc.forget_pages()                       # evicted before the frame asked
+    assert svc.redeem(ticket) is None
+
+
+def test_a_ticket_dies_with_the_share_it_came_from(svc, fake, run_async):
+    sv.save_shares({BOB: {"s1"}})
+    opened = run_async(svc.open("s1", owner=False, person=BOB))
+    assert opened.status == "ok"
+    sv.save_shares({})
+    assert svc.redeem(opened.ticket) is None
+
+
+def test_expired_tickets_are_dropped_when_one_is_used(svc, fake, run_async, monkeypatch):
+    now = [1000.0]
+    monkeypatch.setattr(sv, "_monotonic", lambda: now[0])
+    page = run_async(svc.page("s1"))
+    svc.issue_ticket(page, owner=True, person=OWNER)
+    now[0] += sv.TICKET_TTL + 1
+    svc.redeem("other")
+    assert svc._tickets == {}

@@ -1217,7 +1217,11 @@
 {"k": "ui.artifacts.empty", "src": "bfff49a2", "v": "还没有工件。Claude 发布页面后会显示在这里。"}
 {"k": "ui.artifacts.failed", "src": "39af03a3", "v": "无法加载工件。请稍后再试。"}
 {"k": "ui.artifacts.gone", "src": "f52af180", "v": "这个工件已不可用。"}
+{"k": "ui.artifacts.link_open", "src": "cf9b7706", "v": "打开"}
+{"k": "ui.artifacts.link_title", "src": "6c558380", "v": "在浏览器中打开这个链接？"}
 {"k": "ui.artifacts.loading", "src": "e4c5727b", "v": "请稍等，正在加载工件。"}
+{"k": "ui.artifacts.navigated", "src": "b347b301", "v": "这个页面试图打开其他地址，所以已被关闭。请在 claude.ai 打开。"}
+{"k": "ui.artifacts.no_connector", "src": "655b9cfb", "v": "Claude Code 目前没有这个 claude.ai 账号的工件连接器。"}
 {"k": "ui.artifacts.open_failed", "src": "29f5edf5", "v": "无法加载这个工件。请重试。"}
 {"k": "ui.artifacts.open_site", "src": "547cdc93", "v": "在 claude.ai 打开"}
 {"k": "ui.artifacts.partial", "src": "8f29b864", "v": "这个工件的部分功能只能在 claude.ai 使用。"}
@@ -1226,7 +1230,9 @@
 {"k": "ui.artifacts.slow", "src": "2f91e20f", "v": "这次比平时慢一些。"}
 {"k": "ui.artifacts.title", "src": "a5b79f59", "v": "工件"}
 {"k": "ui.artifacts.too_big", "src": "f93f366a", "v": "这个工件太大，无法在这里显示。请在 claude.ai 打开。"}
+{"k": "ui.artifacts.too_old", "src": "1c856482", "v": "工件需要更新版本的 Claude Code。请更新后再试。"}
 {"k": "ui.artifacts.unavailable", "src": "29088c45", "v": "要使用工件，Claude Code 需要用 claude.ai 账号登录。"}
+{"k": "ui.artifacts.unreachable", "src": "8e6d87db", "v": "无法连接 Claude Code 获取工件。请稍后再试。"}
 {"k": "ui.beacon.asking", "src": "a9aba81f", "v": "Claude 在问你一个问题。"}
 {"k": "ui.beacon.open_aria", "src": "6aebd26f", "v": "打开 {session}"}
 {"k": "ui.beacon.peer_message", "src": "2d88ee65", "v": "另一个会话发来了一条需要你批准的消息。"}
@@ -1548,7 +1554,7 @@
 {"k": "ui.settings.save_failed", "src": "cdb1d51d", "v": "无法保存。屏幕上的值就是已存储的值。"}
 {"k": "ui.settings.saved", "src": "9d4af690", "v": "已保存。"}
 {"k": "ui.share.count", "src": "648760c3", "v": {"other": "{n} 个工件"}}
-{"k": "ui.share.done", "src": "43625ae4", "v": "已分享。他们现在可以在自己的 Mini App 里打开。"}
+{"k": "ui.share.done", "src": "14ee70de", "v": "已分享。他们现在可以在自己的 Mini App 里看到。"}
 {"k": "ui.share.failed", "src": "e4e7bf30", "v": "无法保存。请重试。"}
 {"k": "ui.share.nobody", "src": "0adf44b2", "v": "还没有可以分享的人。你用 aipager config 加入聊天的人会显示在这里。"}
 {"k": "ui.share.now", "src": "10e05e6e", "v": "当前分享"}

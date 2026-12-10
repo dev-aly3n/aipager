@@ -1217,7 +1217,11 @@
 {"k": "ui.artifacts.empty", "src": "bfff49a2", "v": "Belum ada artifact. Saat Claude menerbitkan halaman, halamannya muncul di sini."}
 {"k": "ui.artifacts.failed", "src": "39af03a3", "v": "Gagal memuat artifact. Coba lagi sebentar lagi."}
 {"k": "ui.artifacts.gone", "src": "f52af180", "v": "Artifact ini sudah tidak tersedia."}
+{"k": "ui.artifacts.link_open", "src": "cf9b7706", "v": "Buka"}
+{"k": "ui.artifacts.link_title", "src": "6c558380", "v": "Buka link ini di browser-mu?"}
 {"k": "ui.artifacts.loading", "src": "e4c5727b", "v": "Tunggu sebentar, artifact sedang dimuat."}
+{"k": "ui.artifacts.navigated", "src": "b347b301", "v": "Halaman ini mencoba membuka alamat lain, jadi ditutup. Buka di claude.ai."}
+{"k": "ui.artifacts.no_connector", "src": "655b9cfb", "v": "Saat ini Claude Code tidak punya konektor artifact untuk akun claude.ai ini."}
 {"k": "ui.artifacts.open_failed", "src": "29f5edf5", "v": "Gagal memuat artifact ini. Coba lagi."}
 {"k": "ui.artifacts.open_site", "src": "547cdc93", "v": "Buka di claude.ai"}
 {"k": "ui.artifacts.partial", "src": "8f29b864", "v": "Beberapa bagian artifact ini hanya berfungsi di claude.ai."}
@@ -1226,7 +1230,9 @@
 {"k": "ui.artifacts.slow", "src": "2f91e20f", "v": "Ini lebih lama dari biasanya."}
 {"k": "ui.artifacts.title", "src": "a5b79f59", "v": "Artifact"}
 {"k": "ui.artifacts.too_big", "src": "f93f366a", "v": "Artifact ini terlalu besar untuk ditampilkan di sini. Buka di claude.ai."}
+{"k": "ui.artifacts.too_old", "src": "1c856482", "v": "Artifact butuh Claude Code versi yang lebih baru. Perbarui, lalu coba lagi."}
 {"k": "ui.artifacts.unavailable", "src": "29088c45", "v": "Untuk artifact, Claude Code harus masuk dengan akun claude.ai."}
+{"k": "ui.artifacts.unreachable", "src": "8e6d87db", "v": "Gagal menghubungi Claude Code untuk artifact. Coba lagi sebentar lagi."}
 {"k": "ui.beacon.asking", "src": "a9aba81f", "v": "Claude sedang menanyakan sesuatu kepadamu."}
 {"k": "ui.beacon.open_aria", "src": "6aebd26f", "v": "Buka {session}"}
 {"k": "ui.beacon.peer_message", "src": "2d88ee65", "v": "Sesi lain mengirim pesan yang perlu persetujuanmu."}
@@ -1548,7 +1554,7 @@
 {"k": "ui.settings.save_failed", "src": "cdb1d51d", "v": "Tidak bisa disimpan. Nilai di layar adalah yang tersimpan."}
 {"k": "ui.settings.saved", "src": "9d4af690", "v": "Tersimpan."}
 {"k": "ui.share.count", "src": "648760c3", "v": {"other": "{n} artifact"}}
-{"k": "ui.share.done", "src": "43625ae4", "v": "Sudah dibagikan. Sekarang mereka bisa membukanya di Mini App mereka."}
+{"k": "ui.share.done", "src": "14ee70de", "v": "Sudah dibagikan. Sekarang mereka bisa melihatnya di Mini App mereka."}
 {"k": "ui.share.failed", "src": "e4e7bf30", "v": "Gagal menyimpan. Coba lagi."}
 {"k": "ui.share.nobody", "src": "0adf44b2", "v": "Belum ada orang untuk diajak berbagi. Orang yang kamu tambahkan ke chat-mu lewat aipager config akan muncul di sini."}
 {"k": "ui.share.now", "src": "10e05e6e", "v": "Dibagikan sekarang"}

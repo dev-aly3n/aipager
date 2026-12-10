@@ -1,4 +1,6 @@
 {
+ "artifacts.deny": "\"mcp__claude-artifacts__read_artifact reads or changes the owner's claude.ai artifacts, so only the owner's own messages may use it\"",
+ "artifacts.deny_builtin": "\"Artifact reads or changes the owner's claude.ai artifacts, so only the owner's own messages may use it\"",
  "bash.0": "'Bash command blocked by safety policy'",
  "bash.1": "'Bash command blocked by safety policy'",
  "bash.2": "'Bash command blocked by safety policy'",

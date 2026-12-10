@@ -1217,7 +1217,11 @@
 {"k": "ui.artifacts.empty", "src": "bfff49a2", "v": "아직 아티팩트가 없어요. Claude가 페이지를 게시하면 여기에 나타나요."}
 {"k": "ui.artifacts.failed", "src": "39af03a3", "v": "아티팩트를 불러오지 못했어요. 잠시 후 다시 시도해 주세요."}
 {"k": "ui.artifacts.gone", "src": "f52af180", "v": "이 아티팩트는 더 이상 볼 수 없어요."}
+{"k": "ui.artifacts.link_open", "src": "cf9b7706", "v": "열기"}
+{"k": "ui.artifacts.link_title", "src": "6c558380", "v": "이 링크를 브라우저에서 열까요?"}
 {"k": "ui.artifacts.loading", "src": "e4c5727b", "v": "잠시만 기다려 주세요. 아티팩트를 불러오는 중이에요."}
+{"k": "ui.artifacts.navigated", "src": "b347b301", "v": "이 페이지가 다른 주소를 열려고 해서 닫았어요. claude.ai에서 열어 주세요."}
+{"k": "ui.artifacts.no_connector", "src": "655b9cfb", "v": "지금은 이 claude.ai 계정에 대한 Claude Code의 아티팩트 커넥터가 없어요."}
 {"k": "ui.artifacts.open_failed", "src": "29f5edf5", "v": "이 아티팩트를 불러오지 못했어요. 다시 시도해 주세요."}
 {"k": "ui.artifacts.open_site", "src": "547cdc93", "v": "claude.ai에서 열기"}
 {"k": "ui.artifacts.partial", "src": "8f29b864", "v": "이 아티팩트의 일부 기능은 claude.ai에서만 작동해요."}
@@ -1226,7 +1230,9 @@
 {"k": "ui.artifacts.slow", "src": "2f91e20f", "v": "평소보다 오래 걸리고 있어요."}
 {"k": "ui.artifacts.title", "src": "a5b79f59", "v": "아티팩트"}
 {"k": "ui.artifacts.too_big", "src": "f93f366a", "v": "이 아티팩트는 너무 커서 여기서 보여 줄 수 없어요. claude.ai에서 열어 주세요."}
+{"k": "ui.artifacts.too_old", "src": "1c856482", "v": "아티팩트를 쓰려면 더 새로운 Claude Code가 필요해요. 업데이트한 다음 다시 시도해 주세요."}
 {"k": "ui.artifacts.unavailable", "src": "29088c45", "v": "아티팩트를 보려면 Claude Code가 claude.ai 계정으로 로그인되어 있어야 해요."}
+{"k": "ui.artifacts.unreachable", "src": "8e6d87db", "v": "아티팩트를 가져오려고 Claude Code에 연결하지 못했어요. 잠시 후 다시 시도해 주세요."}
 {"k": "ui.beacon.asking", "src": "a9aba81f", "v": "Claude가 질문하고 있어요."}
 {"k": "ui.beacon.open_aria", "src": "6aebd26f", "v": "{session} 열기"}
 {"k": "ui.beacon.peer_message", "src": "2d88ee65", "v": "다른 세션이 승인이 필요한 메시지를 보냈어요."}
@@ -1548,7 +1554,7 @@
 {"k": "ui.settings.save_failed", "src": "cdb1d51d", "v": "저장하지 못했어요. 화면에 보이는 값이 저장된 값이에요."}
 {"k": "ui.settings.saved", "src": "9d4af690", "v": "저장했어요."}
 {"k": "ui.share.count", "src": "648760c3", "v": {"other": "아티팩트 {n}개"}}
-{"k": "ui.share.done", "src": "43625ae4", "v": "공유했어요. 이제 각자의 Mini App에서 열 수 있어요."}
+{"k": "ui.share.done", "src": "14ee70de", "v": "공유했어요. 이제 각자의 Mini App에서 볼 수 있어요."}
 {"k": "ui.share.failed", "src": "e4e7bf30", "v": "저장하지 못했어요. 다시 시도해 주세요."}
 {"k": "ui.share.nobody", "src": "0adf44b2", "v": "아직 공유할 사람이 없어요. aipager config로 채팅에 추가한 사람이 여기에 나타나요."}
 {"k": "ui.share.now", "src": "10e05e6e", "v": "현재 공유 중"}

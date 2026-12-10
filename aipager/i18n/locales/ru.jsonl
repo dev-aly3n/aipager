@@ -1217,7 +1217,11 @@
 {"k": "ui.artifacts.empty", "src": "bfff49a2", "v": "Артефактов пока нет. Когда Claude опубликует страницу, она появится здесь."}
 {"k": "ui.artifacts.failed", "src": "39af03a3", "v": "Не удалось загрузить артефакты. Попробуй ещё раз чуть позже."}
 {"k": "ui.artifacts.gone", "src": "f52af180", "v": "Этот артефакт больше недоступен."}
+{"k": "ui.artifacts.link_open", "src": "cf9b7706", "v": "Открыть"}
+{"k": "ui.artifacts.link_title", "src": "6c558380", "v": "Открыть эту ссылку в браузере?"}
 {"k": "ui.artifacts.loading", "src": "e4c5727b", "v": "Подожди немного, загружаем артефакт."}
+{"k": "ui.artifacts.navigated", "src": "b347b301", "v": "Эта страница попыталась открыть другой адрес, поэтому её закрыли. Открой её на claude.ai."}
+{"k": "ui.artifacts.no_connector", "src": "655b9cfb", "v": "Сейчас у Claude Code нет коннектора артефактов для этого аккаунта claude.ai."}
 {"k": "ui.artifacts.open_failed", "src": "29f5edf5", "v": "Не удалось загрузить этот артефакт. Попробуй ещё раз."}
 {"k": "ui.artifacts.open_site", "src": "547cdc93", "v": "Открыть на claude.ai"}
 {"k": "ui.artifacts.partial", "src": "8f29b864", "v": "Некоторые части этого артефакта работают только на claude.ai."}
@@ -1226,7 +1230,9 @@
 {"k": "ui.artifacts.slow", "src": "2f91e20f", "v": "Это занимает больше времени, чем обычно."}
 {"k": "ui.artifacts.title", "src": "a5b79f59", "v": "Артефакты"}
 {"k": "ui.artifacts.too_big", "src": "f93f366a", "v": "Этот артефакт слишком большой, чтобы показать его здесь. Открой его на claude.ai."}
+{"k": "ui.artifacts.too_old", "src": "1c856482", "v": "Для артефактов нужна более новая версия Claude Code. Обнови его и попробуй ещё раз."}
 {"k": "ui.artifacts.unavailable", "src": "29088c45", "v": "Для артефактов нужен вход в Claude Code через аккаунт claude.ai."}
+{"k": "ui.artifacts.unreachable", "src": "8e6d87db", "v": "Не удалось связаться с Claude Code для артефактов. Попробуй ещё раз чуть позже."}
 {"k": "ui.beacon.asking", "src": "a9aba81f", "v": "Claude тебя о чём-то спрашивает."}
 {"k": "ui.beacon.open_aria", "src": "6aebd26f", "v": "Открыть {session}"}
 {"k": "ui.beacon.peer_message", "src": "2d88ee65", "v": "Другая сессия прислала сообщение, которому нужно твоё одобрение."}
@@ -1548,7 +1554,7 @@
 {"k": "ui.settings.save_failed", "src": "cdb1d51d", "v": "Не удалось сохранить. На экране то, что сохранено."}
 {"k": "ui.settings.saved", "src": "9d4af690", "v": "Сохранено."}
 {"k": "ui.share.count", "src": "648760c3", "v": {"few": "{n} артефакта", "many": "{n} артефактов", "one": "{n} артефакт", "other": "{n} артефакта"}}
-{"k": "ui.share.done", "src": "43625ae4", "v": "Готово. Теперь они могут открыть это в своём Mini App."}
+{"k": "ui.share.done", "src": "14ee70de", "v": "Готово. Теперь они видят это в своём Mini App."}
 {"k": "ui.share.failed", "src": "e4e7bf30", "v": "Не удалось сохранить. Попробуй ещё раз."}
 {"k": "ui.share.nobody", "src": "0adf44b2", "v": "Пока не с кем поделиться. Здесь появятся люди, которых ты добавишь в свои чаты через aipager config."}
 {"k": "ui.share.now", "src": "10e05e6e", "v": "Сейчас есть доступ"}
