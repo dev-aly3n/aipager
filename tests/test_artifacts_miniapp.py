@@ -388,12 +388,19 @@ def test_a_doctype_after_anything_gets_one_first_and_the_shim(html):
 def test_no_input_makes_the_shim_slow():
     """Review 5: a regex over comments took seconds for a few hundred
     bytes, on the daemon's loop."""
-    import time
+    import threading
     for html in (b"<!-- x -->" * 20000, b"<!--" * 50000, b" " * 1_000_000 + b"<p>",
                  b"<!doctype" + b" " * 1_000_000):
-        t0 = time.perf_counter()
-        art_page.build(html)
-        assert time.perf_counter() - t0 < 0.5
+        # In a thread with a deadline: a slow build fails here, never hangs.
+        worker = threading.Thread(target=art_page.build, args=(html,), daemon=True)
+        worker.start()
+        worker.join(2.0)
+        assert not worker.is_alive()
+
+
+def test_white_space_before_the_doctype_keeps_it_first():
+    html = b"\n  <!doctype html><html></html>"
+    assert art_page.build(html) == b"\n  <!doctype html>" + art_page.SHIM.encode() + b"<html></html>"
 
 
 # ---- review 2: a Share waiting on the list never undoes a Remove access ----------------

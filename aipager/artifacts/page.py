@@ -101,8 +101,9 @@ def build(html: bytes) -> bytes:
     - a page that starts with its doctype (after a byte order mark or
       white space): the shim right after it;
     - a page with a doctype further on (after a comment, an XML
-      declaration, anything): ``<!doctype html>`` and the shim first, so
-      the page keeps standards mode and nothing it wrote before its
+      declaration, anything, even the word in a script): ``<!doctype
+      html>`` and the shim first, so the page renders in standards mode
+      (also when its own doctype asked for quirks) and nothing it wrote before its
       doctype (a script hidden between comments) runs before the shim;
       the page's own doctype is then ignored by the browser;
     - a page with no doctype: the shim at the very start (the page keeps
