@@ -55,6 +55,14 @@ def _person_id(value) -> int | None:
 class ArtifactRoutesMixin:
     """Mixed into :class:`aipager.miniapp.server.MiniAppServer`."""
 
+    def _shares_lock(self):
+        """The one lock every change of the share file is made under."""
+        lock = getattr(self, "_artifact_shares_lock", None)
+        if lock is None:
+            import asyncio
+            lock = self._artifact_shares_lock = asyncio.Lock()
+        return lock
+
     def _art_owner(self, user_id) -> bool:
         from aipager.bot import report_flow
         return report_flow.is_owner(self.bot, user_id)
@@ -235,13 +243,8 @@ class ArtifactRoutesMixin:
         if not isinstance(body, dict):
             return web.json_response({"error": "bad_request"}, status=400)
         valid = {int(p["id"]) for p in self._share_people()}
-        shares = sv.load_shares()
         svc = _service()
         add, remove = body.get("add"), body.get("remove")
-        # Taking access away never waits on claude.ai: only an add reads
-        # the list; a removal answers from the list already kept.
-        listing = (await svc.listing() if isinstance(add, dict)
-                   else svc.cached() or sv.Listing("unavailable"))
         if isinstance(add, dict) and remove is None:
             people = add.get("people")
             slugs = add.get("slugs")
@@ -252,35 +255,52 @@ class ArtifactRoutesMixin:
             ids = [_person_id(p) for p in people]
             if any(i is None or i not in valid for i in ids):
                 return web.json_response({"error": "bad_request"}, status=400)
+            # Only an add reads the list (it may wait on claude.ai).
+            listing = await svc.listing()
             if listing.status != "ok":
                 return web.json_response({"error": listing.status}, status=503)
             listed = {i.slug for i in listing.items if i.mine}
             if not all(isinstance(s, str) and s in listed for s in slugs):
                 return web.json_response({"error": "bad_request"}, status=400)
-            for person in ids:
-                shares.setdefault(person, set()).update(slugs)
+
+            def change(shares):
+                for person in ids:
+                    shares.setdefault(person, set()).update(slugs)
         elif isinstance(remove, dict) and add is None:
+            # Taking access away never waits on claude.ai: it answers from
+            # the list already kept.
+            listing = svc.cached() or sv.Listing("unavailable")
             person = _person_id(remove.get("person"))
             slugs = remove.get("slugs")
             if person is None:
                 return web.json_response({"error": "bad_request"}, status=400)
             if remove.get("all") is True:
-                shares.pop(person, None)
+                drop = None
             elif (isinstance(slugs, list) and 0 < len(slugs) <= SHARE_REQUEST_MAX
                   and all(isinstance(s, str) for s in slugs)):
-                left = shares.get(person, set()) - set(slugs)
+                drop = set(slugs)
+            else:
+                return web.json_response({"error": "bad_request"}, status=400)
+
+            def change(shares):
+                left = set() if drop is None else shares.get(person, set()) - drop
                 if left:
                     shares[person] = left
                 else:
                     shares.pop(person, None)
-            else:
-                return web.json_response({"error": "bad_request"}, status=400)
         else:
             return web.json_response({"error": "bad_request"}, status=400)
-        try:
-            sv.save_shares(shares)
-        except OSError:
-            log.warning("miniapp: artifact shares not saved", exc_info=True)
-            return web.json_response({"error": "not_saved"}, status=500)
+        # The file is read only now, after any wait, and every change of it
+        # is one read-change-write under one lock (nothing awaited inside):
+        # a Share that waited on the list never puts back an access taken
+        # away meanwhile.
+        async with self._shares_lock():
+            shares = sv.load_shares()
+            change(shares)
+            try:
+                sv.save_shares(shares)
+            except OSError:
+                log.warning("miniapp: artifact shares not saved", exc_info=True)
+                return web.json_response({"error": "not_saved"}, status=500)
         log.info("miniapp: artifact shares changed (%d people)", len(shares))
         return web.json_response(self._shares_body(request, user_id, listing))

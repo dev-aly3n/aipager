@@ -356,3 +356,40 @@ def test_the_shim_goes_first(html, starts):
     assert built.startswith(starts)
     assert built.count(art_page.SHIM.encode()) == 1
     assert built.replace(art_page.SHIM.encode(), b"") == html
+
+
+# ---- review 2: a Share waiting on the list never undoes a Remove access ----------------
+
+def test_a_waiting_share_never_brings_back_a_removed_person(mk_bot, run_async, fake):
+    import asyncio
+    sv.save_shares({BOB: {"s1"}})
+    srv = _server(mk_bot)
+    gate = {}
+    real_call = fake.call
+
+    async def slow_call(tool, arguments):
+        if tool == "list_artifacts":
+            await gate["release"].wait()
+        return await real_call(tool, arguments)
+    fake.call = slow_call
+
+    async def _run():
+        gate["release"] = asyncio.Event()
+        client = TestClient(TestServer(srv._build_app()))
+        await client.start_server()
+        try:
+            add = asyncio.ensure_future(client.post(
+                "/api/artifacts/shares", headers=_hdr(OWNER),
+                json={"add": {"people": ["555"], "slugs": ["s1"]}}))
+            for _ in range(20):
+                await asyncio.sleep(0)
+            removed = await client.post("/api/artifacts/shares", headers=_hdr(OWNER),
+                                        json={"remove": {"person": "222", "all": True}})
+            assert removed.status == 200
+            gate["release"].set()
+            added = await add
+            assert added.status == 200
+        finally:
+            await client.close()
+    run_async(_run())
+    assert sv.load_shares() == {ADMIN: {"s1"}}

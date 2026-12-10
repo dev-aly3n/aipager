@@ -5293,6 +5293,7 @@ APP_JS = r"""
   var ART_LIST_EVERY_MS = 30000;
   var ART_SLOW_MS = 15000;
   var ART_LINK_KEY = "aipagerOpenLink";
+  var ART_LEAVING_KEY = "aipagerLeaving";
   var art = { data: null, sig: "", loadedAt: 0, loading: 0, seq: 0, slug: "",
               title: "", url: "", frame: null, slowTimer: null };
 
@@ -5495,6 +5496,13 @@ APP_JS = r"""
   function onFrameMessage(e) {
     if (!art.frame || e.source !== art.frame.contentWindow) { return; }
     var data = e.data;
+    // The page is unloading (it is loading another address in its frame):
+    // the frame goes before anything else shows in it.
+    if (data && typeof data === "object" && data[ART_LEAVING_KEY]) {
+      artClearFrame();
+      artWait("error", t("ui.artifacts.navigated"), false);
+      return;
+    }
     var url = data && typeof data === "object" ? data[ART_LINK_KEY] : null;
     if (!artLinkOk(url) || overlayCloser) { return; }
     openConfirm({

@@ -2312,11 +2312,15 @@ def tool_violation(
 #: - Claude Code's built-in Artifact tools, which call claude.ai themselves
 #:   when the connector is not mounted;
 #: - the MCP resource tools aimed at such a server.
-_ARTIFACTS_SERVER_WORD = r"claude[-_\x20](?:artifacts|pages|docs)"
-_ARTIFACTS_SERVER_RE = re.compile(r"(?i)(?:[a-z0-9_.\x20-]*[-_.\x20])?" + _ARTIFACTS_SERVER_WORD
-                                  + r"(?:[-_.\x20][a-z0-9]+)*")
-_ARTIFACTS_TOOL_RE = re.compile(r"(?i)mcp__(?:[a-z0-9_-]*[-_])?" + _ARTIFACTS_SERVER_WORD
-                                + r"(?:[-_][a-z0-9]+)*__.+")
+#: Exactly the forms research A read in Claude Code 2.1.341's own tool-name
+#: rule (case as written): claude-artifacts, Claude_Pages or Claude_Docs,
+#: optionally after ``claude_ai_`` and before ``-xxxxxxxx`` hex suffixes. A
+#: user's own server named, say, claude-docs is not the connector.
+_ARTIFACTS_SERVER_NAME = (r"(?:claude_ai_)?(?:claude-artifacts|Claude_Pages|Claude_Docs)"
+                          r"(?:-[0-9a-f]{8})*")
+_ARTIFACTS_SERVER_RE = re.compile(_ARTIFACTS_SERVER_NAME)
+_ARTIFACTS_TOOL_RE = re.compile(r"mcp__" + _ARTIFACTS_SERVER_NAME + r"__.+")
+_SERVER_NAME_UNSAFE = re.compile(r"[^a-zA-Z0-9_-]")
 BUILTIN_ARTIFACT_TOOLS = frozenset({"Artifact", "ArtifactComments", "ArtifactData",
                                     "ArtifactCheck"})
 MCP_RESOURCE_TOOLS = frozenset({"ListMcpResourcesTool", "ReadMcpResourceTool",
@@ -2327,8 +2331,12 @@ ARTIFACTS_WRITE_TOOLS = ("publish_version", "publish_files", "edit_version",
 
 
 def is_artifacts_server(name) -> bool:
-    """Whether an MCP server *name* is the claude.ai artifacts connector."""
-    return isinstance(name, str) and _ARTIFACTS_SERVER_RE.fullmatch(name) is not None
+    """Whether an MCP server *name* is the claude.ai artifacts connector,
+    read the way Claude Code builds its tool names (any character outside
+    [a-zA-Z0-9_-] becomes "_", so "claude.ai Claude_Pages" is
+    claude_ai_Claude_Pages)."""
+    return (isinstance(name, str)
+            and _ARTIFACTS_SERVER_RE.fullmatch(_SERVER_NAME_UNSAFE.sub("_", name)) is not None)
 
 
 def is_artifacts_tool(tool_name, tool_input=None) -> bool:
@@ -2338,8 +2346,11 @@ def is_artifacts_tool(tool_name, tool_input=None) -> bool:
         return False
     if tool_name in BUILTIN_ARTIFACT_TOOLS or _ARTIFACTS_TOOL_RE.fullmatch(tool_name):
         return True
-    if tool_name in MCP_RESOURCE_TOOLS and isinstance(tool_input, dict):
-        return is_artifacts_server(tool_input.get("server"))
+    if tool_name in MCP_RESOURCE_TOOLS:
+        server = tool_input.get("server") if isinstance(tool_input, dict) else None
+        # A resource list with no server named lists every server's,
+        # the connector's too: refused like one aimed at it.
+        return not server or is_artifacts_server(server)
     return False
 
 

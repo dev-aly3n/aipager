@@ -379,10 +379,9 @@ class ArtifactService:
 
     def mark_stale(self) -> None:
         """A session published or edited an artifact (a hint only): the
-        next list is read again, and a back-off is over (the connector
-        evidently works)."""
+        next list is read again. A back-off stays (the hint is unproven;
+        only the owner's fresh read ends it)."""
         self._listed_at = 0.0
-        self._blocked_until = 0.0
 
     def _blocked(self) -> str:
         """The reason the helper is not tried now, or ``""``."""
@@ -452,8 +451,14 @@ class ArtifactService:
             self._note_unavailable(e.reason)
             return listing
         except _helper.ToolError:
+            # The connector (or a server the helper took for it) refused:
+            # let this helper go and wait before the next one.
             log.info("artifacts: list refused by the connector")
-            return Listing("failed", reason="tool_error")
+            stop = getattr(self.helper, "stop", None)
+            if callable(stop):
+                stop()
+            self._note_unavailable("tool_error")
+            return Listing("unavailable", reason="tool_error")
         listing = Listing("ok", tuple(items))
         self._listing, self._listed_at = listing, _monotonic()
         return listing

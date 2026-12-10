@@ -87,3 +87,21 @@ def test_the_owner_sees_why_artifacts_are_unavailable():
         assert f'reason === "{reason}"' in pick and key in pick
     assert pick.rstrip().endswith('return "ui.artifacts.unreachable";\n  }') or \
         'return "ui.artifacts.unreachable";' in pick
+
+
+def test_a_leaving_page_closes_its_frame():
+    handler = _function("onFrameMessage")
+    head = handler.split("openConfirm(")[0]
+    assert "data[ART_LEAVING_KEY]" in head and "artClearFrame();" in head
+    assert head.index("e.source !== art.frame.contentWindow") < head.index("ART_LEAVING_KEY")
+
+
+def test_the_page_says_it_is_leaving_before_its_own_code_runs():
+    from aipager.artifacts import page
+    built = page.build(b"<html><head><script>evil()</script></head><body></body></html>").decode()
+    shim = built.index(page.SHIM)
+    assert shim < built.index("evil()")
+    assert "addEventListener('pagehide',bye)" in page.SHIM
+    assert "addEventListener('beforeunload',bye)" in page.SHIM
+    assert page.LEAVING_MESSAGE_KEY + ":1" in page.SHIM
+    assert 'ART_LEAVING_KEY = "' + page.LEAVING_MESSAGE_KEY + '"' in APP_JS

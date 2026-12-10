@@ -51,7 +51,7 @@ def _data(tmp_path, cwd, tool, *, terminal=False):
     "mcp__claude_ai_claude-artifacts__publish_version",
     "mcp__claude-artifacts-1a2b3c4d__get_artifact",
     "mcp__claude_ai_Claude_Pages__read_artifact", "mcp__Claude_Docs__read_artifact",
-    "mcp__Claude-Artifacts__read_artifact", "mcp__claude_ai_Claude_Docs-0a1b2c3d__x",
+    "mcp__claude_ai_Claude_Docs-0a1b2c3d__x",
     "Artifact", "ArtifactComments", "ArtifactData", "ArtifactCheck"])
 def test_the_connectors_tools_are_recognised(name):
     assert safety.is_artifacts_tool(name)
@@ -59,7 +59,12 @@ def test_the_connectors_tools_are_recognised(name):
 
 @pytest.mark.parametrize("name", ["Read", "mcp__github__list_issues",
                                   "mcp__claude-artifactsx", "artifacts", None, 5, "artifact",
-                                  "ArtifactX", "mcp__claude_pagesmith__x"])
+                                  "ArtifactX", "mcp__claude_pagesmith__x",
+                                  # a user's own servers, not the connector
+                                  "mcp__claude-docs__search", "mcp__my-claude-docs__search",
+                                  "mcp__anthropic-claude-docs__fetch", "mcp__claude_docs_mcp__x",
+                                  "mcp__Claude-Artifacts__read_artifact",
+                                  "mcp__claude-artifacts-xyz__x"])
 def test_other_tools_are_not(name):
     assert not safety.is_artifacts_tool(name)
 
@@ -196,7 +201,8 @@ def test_mcp_resources_of_the_artifacts_server_are_refused(tmp_path, home, tool)
 
 @pytest.mark.parametrize("name, connected", [
     ("claude-artifacts", True), ("claude_ai_Claude_Pages", True), ("Claude_Docs-1a2b3c4d", True),
-    ("github", False)])
+    ("claude.ai Claude_Pages", True), ("github", False), ("claude-docs", False),
+    ("anthropic-claude-docs", False), ("Claude-Artifacts", False)])
 def test_the_helper_finds_every_name_form(name, connected):
     from aipager.artifacts import helper
     row = helper._find_server({"mcpServers": [{"name": name, "status": "connected"}]})
@@ -226,3 +232,33 @@ def test_artifacts_command_is_the_owners_only_in_team_mode(mk_bot, monkeypatch):
     assert bot._command_needs_admin("/artifacts", 555, chat_id=111) is True
     assert bot._command_needs_admin("/artifacts", 111, chat_id=111) is False
     assert bot._command_needs_admin("/usage", 555, chat_id=111) is False
+
+
+# ---- review 2 -----------------------------------------------------------------------------
+
+def test_a_members_own_claude_docs_server_is_not_refused(tmp_path, home):
+    _role("admin")
+    assert enforce.decide(_data(tmp_path, home, "mcp__claude-docs__search")) is None
+
+
+def test_the_helper_never_takes_a_users_own_docs_server():
+    from aipager.artifacts import helper
+    rows = [{"name": "claude-docs", "status": "connected"},
+            {"name": "claude_ai_claude-artifacts", "status": "pending"}]
+    assert helper._find_server({"mcpServers": rows})["name"] == "claude_ai_claude-artifacts"
+    assert helper._find_server({"mcpServers": rows[:1]}) is None
+
+
+def test_a_resource_list_naming_no_server_is_refused(tmp_path, home):
+    _role("admin")
+    block = enforce.decide(_data_input(tmp_path, home, "ListMcpResourcesTool", {}))
+    assert block is not None and "claude.ai artifacts" in block["reason"]
+
+
+@pytest.mark.parametrize("word, refused", [
+    ("/ar", True), ("/art", True), ("/Artif", True), ("/artifact", True), ("/artifacts x", True),
+    ("/a", False), ("/archive", False), ("/artifactsx", False), ("/usage", False)])
+def test_a_shortened_artifacts_command_is_the_owners_only(mk_bot, word, refused):
+    bot = _bot(mk_bot, "admin")
+    assert bot._command_needs_admin(word, 555, chat_id=-100) is refused
+    assert bot._command_needs_admin(word, 111, chat_id=-100) is False

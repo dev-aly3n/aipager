@@ -10,12 +10,16 @@ frame. Inline scripts and styles run (an artifact is one self-contained
 page); Google Fonts may load (artifacts use them); images and media only
 from ``data:`` and ``blob:``.
 
-Two small scripts go in first:
+Small scripts go in first:
 
 - an in-memory ``localStorage``/``sessionStorage`` stand-in (a sandboxed
   page's own storage throws, which would break artifacts that use it);
 - a link relay: a click on a link asks the Mini App to open it
-  (``postMessage``), which opens only ``https:`` links, with Telegram.
+  (``postMessage``), which shows the address and opens only an ``https:``
+  link, on the person's tap, with Telegram;
+- a leaving signal: when the page is about to unload (it loads another
+  address in its own frame, which no CSP can stop, and can put data in that
+  address), it tells the Mini App, which removes the frame.
 
 No framing header: Telegram Web runs the Mini App itself in a frame.
 """
@@ -52,10 +56,17 @@ HEADERS = {
 
 #: The message the link relay posts; the Mini App reads only this key.
 LINK_MESSAGE_KEY = "aipagerOpenLink"
+#: The message the page's first script posts when the page is leaving (it
+#: is about to load another address in its frame): the Mini App removes the
+#: frame. Registered before the artifact's own code runs.
+LEAVING_MESSAGE_KEY = "aipagerLeaving"
 
 # Written with no spaces (it is code, not text).
 SHIM = (
-    "<script>(function(mk){"
+    "<script>(function(mk,P,bye){"
+    "P=parent;"
+    "bye=function(){try{P.postMessage({" + LEAVING_MESSAGE_KEY + ":1},'*')}catch(x){}};"
+    "addEventListener('pagehide',bye);addEventListener('beforeunload',bye);"
     "mk=function(m,s){m={};s={"
     "getItem:function(k){k=String(k);return(Object.prototype.hasOwnProperty.call(m,k)?m[k]:null)},"
     "setItem:function(k,v){m[String(k)]=String(v)},"

@@ -107,9 +107,15 @@ _OWNER_ONLY_COMMANDS = frozenset({"/artifacts"})
 
 
 def _owner_only_command(text: str) -> bool:
-    """Whether *text* (stripped) is a command in :data:`_OWNER_ONLY_COMMANDS`."""
+    """Whether *text* (stripped) is a command in :data:`_OWNER_ONLY_COMMANDS`,
+    or a prefix of one Claude Code's slash menu could complete to it (any
+    case, from ``/ar`` on: ``/art``, ``/Artif``)."""
     parts = text.split(None, 1)
-    return bool(parts) and parts[0].lower() in _OWNER_ONLY_COMMANDS
+    if not parts:
+        return False
+    word = parts[0].lower()
+    return any(word == name or (len(word) >= 3 and name.startswith(word))
+               for name in _OWNER_ONLY_COMMANDS)
 
 if TYPE_CHECKING:
     pass

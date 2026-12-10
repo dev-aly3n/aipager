@@ -327,18 +327,29 @@ def test_an_unavailable_helper_is_not_asked_again_for_a_while(svc, fake, run_asy
     assert len(fake.calls) == 2
 
 
-def test_fresh_and_a_publish_end_a_back_off(svc, fake, run_async):
+def test_fresh_ends_a_back_off_and_a_publish_hint_does_not(svc, fake, run_async):
     fake.raise_on["list_artifacts"] = art_helper.Unavailable("not_found")
     run_async(svc.listing())
     del fake.raise_on["list_artifacts"]
     assert run_async(svc.listing()).status == "unavailable"
+    svc.mark_stale()                         # an unproven hint: still waiting
+    assert run_async(svc.listing()).status == "unavailable"
     assert run_async(svc.listing(fresh=True)).status == "ok"
-    fake.raise_on["list_artifacts"] = art_helper.Unavailable("not_found")
-    svc.mark_stale()
+
+
+def test_a_tool_error_stops_the_helper_and_backs_off(svc, fake, run_async, monkeypatch):
+    stopped = []
+    fake.stop = lambda: stopped.append(1)
+    now = [1000.0]
+    monkeypatch.setattr(sv, "_monotonic", lambda: now[0])
+    fake.raise_on["list_artifacts"] = art_helper.ToolError("nope")
+    for _ in range(3):
+        listing = run_async(svc.listing())
+        assert (listing.status, listing.reason) == ("unavailable", "tool_error")
+    assert stopped == [1] and len(fake.calls) == 1
+    now[0] += sv.BACKOFF_OTHER + 1
     run_async(svc.listing())
-    del fake.raise_on["list_artifacts"]
-    svc.mark_stale()
-    assert run_async(svc.listing()).status == "ok"
+    assert len(fake.calls) == 2
 
 
 def test_fresh_reads_at_most_every_so_often(svc, fake, run_async, monkeypatch):
