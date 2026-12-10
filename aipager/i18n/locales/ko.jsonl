@@ -794,6 +794,7 @@
 {"k": "route.which_stop", "src": "aba80827", "v": "어느 세션을 중지할까요?"}
 {"k": "safety.notice", "src": "d9e4c4b5", "v": "🛑 <b>{session}</b> · 안전 규칙으로 차단됨: {reason} (중지됨)"}
 {"k": "safety.notice_not_stopped", "src": "e5c1a7f7", "v": "🛑 <b>{session}</b> · 안전 규칙으로 차단됨: {reason}"}
+{"k": "safety.reason.artifacts_owner_only", "src": "8f9fd787", "v": "{tool}은(는) 소유자의 claude.ai 아티팩트를 읽거나 바꾸기 때문에 소유자 본인의 메시지만 사용할 수 있어요"}
 {"k": "safety.reason.bash", "src": "f380389e", "v": "Bash 명령이 안전 규칙으로 차단됨"}
 {"k": "safety.reason.bash_search", "src": "74dafe28", "v": "Bash 명령이 안전 규칙으로 차단됨: 홈 폴더 전체나 /를 재귀적으로 검색하거나 나열할 수 없어요. 프로젝트 폴더 안에서 검색하세요"}
 {"k": "safety.reason.glob_climbs", "src": "a10bc4b6", "v": "{tool}: .. 로 폴더 밖으로 나가는 glob 사용"}
@@ -1193,6 +1194,7 @@
 {"k": "tx.api.rate_limit_wait", "src": "a2053ce3", "v": "요청 횟수 한도에 걸렸어요. {seconds}초 기다렸다가 다시 시도하세요."}
 {"k": "tx.full_needs_admin", "src": "20f8f3e6", "v": "전체 권한 모드는 관리자만 쓸 수 있어요."}
 {"k": "tx.needs_admin", "src": "a2f55b85", "v": "이 명령은 관리자만 쓸 수 있어요."}
+{"k": "tx.needs_owner", "src": "98f126bf", "v": "이 명령은 소유자만 보낼 수 있어요."}
 {"k": "tx.retry_others", "src": "4ad540c7", "v": "그 명령은 보낸 사람만 다시 시도할 수 있어요."}
 {"k": "tx.truncated", "src": "27710457", "v": "…[잘림]"}
 {"k": "ui.action.failed", "src": "1bd1baa4", "v": "완료할 수 없어요."}
@@ -1212,6 +1214,19 @@
 {"k": "ui.answer.send_failed", "src": "9a2e8fac", "v": "요청을 채팅에 보내지 못했어요."}
 {"k": "ui.answer.sent", "src": "ba35b7cb", "v": "채팅에 보냈어요. 거기서 답하세요."}
 {"k": "ui.answer.unreachable", "src": "f159beba", "v": "서버에 연결할 수 없어요. 아무것도 보내지 않았어요."}
+{"k": "ui.artifacts.empty", "src": "bfff49a2", "v": "아직 아티팩트가 없어요. Claude가 페이지를 게시하면 여기에 나타나요."}
+{"k": "ui.artifacts.failed", "src": "39af03a3", "v": "아티팩트를 불러오지 못했어요. 잠시 후 다시 시도해 주세요."}
+{"k": "ui.artifacts.gone", "src": "f52af180", "v": "이 아티팩트는 더 이상 볼 수 없어요."}
+{"k": "ui.artifacts.loading", "src": "e4c5727b", "v": "잠시만 기다려 주세요. 아티팩트를 불러오는 중이에요."}
+{"k": "ui.artifacts.open_failed", "src": "29f5edf5", "v": "이 아티팩트를 불러오지 못했어요. 다시 시도해 주세요."}
+{"k": "ui.artifacts.open_site", "src": "547cdc93", "v": "claude.ai에서 열기"}
+{"k": "ui.artifacts.partial", "src": "8f29b864", "v": "이 아티팩트의 일부 기능은 claude.ai에서만 작동해요."}
+{"k": "ui.artifacts.share", "src": "09ca55ca", "v": "공유"}
+{"k": "ui.artifacts.shared_with", "src": "9e797f0b", "v": {"other": "{n}명에게 공유됨"}}
+{"k": "ui.artifacts.slow", "src": "2f91e20f", "v": "평소보다 오래 걸리고 있어요."}
+{"k": "ui.artifacts.title", "src": "a5b79f59", "v": "아티팩트"}
+{"k": "ui.artifacts.too_big", "src": "f93f366a", "v": "이 아티팩트는 너무 커서 여기서 보여 줄 수 없어요. claude.ai에서 열어 주세요."}
+{"k": "ui.artifacts.unavailable", "src": "29088c45", "v": "아티팩트를 보려면 Claude Code가 claude.ai 계정으로 로그인되어 있어야 해요."}
 {"k": "ui.beacon.asking", "src": "a9aba81f", "v": "Claude가 질문하고 있어요."}
 {"k": "ui.beacon.open_aria", "src": "6aebd26f", "v": "{session} 열기"}
 {"k": "ui.beacon.peer_message", "src": "2d88ee65", "v": "다른 세션이 승인이 필요한 메시지를 보냈어요."}
@@ -1532,6 +1547,18 @@
 {"k": "ui.settings.reset_failed", "src": "38256d55", "v": "일부 설정을 초기화하지 못했어요. 다시 열어서 시도해 주세요."}
 {"k": "ui.settings.save_failed", "src": "cdb1d51d", "v": "저장하지 못했어요. 화면에 보이는 값이 저장된 값이에요."}
 {"k": "ui.settings.saved", "src": "9d4af690", "v": "저장했어요."}
+{"k": "ui.share.count", "src": "648760c3", "v": {"other": "아티팩트 {n}개"}}
+{"k": "ui.share.done", "src": "43625ae4", "v": "공유했어요. 이제 각자의 Mini App에서 열 수 있어요."}
+{"k": "ui.share.failed", "src": "e4e7bf30", "v": "저장하지 못했어요. 다시 시도해 주세요."}
+{"k": "ui.share.nobody", "src": "0adf44b2", "v": "아직 공유할 사람이 없어요. aipager config로 채팅에 추가한 사람이 여기에 나타나요."}
+{"k": "ui.share.now", "src": "10e05e6e", "v": "현재 공유 중"}
+{"k": "ui.share.select_all", "src": "913afff1", "v": "모두 선택"}
+{"k": "ui.share.stop", "src": "a13a9514", "v": "접근 권한 삭제"}
+{"k": "ui.share.stop_all", "src": "03db141b", "v": "모든 접근 권한 삭제"}
+{"k": "ui.share.sub", "src": "180586f7", "v": "공유하기 전까지는 내 아티팩트를 나만 볼 수 있어요."}
+{"k": "ui.share.title", "src": "5f31ca19", "v": "아티팩트 공유"}
+{"k": "ui.share.what", "src": "bdd06fb7", "v": "무엇을 공유할까요?"}
+{"k": "ui.share.who", "src": "fde90e84", "v": "누가 볼 수 있나요?"}
 {"k": "ui.shell.actions_aria", "src": "b086cae4", "v": "세션 작업"}
 {"k": "ui.shell.chat_aria", "src": "2ced57f1", "v": "채팅"}
 {"k": "ui.shell.loading", "src": "33ce4174", "v": "불러오는 중…"}

@@ -1564,6 +1564,39 @@ CSS = """
     background: var(--fill);
   }
 
+  /* ---- artifacts: the list, the page, sharing ------------------------- */
+  .art-head { display: flex; align-items: center; gap: var(--s2); margin-top: var(--s5); }
+  .art-head .sect-title { flex: 1 1 auto; margin: 0 var(--s1); }
+  .art-heading .ic { width: 16px; height: 16px; }
+  .art-share-btn { min-height: 36px; }
+  .art-icon { flex: 0 0 auto; display: flex; color: var(--ink-3); }
+  .art-row .shelf-label { color: var(--ink); }
+  .art-bar { display: flex; align-items: center; gap: var(--s2); margin-bottom: var(--s2); }
+  .art-title { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 17px; line-height: 22px; font-weight: 700; overflow-wrap: anywhere; }
+  .art-site { flex: 0 0 auto; min-height: 36px; }
+  .art-partial { margin: 0 var(--s1) var(--s2); }
+  .art-stage { position: relative; height: calc(var(--tg-viewport-stable-height, 100vh) - 132px); min-height: 320px; border-radius: var(--r-card); overflow: hidden; background: var(--surface); border: 1px solid var(--line); }
+  .art-frame { display: block; width: 100%; height: 100%; border: 0; background: #fff; }
+  .art-wait { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s3); padding: var(--s5); text-align: center; background: var(--surface); }
+  .art-wait-text { margin: 0; font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--ink-2); }
+  .art-spin { width: 32px; height: 32px; border-radius: 50%; border: 3px solid var(--fill); border-top-color: var(--accent); animation: spin 0.9s linear infinite; }
+  .art-wait.is-error .art-spin { display: none; }
+  .pick { display: flex; align-items: center; gap: var(--s3); min-height: 52px; padding: var(--s2) 14px; cursor: pointer; }
+  .pick + .pick { border-top: 1px solid var(--line); }
+  .pick input { flex: 0 0 auto; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+  .pick-text { flex: 1 1 auto; min-width: 0; }
+  .pick-all .shelf-label { color: var(--accent); }
+  .share-go { margin-top: var(--s4); }
+  .share-now { display: flex; flex-direction: column; gap: var(--s2); }
+  .share-person { border-radius: var(--r-card); background: var(--surface); border: 1px solid var(--line); overflow: hidden; }
+  .share-person .gone-toggle { padding: 0 14px; color: var(--ink); }
+  .share-items { padding: 0 14px var(--s3); border-top: 1px solid var(--line); }
+  .share-item { display: flex; align-items: center; gap: var(--s2); min-height: 44px; }
+  .share-item + .share-item { border-top: 1px solid var(--line); }
+  .share-item-title { flex: 1 1 auto; min-width: 0; font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .share-stop { flex: 0 0 auto; min-height: 32px; padding: 0 var(--s3); border-radius: var(--r-pill); font-size: var(--fs-cap); font-weight: 600; color: var(--danger-ink); background: var(--danger-soft); }
+  .share-stop-all { margin-top: var(--s3); }
+
   /* ---- the usage page (roadmap 8.131) --------------------------------- */
   .usage-card { margin: 0 0 var(--s3); padding: var(--s3) var(--s4); border-radius: var(--r-card); background: var(--surface); border: 1px solid var(--line); }
   .usage-name { margin: 0 0 var(--s2); font-weight: 600; }
@@ -1736,6 +1769,7 @@ CSS = """
     .skel::after { animation: none; display: none; }
     .lamp-spin::before { animation: none; }
     .updates-check.is-checking .ic { animation: none; }
+    .art-spin { animation: none; }
     section:not([hidden]), .is-new, .menu, .modal, .modal.is-sheet, .overlay, .grp-body { animation: none; }
     #notice, .tile, .fab, .primary, .chip, .grp-caret::before, .chev { transition: none; }
     .tile:active, .primary:active, .fab:active, .pill:active, .chip:active,

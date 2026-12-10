@@ -1,0 +1,563 @@
+"""The artifacts the Mini App shows: the list, the pages, who sees what.
+
+- **The list** comes from the connector's ``list_artifacts`` through the
+  helper, kept ``LIST_TTL`` seconds; a session's publish or edit (its
+  PostToolUse, only a hint) makes it stale at once.
+- **The pages** are kept in this process's memory only, never on disk:
+  Claude sessions run as the same Unix user, so no folder could be kept
+  from them, and they cannot read the daemon's memory (they are its
+  descendants; Yama's ptrace rules let a process trace only its own).
+  A page is shown again from memory only while its version is still the
+  artifact's current version; otherwise it is read again. At most
+  ``MEMORY_BUDGET`` bytes in all (the least recently opened go first) and
+  ``PAGE_LIMIT`` per page.
+- **Tickets**: opening a page gives a one-use ticket (``TICKET_TTL``) the
+  page's frame loads it with (``/artifact-view/<ticket>``).
+- **Shares**: the owner sees every artifact. Anyone else sees only what
+  the owner shared with them, kept per person (Telegram user id) in
+  ``config.ARTIFACT_SHARES_FILE``. Nothing is ever shared by itself:
+  "Select all" in the Mini App sends the artifacts listed at that moment.
+
+The connector's answers are someone else's text: titles and pages are
+data, never instructions, and every field is checked before it is used.
+Daemon side only; never imports ``aipager.i18n``.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import collections
+import datetime as _dt
+import json
+import logging
+import re
+import secrets
+import time
+from dataclasses import dataclass, field
+from typing import Any
+
+from aipager.artifacts import helper as _helper
+
+log = logging.getLogger(__name__)
+
+LIST_TTL = 30.0
+LIST_PAGE_LIMIT = 10               # list pages read at most (cursor pages)
+MEMORY_BUDGET = 64 * 1024 * 1024
+PAGE_LIMIT = 8 * 1024 * 1024
+READ_PARTS_LIMIT = 40              # read_artifact parts per page at most
+TICKET_TTL = 60.0
+TICKETS_MAX = 64
+SHARES_VERSION = 1
+
+#: A slug: the connector's id (a UUID today). Anything else is refused
+#: before it reaches the connector or the share file.
+SLUG_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")
+_TAG_RE = re.compile(r"</?untrusted-document-[0-9a-f]{4,64}>")
+_TITLE_MAX = 200
+_URL_RE = re.compile(r"https://claude\.ai/[A-Za-z0-9/_.~%-]{1,200}")
+
+_monotonic = time.monotonic
+_time = time.time
+
+
+@dataclass(frozen=True)
+class Item:
+    """One artifact as the list shows it."""
+
+    slug: str
+    title: str
+    version: str
+    url: str
+    updated: float | None = None   # unix seconds, when the connector says
+
+
+@dataclass
+class Page:
+    """A page kept in memory."""
+
+    slug: str
+    version: str
+    html: bytes
+    title: str
+    url: str
+    partial: bool = False          # interactive or several files: some parts need claude.ai
+    used: float = field(default_factory=lambda: _monotonic())
+
+
+@dataclass(frozen=True)
+class Listing:
+    """``status``: ``ok`` (``items``), ``unavailable`` (``reason``: the
+    helper's) or ``failed`` (``reason``)."""
+
+    status: str
+    items: tuple[Item, ...] = ()
+    reason: str = ""
+
+
+@dataclass(frozen=True)
+class Opened:
+    """``status``: ``ok`` (``ticket``, ``page``), ``not_found``,
+    ``too_big``, ``unavailable`` or ``failed``."""
+
+    status: str
+    ticket: str = ""
+    page: Page | None = None
+    reason: str = ""
+
+
+# -- reading the connector's answers -------------------------------------------
+
+def clean_title(value: Any) -> str:
+    """A title as text: the connector's wrapper tags removed, one line,
+    at most ``_TITLE_MAX`` characters."""
+    if not isinstance(value, str):
+        return ""
+    text = " ".join(_TAG_RE.sub("", value).split())
+    return text[:_TITLE_MAX]
+
+
+def _url(value: Any) -> str:
+    return value if isinstance(value, str) and _URL_RE.fullmatch(value) else ""
+
+
+def _timestamp(value: Any) -> float | None:
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        secs = float(value) / (1000.0 if value > 1e11 else 1.0)
+        return secs if 0 < secs < 4e9 else None
+    if isinstance(value, str) and value:
+        text = value[:-1] + "+00:00" if value.endswith(("Z", "z")) else value
+        try:
+            parsed = _dt.datetime.fromisoformat(text)
+        except ValueError:
+            return None
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=_dt.timezone.utc)
+        return parsed.timestamp()
+    return None
+
+
+def _json_values(text: str):
+    """Every top-level JSON object or array found in *text*, in order (the
+    connector may put a notice line before its JSON)."""
+    decoder = json.JSONDecoder()
+    i = 0
+    while i < len(text):
+        j = min((k for k in (text.find("{", i), text.find("[", i)) if k != -1), default=-1)
+        if j == -1:
+            return
+        try:
+            value, end = decoder.raw_decode(text, j)
+        except (ValueError, RecursionError):
+            i = j + 1
+            continue
+        yield value
+        i = end
+
+
+def _entries(value: Any, depth: int = 0) -> list | None:
+    """The first list of objects with a ``slug`` inside *value*."""
+    if depth > 4:
+        return None
+    if isinstance(value, list):
+        if value and all(isinstance(v, dict) for v in value) and any("slug" in v for v in value):
+            return value
+        for v in value:
+            found = _entries(v, depth + 1)
+            if found is not None:
+                return found
+    elif isinstance(value, dict):
+        for v in value.values():
+            found = _entries(v, depth + 1)
+            if found is not None:
+                return found
+    return None
+
+
+def _cursor(value: Any) -> str:
+    if isinstance(value, dict):
+        cur = value.get("next_cursor")
+        if isinstance(cur, str) and 0 < len(cur) <= 512:
+            return cur
+    return ""
+
+
+def parse_list(text: str) -> tuple[list[Item], str]:
+    """``list_artifacts``'s answer: its items (own deleted ones left out,
+    unknown shapes skipped) and its next cursor (``""``: the last page)."""
+    items: list[Item] = []
+    cursor = ""
+    for value in _json_values(text or ""):
+        found = _entries(value)
+        if found is None:
+            continue
+        cursor = cursor or _cursor(value)
+        for entry in found:
+            slug = entry.get("slug")
+            if not isinstance(slug, str) or not SLUG_RE.fullmatch(slug):
+                continue
+            if entry.get("soft_deleted") is True:
+                continue
+            version = entry.get("version")
+            items.append(Item(
+                slug=slug,
+                title=clean_title(entry.get("title")) or slug,
+                version=version if isinstance(version, str) else "",
+                url=_url(entry.get("url")),
+                updated=_timestamp(entry.get("updated_at") or entry.get("last_changed")
+                                   or entry.get("changed_at") or entry.get("updated")),
+            ))
+        break
+    return items, cursor
+
+
+def _summary(text: str) -> tuple[dict, int]:
+    """The JSON summary at the start of a ``get_artifact`` /
+    ``read_artifact`` answer and where it ends."""
+    start = text.find("{")
+    if start == -1:
+        return {}, 0
+    try:
+        value, end = json.JSONDecoder().raw_decode(text, start)
+    except (ValueError, RecursionError):
+        return {}, 0
+    return (value, end) if isinstance(value, dict) else ({}, 0)
+
+
+def _version(value: Any) -> str:
+    if not isinstance(value, str):
+        return ""
+    return value.split("#", 1)[0][:128]
+
+
+def parse_get(text: str) -> dict:
+    """``get_artifact``'s answer: ``version``, ``title``, ``url`` (each
+    ``""`` when missing)."""
+    summary, _ = _summary(text or "")
+    return {"version": _version(summary.get("version")),
+            "title": clean_title(summary.get("title") or summary.get("artifact_title")),
+            "url": _url(summary.get("url"))}
+
+
+@dataclass(frozen=True)
+class Part:
+    version: str
+    body: str
+    next_offset: int | None
+    partial: bool
+    title: str
+    url: str
+
+
+def parse_read(text: str) -> Part | None:
+    """One ``read_artifact`` answer: the summary, then the page's text
+    between the connector's ``<untrusted-document-…>`` tags (the tag name
+    is new for every answer and named in the summary's title). None when
+    it is not that shape."""
+    summary, end = _summary(text or "")
+    if not summary:
+        return None
+    rest = text[end:]
+    m = re.match(r"\s*<(untrusted-document-[0-9a-f]{4,64})>", rest)
+    if m is None:
+        return None
+    close = rest.rfind("</" + m.group(1) + ">")
+    if close < m.end():
+        return None
+    nxt = summary.get("next_offset")
+    files = summary.get("files")
+    contract = summary.get("contract")
+    partial = (isinstance(files, list) and len(files) > 1) or (
+        isinstance(contract, str) and contract not in ("", "0.0.0"))
+    return Part(version=_version(summary.get("version")), body=rest[m.end():close],
+                next_offset=nxt if isinstance(nxt, int) and not isinstance(nxt, bool)
+                and nxt > 0 else None,
+                partial=partial, title=clean_title(summary.get("title")),
+                url=_url(summary.get("url")))
+
+
+# -- shares ----------------------------------------------------------------------
+
+def _shares_path():
+    from aipager import config
+    return config.ARTIFACT_SHARES_FILE
+
+
+def load_shares() -> dict[int, set[str]]:
+    """Who sees which artifact: person id -> slugs. A missing or broken
+    file shares nothing. Never raises."""
+    try:
+        raw = json.loads(_shares_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError, RecursionError):
+        return {}
+    people = raw.get("people") if isinstance(raw, dict) else None
+    out: dict[int, set[str]] = {}
+    if not isinstance(people, dict):
+        return out
+    for key, slugs in people.items():
+        try:
+            person = int(key)
+        except (TypeError, ValueError):
+            continue
+        if not isinstance(slugs, list):
+            continue
+        kept = {s for s in slugs if isinstance(s, str) and SLUG_RE.fullmatch(s)}
+        if kept:
+            out[person] = kept
+    return out
+
+
+def save_shares(shares: dict[int, set[str]]) -> None:
+    """Write the share list (0600, atomic). Raises OSError."""
+    from aipager.private_file import write_private
+    body = {"version": SHARES_VERSION,
+            "people": {str(p): sorted(s) for p, s in sorted(shares.items()) if s}}
+    write_private(_shares_path(), json.dumps(body, indent=1) + "\n", dir_mode=0o700)
+
+
+# -- the service -------------------------------------------------------------------
+
+class ArtifactService:
+    """The daemon's one view of the artifacts (:data:`SERVICE`)."""
+
+    def __init__(self, helper: _helper.Helper | None = None) -> None:
+        self.helper = helper if helper is not None else _helper.HELPER
+        self._listing: Listing | None = None
+        self._listed_at = 0.0
+        self._list_task: asyncio.Task | None = None
+        self._pages: collections.OrderedDict[str, Page] = collections.OrderedDict()
+        self._tickets: dict[str, tuple[str, float, Page]] = {}
+        self._reads: dict[str, asyncio.Task] = {}
+        self._lock: asyncio.Lock | None = None
+
+    # -- the list --------------------------------------------------------------
+
+    def mark_stale(self) -> None:
+        """A session published or edited an artifact (a hint only): the
+        next list is read again."""
+        self._listed_at = 0.0
+
+    def _fresh(self) -> bool:
+        return (self._listing is not None and self._listing.status == "ok"
+                and 0 <= _monotonic() - self._listed_at < LIST_TTL)
+
+    async def listing(self, *, fresh: bool = False) -> Listing:
+        """The artifacts list (``LIST_TTL`` old at most, or read now when
+        *fresh*). Callers at the same time share one read. Never raises."""
+        if not fresh and self._fresh():
+            return self._listing
+        task = self._list_task
+        if task is None or task.done():
+            task = asyncio.get_running_loop().create_task(self._read_list())
+            self._list_task = task
+        try:
+            return await asyncio.shield(task)
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001 - never raises
+            log.debug("artifacts: list failed", exc_info=True)
+            return Listing("failed", reason="error")
+
+    async def _read_list(self) -> Listing:
+        items: list[Item] = []
+        seen: set[str] = set()
+        cursor = ""
+        try:
+            for _ in range(LIST_PAGE_LIMIT):
+                args: dict[str, Any] = {"cursor": cursor} if cursor else {}
+                text = await self.helper.call("list_artifacts", args)
+                page, cursor = parse_list(text)
+                for item in page:
+                    if item.slug not in seen:
+                        seen.add(item.slug)
+                        items.append(item)
+                if not cursor:
+                    break
+        except _helper.Unavailable as e:
+            listing = Listing("unavailable", reason=e.reason)
+            log.info("artifacts: list unavailable (%s)", e.reason)
+            self._listing, self._listed_at = listing, 0.0
+            return listing
+        except _helper.ToolError:
+            log.info("artifacts: list refused by the connector")
+            return Listing("failed", reason="tool_error")
+        listing = Listing("ok", tuple(items))
+        self._listing, self._listed_at = listing, _monotonic()
+        return listing
+
+    def known(self, slug: str) -> Item | None:
+        """The item *slug* in the last good list, or None."""
+        if self._listing is None or self._listing.status != "ok":
+            return None
+        for item in self._listing.items:
+            if item.slug == slug:
+                return item
+        return None
+
+    # -- pages -------------------------------------------------------------------
+
+    async def _current_version(self, slug: str) -> str:
+        item = self.known(slug)
+        if item is not None and item.version and self._fresh():
+            return item.version
+        return parse_get(await self.helper.call("get_artifact", {"slug": slug}))["version"]
+
+    async def _read_page(self, slug: str) -> Page | str:
+        """The page read now, or a status string (``too_big``,
+        ``failed``)."""
+        bodies: list[str] = []
+        size = 0
+        version = None
+        offset: int | None = None
+        first: Part | None = None
+        for _ in range(READ_PARTS_LIMIT):
+            args: dict[str, Any] = {"slug": slug}
+            if offset is not None:
+                args["offset"] = offset
+            part = parse_read(await self.helper.call("read_artifact", args))
+            if part is None:
+                return "failed"
+            if version is None:
+                version, first = part.version, part
+            elif part.version != version:
+                return "failed"       # changed while being read: the next open reads again
+            bodies.append(part.body)
+            size += len(part.body.encode("utf-8"))
+            if size > PAGE_LIMIT:
+                return "too_big"
+            if part.next_offset is None:
+                break
+            offset = part.next_offset
+        else:
+            return "too_big"
+        joined = ""
+        for body in bodies:
+            joined += body if not joined or joined.endswith("\n") else "\n" + body
+        html = joined.encode("utf-8")
+        item = self.known(slug)
+        return Page(slug=slug, version=version or "", html=html,
+                    title=(first.title if first else "") or (item.title if item else ""),
+                    url=(first.url if first else "") or (item.url if item else ""),
+                    partial=bool(first and first.partial))
+
+    def _keep(self, page: Page) -> None:
+        self._pages.pop(page.slug, None)
+        self._pages[page.slug] = page
+        total = sum(len(p.html) for p in self._pages.values())
+        while total > MEMORY_BUDGET and len(self._pages) > 1:
+            _, old = self._pages.popitem(last=False)
+            total -= len(old.html)
+
+    async def page(self, slug: str) -> Page | str:
+        """The page of *slug* at its current version: the kept one when the
+        version matches, else read now. A status string otherwise
+        (``unavailable``, ``failed``, ``too_big``, ``not_found``). Callers
+        at the same time share one read. Never raises."""
+        task = self._reads.get(slug)
+        if task is None or task.done():
+            task = asyncio.get_running_loop().create_task(self._page(slug))
+            self._reads[slug] = task
+            task.add_done_callback(lambda t, s=slug: self._reads.pop(s, None)
+                                   if self._reads.get(s) is t else None)
+        try:
+            return await asyncio.shield(task)
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001 - never raises
+            log.debug("artifacts: page failed", exc_info=True)
+            return "failed"
+
+    async def _page(self, slug: str) -> Page | str:
+        try:
+            version = await self._current_version(slug)
+            kept = self._pages.get(slug)
+            if kept is not None and version and kept.version == version:
+                kept.used = _monotonic()
+                self._pages.move_to_end(slug)
+                return kept
+            got = await self._read_page(slug)
+        except _helper.Unavailable as e:
+            log.info("artifacts: page unavailable (%s)", e.reason)
+            return "unavailable"
+        except _helper.ToolError:
+            return "not_found"
+        if isinstance(got, Page):
+            self._keep(got)
+        return got
+
+    def forget_pages(self) -> None:
+        self._pages.clear()
+
+    # -- tickets -------------------------------------------------------------------
+
+    def issue_ticket(self, page: Page) -> str:
+        now = _monotonic()
+        for key, (_slug, expires, _page) in list(self._tickets.items()):
+            if expires <= now:
+                del self._tickets[key]
+        while len(self._tickets) >= TICKETS_MAX:
+            self._tickets.pop(next(iter(self._tickets)))
+        ticket = secrets.token_urlsafe(24)
+        self._tickets[ticket] = (page.slug, now + TICKET_TTL, page)
+        return ticket
+
+    def redeem(self, ticket: str) -> Page | None:
+        """The page a ticket was issued for, once; None when unknown, used
+        or expired."""
+        if not isinstance(ticket, str):
+            return None
+        entry = self._tickets.pop(ticket, None)
+        if entry is None:
+            return None
+        _slug, expires, page = entry
+        return page if _monotonic() < expires else None
+
+    # -- who sees what -----------------------------------------------------------------
+
+    def visible(self, items, *, owner: bool, person: int | None) -> list[Item]:
+        """The items *person* may see: all for the owner, the shared ones
+        for anyone else."""
+        if owner:
+            return list(items)
+        if not isinstance(person, int) or isinstance(person, bool):
+            return []
+        mine = load_shares().get(person, set())
+        return [i for i in items if i.slug in mine]
+
+    def may_view(self, slug: str, *, owner: bool, person: int | None) -> bool:
+        if owner:
+            return True
+        if not isinstance(person, int) or isinstance(person, bool):
+            return False
+        return slug in load_shares().get(person, set())
+
+    async def open(self, slug: str, *, owner: bool, person: int | None) -> Opened:
+        """A ticket for *slug*'s page, for someone who may see it. A slug
+        they may not see is ``not_found``, like one that does not exist."""
+        if not isinstance(slug, str) or not SLUG_RE.fullmatch(slug):
+            return Opened("not_found")
+        if not self.may_view(slug, owner=owner, person=person):
+            return Opened("not_found")
+        if not owner:
+            # A shared artifact must still be in the owner's list: one the
+            # owner deleted is gone for everyone.
+            listing = await self.listing()
+            if listing.status != "ok":
+                return Opened(listing.status, reason=listing.reason)
+            if self.known(slug) is None:
+                return Opened("not_found")
+        got = await self.page(slug)
+        if isinstance(got, str):
+            return Opened(got)
+        return Opened("ok", ticket=self.issue_ticket(got), page=got)
+
+
+#: The daemon's one service.
+SERVICE = ArtifactService()
+
+
+def stop_all() -> None:
+    """Daemon stop: the helper goes, the pages are dropped."""
+    _helper.stop_all()
+    SERVICE.forget_pages()

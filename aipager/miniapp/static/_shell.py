@@ -83,6 +83,7 @@ HTML_BODY = """\
   <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 0 1 13-5.1L19.5 9M19.5 4.5V9H15M19.5 12a7.5 7.5 0 0 1-13 5.1L4.5 15M4.5 19.5V15H9"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+  <symbol id="i-page" viewBox="0 0 24 24"><path d="M7 3.5h7l4 4v13H7z"/><path d="M14 3.5v4h4M9.5 12.5h5M9.5 16h5"/></symbol>
   <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4.5 16.5a7.5 7.5 0 1 1 15 0"/><path d="M12 16.5l3.5-4.5"/></symbol>
 </svg>
 
@@ -127,6 +128,54 @@ HTML_BODY = """\
   <div id="gone-wrap" class="shelf" hidden>
     <button type="button" class="gone-toggle" id="gone-toggle" aria-expanded="false"></button>
     <div id="sessions-gone" class="shelf-list" hidden></div>
+  </div>
+  <div id="art-wrap" class="shelf art-wrap" hidden>
+    <div class="art-head">
+      <h2 class="sect-title art-heading"><svg class="ic" aria-hidden="true"><use href="#i-page"></use></svg><span data-i18n="ui.artifacts.title">Artifacts</span></h2>
+      <button type="button" id="art-share-btn" class="updates-again art-share-btn" data-i18n="ui.artifacts.share" hidden>Share</button>
+    </div>
+    <p id="art-note" class="sect-note" hidden></p>
+    <div id="art-list" class="shelf-list" hidden></div>
+  </div>
+</section>
+
+<section id="view-artifact" hidden>
+  <div class="art-bar">
+    <h2 id="art-title" class="art-title" dir="auto"></h2>
+    <button type="button" id="art-site" class="updates-again art-site" data-i18n="ui.artifacts.open_site" hidden>Open on claude.ai</button>
+  </div>
+  <p id="art-partial" class="note art-partial" data-i18n="ui.artifacts.partial" hidden>Some parts of this artifact only work on claude.ai.</p>
+  <div id="art-stage" class="art-stage">
+    <div id="art-wait" class="art-wait" role="status">
+      <span class="art-spin" aria-hidden="true"></span>
+      <p id="art-loading-text" class="art-wait-text" data-i18n="ui.artifacts.loading">Sit tight, we're loading the artifact.</p>
+      <p id="art-slow" class="sect-note" data-i18n="ui.artifacts.slow" hidden>This is taking longer than usual.</p>
+      <p id="art-error" class="art-wait-text" hidden></p>
+      <button type="button" id="art-retry" class="updates-again" data-i18n="ui.btn.try_again" hidden>Try again</button>
+    </div>
+  </div>
+</section>
+
+<section id="view-share" hidden>
+  <div class="view-hero">
+    <div>
+      <h2 class="view-title" data-i18n="ui.share.title">Share artifacts</h2>
+      <p class="view-sub" data-i18n="ui.share.sub">Only you can see your artifacts until you share them.</p>
+    </div>
+  </div>
+  <p id="share-wait" class="sect-note" data-i18n="ui.shell.loading">Loading…</p>
+  <div id="share-body" hidden>
+    <h3 class="sect-title" data-i18n="ui.share.what">What do you want to share?</h3>
+    <div id="share-what" class="shelf-list pick-list"></div>
+    <h3 class="sect-title" data-i18n="ui.share.who">Who can see them?</h3>
+    <div id="share-who" class="shelf-list pick-list"></div>
+    <p id="share-nobody" class="sect-note" data-i18n="ui.share.nobody" hidden>There's nobody to share with yet. People you add to your chats with aipager config show up here.</p>
+    <div id="share-status" class="rp-status" role="status" hidden></div>
+    <button type="button" class="primary block share-go" id="share-go" data-i18n="ui.artifacts.share" disabled>Share</button>
+    <div id="share-now-wrap" hidden>
+      <h3 class="sect-title" data-i18n="ui.share.now">Shared now</h3>
+      <div id="share-now" class="share-now"></div>
+    </div>
   </div>
 </section>
 

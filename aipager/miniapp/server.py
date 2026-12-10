@@ -31,6 +31,7 @@ from typing import TYPE_CHECKING
 from aipager import perm_modes, term_dialog
 from aipager.i18n import Command, Msg
 from aipager.miniapp import chat_lines
+from aipager.miniapp.artifact_routes import ArtifactRoutesMixin
 from aipager.miniapp.phrase import say
 from aipager.miniapp.webapp_sdk import WebAppSdk
 
@@ -428,7 +429,7 @@ def accepts_gzip(accept_encoding: str) -> bool:
     return star
 
 
-class MiniAppServer:
+class MiniAppServer(ArtifactRoutesMixin):
     """``GET /`` (static shell) + read-only authenticated JSON routes.
 
     Stage 1 shipped ``/api/status``; stage 2 adds ``/api/sessions``,
@@ -614,6 +615,17 @@ class MiniAppServer:
         # path so batch 4's per-session variant can slot in beside it as
         # /api/sessions/{label}/preferences/{field} without reshaping this.
         app.router.add_put("/api/preferences/{field}", self._handle_preferences_put)
+        # Claude's artifacts (aipager.artifacts, miniapp/artifact_routes.py):
+        # the list, opening one, the owner's share page, and the page
+        # itself. That last one carries no initData (a frame cannot send
+        # it): a one-use ticket from /api/artifacts/open is its gate, so it
+        # is GET only, never HEAD (a prefetch would spend the ticket).
+        app.router.add_get("/api/artifacts", self._handle_artifacts_get)
+        app.router.add_post("/api/artifacts/open", self._handle_artifacts_open)
+        app.router.add_get("/api/artifacts/shares", self._handle_artifact_shares_get)
+        app.router.add_post("/api/artifacts/shares", self._handle_artifact_shares_post)
+        app.router.add_get("/artifact-view/{ticket}", self._handle_artifact_view,
+                           allow_head=False)
         # /settings → 🎨 Appearance (button colours), chat-wide: the same
         # gate, rate limit and chat mirror line as a chat preference.
         app.router.add_put("/api/appearance/{field}", self._handle_appearance_put)

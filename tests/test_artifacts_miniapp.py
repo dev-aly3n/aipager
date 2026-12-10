@@ -1,0 +1,276 @@
+"""The Mini App's artifacts routes (miniapp/artifact_routes.py): who sees
+the list, opening a page for a ticket, the isolated page itself, and the
+owner's share page. The service runs on a fake helper."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+from aiohttp.test_utils import TestClient, TestServer
+
+from aipager.artifacts import page as art_page
+from aipager.artifacts import service as sv
+from aipager.miniapp.server import SCOPE_HEADER, MiniAppServer
+from aipager.policy import load_policy
+from aipager.scope import Member, Scope
+from aipager.state import SessionRegistry
+from tests.test_artifacts_service import FakeHelper
+from tests.test_miniapp_preferences_api import BOT_TOKEN, _init_data
+
+OWNER, ADMIN, BOB, CAROL = 111, 555, 222, 333
+GROUP = -100
+
+
+@pytest.fixture(autouse=True)
+def _configured_bot_token(monkeypatch):
+    monkeypatch.setattr("aipager.config.BOT_TOKEN", BOT_TOKEN)
+
+
+@pytest.fixture
+def fake(monkeypatch):
+    helper = FakeHelper()
+    monkeypatch.setattr(sv, "SERVICE", sv.ArtifactService(helper))
+    return helper
+
+
+def _scopes(with_owner_dm=True):
+    group = Scope(chat_id=GROUP, kind="group", label="team", members=(
+        Member(id=OWNER, label="alice", role="owner"),
+        Member(id=ADMIN, label="ada", role="admin"),
+        Member(id=BOB, label="bob", role="user")))
+    dm = Scope(chat_id=OWNER, kind="dm", label="alice DM",
+               members=(Member(id=OWNER, label="alice", role="owner"),))
+    bob_dm = Scope(chat_id=BOB, kind="dm", label="bob DM",
+                   members=(Member(id=BOB, label="bob", role="user"),))
+    # Without the owner's DM, bob's would be the only operator-like DM:
+    # leave both out, so there is no single owner at all.
+    return [dm, group, bob_dm] if with_owner_dm else [group]
+
+
+def _server(mk_bot, *, with_owner_dm=True):
+    registry = SessionRegistry()
+    bot = mk_bot(registry, scopes=_scopes(with_owner_dm))
+    bot.policy = load_policy(Path("/nonexistent/policy.yaml"), Path("/nonexistent/policy.d"))
+    return MiniAppServer(bot, registry, port=8765)
+
+
+def _hdr(user_id, scope=None):
+    h = {"X-Telegram-Init-Data": _init_data(user_id)}
+    if scope is not None:
+        h[SCOPE_HEADER] = str(scope)
+    return h
+
+
+def _requests(run_async, srv, calls):
+    """Several (method, path, headers, body) requests against one server:
+    (status, json or text, headers) each."""
+    async def _run():
+        client = TestClient(TestServer(srv._build_app()))
+        await client.start_server()
+        try:
+            out = []
+            for method, path, headers, body in calls:
+                kw = {"headers": headers}
+                if body is not None:
+                    kw["json"] = body
+                resp = await client.request(method, path, **kw)
+                text = await resp.text()
+                try:
+                    data = json.loads(text)
+                except ValueError:
+                    data = text
+                out.append((resp.status, data, dict(resp.headers)))
+            return out
+        finally:
+            await client.close()
+    return run_async(_run())
+
+
+def _one(run_async, srv, method, path, headers, body=None):
+    return _requests(run_async, srv, [(method, path, headers, body)])[0]
+
+
+# ---- the list -------------------------------------------------------------------------
+
+def test_the_owner_sees_every_artifact(mk_bot, run_async, fake):
+    status, data, _ = _one(run_async, _server(mk_bot), "GET", "/api/artifacts", _hdr(OWNER))
+    assert status == 200
+    assert data["owner"] is True and data["can_share"] is True
+    assert [(i["slug"], i["title"], i["shared"]) for i in data["items"]] == [
+        ("s1", "Report", 0), ("s2", "Plan", 0)]
+
+
+def test_someone_with_nothing_shared_sees_nothing_and_starts_nothing(mk_bot, run_async, fake):
+    for who in (BOB, ADMIN):
+        status, data, _ = _one(run_async, _server(mk_bot), "GET", "/api/artifacts", _hdr(who))
+        assert (status, data["state"], data["items"]) == (200, "hidden", [])
+    assert fake.calls == []
+
+
+def test_someone_sees_only_what_is_shared_with_them(mk_bot, run_async, fake):
+    sv.save_shares({BOB: {"s2"}})
+    status, data, _ = _one(run_async, _server(mk_bot), "GET", "/api/artifacts", _hdr(BOB))
+    assert status == 200 and data["owner"] is False
+    assert [i["slug"] for i in data["items"]] == ["s2"]
+    assert "Report" not in json.dumps(data)        # an unshared title never leaves
+    assert "shared" not in data["items"][0]
+    assert not data["can_share"]
+
+
+def test_the_owners_list_counts_the_people_per_artifact(mk_bot, run_async, fake):
+    sv.save_shares({BOB: {"s1"}, ADMIN: {"s1", "s2"}, 999: {"s1"}})
+    _s, data, _h = _one(run_async, _server(mk_bot), "GET", "/api/artifacts", _hdr(OWNER))
+    assert {i["slug"]: i["shared"] for i in data["items"]} == {"s1": 2, "s2": 1}
+
+
+def test_an_unavailable_helper_shows_the_owner_why_and_hides_from_others(
+        mk_bot, run_async, fake):
+    from aipager.artifacts import helper
+    fake.raise_on["list_artifacts"] = helper.Unavailable("no_login")
+    sv.save_shares({BOB: {"s1"}})
+    srv = _server(mk_bot)
+    owner, bob = _requests(run_async, srv, [("GET", "/api/artifacts", _hdr(OWNER), None),
+                                            ("GET", "/api/artifacts", _hdr(BOB), None)])
+    assert (owner[1]["state"], owner[1]["reason"]) == ("unavailable", "no_login")
+    assert (bob[1]["state"], bob[1].get("reason")) == ("hidden", "")
+
+
+def test_the_list_needs_a_signed_in_member(mk_bot, run_async, fake):
+    srv = _server(mk_bot)
+    assert _one(run_async, srv, "GET", "/api/artifacts", {})[0] == 401
+    assert _one(run_async, srv, "GET", "/api/artifacts", _hdr(4242))[0] == 403
+
+
+# ---- opening a page -----------------------------------------------------------------
+
+def test_open_gives_a_ticket_and_the_view_serves_it_once_isolated(mk_bot, run_async, fake):
+    srv = _server(mk_bot)
+    status, data, _ = _one(run_async, srv, "POST", "/api/artifacts/open", _hdr(OWNER),
+                           {"slug": "s1"})
+    assert status == 200 and data["title"] == "Report" and data["partial"] is False
+    ticket = data["ticket"]
+    first, second = _requests(run_async, srv, [
+        ("GET", f"/artifact-view/{ticket}", {}, None),
+        ("GET", f"/artifact-view/{ticket}", {}, None)])
+    assert first[0] == 200
+    assert first[2]["Content-Security-Policy"] == art_page.CSP
+    assert "sandbox allow-scripts" in first[2]["Content-Security-Policy"]
+    assert "connect-src 'none'" in first[2]["Content-Security-Policy"]
+    assert first[2]["Cache-Control"] == "no-store"
+    assert "X-Frame-Options" not in first[2]
+    assert first[1].startswith("<html><body>") is False      # the shim went in first
+    assert "aipagerOpenLink" in first[1] and "one</body>" in first[1]
+    assert second[0] == 404
+
+
+def test_the_view_has_no_head_route(mk_bot, run_async, fake):
+    srv = _server(mk_bot)
+    _s, data, _h = _one(run_async, srv, "POST", "/api/artifacts/open", _hdr(OWNER),
+                        {"slug": "s1"})
+    head, get = _requests(run_async, srv, [
+        ("HEAD", f"/artifact-view/{data['ticket']}", {}, None),
+        ("GET", f"/artifact-view/{data['ticket']}", {}, None)])
+    assert head[0] == 405
+    assert get[0] == 200
+
+
+def test_a_member_cannot_open_an_unshared_artifact(mk_bot, run_async, fake):
+    sv.save_shares({BOB: {"s2"}})
+    srv = _server(mk_bot)
+    refused, shared = _requests(run_async, srv, [
+        ("POST", "/api/artifacts/open", _hdr(BOB), {"slug": "s1"}),
+        ("POST", "/api/artifacts/open", _hdr(BOB), {"slug": "s2"})])
+    assert refused[0] == 404 and refused[1] == {"error": "not_found", "url": ""}
+    assert shared[0] == 200 and shared[1]["ticket"]
+    assert not [c for c in fake.reads() if c[1]["slug"] == "s1"]
+
+
+def test_open_refuses_a_bad_body(mk_bot, run_async, fake):
+    srv = _server(mk_bot)
+    assert _one(run_async, srv, "POST", "/api/artifacts/open", _hdr(OWNER), {})[0] == 400
+    assert _one(run_async, srv, "POST", "/api/artifacts/open", _hdr(OWNER),
+                {"slug": 5})[0] == 400
+
+
+def test_a_page_too_big_says_so_with_its_link(mk_bot, run_async, fake, monkeypatch):
+    monkeypatch.setattr(sv, "PAGE_LIMIT", 4)
+    srv = _server(mk_bot)
+    _requests(run_async, srv, [("GET", "/api/artifacts", _hdr(OWNER), None)])
+    status, data, _ = _one(run_async, srv, "POST", "/api/artifacts/open", _hdr(OWNER),
+                           {"slug": "s1"})
+    assert status == 413 and data["url"] == "https://claude.ai/artifact/s1"
+
+
+def test_an_unknown_ticket_is_gone(mk_bot, run_async, fake):
+    assert _one(run_async, _server(mk_bot), "GET", "/artifact-view/abc", {}, None)[0] == 404
+
+
+# ---- the share page -----------------------------------------------------------------
+
+def test_only_the_owner_reads_the_share_page(mk_bot, run_async, fake):
+    srv = _server(mk_bot)
+    assert _one(run_async, srv, "GET", "/api/artifacts/shares", _hdr(ADMIN))[0] == 403
+    assert _one(run_async, srv, "GET", "/api/artifacts/shares", _hdr(BOB))[0] == 403
+    assert _one(run_async, _server(mk_bot, with_owner_dm=False), "GET",
+                "/api/artifacts/shares", _hdr(OWNER, GROUP))[0] == 409
+    status, data, _ = _one(run_async, srv, "GET", "/api/artifacts/shares", _hdr(OWNER))
+    assert status == 200
+    assert [(p["id"], p["label"]) for p in data["people"]] == [("555", "ada"), ("222", "bob")]
+    assert data["people"][1]["chats"] == ["team", "bob DM"]
+    assert [a["slug"] for a in data["artifacts"]] == ["s1", "s2"]
+    assert data["shares"] == {}
+
+
+def test_the_owner_shares_and_unshares(mk_bot, run_async, fake):
+    srv = _server(mk_bot)
+    added, = _requests(run_async, srv, [
+        ("POST", "/api/artifacts/shares", _hdr(OWNER),
+         {"add": {"people": ["222", "555"], "slugs": ["s1", "s2"]}})])
+    assert added[0] == 200 and added[1]["shares"] == {"222": ["s1", "s2"], "555": ["s1", "s2"]}
+    assert sv.load_shares() == {BOB: {"s1", "s2"}, ADMIN: {"s1", "s2"}}
+    one, every = _requests(run_async, srv, [
+        ("POST", "/api/artifacts/shares", _hdr(OWNER),
+         {"remove": {"person": "222", "slugs": ["s1"]}}),
+        ("POST", "/api/artifacts/shares", _hdr(OWNER),
+         {"remove": {"person": "555", "all": True}})])
+    assert one[0] == 200 and every[0] == 200
+    assert sv.load_shares() == {BOB: {"s2"}}
+
+
+@pytest.mark.parametrize("body", [
+    {"add": {"people": ["4242"], "slugs": ["s1"]}},          # not someone in the chats
+    {"add": {"people": ["111"], "slugs": ["s1"]}},           # the owner themself
+    {"add": {"people": ["222"], "slugs": ["s9"]}},           # not in the list
+    {"add": {"people": [], "slugs": ["s1"]}},
+    {"add": {"people": ["222"], "slugs": []}},
+    {"add": {"people": [True], "slugs": ["s1"]}},
+    {"remove": {"person": "x", "all": True}},
+    {"remove": {"person": "222"}},
+    {"add": {"people": ["222"], "slugs": ["s1"]}, "remove": {"person": "222", "all": True}},
+    {},
+], ids=["stranger", "owner", "unlisted", "no-people", "no-slugs", "bool-id", "bad-person",
+        "remove-what", "both", "empty"])
+def test_a_bad_share_request_changes_nothing(mk_bot, run_async, fake, body):
+    sv.save_shares({BOB: {"s2"}})
+    status, _data, _h = _one(run_async, _server(mk_bot), "POST", "/api/artifacts/shares",
+                             _hdr(OWNER), body)
+    assert status == 400
+    assert sv.load_shares() == {BOB: {"s2"}}
+
+
+def test_only_the_owner_changes_shares(mk_bot, run_async, fake):
+    body = {"add": {"people": ["222"], "slugs": ["s1"]}}
+    for who in (ADMIN, BOB):
+        assert _one(run_async, _server(mk_bot), "POST", "/api/artifacts/shares",
+                    _hdr(who), body)[0] == 403
+    assert sv.load_shares() == {}
+
+
+def test_share_writes_are_rate_limited(mk_bot, run_async, fake, monkeypatch):
+    srv = _server(mk_bot)
+    monkeypatch.setattr(srv, "_allow_write", lambda user_id: False)
+    assert _one(run_async, srv, "POST", "/api/artifacts/shares", _hdr(OWNER),
+                {"add": {"people": ["222"], "slugs": ["s1"]}})[0] == 429
+    assert sv.load_shares() == {}

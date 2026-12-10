@@ -2518,6 +2518,9 @@ def _decide(data: dict):
         or (timed_check.bash_violation(tool_input.get("command", ""), bash_pats)
             if tool_name == "Bash" else None)
         or safety.tool_violation(tool_name, deny_tools, allow_tools)
+        # The claude.ai artifacts connector reads the owner's whole account:
+        # only the owner's rights (the bypass above) may use it.
+        or safety.artifacts_violation(tool_name)
     )
     if (not reason and tool_name == "SendMessage" and confined
             and not _target_is_aipager_session(tool_input.get("to"))):

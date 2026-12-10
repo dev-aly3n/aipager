@@ -273,6 +273,14 @@ def _extract_token_usage(transcript_path: str) -> dict | None:
     return None
 
 
+def artifact_list_may_change(tool_name) -> bool:
+    """Whether a finished call of *tool_name* may have changed the owner's
+    artifacts (a publish, an edit, a delete of the claude.ai connector)."""
+    if not safety.is_artifacts_tool(tool_name):
+        return False
+    return tool_name.rsplit("__", 1)[-1] in safety.ARTIFACTS_WRITE_TOOLS
+
+
 def _payload_tool_use_id(msg: dict) -> str:
     """The hook payload's ``tool_use_id`` when it is a non-empty string,
     else ``""`` (roadmap 8.102)."""
@@ -2767,6 +2775,12 @@ class HookReceiver:
                         "cwd": msg.get("cwd") or "",
                         "agent_id": msg.get("agent_id", "") or "",
                     })
+                if artifact_list_may_change(tool_name):
+                    # A session published or edited an artifact: only a
+                    # hint (anything can write this socket), so the list is
+                    # read again from the connector, never from this event.
+                    from aipager.artifacts import service as artifact_service
+                    artifact_service.SERVICE.mark_stale()
                 done_ctx = {
                     "tool_name": tool_name,
                     "tool_summary": summary,

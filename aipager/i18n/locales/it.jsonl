@@ -794,6 +794,7 @@
 {"k": "route.which_stop", "src": "aba80827", "v": "Quale fermare?"}
 {"k": "safety.notice", "src": "d9e4c4b5", "v": "🛑 <b>{session}</b> · Bloccato da una regola di sicurezza: {reason} (fermata)"}
 {"k": "safety.notice_not_stopped", "src": "e5c1a7f7", "v": "🛑 <b>{session}</b> · Bloccato da una regola di sicurezza: {reason}"}
+{"k": "safety.reason.artifacts_owner_only", "src": "8f9fd787", "v": "{tool} legge o modifica gli artefatti claude.ai del proprietario, quindi solo i messaggi del proprietario stesso possono usarlo"}
 {"k": "safety.reason.bash", "src": "f380389e", "v": "Una regola di sicurezza ha bloccato il comando Bash"}
 {"k": "safety.reason.bash_search", "src": "74dafe28", "v": "Una regola di sicurezza ha bloccato il comando Bash: non è consentito cercare o elencare tutta la cartella home o /; cerca dentro una cartella di progetto"}
 {"k": "safety.reason.glob_climbs", "src": "a10bc4b6", "v": "{tool} con un glob che esce dalla cartella con .."}
@@ -1193,6 +1194,7 @@
 {"k": "tx.api.rate_limit_wait", "src": "a2053ce3", "v": "Raggiunto il limite di richieste. Aspetta {seconds} s prima di riprovare."}
 {"k": "tx.full_needs_admin", "src": "20f8f3e6", "v": "La modalità «Completo» è solo per gli admin."}
 {"k": "tx.needs_admin", "src": "a2f55b85", "v": "Quel comando è solo per gli admin."}
+{"k": "tx.needs_owner", "src": "98f126bf", "v": "Solo il proprietario può inviare questo comando."}
 {"k": "tx.retry_others", "src": "4ad540c7", "v": "Solo chi ha inviato quel comando può riprovarlo."}
 {"k": "tx.truncated", "src": "27710457", "v": "…[troncato]"}
 {"k": "ui.action.failed", "src": "1bd1baa4", "v": "Non è stato possibile farlo."}
@@ -1212,6 +1214,19 @@
 {"k": "ui.answer.send_failed", "src": "9a2e8fac", "v": "Non è stato possibile inviare la richiesta alla chat."}
 {"k": "ui.answer.sent", "src": "ba35b7cb", "v": "Inviata alla chat. Rispondi lì."}
 {"k": "ui.answer.unreachable", "src": "f159beba", "v": "Non è stato possibile collegarsi al server. Non è stato inviato nulla."}
+{"k": "ui.artifacts.empty", "src": "bfff49a2", "v": "Ancora nessun artefatto. Quando Claude pubblica una pagina, compare qui."}
+{"k": "ui.artifacts.failed", "src": "39af03a3", "v": "Impossibile caricare gli artefatti. Riprova tra un momento."}
+{"k": "ui.artifacts.gone", "src": "f52af180", "v": "Questo artefatto non è più disponibile."}
+{"k": "ui.artifacts.loading", "src": "e4c5727b", "v": "Un attimo, stiamo caricando l'artefatto."}
+{"k": "ui.artifacts.open_failed", "src": "29f5edf5", "v": "Impossibile caricare questo artefatto. Riprova."}
+{"k": "ui.artifacts.open_site", "src": "547cdc93", "v": "Apri su claude.ai"}
+{"k": "ui.artifacts.partial", "src": "8f29b864", "v": "Alcune parti di questo artefatto funzionano solo su claude.ai."}
+{"k": "ui.artifacts.share", "src": "09ca55ca", "v": "Condividi"}
+{"k": "ui.artifacts.shared_with", "src": "9e797f0b", "v": {"many": "Condiviso con {n} persone", "one": "Condiviso con {n} persona", "other": "Condiviso con {n} persone"}}
+{"k": "ui.artifacts.slow", "src": "2f91e20f", "v": "Ci sta mettendo più del solito."}
+{"k": "ui.artifacts.title", "src": "a5b79f59", "v": "Artefatti"}
+{"k": "ui.artifacts.too_big", "src": "f93f366a", "v": "Questo artefatto è troppo grande per mostrarlo qui. Aprilo su claude.ai."}
+{"k": "ui.artifacts.unavailable", "src": "29088c45", "v": "Per gli artefatti, Claude Code deve avere l'accesso con un account claude.ai."}
 {"k": "ui.beacon.asking", "src": "a9aba81f", "v": "Claude ti sta chiedendo qualcosa."}
 {"k": "ui.beacon.open_aria", "src": "6aebd26f", "v": "Apri {session}"}
 {"k": "ui.beacon.peer_message", "src": "2d88ee65", "v": "Un'altra sessione ha inviato un messaggio che aspetta la tua approvazione."}
@@ -1532,6 +1547,18 @@
 {"k": "ui.settings.reset_failed", "src": "38256d55", "v": "Non è stato possibile ripristinare alcune impostazioni. Riapri e riprova."}
 {"k": "ui.settings.save_failed", "src": "cdb1d51d", "v": "Non è stato possibile salvare. Quello che vedi sullo schermo è il valore salvato."}
 {"k": "ui.settings.saved", "src": "9d4af690", "v": "Salvato."}
+{"k": "ui.share.count", "src": "648760c3", "v": {"many": "{n} artefatti", "one": "{n} artefatto", "other": "{n} artefatti"}}
+{"k": "ui.share.done", "src": "43625ae4", "v": "Condiviso. Ora possono aprirlo nella loro Mini App."}
+{"k": "ui.share.failed", "src": "e4e7bf30", "v": "Impossibile salvare. Riprova."}
+{"k": "ui.share.nobody", "src": "0adf44b2", "v": "Ancora nessuno con cui condividere. Le persone che aggiungi alle tue chat con aipager config compaiono qui."}
+{"k": "ui.share.now", "src": "10e05e6e", "v": "Condiviso ora"}
+{"k": "ui.share.select_all", "src": "913afff1", "v": "Seleziona tutto"}
+{"k": "ui.share.stop", "src": "a13a9514", "v": "Rimuovi accesso"}
+{"k": "ui.share.stop_all", "src": "03db141b", "v": "Rimuovi tutto l'accesso"}
+{"k": "ui.share.sub", "src": "180586f7", "v": "Finché non li condividi, i tuoi artefatti li vedi solo tu."}
+{"k": "ui.share.title", "src": "5f31ca19", "v": "Condividi artefatti"}
+{"k": "ui.share.what", "src": "bdd06fb7", "v": "Cosa vuoi condividere?"}
+{"k": "ui.share.who", "src": "fde90e84", "v": "Chi può vederli?"}
 {"k": "ui.shell.actions_aria", "src": "b086cae4", "v": "Azioni della sessione"}
 {"k": "ui.shell.chat_aria", "src": "2ced57f1", "v": "Chat"}
 {"k": "ui.shell.loading", "src": "33ce4174", "v": "Caricamento…"}

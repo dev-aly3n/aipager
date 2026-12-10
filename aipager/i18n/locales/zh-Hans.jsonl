@@ -794,6 +794,7 @@
 {"k": "route.which_stop", "src": "aba80827", "v": "要停止哪个会话？"}
 {"k": "safety.notice", "src": "d9e4c4b5", "v": "🛑 <b>{session}</b> · 被安全规则阻止：{reason}（已停止）"}
 {"k": "safety.notice_not_stopped", "src": "e5c1a7f7", "v": "🛑 <b>{session}</b> · 被安全规则阻止：{reason}"}
+{"k": "safety.reason.artifacts_owner_only", "src": "8f9fd787", "v": "{tool} 会读取或修改所有者的 claude.ai 工件，因此只有所有者本人的消息才能使用它"}
 {"k": "safety.reason.bash", "src": "f380389e", "v": "Bash 命令被安全规则阻止"}
 {"k": "safety.reason.bash_search", "src": "74dafe28", "v": "Bash 命令被安全规则阻止：不允许递归搜索或列出整个主文件夹或 /；请在某个项目文件夹内搜索"}
 {"k": "safety.reason.glob_climbs", "src": "a10bc4b6", "v": "{tool} 使用了用 .. 跳出文件夹的 glob"}
@@ -1193,6 +1194,7 @@
 {"k": "tx.api.rate_limit_wait", "src": "a2053ce3", "v": "达到请求数量上限。请等 {seconds} 秒再重试。"}
 {"k": "tx.full_needs_admin", "src": "20f8f3e6", "v": "完全访问模式仅限管理员。"}
 {"k": "tx.needs_admin", "src": "a2f55b85", "v": "这个命令仅限管理员。"}
+{"k": "tx.needs_owner", "src": "98f126bf", "v": "只有所有者可以发送这个命令。"}
 {"k": "tx.retry_others", "src": "4ad540c7", "v": "只有发送这个命令的人才能重试。"}
 {"k": "tx.truncated", "src": "27710457", "v": "…［已截断］"}
 {"k": "ui.action.failed", "src": "1bd1baa4", "v": "无法完成。"}
@@ -1212,6 +1214,19 @@
 {"k": "ui.answer.send_failed", "src": "9a2e8fac", "v": "无法把请求发到聊天中。"}
 {"k": "ui.answer.sent", "src": "ba35b7cb", "v": "已发到聊天中。请在那里回答。"}
 {"k": "ui.answer.unreachable", "src": "f159beba", "v": "无法连接服务器。没有发送任何内容。"}
+{"k": "ui.artifacts.empty", "src": "bfff49a2", "v": "还没有工件。Claude 发布页面后会显示在这里。"}
+{"k": "ui.artifacts.failed", "src": "39af03a3", "v": "无法加载工件。请稍后再试。"}
+{"k": "ui.artifacts.gone", "src": "f52af180", "v": "这个工件已不可用。"}
+{"k": "ui.artifacts.loading", "src": "e4c5727b", "v": "请稍等，正在加载工件。"}
+{"k": "ui.artifacts.open_failed", "src": "29f5edf5", "v": "无法加载这个工件。请重试。"}
+{"k": "ui.artifacts.open_site", "src": "547cdc93", "v": "在 claude.ai 打开"}
+{"k": "ui.artifacts.partial", "src": "8f29b864", "v": "这个工件的部分功能只能在 claude.ai 使用。"}
+{"k": "ui.artifacts.share", "src": "09ca55ca", "v": "分享"}
+{"k": "ui.artifacts.shared_with", "src": "9e797f0b", "v": {"other": "已分享给 {n} 人"}}
+{"k": "ui.artifacts.slow", "src": "2f91e20f", "v": "这次比平时慢一些。"}
+{"k": "ui.artifacts.title", "src": "a5b79f59", "v": "工件"}
+{"k": "ui.artifacts.too_big", "src": "f93f366a", "v": "这个工件太大，无法在这里显示。请在 claude.ai 打开。"}
+{"k": "ui.artifacts.unavailable", "src": "29088c45", "v": "要使用工件，Claude Code 需要用 claude.ai 账号登录。"}
 {"k": "ui.beacon.asking", "src": "a9aba81f", "v": "Claude 在问你一个问题。"}
 {"k": "ui.beacon.open_aria", "src": "6aebd26f", "v": "打开 {session}"}
 {"k": "ui.beacon.peer_message", "src": "2d88ee65", "v": "另一个会话发来了一条需要你批准的消息。"}
@@ -1532,6 +1547,18 @@
 {"k": "ui.settings.reset_failed", "src": "38256d55", "v": "部分设置无法重置。请重新打开后重试。"}
 {"k": "ui.settings.save_failed", "src": "cdb1d51d", "v": "无法保存。屏幕上的值就是已存储的值。"}
 {"k": "ui.settings.saved", "src": "9d4af690", "v": "已保存。"}
+{"k": "ui.share.count", "src": "648760c3", "v": {"other": "{n} 个工件"}}
+{"k": "ui.share.done", "src": "43625ae4", "v": "已分享。他们现在可以在自己的 Mini App 里打开。"}
+{"k": "ui.share.failed", "src": "e4e7bf30", "v": "无法保存。请重试。"}
+{"k": "ui.share.nobody", "src": "0adf44b2", "v": "还没有可以分享的人。你用 aipager config 加入聊天的人会显示在这里。"}
+{"k": "ui.share.now", "src": "10e05e6e", "v": "当前分享"}
+{"k": "ui.share.select_all", "src": "913afff1", "v": "全选"}
+{"k": "ui.share.stop", "src": "a13a9514", "v": "移除访问权限"}
+{"k": "ui.share.stop_all", "src": "03db141b", "v": "移除全部访问权限"}
+{"k": "ui.share.sub", "src": "180586f7", "v": "在你分享之前，只有你能看到自己的工件。"}
+{"k": "ui.share.title", "src": "5f31ca19", "v": "分享工件"}
+{"k": "ui.share.what", "src": "bdd06fb7", "v": "你想分享什么？"}
+{"k": "ui.share.who", "src": "fde90e84", "v": "谁可以看？"}
 {"k": "ui.shell.actions_aria", "src": "b086cae4", "v": "会话操作"}
 {"k": "ui.shell.chat_aria", "src": "2ced57f1", "v": "聊天"}
 {"k": "ui.shell.loading", "src": "33ce4174", "v": "正在加载…"}

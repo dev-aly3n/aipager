@@ -87,6 +87,7 @@ from aipager.bot.transport import (  # noqa: F401
     driver_id_from_update,
     mixed_sender_outstanding_for,
     NEEDS_ADMIN_REPLY,
+    NEEDS_OWNER_REPLY,
     PROMPT_DIALOG,
     PROMPT_REFUSED,
     resolve_chat_id_int,
@@ -99,6 +100,16 @@ _MODEL_SWITCH_COMMAND = re.compile(r"/model[ \t]+[^\s]+")
 # ``/effort`` (Claude Code's interactive slider, which can save defaults
 # with no restore) and ``/effort ultracode ...`` stay owner/admin-only.
 _EFFORT_SWITCH_COMMAND = _setting_args.EFFORT_SWITCH_RE
+
+#: Claude Code commands only the owner's rights may send from Telegram:
+#: /artifacts opens the owner's claude.ai artifacts (aipager.artifacts).
+_OWNER_ONLY_COMMANDS = frozenset({"/artifacts"})
+
+
+def _owner_only_command(text: str) -> bool:
+    """Whether *text* (stripped) is a command in :data:`_OWNER_ONLY_COMMANDS`."""
+    parts = text.split(None, 1)
+    return bool(parts) and parts[0].lower() in _OWNER_ONLY_COMMANDS
 
 if TYPE_CHECKING:
     pass
@@ -1793,6 +1804,10 @@ class SessionOpsMixin:
         member = self._driver_user_by_id(driver_user_id, chat_id=chat_id)
         role = (self.policy.get_role(member.role)
                 if member is not None else None)
+        if _owner_only_command(stripped):
+            # Claude Code's /artifacts opens the owner's claude.ai artifacts:
+            # the owner's rights only (an admin's are not enough).
+            return not (role is not None and getattr(role, "bypass_safety", False) is True)
         return not (role is not None
                     and getattr(role, "bypass_role_denies", False) is True)
 
@@ -1887,12 +1902,15 @@ class SessionOpsMixin:
                 text, driver_id_from_update(update),
                 chat_id=calling_chat_id(update)):
             return False
-        await self._reply_needs_admin(update)
+        await self._reply_needs_admin(update, text)
         return True
 
-    async def _reply_needs_admin(self, update) -> None:
-        """The one answer to a refused slash command: a reply and a 🤷."""
-        await reply_text(update.message, shown(i18n.for_update(update), NEEDS_ADMIN_REPLY))
+    async def _reply_needs_admin(self, update, text: str = "") -> None:
+        """The one answer to a refused slash command: a reply and a 🤷
+        (an owner-only command says so)."""
+        reply = (NEEDS_OWNER_REPLY if _owner_only_command(text.strip())
+                 else NEEDS_ADMIN_REPLY)
+        await reply_text(update.message, shown(i18n.for_update(update), reply))
         await self._react(update, reactions.NOT_DELIVERED)
 
     @staticmethod

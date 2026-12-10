@@ -597,6 +597,13 @@ async def _run_daemon(bot_username: str) -> None:
             usage_refresh.stop_all()
         except Exception:  # noqa: BLE001 - never blocks the stop
             log.debug("usage checks not stopped", exc_info=True)
+        # The same for the artifacts helper (aipager.artifacts): killed, and
+        # the pages kept in memory dropped.
+        try:
+            from aipager.artifacts import service as artifact_service
+            artifact_service.stop_all()
+        except Exception:  # noqa: BLE001 - never blocks the stop
+            log.debug("artifacts helper not stopped", exc_info=True)
         registry.save()
         if manager is not None:
             # Before miniapp_server.stop(): stop accepting the world's

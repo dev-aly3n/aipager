@@ -794,6 +794,7 @@
 {"k": "route.which_stop", "src": "aba80827", "v": "کدام متوقف شود؟"}
 {"k": "safety.notice", "src": "d9e4c4b5", "v": "🛑 <b>{session}</b> · قانون ایمنی جلویش را گرفت: {reason} (متوقف شد)"}
 {"k": "safety.notice_not_stopped", "src": "e5c1a7f7", "v": "🛑 <b>{session}</b> · قانون ایمنی جلویش را گرفت: {reason}"}
+{"k": "safety.reason.artifacts_owner_only", "src": "8f9fd787", "v": "{tool} آرتیفکت‌های claude.ai مالک را می‌خواند یا تغییر می‌دهد، پس فقط پیام‌های خود مالک می‌توانند از آن استفاده کنند"}
 {"k": "safety.reason.bash", "src": "f380389e", "v": "قانون ایمنی جلوی دستور Bash را گرفت"}
 {"k": "safety.reason.bash_search", "src": "74dafe28", "v": "قانون ایمنی جلوی دستور Bash را گرفت: جست‌وجو یا فهرست گرفتن از کل پوشهٔ خانه یا / مجاز نیست؛ به‌جایش داخل پوشهٔ یک پروژه جست‌وجو کنید"}
 {"k": "safety.reason.glob_climbs", "src": "a10bc4b6", "v": "{tool} با یک glob که با .. از پوشه بیرون می‌رود"}
@@ -1193,6 +1194,7 @@
 {"k": "tx.api.rate_limit_wait", "src": "a2053ce3", "v": "به سقف تعداد درخواست رسیدید. {seconds} ثانیه صبر کنید و دوباره امتحان کنید."}
 {"k": "tx.full_needs_admin", "src": "20f8f3e6", "v": "مود دسترسی کامل فقط برای ادمین است."}
 {"k": "tx.needs_admin", "src": "a2f55b85", "v": "این فرمان فقط برای ادمین است."}
+{"k": "tx.needs_owner", "src": "98f126bf", "v": "این فرمان را فقط مالک می‌تواند بفرستد."}
 {"k": "tx.retry_others", "src": "4ad540c7", "v": "فقط کسی که این فرمان را فرستاده می‌تواند دوباره امتحانش کند."}
 {"k": "tx.truncated", "src": "27710457", "v": "…[کوتاه شد]"}
 {"k": "ui.action.failed", "src": "1bd1baa4", "v": "انجام نشد."}
@@ -1212,6 +1214,19 @@
 {"k": "ui.answer.send_failed", "src": "9a2e8fac", "v": "درخواست به چت فرستاده نشد."}
 {"k": "ui.answer.sent", "src": "ba35b7cb", "v": "به چت فرستاده شد. همان‌جا جواب بدهید."}
 {"k": "ui.answer.unreachable", "src": "f159beba", "v": "به سرور وصل نشد. چیزی فرستاده نشد."}
+{"k": "ui.artifacts.empty", "src": "bfff49a2", "v": "هنوز آرتیفکتی نیست. وقتی Claude صفحه‌ای منتشر کند، اینجا نشان داده می‌شود."}
+{"k": "ui.artifacts.failed", "src": "39af03a3", "v": "آرتیفکت‌ها لود نشدند. چند لحظه دیگر دوباره امتحان کنید."}
+{"k": "ui.artifacts.gone", "src": "f52af180", "v": "این آرتیفکت دیگر در دسترس نیست."}
+{"k": "ui.artifacts.loading", "src": "e4c5727b", "v": "چند لحظه صبر کنید، داریم آرتیفکت را لود می‌کنیم."}
+{"k": "ui.artifacts.open_failed", "src": "29f5edf5", "v": "این آرتیفکت لود نشد. دوباره امتحان کنید."}
+{"k": "ui.artifacts.open_site", "src": "547cdc93", "v": "باز کردن در claude.ai"}
+{"k": "ui.artifacts.partial", "src": "8f29b864", "v": "بعضی بخش‌های این آرتیفکت فقط در claude.ai کار می‌کنند."}
+{"k": "ui.artifacts.share", "src": "09ca55ca", "v": "اشتراک‌گذاری"}
+{"k": "ui.artifacts.shared_with", "src": "9e797f0b", "v": {"one": "با {n} نفر به اشتراک گذاشته شده", "other": "با {n} نفر به اشتراک گذاشته شده"}}
+{"k": "ui.artifacts.slow", "src": "2f91e20f", "v": "لود شدن بیشتر از همیشه طول کشیده."}
+{"k": "ui.artifacts.title", "src": "a5b79f59", "v": "آرتیفکت‌ها"}
+{"k": "ui.artifacts.too_big", "src": "f93f366a", "v": "این آرتیفکت برای نمایش در اینجا خیلی بزرگ است. آن را در claude.ai باز کنید."}
+{"k": "ui.artifacts.unavailable", "src": "29088c45", "v": "برای آرتیفکت‌ها، Claude Code باید با یک حساب claude.ai وارد شده باشد."}
 {"k": "ui.beacon.asking", "src": "a9aba81f", "v": "Claude از شما چیزی می‌پرسد."}
 {"k": "ui.beacon.open_aria", "src": "6aebd26f", "v": "باز کردن {session}"}
 {"k": "ui.beacon.peer_message", "src": "2d88ee65", "v": "یک سشن دیگر پیامی ارسال کرده که منتظر تأیید شماست."}
@@ -1532,6 +1547,18 @@
 {"k": "ui.settings.reset_failed", "src": "38256d55", "v": "بعضی تنظیمات ریست نشدند. دوباره باز کنید و امتحان کنید."}
 {"k": "ui.settings.save_failed", "src": "cdb1d51d", "v": "ذخیره نشد. چیزی که روی صفحه می‌بینید، همان مقدار ذخیره‌شده است."}
 {"k": "ui.settings.saved", "src": "9d4af690", "v": "ذخیره شد."}
+{"k": "ui.share.count", "src": "648760c3", "v": {"one": "{n} آرتیفکت", "other": "{n} آرتیفکت"}}
+{"k": "ui.share.done", "src": "43625ae4", "v": "به اشتراک گذاشته شد. حالا می‌توانند آن را در Mini App خودشان باز کنند."}
+{"k": "ui.share.failed", "src": "e4e7bf30", "v": "ذخیره نشد. دوباره امتحان کنید."}
+{"k": "ui.share.nobody", "src": "0adf44b2", "v": "هنوز کسی برای اشتراک‌گذاری نیست. کسانی که با aipager config به چت‌هایتان اضافه کنید، اینجا نشان داده می‌شوند."}
+{"k": "ui.share.now", "src": "10e05e6e", "v": "به اشتراک گذاشته‌شده"}
+{"k": "ui.share.select_all", "src": "913afff1", "v": "انتخاب همه"}
+{"k": "ui.share.stop", "src": "a13a9514", "v": "لغو دسترسی"}
+{"k": "ui.share.stop_all", "src": "03db141b", "v": "لغو همه دسترسی‌ها"}
+{"k": "ui.share.sub", "src": "180586f7", "v": "تا وقتی آرتیفکت‌هایتان را به اشتراک نگذارید، فقط خودتان آن‌ها را می‌بینید."}
+{"k": "ui.share.title", "src": "5f31ca19", "v": "اشتراک‌گذاری آرتیفکت‌ها"}
+{"k": "ui.share.what", "src": "bdd06fb7", "v": "چه چیزی را می‌خواهید به اشتراک بگذارید؟"}
+{"k": "ui.share.who", "src": "fde90e84", "v": "چه کسانی آن‌ها را ببینند؟"}
 {"k": "ui.shell.actions_aria", "src": "b086cae4", "v": "کارهای سشن"}
 {"k": "ui.shell.chat_aria", "src": "2ced57f1", "v": "چت"}
 {"k": "ui.shell.loading", "src": "33ce4174", "v": "در حال لود…"}

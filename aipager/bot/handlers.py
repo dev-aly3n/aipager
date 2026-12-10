@@ -2712,7 +2712,7 @@ class CommandHandlersMixin:
         if ok is PROMPT_DIALOG:
             return await self._hold_met_dialog(update, sess, text, reply_context)
         if ok is PROMPT_REFUSED:
-            await self._reply_needs_admin(update)
+            await self._reply_needs_admin(update, text)
         else:
             await reply_text(update.message, i18n.for_update(update).text(
                 SEND_FAILED, session=sess.label))
@@ -2895,7 +2895,7 @@ class CommandHandlersMixin:
         if ok is PROMPT_DIALOG:
             return await self._hold_met_dialog(update, sess, transcript, reply_context)
         if ok is PROMPT_REFUSED:
-            await self._reply_needs_admin(update)
+            await self._reply_needs_admin(update, transcript)
         else:
             await reply_text(update.message, i18n.for_update(update).text(
                 INJECT_FAILED, session=sess.label))
@@ -3073,7 +3073,7 @@ class CommandHandlersMixin:
         if ok is PROMPT_DIALOG:
             return await self._hold_met_dialog(update, sess, prompt, reply_context)
         if ok is PROMPT_REFUSED:
-            await self._reply_needs_admin(update)
+            await self._reply_needs_admin(update, prompt)
         else:
             await reply_text(msg, i18n.for_update(update).text(SEND_FAILED, session=sess.label))
         return False
@@ -3213,7 +3213,7 @@ class CommandHandlersMixin:
         elif ok is PROMPT_DIALOG:
             await self._hold_met_dialog(update, sess, prompt_text)
         elif ok is PROMPT_REFUSED:
-            await self._reply_needs_admin(update)
+            await self._reply_needs_admin(update, prompt_text)
         else:
             await reply_text(update.message, tr.text(SEND_FAILED, session=sess.label))
 
@@ -3350,7 +3350,7 @@ class CommandHandlersMixin:
             elif ok is PROMPT_DIALOG:
                 await self._hold_met_dialog(update, sess, command_text)
             elif ok is PROMPT_REFUSED:
-                await self._reply_needs_admin(update)
+                await self._reply_needs_admin(update, command_text)
             else:
                 await reply_text(update.message, tr.text(SEND_FAILED, session=sess.label))
 
@@ -3486,7 +3486,7 @@ class CommandHandlersMixin:
             elif ok is PROMPT_DIALOG:
                 await self._hold_met_dialog(update, sess, prompt_text)
             elif ok is PROMPT_REFUSED:
-                await self._reply_needs_admin(update)
+                await self._reply_needs_admin(update, prompt_text)
             else:
                 await reply_text(update.message, tr.text(SEND_FAILED, session=target_label))
             return
@@ -3530,7 +3530,7 @@ class CommandHandlersMixin:
             elif ok is PROMPT_DIALOG:
                 await self._hold_met_dialog(update, new_sess, prompt_text)
             elif ok is PROMPT_REFUSED:
-                await self._reply_needs_admin(update)
+                await self._reply_needs_admin(update, prompt_text)
             else:
                 await reply_text(update.message, tr.text(SEND_FAILED, session=target_label))
         else:

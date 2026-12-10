@@ -464,6 +464,47 @@ _FONTS_ADDED = {
 }
 
 
+# The Mini App's Artifacts section, page and share page (aipager.artifacts):
+# their rules, read from the stylesheet as it is now, after their anchors.
+_ARTIFACTS_ADDED = {
+    ('', '.updates-again'): [
+        ["", ".art-head", [["align-items", "center"], ["display", "flex"], ["gap", "var(--s2)"], ["margin-top", "var(--s5)"]]],
+        ["", ".art-head .sect-title", [["flex", "1 1 auto"], ["margin-bottom", "0"], ["margin-left", "var(--s1)"], ["margin-right", "var(--s1)"], ["margin-top", "0"]]],
+        ["", ".art-heading .ic", [["height", "16px"], ["width", "16px"]]],
+        ["", ".art-share-btn", [["min-height", "36px"]]],
+        ["", ".art-icon", [["color", "var(--ink-3)"], ["display", "flex"], ["flex", "0 0 auto"]]],
+        ["", ".art-row .shelf-label", [["color", "var(--ink)"]]],
+        ["", ".art-bar", [["align-items", "center"], ["display", "flex"], ["gap", "var(--s2)"], ["margin-bottom", "var(--s2)"]]],
+        ["", ".art-title", [["flex", "1 1 auto"], ["font-size", "17px"], ["font-weight", "700"], ["line-height", "22px"], ["margin-bottom", "0"], ["margin-left", "0"], ["margin-right", "0"], ["margin-top", "0"], ["min-width", "0"], ["overflow-wrap", "anywhere"]]],
+        ["", ".art-site", [["flex", "0 0 auto"], ["min-height", "36px"]]],
+        ["", ".art-partial", [["margin-bottom", "var(--s2)"], ["margin-left", "var(--s1)"], ["margin-right", "var(--s1)"], ["margin-top", "0"]]],
+        ["", ".art-stage", [["background", "var(--surface)"], ["border", "1px solid var(--line)"], ["border-radius", "var(--r-card)"], ["height", "calc(var(--tg-viewport-stable-height, 100vh) - 132px)"], ["min-height", "320px"], ["overflow", "hidden"], ["position", "relative"]]],
+        ["", ".art-frame", [["background", "#fff"], ["border", "0"], ["display", "block"], ["height", "100%"], ["width", "100%"]]],
+        ["", ".art-wait", [["align-items", "center"], ["background", "var(--surface)"], ["display", "flex"], ["flex-direction", "column"], ["gap", "var(--s3)"], ["inset", "0"], ["justify-content", "center"], ["padding-bottom", "var(--s5)"], ["padding-left", "var(--s5)"], ["padding-right", "var(--s5)"], ["padding-top", "var(--s5)"], ["position", "absolute"], ["text-align", "center"]]],
+        ["", ".art-wait-text", [["color", "var(--ink-2)"], ["font-size", "var(--fs-sm)"], ["line-height", "var(--lh-sm)"], ["margin-bottom", "0"], ["margin-left", "0"], ["margin-right", "0"], ["margin-top", "0"]]],
+        ["", ".art-spin", [["animation", "spin 0.9s linear infinite"], ["border", "3px solid var(--fill)"], ["border-radius", "50%"], ["border-top-color", "var(--accent)"], ["height", "32px"], ["width", "32px"]]],
+        ["", ".art-wait.is-error .art-spin", [["display", "none"]]],
+        ["", ".pick", [["align-items", "center"], ["cursor", "pointer"], ["display", "flex"], ["gap", "var(--s3)"], ["min-height", "52px"], ["padding-bottom", "var(--s2)"], ["padding-left", "14px"], ["padding-right", "14px"], ["padding-top", "var(--s2)"]]],
+        ["", ".pick + .pick", [["border-top", "1px solid var(--line)"]]],
+        ["", ".pick input", [["accent-color", "var(--accent)"], ["flex", "0 0 auto"], ["height", "20px"], ["margin-bottom", "0"], ["margin-left", "0"], ["margin-right", "0"], ["margin-top", "0"], ["width", "20px"]]],
+        ["", ".pick-text", [["flex", "1 1 auto"], ["min-width", "0"]]],
+        ["", ".pick-all .shelf-label", [["color", "var(--accent)"]]],
+        ["", ".share-go", [["margin-top", "var(--s4)"]]],
+        ["", ".share-now", [["display", "flex"], ["flex-direction", "column"], ["gap", "var(--s2)"]]],
+        ["", ".share-person", [["background", "var(--surface)"], ["border", "1px solid var(--line)"], ["border-radius", "var(--r-card)"], ["overflow", "hidden"]]],
+        ["", ".share-person .gone-toggle", [["color", "var(--ink)"], ["padding-bottom", "0"], ["padding-left", "14px"], ["padding-right", "14px"], ["padding-top", "0"]]],
+        ["", ".share-items", [["border-top", "1px solid var(--line)"], ["padding-bottom", "var(--s3)"], ["padding-left", "14px"], ["padding-right", "14px"], ["padding-top", "0"]]],
+        ["", ".share-item", [["align-items", "center"], ["display", "flex"], ["gap", "var(--s2)"], ["min-height", "44px"]]],
+        ["", ".share-item + .share-item", [["border-top", "1px solid var(--line)"]]],
+        ["", ".share-item-title", [["flex", "1 1 auto"], ["font-size", "var(--fs-sm)"], ["min-width", "0"], ["overflow", "hidden"], ["text-overflow", "ellipsis"], ["white-space", "nowrap"]]],
+        ["", ".share-stop", [["background", "var(--danger-soft)"], ["border-radius", "var(--r-pill)"], ["color", "var(--danger-ink)"], ["flex", "0 0 auto"], ["font-size", "var(--fs-cap)"], ["font-weight", "600"], ["min-height", "32px"], ["padding-bottom", "0"], ["padding-left", "var(--s3)"], ["padding-right", "var(--s3)"], ["padding-top", "0"]]],
+        ["", ".share-stop-all", [["margin-top", "var(--s3)"]]],
+    ],
+    ('@media (prefers-reduced-motion: reduce)', '.updates-check.is-checking .ic'): [
+        ["@media (prefers-reduced-motion: reduce)", ".art-spin", [["animation", "none"]]],
+    ],
+}
+
 def _expected_now(golden: list) -> list:
     # (the faces' own content: tests/test_miniapp_fonts.py)
     out = [r for r in _as_json(ltr_layout()) if r[1] == "@font-face"]
@@ -486,7 +527,17 @@ def _expected_now(golden: list) -> list:
         out.extend(_FONTS_ADDED.get((ctx, sel), []))
         out.extend(_NARROW_ADDED.get((ctx, sel), []))
         out.extend(_EFFORT_ADDED.get((ctx, sel), []))
-    return _session_page(out)
+    return _artifacts(_session_page(out))
+
+
+def _artifacts(rules: list) -> list:
+    """*rules* with the artifacts rules after their anchors (an anchor may
+    be a rule an earlier change added, so it runs over the result)."""
+    out = []
+    for ctx, sel, props in rules:
+        out.append([ctx, sel, props])
+        out.extend(_ARTIFACTS_ADDED.get((ctx, sel), []))
+    return out
 
 
 def _session_page(rules: list) -> list:

@@ -166,6 +166,9 @@ def resolve_chat_id_int(sess) -> int | None:
 # not send. Plain words, no em dash (UI text).
 NEEDS_ADMIN_REPLY = Msg("tx.needs_admin", "That command needs an admin.",
                         note="Reply or pop-up: a command only an admin may send")
+NEEDS_OWNER_REPLY = Msg("tx.needs_owner", "Only the owner can send that command.",
+                        note="Reply: a Claude Code command only the owner may send from "
+                             "Telegram (/artifacts, the owner's claude.ai pages)")
 # Roadmap 8.83: a resume that would bring a session back in Full access
 # for someone who is not an admin brings it back in Auto and says why.
 RESUME_FULL_NEEDS_ADMIN = Msg("tx.full_needs_admin", "Full access mode needs an admin.",

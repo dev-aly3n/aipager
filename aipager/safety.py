@@ -2299,6 +2299,40 @@ def tool_violation(
     return None
 
 
+#: Claude's artifacts connector (claude.ai pages): its tools are named
+#: ``mcp__<server>__<tool>`` where the server's name holds
+#: ``claude-artifacts`` (``claude_ai_claude-artifacts`` and the like). The
+#: sessions run under the owner's own claude.ai sign-in, so these tools read
+#: and change every artifact of the owner's account: only a turn with the
+#: owner's rights (bypass_safety, or the terminal) may use them. Everyone
+#: else sees artifacts only through the Mini App, which shows each person
+#: what the owner shared with them.
+_ARTIFACTS_TOOL_RE = re.compile(r"mcp__[A-Za-z0-9_-]*claude[-_]artifacts[A-Za-z0-9_-]*__.+")
+#: The artifacts tools whose call may change the list (a hint only).
+ARTIFACTS_WRITE_TOOLS = ("publish_version", "publish_files", "edit_version",
+                         "delete_artifact")
+
+
+def is_artifacts_tool(tool_name) -> bool:
+    """Whether *tool_name* is a tool of the claude.ai artifacts connector."""
+    return isinstance(tool_name, str) and _ARTIFACTS_TOOL_RE.fullmatch(tool_name) is not None
+
+
+REASON_ARTIFACTS_OWNER_ONLY = "artifacts_owner_only"
+_ARTIFACTS_OWNER_ONLY_WORDS = ("{tool}", "reads", "or", "changes", "the", "owner's",
+                               "claude.ai", "artifacts,", "so", "only", "the", "owner's",
+                               "own", "messages", "may", "use", "it")
+_SHAPE_ARTIFACTS_OWNER_ONLY = reason_shape(*_ARTIFACTS_OWNER_ONLY_WORDS)
+
+
+def artifacts_violation(tool_name: str) -> str | None:
+    """The reason a turn without the owner's rights may not run
+    *tool_name*, or None when it is not an artifacts tool."""
+    if not is_artifacts_tool(tool_name):
+        return None
+    return " ".join(_ARTIFACTS_OWNER_ONLY_WORDS).replace("{tool}", tool_name)
+
+
 REASON_TOOL_NOT_ALLOWED = "tool_not_allowed"
 REASON_TOOL_DENIED = "tool_denied"
 _SHAPE_TOOL_NOT_ALLOWED = reason_shape("{tool}", "not", "in", "this", "role's", "allow_tools")
@@ -2335,6 +2369,7 @@ REASON_SHAPES: tuple[tuple[str, str], ...] = (
     (REASON_BASH, _SHAPE_BASH),
     (REASON_TOOL_NOT_ALLOWED, _SHAPE_TOOL_NOT_ALLOWED),
     (REASON_TOOL_DENIED, _SHAPE_TOOL_DENIED),
+    (REASON_ARTIFACTS_OWNER_ONLY, _SHAPE_ARTIFACTS_OWNER_ONLY),
     (REASON_PATH_UNREADABLE, _SHAPE_PATH_UNREADABLE),
     (REASON_PATH_PROTECTED_WRITE, _SHAPE_PATH_PROTECTED_WRITE),
     (REASON_PATH_PROTECTED, _SHAPE_PATH_PROTECTED),

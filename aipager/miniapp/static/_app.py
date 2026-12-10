@@ -2842,7 +2842,9 @@ APP_JS = r"""
     detail:   { section: "view-detail",   topLevel: false, polls: "detail" },
     "new":    { section: "view-new",      topLevel: false, polls: null },
     report:   { section: "view-report",   topLevel: false, polls: null },
-    usage:    { section: "view-usage",    topLevel: true,  polls: null }
+    usage:    { section: "view-usage",    topLevel: true,  polls: null },
+    artifact: { section: "view-artifact", topLevel: false, polls: null },
+    share:    { section: "view-share",    topLevel: false, polls: null }
   };
 
   // ---- Telegram chrome: MainButton and vertical swipes ------------------
@@ -2909,6 +2911,9 @@ APP_JS = r"""
   // No swipe-to-dismiss while typing (a new session, a report) or in a dialog.
   function syncSwipes() {
     var off = currentView.type === "new" || currentView.type === "report" || !!overlayCloser;
+    // An artifact's page scrolls inside its frame: a swipe there must not
+    // close the app.
+    off = off || currentView.type === "artifact";
     if (off === swipesOff || !tg || !tgAtLeast("7.7")) { return; }
     var fn = off ? tg.disableVerticalSwipes : tg.enableVerticalSwipes;
     if (typeof fn !== "function") { return; }
@@ -2924,6 +2929,9 @@ APP_JS = r"""
   function showView(name, extra) {
     var spec = VIEWS[name];
     if (!spec) { return; }            // unknown view: change nothing
+    // Leaving an artifact's page unloads it (a heavy page shares the
+    // app's memory on phones).
+    if (currentView.type === "artifact" && name !== "artifact") { artClearFrame(); }
     currentView = { type: name };
     if (extra) {
       for (var k in extra) {
@@ -5277,6 +5285,398 @@ APP_JS = r"""
   });
   document.getElementById("empty-new").addEventListener("click", openNewSession);
 
+  // ---- artifacts ------------------------------------------------------
+  // Claude's claude.ai pages, under the sessions. The owner sees every one;
+  // anyone else only what the owner shared with them (the section stays
+  // hidden when that is nothing). Every request goes through artFetch,
+  // never apiFetch: a refusal here must not end the app.
+  var ART_LIST_EVERY_MS = 30000;
+  var ART_SLOW_MS = 15000;
+  var ART_LINK_KEY = "aipagerOpenLink";
+  var art = { data: null, sig: "", loadedAt: 0, loading: 0, seq: 0, slug: "",
+              title: "", url: "", frame: null, slowTimer: null };
+
+  // No timer of its own: the server always answers (its helper gives up
+  // after a minute), the page's "taking longer" line offers Try again, and
+  // a list read stuck for two minutes is simply asked again.
+  function artFetch(path, method, body) {
+    var headers = authHeaders();
+    var opts = { method: method || "GET", headers: headers };
+    if (body) {
+      headers["Content-Type"] = "application/json";
+      opts.body = JSON.stringify(body);
+    }
+    return fetch(path, opts).then(function (res) {
+      return res.json().then(null, function () { return {}; }).then(function (data) {
+        return { status: res.status, data: data || {} };
+      });
+    });
+  }
+
+  // The list, at most every 30 s while the sessions are on screen; the
+  // first time (and after a change) read fresh from claude.ai.
+  function artLoad(force) {
+    // After the chat list: every request names the chosen chat.
+    if (!chatList) { return; }
+    if (art.loading && Date.now() - art.loading < 120000) { return; }
+    if (!force && art.loadedAt && Date.now() - art.loadedAt < ART_LIST_EVERY_MS) { return; }
+    var fresh = force || !art.data;
+    art.loading = Date.now();
+    artFetch("/api/artifacts" + (fresh ? "?fresh=1" : "")).then(function (r) {
+      art.loading = 0;
+      art.loadedAt = Date.now();
+      if (r.status === 200) { art.data = r.data; }
+      renderArtifacts();
+    }, function () {
+      art.loading = 0;
+      art.loadedAt = Date.now();
+    });
+  }
+
+  var ART_SHOWN = { ok: true, unavailable: true, failed: true };
+
+  function renderArtifacts() {
+    var d = art.data;
+    var wrap = document.getElementById("art-wrap");
+    if (!d || !ART_SHOWN[d.state]) { wrap.hidden = true; return; }
+    var items = d.items || [];
+    var sig = JSON.stringify([d.state, d.owner, d.can_share, items, L.code,
+                              Math.floor(Date.now() / 60000)]);
+    if (sig === art.sig && !wrap.hidden) { return; }
+    art.sig = sig;
+    wrap.hidden = false;
+    document.getElementById("art-share-btn").hidden = !d.can_share;
+    var msg = "";
+    if (d.state === "unavailable") { msg = t("ui.artifacts.unavailable"); }
+    else if (d.state === "failed") { msg = t("ui.artifacts.failed"); }
+    else if (!items.length) { msg = t("ui.artifacts.empty"); }
+    var note = document.getElementById("art-note");
+    note.hidden = !msg;
+    setText(note, msg);
+    var list = document.getElementById("art-list");
+    list.hidden = !items.length;
+    list.innerHTML = "";
+    items.forEach(function (it) { list.appendChild(artRow(it, d.owner)); });
+  }
+
+  function artRow(it, owner) {
+    var row = make("button", "shelf-row art-row");
+    var mark = make("span", "art-icon");
+    mark.innerHTML = icon("page");
+    var text = make("span", "shelf-text");
+    var label = make("span", "shelf-label");
+    label.setAttribute("dir", "auto");      // someone's title, any script
+    label.textContent = plain(it.title);
+    text.appendChild(label);
+    if (owner && it.shared) {
+      var meta = make("span", "shelf-meta");
+      meta.textContent = tn("ui.artifacts.shared_with", it.shared);
+      text.appendChild(meta);
+    }
+    row.appendChild(mark);
+    row.appendChild(text);
+    if (typeof it.updated === "number") {
+      var age = make("span", "shelf-age");
+      age.textContent = formatAge(Math.max(0, Date.now() / 1000 - it.updated));
+      row.appendChild(age);
+    }
+    row.addEventListener("click", function () { openArtifact(it.slug, it.title); });
+    return row;
+  }
+
+  // The page: "sit tight" at once, the frame when the ticket is there.
+  function artWait(mode, text, retry) {
+    if (art.slowTimer) { clearTimeout(art.slowTimer); art.slowTimer = null; }
+    var w = document.getElementById("art-wait");
+    w.hidden = mode === "none";
+    w.classList.toggle("is-error", mode === "error");
+    document.getElementById("art-loading-text").hidden = mode !== "loading";
+    document.getElementById("art-slow").hidden = true;
+    var err = document.getElementById("art-error");
+    err.hidden = mode !== "error";
+    setText(err, mode === "error" ? text : "");
+    document.getElementById("art-retry").hidden = !(mode === "error" && retry);
+  }
+
+  function artClearFrame() {
+    art.seq += 1;
+    if (art.slowTimer) { clearTimeout(art.slowTimer); art.slowTimer = null; }
+    if (art.frame && art.frame.parentNode) { art.frame.parentNode.removeChild(art.frame); }
+    art.frame = null;
+  }
+
+  function openArtifact(slug, title) {
+    artClearFrame();
+    var seq = art.seq;
+    art.slug = slug;
+    art.title = title || "";
+    art.url = "";
+    setText(document.getElementById("art-title"), plain(art.title));
+    document.getElementById("art-site").hidden = true;
+    document.getElementById("art-partial").hidden = true;
+    artWait("loading");
+    showView("artifact");
+    art.slowTimer = setTimeout(function () {
+      if (seq !== art.seq) { return; }
+      document.getElementById("art-slow").hidden = false;
+      document.getElementById("art-retry").hidden = false;
+    }, ART_SLOW_MS);
+    artFetch("/api/artifacts/open", "POST", { slug: slug }).then(function (r) {
+      if (seq !== art.seq) { return; }
+      var d = r.data || {};
+      art.url = typeof d.url === "string" ? d.url : "";
+      document.getElementById("art-site").hidden = !/^https:/i.test(art.url);
+      if (r.status === 200 && d.ticket) {
+        if (d.title) { setText(document.getElementById("art-title"), plain(d.title)); }
+        document.getElementById("art-partial").hidden = !d.partial;
+        artShowFrame(d.ticket, seq);
+        return;
+      }
+      var owner = !!(art.data && art.data.owner);
+      var key = r.status === 404 ? "ui.artifacts.gone"
+        : r.status === 413 ? "ui.artifacts.too_big"
+        : (r.status === 503 && owner) ? "ui.artifacts.unavailable" : "ui.artifacts.open_failed";
+      artWait("error", t(key), r.status !== 404 && r.status !== 413);
+      if (r.status === 404) { art.loadedAt = 0; }     // the list is read again
+    }, function () {
+      if (seq === art.seq) { artWait("error", t("ui.artifacts.open_failed"), true); }
+    });
+  }
+
+  function artShowFrame(ticket, seq) {
+    var f = document.createElement("iframe");
+    f.className = "art-frame";
+    // Its own opaque origin: no sign-in, storage, page or API of the app.
+    f.setAttribute("sandbox", "allow-scripts");
+    f.setAttribute("referrerpolicy", "no-referrer");
+    f.setAttribute("title", document.getElementById("art-title").textContent);
+    f.addEventListener("load", function () { if (seq === art.seq) { artWait("none"); } });
+    f.src = "/artifact-view/" + encodeURIComponent(ticket);
+    art.frame = f;
+    document.getElementById("art-stage").appendChild(f);
+  }
+
+  // A link tapped in the page: only https, only from our own frame, opened
+  // by Telegram in the same handler (it allows that only right after a tap).
+  function openExternal(url) {
+    if (typeof url !== "string" || url.length > 2048 || !/^https:/i.test(url)) { return; }
+    if (tg && typeof tg.openLink === "function") {
+      try { tg.openLink(url); return; } catch (e) { /* older client */ }
+    }
+    try { window.open(url, "_blank", "noopener"); } catch (e2) { /* blocked */ }
+  }
+
+  function onFrameMessage(e) {
+    if (!art.frame || e.source !== art.frame.contentWindow) { return; }
+    var data = e.data;
+    if (data && typeof data === "object") { openExternal(data[ART_LINK_KEY]); }
+  }
+  if (typeof window.addEventListener === "function") {
+    window.addEventListener("message", onFrameMessage);
+  }
+
+  document.getElementById("art-site").addEventListener("click", function () {
+    openExternal(art.url);
+  });
+  document.getElementById("art-retry").addEventListener("click", function () {
+    openArtifact(art.slug, art.title);
+  });
+
+  // ---- sharing (the owner only; the server checks it on every call) ----
+  var shr = { data: null, what: {}, who: {}, open: {}, seq: 0, busy: false };
+
+  function shareStatus(text, err) {
+    var el = document.getElementById("share-status");
+    el.textContent = text || "";
+    el.className = "rp-status" + (err ? " is-err" : "");
+    el.hidden = !text;
+    if (text) { haptic("notify", err ? "error" : "success"); }
+  }
+
+  function openShare() {
+    shr.busy = false;
+    shr.seq += 1;
+    var seq = shr.seq;
+    shr.what = {};
+    shr.who = {};
+    document.getElementById("share-wait").hidden = false;
+    document.getElementById("share-body").hidden = true;
+    shareStatus("");
+    showView("share");
+    artFetch("/api/artifacts/shares").then(function (r) {
+      if (seq !== shr.seq) { return; }
+      shr.data = r.status === 200 ? r.data : { people: [], artifacts: [], shares: {} };
+      renderShare();
+      if (r.status !== 200) { shareStatus(t("ui.share.failed"), true); }
+    }, function () {
+      if (seq !== shr.seq) { return; }
+      shr.data = { people: [], artifacts: [], shares: {} };
+      renderShare();
+      shareStatus(t("ui.share.failed"), true);
+    });
+  }
+
+  function personName(p) { return p.label ? "@" + p.label : String(p.id); }
+
+  function renderShare() {
+    var d = shr.data || {};
+    var people = d.people || [];
+    document.getElementById("share-wait").hidden = true;
+    document.getElementById("share-body").hidden = false;
+    pickList(document.getElementById("share-what"), (d.artifacts || []).map(function (a) {
+      return { id: a.slug, title: a.title, dir: "auto" };
+    }), shr.what);
+    pickList(document.getElementById("share-who"), people.map(function (p) {
+      return { id: p.id, title: personName(p), sub: joinList(p.chats || []), dir: "ltr" };
+    }), shr.who);
+    document.getElementById("share-nobody").hidden = people.length > 0;
+    shareSync();
+    renderShareNow();
+  }
+
+  function pickRow(title, sub, dir) {
+    var el = make("label", "pick");
+    var box = document.createElement("input");
+    box.type = "checkbox";
+    var text = make("span", "pick-text");
+    var label = make("span", "shelf-label");
+    label.setAttribute("dir", dir || "auto");
+    label.textContent = plain(title);
+    text.appendChild(label);
+    if (sub) {
+      var meta = make("span", "shelf-meta");
+      meta.setAttribute("dir", "auto");
+      meta.textContent = plain(sub);
+      text.appendChild(meta);
+    }
+    el.appendChild(box);
+    el.appendChild(text);
+    return { el: el, box: box };
+  }
+
+  // A checklist with "Select all" on top: it ticks every row listed now.
+  function pickList(host, rows, chosen) {
+    host.innerHTML = "";
+    host.hidden = rows.length === 0;
+    if (!rows.length) { return; }
+    var all = pickRow(t("ui.share.select_all"), "", "auto");
+    all.el.classList.add("pick-all");
+    host.appendChild(all.el);
+    var boxes = [];
+    function syncAll() {
+      var n = boxes.filter(function (b) { return b.checked; }).length;
+      all.box.checked = n === boxes.length;
+      all.box.indeterminate = n > 0 && n < boxes.length;
+    }
+    rows.forEach(function (r) {
+      var p = pickRow(r.title, r.sub, r.dir);
+      p.box.checked = !!chosen[r.id];
+      p.box.addEventListener("change", function () {
+        if (p.box.checked) { chosen[r.id] = true; } else { delete chosen[r.id]; }
+        syncAll();
+        shareSync();
+      });
+      boxes.push(p.box);
+      host.appendChild(p.el);
+    });
+    all.box.addEventListener("change", function () {
+      var on = all.box.checked;
+      rows.forEach(function (r, i) {
+        boxes[i].checked = on;
+        if (on) { chosen[r.id] = true; } else { delete chosen[r.id]; }
+      });
+      syncAll();
+      shareSync();
+    });
+    syncAll();
+  }
+
+  function shareSync() {
+    var btn = document.getElementById("share-go");
+    btn.disabled = shr.busy || !Object.keys(shr.what).length || !Object.keys(shr.who).length;
+  }
+
+  function sharePost(body) {
+    if (shr.busy) { return; }
+    shr.busy = true;
+    shareSync();
+    var seq = shr.seq;
+    artFetch("/api/artifacts/shares", "POST", body).then(function (r) {
+      shr.busy = false;
+      if (seq !== shr.seq) { return; }
+      if (r.status === 200) {
+        shr.data = r.data;
+        if (body.add) { shr.what = {}; shr.who = {}; }
+        renderShare();
+        shareStatus(body.add ? t("ui.share.done") : "");
+        art.loadedAt = 0;                       // the counts on the list change
+        return;
+      }
+      shareSync();
+      shareStatus(t("ui.share.failed"), true);
+    }, function () {
+      shr.busy = false;
+      shareSync();
+      shareStatus(t("ui.share.failed"), true);
+    });
+  }
+
+  function renderShareNow() {
+    var d = shr.data || {};
+    var host = document.getElementById("share-now");
+    host.innerHTML = "";
+    var titles = Object.create(null);
+    (d.artifacts || []).forEach(function (a) { titles[a.slug] = a.title; });
+    var shown = 0;
+    (d.people || []).forEach(function (p) {
+      var slugs = ((d.shares || {})[p.id] || []).filter(function (s) { return s in titles; });
+      if (!slugs.length) { return; }
+      shown += 1;
+      var box = make("div", "share-person");
+      var head = make("button", "gone-toggle");
+      var body = make("div", "share-items");
+      var open = !!shr.open[p.id];
+      setDisclosure(head, personName(p), open, tn("ui.share.count", slugs.length));
+      body.hidden = !open;
+      head.addEventListener("click", function () {
+        shr.open[p.id] = !shr.open[p.id];
+        renderShareNow();
+      });
+      slugs.forEach(function (slug) {
+        var row = make("div", "share-item");
+        var name = make("span", "share-item-title");
+        name.setAttribute("dir", "auto");
+        name.textContent = plain(titles[slug]);
+        var stop = make("button", "share-stop");
+        stop.textContent = t("ui.share.stop");
+        stop.addEventListener("click", function () {
+          sharePost({ remove: { person: p.id, slugs: [slug] } });
+        });
+        row.appendChild(name);
+        row.appendChild(stop);
+        body.appendChild(row);
+      });
+      var all = make("button", "share-stop share-stop-all");
+      all.textContent = t("ui.share.stop_all");
+      all.addEventListener("click", function () {
+        sharePost({ remove: { person: p.id, all: true } });
+      });
+      body.appendChild(all);
+      box.appendChild(head);
+      box.appendChild(body);
+      host.appendChild(box);
+    });
+    document.getElementById("share-now-wrap").hidden = shown === 0;
+  }
+
+  document.getElementById("art-share-btn").addEventListener("click", openShare);
+  document.getElementById("share-go").addEventListener("click", function () {
+    var slugs = Object.keys(shr.what);
+    var people = Object.keys(shr.who);
+    if (!slugs.length || !people.length) { return; }
+    sharePost({ add: { people: people, slugs: slugs } });
+  });
+
   // ---- top-level tabs -------------------------------------------------
 
   var mainTab = "sessions";
@@ -5628,6 +6028,8 @@ APP_JS = r"""
     if (connState) { setConnState(connState); }
     // The grid's nodes carry their words: build them again.
     gridSig = null;
+    art.sig = "";
+    renderArtifacts();
     tileMap = Object.create(null);
     beaconMap = Object.create(null);
     shelfMap = Object.create(null);
@@ -5684,6 +6086,8 @@ APP_JS = r"""
           consecutiveFailures = 0;
           setConnState("live");
           renderGrid(data);
+          // The artifacts list after the sessions: it never delays them.
+          artLoad(false);
         })
         .catch(handleFetchError);
     } else {

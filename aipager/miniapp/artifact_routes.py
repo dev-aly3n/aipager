@@ -1,0 +1,264 @@
+"""The Mini App's Artifacts routes (aipager.artifacts).
+
+- ``GET /api/artifacts``: the artifacts the viewer may see. The owner sees
+  all of them; anyone else only what the owner shared with them (nothing
+  shared: ``state: "hidden"``, and the helper is not even started). Never
+  403 for a member: the page's own fetch helper would read that as an
+  expired sign-in and stop.
+- ``POST /api/artifacts/open``: prepares a page (the kept copy when its
+  version is current, else read now) and gives a one-use ticket.
+- ``GET /artifact-view/{ticket}``: the page, isolated (aipager.artifacts.
+  page). No initData: a frame cannot send it. The ticket is the gate:
+  unguessable, one use, ``service.TICKET_TTL`` seconds, given only to a
+  viewer who may see that artifact.
+- ``GET`` / ``POST /api/artifacts/shares``: the owner's share page: who
+  can be picked, the artifacts, who sees which; add and remove.
+
+Owner = ``report_flow.is_owner`` (one person). Every refusal of the share
+routes follows ``_report_gate``'s order: 401, 403 (not a member), 409 (no
+single owner), 403 (not the owner), 429 (writes).
+"""
+
+from __future__ import annotations
+
+import logging
+
+log = logging.getLogger(__name__)
+
+#: How many ids or slugs one share request may name.
+SHARE_REQUEST_MAX = 500
+
+
+def _service():
+    from aipager.artifacts import service
+    return service.SERVICE
+
+
+def _person_id(value) -> int | None:
+    """A Telegram user id from the page (sent as a string), or None."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value if value > 0 else None
+    if isinstance(value, str) and value.isdigit() and len(value) <= 20:
+        return int(value)
+    return None
+
+
+class ArtifactRoutesMixin:
+    """Mixed into :class:`aipager.miniapp.server.MiniAppServer`."""
+
+    def _art_owner(self, user_id) -> bool:
+        from aipager.bot import report_flow
+        return report_flow.is_owner(self.bot, user_id)
+
+    def _share_people(self, tr=None) -> list[dict]:
+        """Everyone the owner can share with: each member of the owner's
+        chats except the owner, once, with the chats they are in (scope
+        mode); the team's users (legacy team mode); nobody in personal
+        mode."""
+        from aipager.bot import report_flow
+        owner = report_flow.resolve_owner(self.bot)
+        people: dict[int, dict] = {}
+        if self.bot.scopes is not None:
+            for scope in self.bot.scopes:
+                for member in scope.members:
+                    if member.id == owner or not isinstance(member.id, int):
+                        continue
+                    entry = people.setdefault(
+                        member.id, {"id": str(member.id), "label": member.label or "",
+                                    "chats": []})
+                    label = self._chat_label(scope.chat_id, tr)
+                    if label not in entry["chats"]:
+                        entry["chats"].append(label)
+        elif getattr(self.bot, "team", None) is not None:
+            for user in self.bot.team.users.values():
+                if user.id == owner:
+                    continue
+                people[user.id] = {"id": str(user.id), "label": user.label or "",
+                                   "chats": []}
+        return list(people.values())
+
+    async def _handle_artifacts_get(self, request):
+        from aiohttp import web
+
+        from aipager.artifacts import service as sv
+
+        result = await self._authenticate_user(request, "/api/artifacts")
+        if isinstance(result, web.Response):
+            return result
+        _scope_chat_id, user_id = result
+        owner = self._art_owner(user_id)
+        if not owner and not sv.load_shares().get(user_id):
+            # Nothing shared with this person: no list, no helper started.
+            return web.json_response({"state": "hidden", "owner": False, "items": []})
+        svc = _service()
+        listing = await svc.listing(fresh=request.query.get("fresh") == "1")
+        if listing.status != "ok":
+            state = listing.status if owner or listing.status == "failed" else "hidden"
+            return web.json_response({"state": state, "reason": listing.reason if owner else "",
+                                      "owner": owner, "items": []})
+        shares = sv.load_shares() if owner else {}
+        counts: dict[str, int] = {}
+        if owner:
+            valid = {int(p["id"]) for p in self._share_people()}
+            for person, slugs in shares.items():
+                if person not in valid:
+                    continue
+                for slug in slugs:
+                    counts[slug] = counts.get(slug, 0) + 1
+        items = []
+        for item in svc.visible(listing.items, owner=owner, person=user_id):
+            row = {"slug": item.slug, "title": item.title, "updated": item.updated}
+            if owner:
+                row["shared"] = counts.get(item.slug, 0)
+            items.append(row)
+        if not owner and not items:
+            return web.json_response({"state": "hidden", "owner": False, "items": []})
+        return web.json_response({"state": "ok", "owner": owner, "items": items,
+                                  "can_share": owner and bool(items)})
+
+    async def _handle_artifacts_open(self, request):
+        from aiohttp import web
+
+        result = await self._authenticate_user(request, "/api/artifacts/open")
+        if isinstance(result, web.Response):
+            return result
+        _scope_chat_id, user_id = result
+        if not self._allow_write(user_id):
+            log.info("miniapp: artifact open refused (429) - rate limited")
+            return web.json_response({"error": "too_many_requests"}, status=429)
+        try:
+            body = await request.json()
+        except Exception:  # noqa: BLE001 - any unreadable body is a bad request
+            body = None
+        slug = body.get("slug") if isinstance(body, dict) else None
+        if not isinstance(slug, str):
+            return web.json_response({"error": "bad_request"}, status=400)
+        svc = _service()
+        opened = await svc.open(slug, owner=self._art_owner(user_id), person=user_id)
+        if opened.status == "ok" and opened.page is not None:
+            page = opened.page
+            log.info("miniapp: artifact opened (%d bytes)", len(page.html))
+            return web.json_response({"ticket": opened.ticket, "title": page.title,
+                                      "url": page.url, "partial": page.partial})
+        known = svc.known(slug)
+        url = known.url if known is not None else ""
+        status = {"not_found": 404, "too_big": 413, "unavailable": 503}.get(opened.status, 502)
+        log.info("miniapp: artifact open refused (%d) - %s", status, opened.status)
+        return web.json_response({"error": opened.status,
+                                  "url": url if status == 413 else ""}, status=status)
+
+    async def _handle_artifact_view(self, request):
+        from aiohttp import web
+
+        from aipager.artifacts import page as art_page
+
+        page = _service().redeem(request.match_info.get("ticket", ""))
+        if page is None:
+            return web.Response(status=404, text="gone",
+                                headers={"Cache-Control": "no-store"})
+        return web.Response(body=art_page.build(page.html), content_type="text/html",
+                            charset="utf-8", headers=dict(art_page.HEADERS))
+
+    async def _share_gate(self, request, route_name: str, *, write: bool):
+        from aiohttp import web
+
+        from aipager.bot import report_flow
+
+        result = await self._authenticate_user(request, route_name)
+        if isinstance(result, web.Response):
+            return result
+        _scope_chat_id, user_id = result
+        if report_flow.resolve_owner(self.bot) is None:
+            log.info("miniapp: %s refused (409) - no single owner", route_name)
+            return web.json_response({"error": "no_owner"}, status=409)
+        if not self._art_owner(user_id):
+            log.info("miniapp: %s refused (403) - not the owner", route_name)
+            return web.json_response({"error": "forbidden"}, status=403)
+        if write and not self._allow_write(user_id):
+            log.info("miniapp: %s refused (429) - rate limited", route_name)
+            return web.json_response({"error": "too_many_requests"}, status=429)
+        return user_id
+
+    def _shares_body(self, request, user_id, listing) -> dict:
+        from aipager.artifacts import service as sv
+        tr = self._viewer_tr(request, user_id)
+        people = self._share_people(tr)
+        valid = {p["id"] for p in people}
+        shares = {str(p): sorted(s) for p, s in sv.load_shares().items() if str(p) in valid}
+        items = [{"slug": i.slug, "title": i.title} for i in listing.items] \
+            if listing.status == "ok" else []
+        return {"state": listing.status, "people": people, "artifacts": items,
+                "shares": shares}
+
+    async def _handle_artifact_shares_get(self, request):
+        from aiohttp import web
+
+        result = await self._share_gate(request, "/api/artifacts/shares", write=False)
+        if isinstance(result, web.Response):
+            return result
+        listing = await _service().listing()
+        return web.json_response(self._shares_body(request, result, listing))
+
+    async def _handle_artifact_shares_post(self, request):
+        from aiohttp import web
+
+        from aipager.artifacts import service as sv
+
+        result = await self._share_gate(request, "/api/artifacts/shares", write=True)
+        if isinstance(result, web.Response):
+            return result
+        user_id = result
+        try:
+            body = await request.json()
+        except Exception:  # noqa: BLE001 - any unreadable body is a bad request
+            body = None
+        if not isinstance(body, dict):
+            return web.json_response({"error": "bad_request"}, status=400)
+        valid = {int(p["id"]) for p in self._share_people()}
+        shares = sv.load_shares()
+        listing = await _service().listing()
+        add, remove = body.get("add"), body.get("remove")
+        if isinstance(add, dict) and remove is None:
+            people = add.get("people")
+            slugs = add.get("slugs")
+            if not (isinstance(people, list) and isinstance(slugs, list)
+                    and 0 < len(people) <= SHARE_REQUEST_MAX
+                    and 0 < len(slugs) <= SHARE_REQUEST_MAX):
+                return web.json_response({"error": "bad_request"}, status=400)
+            ids = [_person_id(p) for p in people]
+            if any(i is None or i not in valid for i in ids):
+                return web.json_response({"error": "bad_request"}, status=400)
+            if listing.status != "ok":
+                return web.json_response({"error": listing.status}, status=503)
+            listed = {i.slug for i in listing.items}
+            if not all(isinstance(s, str) and s in listed for s in slugs):
+                return web.json_response({"error": "bad_request"}, status=400)
+            for person in ids:
+                shares.setdefault(person, set()).update(slugs)
+        elif isinstance(remove, dict) and add is None:
+            person = _person_id(remove.get("person"))
+            slugs = remove.get("slugs")
+            if person is None:
+                return web.json_response({"error": "bad_request"}, status=400)
+            if remove.get("all") is True:
+                shares.pop(person, None)
+            elif (isinstance(slugs, list) and 0 < len(slugs) <= SHARE_REQUEST_MAX
+                  and all(isinstance(s, str) for s in slugs)):
+                left = shares.get(person, set()) - set(slugs)
+                if left:
+                    shares[person] = left
+                else:
+                    shares.pop(person, None)
+            else:
+                return web.json_response({"error": "bad_request"}, status=400)
+        else:
+            return web.json_response({"error": "bad_request"}, status=400)
+        try:
+            sv.save_shares(shares)
+        except OSError:
+            log.warning("miniapp: artifact shares not saved", exc_info=True)
+            return web.json_response({"error": "not_saved"}, status=500)
+        log.info("miniapp: artifact shares changed (%d people)", len(shares))
+        return web.json_response(self._shares_body(request, user_id, listing))

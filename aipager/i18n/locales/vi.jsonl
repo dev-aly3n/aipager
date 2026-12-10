@@ -794,6 +794,7 @@
 {"k": "route.which_stop", "src": "aba80827", "v": "Dừng phiên nào?"}
 {"k": "safety.notice", "src": "d9e4c4b5", "v": "🛑 <b>{session}</b> · Bị quy tắc an toàn chặn: {reason} (đã dừng)"}
 {"k": "safety.notice_not_stopped", "src": "e5c1a7f7", "v": "🛑 <b>{session}</b> · Bị quy tắc an toàn chặn: {reason}"}
+{"k": "safety.reason.artifacts_owner_only", "src": "8f9fd787", "v": "{tool} đọc hoặc thay đổi các artifact claude.ai của chủ sở hữu, nên chỉ tin nhắn của chính chủ sở hữu mới được dùng nó"}
 {"k": "safety.reason.bash", "src": "f380389e", "v": "Lệnh Bash bị quy tắc an toàn chặn"}
 {"k": "safety.reason.bash_search", "src": "74dafe28", "v": "Lệnh Bash bị quy tắc an toàn chặn: không được tìm kiếm hay liệt kê toàn bộ thư mục home hoặc /; hãy tìm bên trong một thư mục dự án"}
 {"k": "safety.reason.glob_climbs", "src": "a10bc4b6", "v": "{tool} dùng glob đi ra ngoài thư mục bằng .."}
@@ -1193,6 +1194,7 @@
 {"k": "tx.api.rate_limit_wait", "src": "a2053ce3", "v": "Đã chạm giới hạn số yêu cầu. Chờ {seconds} giây rồi thử lại."}
 {"k": "tx.full_needs_admin", "src": "20f8f3e6", "v": "Chế độ Toàn quyền chỉ dành cho quản trị viên."}
 {"k": "tx.needs_admin", "src": "a2f55b85", "v": "Lệnh đó chỉ dành cho quản trị viên."}
+{"k": "tx.needs_owner", "src": "98f126bf", "v": "Chỉ chủ sở hữu mới gửi được lệnh đó."}
 {"k": "tx.retry_others", "src": "4ad540c7", "v": "Chỉ người đã gửi lệnh đó mới thử lại được."}
 {"k": "tx.truncated", "src": "27710457", "v": "…[đã cắt bớt]"}
 {"k": "ui.action.failed", "src": "1bd1baa4", "v": "Không thực hiện được."}
@@ -1212,6 +1214,19 @@
 {"k": "ui.answer.send_failed", "src": "9a2e8fac", "v": "Không gửi được yêu cầu vào chat."}
 {"k": "ui.answer.sent", "src": "ba35b7cb", "v": "Đã gửi vào chat. Hãy trả lời ở đó."}
 {"k": "ui.answer.unreachable", "src": "f159beba", "v": "Không kết nối được máy chủ. Không có gì được gửi."}
+{"k": "ui.artifacts.empty", "src": "bfff49a2", "v": "Chưa có artifact nào. Khi Claude đăng một trang, trang đó sẽ hiện ở đây."}
+{"k": "ui.artifacts.failed", "src": "39af03a3", "v": "Không tải được artifact. Hãy thử lại sau giây lát."}
+{"k": "ui.artifacts.gone", "src": "f52af180", "v": "Artifact này không còn nữa."}
+{"k": "ui.artifacts.loading", "src": "e4c5727b", "v": "Chờ chút nhé, đang tải artifact."}
+{"k": "ui.artifacts.open_failed", "src": "29f5edf5", "v": "Không tải được artifact này. Hãy thử lại."}
+{"k": "ui.artifacts.open_site", "src": "547cdc93", "v": "Mở trên claude.ai"}
+{"k": "ui.artifacts.partial", "src": "8f29b864", "v": "Một số phần của artifact này chỉ hoạt động trên claude.ai."}
+{"k": "ui.artifacts.share", "src": "09ca55ca", "v": "Chia sẻ"}
+{"k": "ui.artifacts.shared_with", "src": "9e797f0b", "v": {"one": "Đã chia sẻ với {n} người", "other": "Đã chia sẻ với {n} người"}}
+{"k": "ui.artifacts.slow", "src": "2f91e20f", "v": "Việc này lâu hơn bình thường."}
+{"k": "ui.artifacts.title", "src": "a5b79f59", "v": "Artifact"}
+{"k": "ui.artifacts.too_big", "src": "f93f366a", "v": "Artifact này quá lớn để hiện ở đây. Hãy mở trên claude.ai."}
+{"k": "ui.artifacts.unavailable", "src": "29088c45", "v": "Để dùng artifact, Claude Code cần đăng nhập bằng tài khoản claude.ai."}
 {"k": "ui.beacon.asking", "src": "a9aba81f", "v": "Claude đang hỏi bạn điều gì đó."}
 {"k": "ui.beacon.open_aria", "src": "6aebd26f", "v": "Mở {session}"}
 {"k": "ui.beacon.peer_message", "src": "2d88ee65", "v": "Một phiên khác đã gửi tin nhắn cần bạn duyệt."}
@@ -1532,6 +1547,18 @@
 {"k": "ui.settings.reset_failed", "src": "38256d55", "v": "Một số cài đặt không đặt lại được. Hãy mở lại để thử lại."}
 {"k": "ui.settings.save_failed", "src": "cdb1d51d", "v": "Không lưu được. Giá trị trên màn hình là giá trị đang được lưu."}
 {"k": "ui.settings.saved", "src": "9d4af690", "v": "Đã lưu."}
+{"k": "ui.share.count", "src": "648760c3", "v": {"one": "{n} artifact", "other": "{n} artifact"}}
+{"k": "ui.share.done", "src": "43625ae4", "v": "Đã chia sẻ. Giờ họ có thể mở trong Mini App của họ."}
+{"k": "ui.share.failed", "src": "e4e7bf30", "v": "Không lưu được. Hãy thử lại."}
+{"k": "ui.share.nobody", "src": "0adf44b2", "v": "Chưa có ai để chia sẻ. Những người bạn thêm vào các cuộc chat bằng aipager config sẽ hiện ở đây."}
+{"k": "ui.share.now", "src": "10e05e6e", "v": "Đang chia sẻ"}
+{"k": "ui.share.select_all", "src": "913afff1", "v": "Chọn tất cả"}
+{"k": "ui.share.stop", "src": "a13a9514", "v": "Gỡ quyền xem"}
+{"k": "ui.share.stop_all", "src": "03db141b", "v": "Gỡ tất cả quyền xem"}
+{"k": "ui.share.sub", "src": "180586f7", "v": "Chỉ bạn thấy artifact của mình cho đến khi bạn chia sẻ."}
+{"k": "ui.share.title", "src": "5f31ca19", "v": "Chia sẻ artifact"}
+{"k": "ui.share.what", "src": "bdd06fb7", "v": "Bạn muốn chia sẻ gì?"}
+{"k": "ui.share.who", "src": "fde90e84", "v": "Ai được xem?"}
 {"k": "ui.shell.actions_aria", "src": "b086cae4", "v": "Thao tác phiên"}
 {"k": "ui.shell.chat_aria", "src": "2ced57f1", "v": "Chat"}
 {"k": "ui.shell.loading", "src": "33ce4174", "v": "Đang tải…"}
