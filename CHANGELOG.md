@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - In a session, Claude's artifacts tools (and `/artifacts` sent from Telegram) are for the owner's own messages only: they read and change every artifact of the owner's claude.ai account.
 
+### Fixed
+- Plan limits in `/usage` and the Mini App's Usage tab no longer drop back to an old, lower number when an idle session's status line repeats what it last heard: within the same window a lower number from a session's status line no longer replaces a higher one. When aipager cannot ask Claude Code for fresh numbers (for example on a login token), its log now says why.
+
 ## [1.9.0] - 2026-12-09
 
 ### Changed

@@ -189,10 +189,12 @@ def test_a_status_line_reading_with_a_window_the_check_lacks_replaces_it():
     assert "seven_day" in _shown()
 
 
-def test_status_line_over_status_line_keeps_arrival_order():
+def test_a_lower_status_line_of_the_same_window_does_not_replace_a_status_line():
+    """Plan use only rises within a window: a lower status line is an idle
+    session repeating older numbers (2026-12-10 report)."""
     usage_store.note_plan("frontend", {"five_hour": Window(42, FIVE)}, LOGIN, now=NOW)
     usage_store.note_plan("backend", {"five_hour": Window(5, FIVE)}, LOGIN, now=NOW + 1)
-    assert _shown()["five_hour"].pct == 5
+    assert _shown()["five_hour"].pct == 42
 
 
 def test_another_sign_ins_status_line_does_not_touch_the_check():
