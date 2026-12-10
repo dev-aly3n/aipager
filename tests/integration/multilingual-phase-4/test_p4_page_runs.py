@@ -547,8 +547,12 @@ def test_en_script_built_text_equals_the_base_page(en):
 
 
 def test_en_requests_equal_the_base_page(en):
+    """The same requests, but for the artifacts list a later change added
+    after the sessions (aipager.artifacts)."""
     base = json.loads(BASE_PAGE.read_text(encoding="utf-8"))
-    assert [list(c) for c in _dynamic(en["detail"])["calls"]] == base["detail"]["calls"]
+    calls = [list(c) for c in _dynamic(en["detail"])["calls"]
+             if not c[1].startswith("/api/artifacts")]
+    assert calls == base["detail"]["calls"]
 
 
 #: Labels a later change removed on purpose: the folder picker's "+" (read

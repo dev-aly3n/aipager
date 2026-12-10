@@ -33,7 +33,9 @@ LISTED_CODES = {
     # ("peer message authority").
     "send_unmanaged",
     # A turn held to a members' root folder (user-root-folders).
-    "root_cwd_write", "root_cwd_search", "outside_root_read"}
+    "root_cwd_write", "root_cwd_search", "outside_root_read",
+    # The claude.ai artifacts tools on a turn without the owner's rights.
+    "artifacts_owner_only"}
 
 #: The code each writer's sentence (S.safety_reasons(), in order) is, per
 #: design.md section B's table.

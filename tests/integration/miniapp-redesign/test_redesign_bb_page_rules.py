@@ -200,12 +200,13 @@ def test_notice_has_role_status(self_page):
     assert 'role="status"' in _tag(self_page, "notice")
 
 
-def test_exactly_six_views(self_page):
+def test_exactly_eight_views(self_page):
     """The four of the redesign plus the problem report page (8.112
-    follow-up) and the Usage page (8.131)."""
+    follow-up), the Usage page (8.131) and the artifact and share pages
+    (aipager.artifacts)."""
     ids = re.findall(r'<section[^>]*\bid="(view-[a-z]+)"', self_page)
-    assert sorted(ids) == ["view-detail", "view-grid", "view-new",
-                           "view-report", "view-settings", "view-usage"]
+    assert sorted(ids) == ["view-artifact", "view-detail", "view-grid", "view-new",
+                           "view-report", "view-settings", "view-share", "view-usage"]
 
 
 def test_no_inline_event_handlers(self_page):
