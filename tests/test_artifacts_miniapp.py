@@ -355,21 +355,45 @@ def test_the_owner_is_told_why_artifacts_are_unavailable(mk_bot, run_async, fake
      b"<!doctype html><script>"),
     (b"<!doctype html><script>evil()</script><html><head></head></html>",
      b"<!doctype html><script>(function"),
-    # Review 4: a script before the doctype runs after the shim, and what
-    # may precede a doctype in standards mode keeps the shim after it.
-    (b"<script>evil()</script><!doctype html><html></html>", b"<script>(function"),
     (b"\xef\xbb\xbf<!doctype html><html></html>", b"\xef\xbb\xbf<!doctype html><script>"),
-    (b"<!-- c --><!doctype html><html></html>", b"<!-- c --><!doctype html><script>"),
-    (b'<?xml version="1.0"?>\n<!DOCTYPE html><html></html>',
-     b'<?xml version="1.0"?>\n<!DOCTYPE html><script>'),
+    (b"\xef\xbb\xbf<p>x</p>", b"\xef\xbb\xbf<script>"),
 ], ids=["head", "html-only", "doctype-only", "fragment", "head-after-body",
-        "head-in-comment", "script-before-head", "script-before-doctype", "bom",
-        "comment-before-doctype", "xml-declaration"])
+        "head-in-comment", "script-before-head", "bom", "bom-fragment"])
 def test_the_shim_goes_first(html, starts):
     built = art_page.build(html)
     assert built.startswith(starts)
     assert built.count(art_page.SHIM.encode()) == 1
     assert built.replace(art_page.SHIM.encode(), b"") == html
+
+
+@pytest.mark.parametrize("html", [
+    b"<!-- c --><!doctype html><html></html>",
+    b'<?xml version="1.0"?>\n<!DOCTYPE html><html></html>',
+    # Review 5: however the browser ends a comment, a script between
+    # comments before the doctype runs after the shim.
+    b"<!-- a --><script>evil()</script><!-- b --><!doctype html><html></html>",
+    b"<!--><script>evil()</script>--><!doctype html><html></html>",
+    b"<!-- a --!><script>evil()</script><!-- b --><!doctype html><html></html>",
+    b"<!---><script>evil()</script><!doctype html><html></html>",
+    # Review 4: a script before the doctype.
+    b"<script>evil()</script><!doctype html><html></html>",
+], ids=["comment", "xml-declaration", "script-between-comments", "empty-comment",
+        "bang-end", "dash-comment", "script-before-doctype"])
+def test_a_doctype_after_anything_gets_one_first_and_the_shim(html):
+    """Standards mode kept, the page's own text untouched after them."""
+    built = art_page.build(html)
+    assert built == b"<!doctype html>" + art_page.SHIM.encode() + html
+
+
+def test_no_input_makes_the_shim_slow():
+    """Review 5: a regex over comments took seconds for a few hundred
+    bytes, on the daemon's loop."""
+    import time
+    for html in (b"<!-- x -->" * 20000, b"<!--" * 50000, b" " * 1_000_000 + b"<p>",
+                 b"<!doctype" + b" " * 1_000_000):
+        t0 = time.perf_counter()
+        art_page.build(html)
+        assert time.perf_counter() - t0 < 0.5
 
 
 # ---- review 2: a Share waiting on the list never undoes a Remove access ----------------

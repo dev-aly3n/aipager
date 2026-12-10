@@ -5504,6 +5504,8 @@ APP_JS = r"""
     // can do here is close the frame.
     if ((own || e.source === null) && data && typeof data === "object"
         && data[ART_LEAVING_KEY]) {
+      // A link question the page raised goes with it.
+      if (overlayCloser) { overlayCloser(); }
       artClearFrame();
       artWait("error", t("ui.artifacts.navigated"), false);
       return;

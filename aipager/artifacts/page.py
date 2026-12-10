@@ -87,25 +87,38 @@ SHIM = (
     "})();</script>"
 )
 
-#: A doctype at the start, after only what may come before it and keep
-#: standards mode: a byte order mark, white space, comments and an XML
-#: declaration. Matched at the start only (never searched for): with a
-#: script before the doctype, the shim goes at byte 0, before that script.
-_DOCTYPE = re.compile(rb"(?:\xef\xbb\xbf)?(?:\s|<!--.*?-->|<\?xml[^>]*>)*<!doctype[^>]*>",
-                      re.I | re.S)
+_BOM = b"\xef\xbb\xbf"
+#: A doctype the page starts with (after white space only). Linear: no
+#: comment parsing, so no input can make it slow or move the shim.
+_LEADING_DOCTYPE = re.compile(rb"[ \t\r\n\f]*<!doctype[^>]*>", re.I)
+_ANY_DOCTYPE = re.compile(rb"<!doctype", re.I)
 
 
 def build(html: bytes) -> bytes:
-    """The page as served: the shim right after a leading doctype, else at
-    the very start, so it runs before any of the page's own code. Not
-    "first in <head>": a page decides where its first ``<head>`` is (one
-    inside a comment, or a script before it) and could then switch the
-    shim off. A script before ``<html>`` lands in the head by the HTML
-    parsing rules, and the doctype stays first (no quirks mode). The
-    leaving listeners use capture, so a page's own capture listener
-    cannot stop them (Firefox)."""
+    """The page as served, with the shim running before any of the page's
+    own code:
+
+    - a page that starts with its doctype (after a byte order mark or
+      white space): the shim right after it;
+    - a page with a doctype further on (after a comment, an XML
+      declaration, anything): ``<!doctype html>`` and the shim first, so
+      the page keeps standards mode and nothing it wrote before its
+      doctype (a script hidden between comments) runs before the shim;
+      the page's own doctype is then ignored by the browser;
+    - a page with no doctype: the shim at the very start (the page keeps
+      the quirks mode it asked for).
+
+    Comments are never parsed: how a browser ends one (``-->``, ``--!>``,
+    ``<!-->``) must not decide where the shim goes, and no input may make
+    this slow (it runs on the daemon's loop). A script before ``<html>``
+    lands in the head by the HTML parsing rules. The leaving listeners use
+    capture, so a page's own capture listener cannot stop them."""
     shim = SHIM.encode("utf-8")
-    m = _DOCTYPE.match(html)
+    bom = _BOM if html.startswith(_BOM) else b""
+    rest = html[len(bom):]
+    m = _LEADING_DOCTYPE.match(rest)
     if m is not None:
-        return html[:m.end()] + shim + html[m.end():]
-    return shim + html
+        return bom + rest[:m.end()] + shim + rest[m.end():]
+    if _ANY_DOCTYPE.search(rest) is not None:
+        return bom + b"<!doctype html>" + shim + rest
+    return bom + shim + rest

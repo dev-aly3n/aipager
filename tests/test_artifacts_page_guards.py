@@ -38,12 +38,14 @@ def test_the_frame_is_sandboxed_with_scripts_only():
         assert loose not in APP_JS, loose
 
 
-def _run_handler(source: str, data: dict) -> dict:
+def _run_handler(source: str, data: dict, *, frame: str = "{contentWindow: FRAME_WIN}",
+                 overlay: str = "null") -> dict:
     """Run the page's onFrameMessage in node with stand-ins and report what
     it did: closed the frame, or offered a link."""
     script = (
         "var FRAME_WIN = {name: 'frame'}, OTHER_WIN = {name: 'other'};"
-        "var art = {frame: {contentWindow: FRAME_WIN}}, overlayCloser = null, did = {};"
+        f"var art = {{frame: {frame}}}, did = {{}};"
+        f"var overlayCloser = {overlay};"
         "var ART_LEAVING_KEY = 'aipagerLeaving', ART_LINK_KEY = 'aipagerOpenLink';"
         "function artClearFrame() { did.closed = true; art.frame = null; }"
         "function artWait() {} function t(k) { return k; } function openExternal() {}"
@@ -75,6 +77,18 @@ LINK = {"aipagerOpenLink": "https://example.org/doc"}
         "link-other"])
 def test_which_messages_the_frame_may_send(source, data, expected):
     assert _run_handler(source, data) == expected
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="no node")
+def test_a_leaving_page_takes_its_link_question_with_it():
+    assert _run_handler("FRAME_WIN", LEAVE, overlay="function () { did.overlay_closed = true; }") \
+        == {"overlay_closed": True, "closed": True}
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="no node")
+@pytest.mark.parametrize("source", ["null", "FRAME_WIN"])
+def test_with_no_frame_open_a_message_does_nothing(source):
+    assert _run_handler(source, LEAVE, frame="null") == {}
 
 
 def test_a_link_from_the_page_waits_for_the_persons_tap():
