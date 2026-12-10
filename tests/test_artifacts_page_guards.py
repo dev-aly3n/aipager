@@ -38,9 +38,43 @@ def test_the_frame_is_sandboxed_with_scripts_only():
         assert loose not in APP_JS, loose
 
 
-def test_a_message_counts_only_from_the_frames_own_window():
-    handler = _function("onFrameMessage")
-    assert "if (!art.frame || e.source !== art.frame.contentWindow) { return; }" in handler
+def _run_handler(source: str, data: dict) -> dict:
+    """Run the page's onFrameMessage in node with stand-ins and report what
+    it did: closed the frame, or offered a link."""
+    script = (
+        "var FRAME_WIN = {name: 'frame'}, OTHER_WIN = {name: 'other'};"
+        "var art = {frame: {contentWindow: FRAME_WIN}}, overlayCloser = null, did = {};"
+        "var ART_LEAVING_KEY = 'aipagerLeaving', ART_LINK_KEY = 'aipagerOpenLink';"
+        "function artClearFrame() { did.closed = true; art.frame = null; }"
+        "function artWait() {} function t(k) { return k; } function openExternal() {}"
+        "function artLinkOk(u) { return typeof u === 'string' && u.indexOf('https://') === 0; }"
+        "function openConfirm(o) { did.offered = o.body; }"
+        + _function("onFrameMessage")
+        + f"\nonFrameMessage({{source: {source}, data: {json.dumps(data)}}});"
+        "process.stdout.write(JSON.stringify(did));")
+    out = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30)
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout)
+
+
+LEAVE = {"aipagerLeaving": 1}
+LINK = {"aipagerOpenLink": "https://example.org/doc"}
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="no node")
+@pytest.mark.parametrize("source, data, expected", [
+    ("FRAME_WIN", LEAVE, {"closed": True}),
+    # Review 4: Chromium sends the last message of a page leaving from a
+    # script in its head with no source.
+    ("null", LEAVE, {"closed": True}),
+    ("OTHER_WIN", LEAVE, {}),
+    ("FRAME_WIN", LINK, {"offered": "https://example.org/doc"}),
+    ("null", LINK, {}),
+    ("OTHER_WIN", LINK, {}),
+], ids=["leave-own", "leave-sourceless", "leave-other", "link-own", "link-sourceless",
+        "link-other"])
+def test_which_messages_the_frame_may_send(source, data, expected):
+    assert _run_handler(source, data) == expected
 
 
 def test_a_link_from_the_page_waits_for_the_persons_tap():
@@ -93,7 +127,6 @@ def test_a_leaving_page_closes_its_frame():
     handler = _function("onFrameMessage")
     head = handler.split("openConfirm(")[0]
     assert "data[ART_LEAVING_KEY]" in head and "artClearFrame();" in head
-    assert head.index("e.source !== art.frame.contentWindow") < head.index("ART_LEAVING_KEY")
 
 
 def test_the_page_says_it_is_leaving_before_its_own_code_runs():

@@ -355,8 +355,16 @@ def test_the_owner_is_told_why_artifacts_are_unavailable(mk_bot, run_async, fake
      b"<!doctype html><script>"),
     (b"<!doctype html><script>evil()</script><html><head></head></html>",
      b"<!doctype html><script>(function"),
+    # Review 4: a script before the doctype runs after the shim, and what
+    # may precede a doctype in standards mode keeps the shim after it.
+    (b"<script>evil()</script><!doctype html><html></html>", b"<script>(function"),
+    (b"\xef\xbb\xbf<!doctype html><html></html>", b"\xef\xbb\xbf<!doctype html><script>"),
+    (b"<!-- c --><!doctype html><html></html>", b"<!-- c --><!doctype html><script>"),
+    (b'<?xml version="1.0"?>\n<!DOCTYPE html><html></html>',
+     b'<?xml version="1.0"?>\n<!DOCTYPE html><script>'),
 ], ids=["head", "html-only", "doctype-only", "fragment", "head-after-body",
-        "head-in-comment", "script-before-head"])
+        "head-in-comment", "script-before-head", "script-before-doctype", "bom",
+        "comment-before-doctype", "xml-declaration"])
 def test_the_shim_goes_first(html, starts):
     built = art_page.build(html)
     assert built.startswith(starts)

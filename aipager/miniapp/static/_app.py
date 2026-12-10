@@ -5494,15 +5494,21 @@ APP_JS = r"""
   // and opens it only on the person's own tap (never straight from the
   // page's message, which the page could send at any time).
   function onFrameMessage(e) {
-    if (!art.frame || e.source !== art.frame.contentWindow) { return; }
+    if (!art.frame) { return; }
     var data = e.data;
+    var own = e.source === art.frame.contentWindow;
     // The page is unloading (it is loading another address in its frame):
-    // the frame goes before anything else shows in it.
-    if (data && typeof data === "object" && data[ART_LEAVING_KEY]) {
+    // the frame goes before anything else shows in it. Chromium delivers
+    // this last message with no source when the page leaves from a script
+    // in its head, so a sourceless one counts too: the most any message
+    // can do here is close the frame.
+    if ((own || e.source === null) && data && typeof data === "object"
+        && data[ART_LEAVING_KEY]) {
       artClearFrame();
       artWait("error", t("ui.artifacts.navigated"), false);
       return;
     }
+    if (!own) { return; }
     var url = data && typeof data === "object" ? data[ART_LINK_KEY] : null;
     if (!artLinkOk(url) || overlayCloser) { return; }
     openConfirm({

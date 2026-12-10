@@ -87,7 +87,12 @@ SHIM = (
     "})();</script>"
 )
 
-_DOCTYPE = re.compile(rb"\s*<!doctype[^>]*>", re.I)
+#: A doctype at the start, after only what may come before it and keep
+#: standards mode: a byte order mark, white space, comments and an XML
+#: declaration. Matched at the start only (never searched for): with a
+#: script before the doctype, the shim goes at byte 0, before that script.
+_DOCTYPE = re.compile(rb"(?:\xef\xbb\xbf)?(?:\s|<!--.*?-->|<\?xml[^>]*>)*<!doctype[^>]*>",
+                      re.I | re.S)
 
 
 def build(html: bytes) -> bytes:
