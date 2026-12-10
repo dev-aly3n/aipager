@@ -101,6 +101,10 @@ _killpg = os.killpg
 _to_thread = asyncio.to_thread
 _monotonic = time.monotonic
 
+#: The sign-in kinds a skipped check names (``claude_bootstrap.SessionLogin``);
+#: any other value is logged as ``unknown``.
+_LOGIN_KINDS = ("token", "gateway", "cloud", "unknown")
+
 STATUSES = ("ok", "failed", "unavailable", "unsupported", "skipped")
 
 
@@ -210,29 +214,43 @@ def _no_traffic(env: dict[str, str]) -> bool:
     return isinstance(value, str) and value.strip().lower() in ("1", "true", "yes", "on")
 
 
-def _checkable() -> tuple[SessionLogin, dict[str, str]] | None:
+def _checkable(why: list[str] | None = None) -> tuple[SessionLogin, dict[str, str]] | None:
     """:func:`checkable_login` and the sessions' environment it was worked
-    out from (the check then runs with that same reading). Blocking file
-    reads (``.claude.json``, settings): callers on the loop run it in a
-    thread (:func:`refresh_for_view`). Never raises."""
+    out from (the check then runs with that same reading). When there is
+    none, the reason code is appended to *why* (``no_traffic``, the
+    sign-in's kind such as ``token``, ``hashed``, ``not_stored`` or
+    ``error``): never a credential value. Blocking file reads
+    (``.claude.json``, settings): callers on the loop run it in a thread
+    (:func:`refresh_for_view`). Never raises."""
+    def skip(reason: str) -> None:
+        if why is not None:
+            why.append(reason)
+
     try:
         from aipager import claude_bootstrap
         env = _session_env()
         if _no_traffic(env):
+            skip("no_traffic")
             return None
         login = claude_bootstrap.session_login(env, folder=str(_check_dir()))
         if login.kind != "saved":
+            skip(login.kind if login.kind in _LOGIN_KINDS else "unknown")
             return None
         key = usage_store.plan_key(login)
         if key != usage_store.login_key(login):
+            skip("hashed")
             return None   # too long: stored hashed, not a sign-in we can name
         if key in usage_store.plan_keys():
             return login, env
         from aipager.dtach import inject
         default = claude_bootstrap.session_login(env, folder=inject._PROJECT_DIR)
-        return (login, env) if usage_store.plan_key(default) == key else None
+        if usage_store.plan_key(default) == key:
+            return login, env
+        skip("not_stored")
+        return None
     except Exception:  # noqa: BLE001 - no check rather than an error
         log.debug("usage check: sign-in not worked out", exc_info=True)
+        skip("error")
         return None
 
 
@@ -454,8 +472,12 @@ async def refresh_for_view() -> CheckResult:
     it reads config files), or ``skipped`` when there is none. Never
     raises."""
     try:
-        found = await _to_thread(_checkable)
+        why: list[str] = []
+        found = await _to_thread(_checkable, why)
         if found is None:
+            # Said every time: a skipped check is otherwise invisible (a
+            # token sign-in never gets one, so /usage shows status lines).
+            log.info("usage.check skipped reason=%s", why[0] if why else "unknown")
             return CheckResult("skipped")
         login, env = found
         return await refresh(login, env)

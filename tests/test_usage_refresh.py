@@ -801,3 +801,69 @@ def test_a_check_that_errs_is_remembered_like_any_other(env, fake_usage_check, r
     clock[0] += 30
     assert _check(run_async).reason == "error"
     assert calls == [1]
+
+
+# ---- why no check ran -------------------------------------------------------------------
+
+def _skip_lines(caplog):
+    return [r.getMessage() for r in caplog.records
+            if r.name == "aipager.usage_refresh" and "usage.check skipped" in r.getMessage()]
+
+
+@pytest.mark.parametrize("variables, reason", [
+    ({"CLAUDE_CODE_OAUTH_TOKEN": "tok-secret-value"}, "token"),
+    ({"ANTHROPIC_BASE_URL": "https://gateway.example"}, "gateway"),
+    ({"CLAUDE_CODE_USE_BEDROCK": "1"}, "cloud"),
+    ({"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"}, "no_traffic"),
+    ({"CLAUDE_CONFIG_DIR": "rel-claude"}, "not_stored"),
+], ids=["token", "gateway", "cloud", "no-traffic", "not-stored"])
+def test_a_skipped_check_says_why(env, variables, reason, fake_usage_check, run_async, caplog):
+    """The 2026-12-10 report: no check ever ran on a token sign-in and
+    nothing said so."""
+    env.update(variables)
+    caplog.set_level("INFO", logger="aipager.usage_refresh")
+    assert run_async(usage_refresh.refresh_for_view()) == CheckResult("skipped")
+    assert _skip_lines(caplog) == [f"usage.check skipped reason={reason}"]
+    assert "tok-secret-value" not in caplog.text
+
+
+def test_a_hashed_sign_in_is_said_to_be_skipped(env, tmp_path, fake_usage_check, run_async,
+                                                caplog):
+    home = tmp_path / ("h" * 200) / ("o" * 200) / ("m" * 200) / ("e" * 200) / ("x" * 200)
+    env["CLAUDE_CONFIG_DIR"] = str(home)
+    caplog.set_level("INFO", logger="aipager.usage_refresh")
+    assert run_async(usage_refresh.refresh_for_view()) == CheckResult("skipped")
+    assert _skip_lines(caplog) == ["usage.check skipped reason=hashed"]
+
+
+@pytest.mark.parametrize("kind, reason", [("unknown", "unknown"), ("weird", "unknown")],
+                         ids=["unknown", "other-kind"])
+def test_an_unknown_sign_in_is_said_to_be_skipped(env, monkeypatch, kind, reason,
+                                                  fake_usage_check, run_async, caplog):
+    monkeypatch.setattr("aipager.claude_bootstrap.session_login",
+                        lambda env, folder: SessionLogin(kind))
+    caplog.set_level("INFO", logger="aipager.usage_refresh")
+    assert run_async(usage_refresh.refresh_for_view()) == CheckResult("skipped")
+    assert _skip_lines(caplog) == [f"usage.check skipped reason={reason}"]
+
+
+def test_a_sign_in_that_cannot_be_worked_out_is_said_to_be_skipped(env, monkeypatch,
+                                                                   fake_usage_check,
+                                                                   run_async, caplog):
+    def boom(env, folder):
+        raise RuntimeError("x")
+    monkeypatch.setattr("aipager.claude_bootstrap.session_login", boom)
+    caplog.set_level("INFO", logger="aipager.usage_refresh")
+    assert run_async(usage_refresh.refresh_for_view()) == CheckResult("skipped")
+    assert _skip_lines(caplog) == ["usage.check skipped reason=error"]
+
+
+def test_a_check_that_runs_says_no_skip(env, fake_usage_check, run_async, caplog):
+    caplog.set_level("INFO", logger="aipager.usage_refresh")
+
+    async def go():
+        result = await usage_refresh.refresh_for_view()
+        await _settle()
+        return result
+    assert run_async(go()).status == "ok"
+    assert _skip_lines(caplog) == []

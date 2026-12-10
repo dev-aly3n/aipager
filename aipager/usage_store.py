@@ -20,10 +20,11 @@ page (``aipager.bot.usage_cmd``):
    (:func:`login_for`, kind plus source plus config home) and never merged:
    one sign-in's limits must never be shown as another's.
 
-   A status-line reading replaces a checked one only when it is really
-   newer (:func:`newer_than_check`): Claude Code re-runs an idle session's
-   status line with the numbers of its last answer, which can predate the
-   check.
+   A status-line reading replaces the stored one (a check or another
+   session's status line) only when it is really newer
+   (:func:`newer_than_check`): Claude Code re-runs an idle session's
+   status line with the numbers of its last answer, which can be hours
+   older than an active session's or the check's.
 
 2. **The token tally.** Per local day, per chat scope and per model, the
    input, output, cache read and cache write tokens Claude Code recorded
@@ -346,22 +347,25 @@ def _doc_windows(doc: dict[str, dict]) -> dict[str, Window]:
 
 
 def newer_than_check(new: dict[str, Window], checked: dict[str, Window], now: float) -> bool:
-    """Whether a status-line reading *new* is newer than the *checked*
-    reading of the same sign-in, seen at *now*. Within one window plan use
-    only rises, and an idle session's status line repeats the numbers of
-    its last answer (which may predate the check), so *new* wins only when:
+    """Whether a status-line reading *new* is newer than the stored
+    reading *checked* of the same sign-in (a check or another status
+    line), seen at *now*. Within one window plan use only rises, and an
+    idle session's status line repeats the numbers of its last answer
+    (which may be hours older than what an active session or a check
+    reported), so *new* wins only when:
 
-    1. it has a window the check lacks;
-    2. a window both have has ended by the check's reset time and not by
+    1. it has a window the stored reading lacks that has not ended at
+       *now*;
+    2. a window both have has ended by the stored reset time and not by
        *new*'s;
     3. a window both have resets more than ``SAME_WINDOW_SLACK`` later in
        *new* (a later window); or
     4. a window both have is the same window (reset times within the
        slack) and *new* shows a higher rounded percentage.
 
-    An earlier window, or the same window at an equal or lower shown
-    percentage, does not win."""
-    if any(name not in checked for name in new):
+    An earlier window, an ended one, or the same window at an equal or
+    lower shown percentage does not win."""
+    if any(name not in checked and n.resets_at > now for name, n in new.items()):
         return True
     for name, c in checked.items():
         n = new.get(name)
@@ -374,6 +378,16 @@ def newer_than_check(new: dict[str, Window], checked: dict[str, Window], now: fl
         if abs(n.resets_at - c.resets_at) <= SAME_WINDOW_SLACK and round(n.pct) > round(c.pct):
             return True
     return False
+
+
+def _repeats(new: dict[str, Window], old: dict[str, Window]) -> bool:
+    """Whether *new* shows what *old* shows: the same windows, each the
+    same window (reset times within ``SAME_WINDOW_SLACK``) at the same
+    rounded percentage."""
+    return new.keys() == old.keys() and all(
+        abs(n.resets_at - old[name].resets_at) <= SAME_WINDOW_SLACK
+        and round(n.pct) == round(old[name].pct)
+        for name, n in new.items())
 
 
 def _store_reading(key: str, kind: str, host: str, session: str, scope: int, ts: float,
@@ -405,11 +419,14 @@ def note_plan(session_label: str, windows: dict[str, Window], login: SessionLogi
     in session *session_label* of chat scope *scope* (0: none known, which
     only the owner and a personal-mode operator see by name). It wholly
     replaces that sign-in's previous reading (a window Claude Code stopped
-    reporting is no longer shown); other sign-ins' readings are untouched.
-    When that previous reading is a checked one (:func:`note_check`), it
-    is replaced only if *windows* are newer (:func:`newer_than_check`);
-    otherwise nothing changes. Returns whether the stored document
-    changed. Never raises."""
+    reporting is no longer shown) only if *windows* are newer
+    (:func:`newer_than_check`), whatever the previous reading's source: an
+    idle session's status line repeats old numbers, so arriving last does
+    not make a reading newer. A status line showing the same numbers as
+    the stored status-line reading (:func:`_repeats`) also replaces it, so
+    the time it was last seen stays current; it never replaces a check.
+    Otherwise nothing changes. Other sign-ins' readings are untouched.
+    Returns whether the stored document changed. Never raises."""
     try:
         if not windows:
             return False
@@ -423,10 +440,11 @@ def note_plan(session_label: str, windows: dict[str, Window], login: SessionLogi
         with _lock:
             _ensure_loaded()
             old = _plan.get(key)
-            if (old is not None and old.get("source") == SOURCE_CHECK
-                    and not newer_than_check(_doc_windows(doc), _doc_windows(old["windows"]),
-                                             ts)):
-                return False
+            if old is not None:
+                new_w, old_w = _doc_windows(doc), _doc_windows(old["windows"])
+                if not (newer_than_check(new_w, old_w, ts)
+                        or (old.get("source") != SOURCE_CHECK and _repeats(new_w, old_w))):
+                    return False
             return _store_reading(key, kind, host, clean_text(str(session_label)[:128]),
                                   _scope_value(scope), ts, doc, SOURCE_STATUSLINE)
     except Exception:  # noqa: BLE001 - a reading must never break the handler

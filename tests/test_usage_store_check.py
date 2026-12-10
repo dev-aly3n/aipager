@@ -255,7 +255,62 @@ def test_a_status_line_only_meets_the_check_of_its_own_sign_in():
     assert usage_store.note_plan("frontend", _checked(1, 1), LOGIN, now=NOW + 1)
 
 
-def test_status_line_readings_still_replace_each_other_by_arrival():
-    usage_store.note_plan("frontend", _checked(50, 61), LOGIN, now=NOW)
-    assert usage_store.note_plan("backend", _checked(10, 61), LOGIN, now=NOW + 1)
-    assert _only().windows == _checked(10, 61)
+def test_an_idle_sessions_older_numbers_do_not_replace_a_fresher_status_line():
+    """The 2026-12-10 report: an active session showed 73% of the week,
+    then an idle session's status line re-ran with last night's 40% of the
+    same week and replaced it, stamped as seen now."""
+    usage_store.note_plan("frontend", _checked(50, 73), LOGIN, scope=-100, now=NOW)
+    assert not usage_store.note_plan("backend", _checked(10, 40), LOGIN, scope=-200,
+                                     now=NOW + 600)
+    reading = _only()
+    assert reading.windows == _checked(50, 73)
+    assert (reading.session, reading.scope, reading.seen_at) == ("frontend", -100, NOW)
+
+
+def test_a_higher_status_line_replaces_a_status_line():
+    usage_store.note_plan("frontend", _checked(10, 40), LOGIN, now=NOW)
+    assert usage_store.note_plan("backend", _checked(10, 73), LOGIN, scope=-200, now=NOW + 1)
+    reading = _only()
+    assert reading.windows == _checked(10, 73) and reading.session == "backend"
+
+
+def test_an_equal_status_line_keeps_the_time_current():
+    usage_store.note_plan("frontend", _checked(50, 73), LOGIN, now=NOW)
+    assert usage_store.note_plan("backend", _checked(50, 73.4), LOGIN, scope=-200, now=NOW + 600)
+    reading = _only()
+    assert (reading.session, reading.scope, reading.seen_at) == ("backend", -200, NOW + 600)
+
+
+def test_an_equal_status_line_with_a_window_fewer_is_not_a_repeat():
+    usage_store.note_plan("frontend", _checked(50, 73), LOGIN, now=NOW)
+    assert not usage_store.note_plan("backend", {"seven_day": _w(73, WEEK_END)}, LOGIN,
+                                     now=NOW + 600)
+    assert _only().session == "frontend"
+
+
+def test_a_lower_status_line_of_the_next_window_replaces_a_status_line():
+    usage_store.note_plan("frontend", _checked(50, 73), LOGIN, now=NOW)
+    later = {"five_hour": _w(50, FIVE_END), "seven_day": _w(1, WEEK_END + 7 * 86400)}
+    assert usage_store.note_plan("backend", later, LOGIN, now=NOW + 600)
+    assert _only().windows == later
+
+
+def test_a_status_line_replaces_one_whose_windows_all_ended():
+    usage_store.note_plan("frontend", {"seven_day": _w(73, NOW + 100)}, LOGIN, now=NOW)
+    assert usage_store.note_plan("backend", {"seven_day": _w(1, NOW + 100 + 7 * 86400)},
+                                 LOGIN, now=NOW + 200)
+    assert _only().session == "backend"
+
+
+def test_an_ended_window_the_stored_reading_lacks_does_not_win():
+    """A stale status line still carrying last night's 5-hour window is
+    not newer for having it."""
+    usage_store.note_plan("frontend", {"seven_day": _w(73, WEEK_END)}, LOGIN, now=NOW)
+    stale = {"five_hour": _w(80, NOW - 3600), "seven_day": _w(40, WEEK_END)}
+    assert not usage_store.note_plan("backend", stale, LOGIN, now=NOW + 600)
+    assert _only().session == "frontend"
+
+
+def test_an_ended_window_the_check_lacks_is_not_newer():
+    assert not newer_than_check({"five_hour": _w(1, NOW), "seven_day": _w(61, WEEK_END)},
+                                {"seven_day": _w(61, WEEK_END)}, NOW)
