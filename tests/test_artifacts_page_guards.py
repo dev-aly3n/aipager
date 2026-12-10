@@ -101,7 +101,8 @@ def test_the_page_says_it_is_leaving_before_its_own_code_runs():
     built = page.build(b"<html><head><script>evil()</script></head><body></body></html>").decode()
     shim = built.index(page.SHIM)
     assert shim < built.index("evil()")
-    assert "addEventListener('pagehide',bye)" in page.SHIM
-    assert "addEventListener('beforeunload',bye)" in page.SHIM
+    # Capture: a page's own capture listener cannot stop them (review 3).
+    assert "addEventListener('pagehide',bye,true)" in page.SHIM
+    assert "addEventListener('beforeunload',bye,true)" in page.SHIM
     assert page.LEAVING_MESSAGE_KEY + ":1" in page.SHIM
     assert 'ART_LEAVING_KEY = "' + page.LEAVING_MESSAGE_KEY + '"' in APP_JS

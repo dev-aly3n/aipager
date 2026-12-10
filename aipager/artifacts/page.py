@@ -66,7 +66,7 @@ SHIM = (
     "<script>(function(mk,P,bye){"
     "P=parent;"
     "bye=function(){try{P.postMessage({" + LEAVING_MESSAGE_KEY + ":1},'*')}catch(x){}};"
-    "addEventListener('pagehide',bye);addEventListener('beforeunload',bye);"
+    "addEventListener('pagehide',bye,true);addEventListener('beforeunload',bye,true);"
     "mk=function(m,s){m={};s={"
     "getItem:function(k){k=String(k);return(Object.prototype.hasOwnProperty.call(m,k)?m[k]:null)},"
     "setItem:function(k,v){m[String(k)]=String(v)},"
@@ -87,20 +87,20 @@ SHIM = (
     "})();</script>"
 )
 
-_HEAD_OPEN = re.compile(rb"<head(?:\s[^>]*)?>", re.I)
-_HTML_OPEN = re.compile(rb"<html(?:\s[^>]*)?>", re.I)
 _DOCTYPE = re.compile(rb"\s*<!doctype[^>]*>", re.I)
 
 
 def build(html: bytes) -> bytes:
-    """The page as served: the shim first in ``<head>`` (else after
-    ``<html>``, else after the doctype, else at the very start)."""
+    """The page as served: the shim right after a leading doctype, else at
+    the very start, so it runs before any of the page's own code. Not
+    "first in <head>": a page decides where its first ``<head>`` is (one
+    inside a comment, or a script before it) and could then switch the
+    shim off. A script before ``<html>`` lands in the head by the HTML
+    parsing rules, and the doctype stays first (no quirks mode). The
+    leaving listeners use capture, so a page's own capture listener
+    cannot stop them (Firefox)."""
     shim = SHIM.encode("utf-8")
-    # Only before <body>: a "<head>" in the page's own text is not its head.
-    body = html.lower().find(b"<body")
-    lead = html if body == -1 else html[:body]
-    for pattern in (_HEAD_OPEN, _HTML_OPEN, _DOCTYPE):
-        m = pattern.search(lead) if pattern is not _DOCTYPE else pattern.match(lead)
-        if m is not None:
-            return html[:m.end()] + shim + html[m.end():]
+    m = _DOCTYPE.match(html)
+    if m is not None:
+        return html[:m.end()] + shim + html[m.end():]
     return shim + html

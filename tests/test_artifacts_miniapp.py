@@ -345,12 +345,18 @@ def test_the_owner_is_told_why_artifacts_are_unavailable(mk_bot, run_async, fake
 
 @pytest.mark.parametrize("html, starts", [
     (b"<!doctype html><html><head><title>t</title></head><body>x</body></html>",
-     b"<!doctype html><html><head><script>"),
-    (b"<html><body>x</body></html>", b"<html><script>"),
+     b"<!doctype html><script>"),
+    (b"<html><body>x</body></html>", b"<script>"),
     (b"<!DOCTYPE html><p>x</p>", b"<!DOCTYPE html><script>"),
     (b"<p>x</p>", b"<script>"),
     (b"<body><p>&lt;head&gt; <head> in the text</p></body>", b"<script>"),
-], ids=["head", "html-only", "doctype-only", "fragment", "head-after-body"])
+    # Review 3: the page cannot move the shim past its own code.
+    (b"<!doctype html><!-- <head> --><html><head></head><body></body></html>",
+     b"<!doctype html><script>"),
+    (b"<!doctype html><script>evil()</script><html><head></head></html>",
+     b"<!doctype html><script>(function"),
+], ids=["head", "html-only", "doctype-only", "fragment", "head-after-body",
+        "head-in-comment", "script-before-head"])
 def test_the_shim_goes_first(html, starts):
     built = art_page.build(html)
     assert built.startswith(starts)

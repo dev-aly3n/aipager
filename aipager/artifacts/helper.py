@@ -130,9 +130,9 @@ def tool_prefix(server_name: str) -> str:
 
 def _find_server(status_body: Any) -> dict | None:
     """The artifacts server's row of an ``mcp_status`` answer (a name
-    ``safety.is_artifacts_server`` knows: claude-artifacts, Claude_Pages,
-    Claude_Docs, any case, prefixed or suffixed), a connected one first;
-    None when there is none."""
+    ``safety.is_artifacts_server`` knows: only the connector names Claude
+    Code itself gives that server, never a user's own server with a
+    similar name), a connected one first; None when there is none."""
     from aipager import safety
     rows = status_body.get("mcpServers") if isinstance(status_body, dict) else None
     if not isinstance(rows, list):
