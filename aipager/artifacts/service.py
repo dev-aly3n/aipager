@@ -590,7 +590,7 @@ class ArtifactService:
 
     def redeem(self, ticket: str) -> Page | None:
         """The page a ticket was issued for, once; None when unknown, used,
-        expired, no longer in memory at that version, or no longer for the
+        expired, no longer in memory, or no longer for the
         person it was issued to (a share taken back meanwhile). The frame's
         request carries no Telegram sign-in, so the ticket is the gate: 192
         random bits, one use, ``TICKET_TTL`` seconds, given only to a viewer
@@ -601,13 +601,12 @@ class ArtifactService:
         entry = self._tickets.pop(ticket, None)
         if entry is None:
             return None
-        slug, version, _expires, owner, person = entry
+        slug, _version, _expires, owner, person = entry
         if not self.may_view(slug, owner=owner, person=person):
             return None
-        page = self._pages.get(slug)
-        if page is None or page.version != version:
-            return None
-        return page
+        # The copy kept now (a newer version than the one opened is fine);
+        # none when it left memory meanwhile: the page offers Try again.
+        return self._pages.get(slug)
 
     # -- who sees what -----------------------------------------------------------------
 
