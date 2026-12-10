@@ -281,6 +281,17 @@ def test_an_equal_status_line_keeps_the_time_current():
     assert (reading.session, reading.scope, reading.seen_at) == ("backend", -200, NOW + 600)
 
 
+def test_an_equal_percentage_of_a_later_window_is_not_a_repeat():
+    """Same number, but a reset more than the slack away is another
+    window: judged by the newer rule (later window wins), not as a repeat
+    of an earlier one."""
+    usage_store.note_plan("frontend", _checked(50, 73), LOGIN, now=NOW)
+    earlier = {"five_hour": _w(50, FIVE_END - SAME_WINDOW_SLACK - 1),
+               "seven_day": _w(73, WEEK_END)}
+    assert not usage_store.note_plan("backend", earlier, LOGIN, now=NOW + 600)
+    assert _only().session == "frontend"
+
+
 def test_an_equal_status_line_with_a_window_fewer_is_not_a_repeat():
     usage_store.note_plan("frontend", _checked(50, 73), LOGIN, now=NOW)
     assert not usage_store.note_plan("backend", {"seven_day": _w(73, WEEK_END)}, LOGIN,

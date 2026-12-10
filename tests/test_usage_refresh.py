@@ -648,7 +648,7 @@ def test_refresh_for_view_checks_the_checkable_sign_in(env, fake_usage_check, ru
 
 
 def test_refresh_for_view_never_raises(monkeypatch, run_async):
-    def boom():
+    def boom(why=None):
         raise RuntimeError("x")
     monkeypatch.setattr(usage_refresh, "_checkable", boom)
     assert run_async(usage_refresh.refresh_for_view()).status == "failed"
