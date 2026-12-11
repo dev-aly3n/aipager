@@ -216,6 +216,39 @@ def _cursor(value: Any) -> str:
     return ""
 
 
+_KEY_NAME_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,39}")
+#: Entry keys whose value is the author's own text, never an ownership mark.
+_FREE_TEXT_KEYS = frozenset(("title", "description", "name", "artifact_title"))
+
+
+def _key_names(value: Any) -> str:
+    """A dict's key names for a log line: only identifier-like names (a
+    slug or a title used as a key never shows), at most 30."""
+    if not isinstance(value, dict):
+        return "-"
+    names = sorted(k for k in value if isinstance(k, str) and _KEY_NAME_RE.fullmatch(k))
+    return ",".join(names[:30]) or "-"
+
+
+def list_shape(text: str) -> str:
+    """The shape of a ``list_artifacts`` answer for the log, never a
+    value: the first JSON object's key names, the first entry's key names
+    and which entry key holds ``mine`` / ``shared``."""
+    for value in _json_values(text or ""):
+        groups = _entries(value)
+        if not groups:
+            continue
+        found, hint = groups[0]
+        entry = found[0]
+        marker = next((k for k, v in entry.items()
+                       if isinstance(k, str) and _KEY_NAME_RE.fullmatch(k)
+                       and k not in _FREE_TEXT_KEYS and isinstance(v, str) and v.lower() in ("mine", "shared")), "-")
+        group = hint if _KEY_NAME_RE.fullmatch(hint or "") else "-"
+        return (f"top={_key_names(value)} group={group} entry={_key_names(entry)} "
+                f"marker={marker}")
+    return "no entries"
+
+
 def parse_list(text: str) -> tuple[list[Item], str]:
     """``list_artifacts``'s answer: its items (own deleted ones left out,
     unknown shapes skipped; every list it holds, so own and shared kept
@@ -433,11 +466,15 @@ class ArtifactService:
         items: list[Item] = []
         seen: set[str] = set()
         cursor = ""
+        pages, shape = 0, ""
         try:
             for _ in range(LIST_PAGE_LIMIT):
                 args: dict[str, Any] = {"cursor": cursor} if cursor else {}
                 text = await self.helper.call("list_artifacts", args)
                 page, cursor = parse_list(text)
+                pages += 1
+                if pages == 1:
+                    shape = list_shape(text)
                 for item in page:
                     if item.slug not in seen:
                         seen.add(item.slug)
@@ -459,6 +496,8 @@ class ArtifactService:
                 stop()
             self._note_unavailable("tool_error")
             return Listing("unavailable", reason="tool_error")
+        log.info("artifacts: list read (%d items, %d mine, %d pages; %s)",
+                 len(items), sum(1 for i in items if i.mine), pages, shape)
         listing = Listing("ok", tuple(items))
         self._listing, self._listed_at = listing, _monotonic()
         return listing

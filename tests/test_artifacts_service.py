@@ -388,3 +388,32 @@ def test_expired_tickets_are_dropped_when_one_is_used(svc, fake, run_async, monk
     now[0] += sv.TICKET_TTL + 1
     svc.redeem("other")
     assert svc._tickets == {}
+
+
+# ---- the list's shape in the log ---------------------------------------------------
+
+def test_list_shape_names_keys_and_the_ownership_key_but_never_a_value():
+    secret_title = "Quarterly plan for alice"
+    text = _list_answer(_entry("s1", secret_title, **{"s1-slug-as-key": 1}), cursor="c2")
+    shape = sv.list_shape(text)
+    assert shape == ("top=artifacts,next_cursor group=artifacts "
+                     "entry=ownership,slug,title,url,version marker=ownership")
+    assert secret_title not in shape and "s1" not in shape.split("entry=")[1]
+
+
+def test_list_shape_without_entries_or_marker():
+    assert sv.list_shape("no json here") == "no entries"
+    text = json.dumps({"items": [{"slug": "s1", "title": "mine"}]})
+    assert sv.list_shape(text).endswith("marker=-")
+    assert "title" in sv.list_shape(text)
+
+
+def test_a_list_read_logs_counts_and_shape(svc, fake, caplog, run_async):
+    fake.lists = [_list_answer(_entry("s1"), _entry("s2", ownership="shared"), cursor="c2"),
+                  _list_answer(_entry("s3"))]
+    with caplog.at_level("INFO", logger="aipager.artifacts.service"):
+        run_async(svc.listing())
+    lines = [r.getMessage() for r in caplog.records if "list read" in r.getMessage()]
+    assert lines == ["artifacts: list read (3 items, 2 mine, 2 pages; "
+                     "top=artifacts,next_cursor group=artifacts "
+                     "entry=ownership,slug,title,url,version marker=ownership)"]
