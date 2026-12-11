@@ -21,8 +21,9 @@ there is no model turn, no token is spent and no transcript is kept.
 
 The process runs with the sessions' environment and the launch rules
 (``usage_refresh._check_env``), from the private folder
-``config.ARTIFACT_HELPER_DIR``, only for a ``saved`` claude.ai sign-in
-with nonessential traffic on: anything else has no artifacts connector.
+``config.ARTIFACT_HELPER_DIR``, only for a claude.ai sign-in (``saved``, or
+a ``CLAUDE_CODE_OAUTH_TOKEN`` in the sessions' environment) with
+nonessential traffic on: anything else has no artifacts connector.
 It starts on first use, serves every call after that, and stops after
 ``IDLE_STOP`` without a call, when it dies, and at daemon stop
 (:func:`stop_all`).
@@ -417,9 +418,20 @@ def _launch_env() -> dict[str, str]:
     except Exception:  # noqa: BLE001 - no sign-in worked out is no sign-in
         log.debug("artifacts helper: sign-in not worked out", exc_info=True)
         raise Unavailable("no_login") from None
-    if login.kind != "saved":
+    if not (login.kind == "saved" or (login.kind == "token" and _claude_ai_token(env))):
         raise Unavailable("no_login")
     return usage_refresh._check_env(env, config.ARTIFACT_HELPER_DIR)
+
+
+def _claude_ai_token(env: dict[str, str]) -> bool:
+    """Whether the sessions' token sign-in is a claude.ai one: their own
+    environment carries ``CLAUDE_CODE_OAUTH_TOKEN`` (a ``claude
+    setup-token`` or a copied claude.ai sign-in, which has the claude.ai
+    connectors) and no ``ANTHROPIC_AUTH_TOKEN`` (a bearer for an API or a
+    gateway, which has none). A token set only in a settings file is not
+    taken. Looks at names only, never at a value beyond "not empty"."""
+    return (bool((env.get("CLAUDE_CODE_OAUTH_TOKEN") or "").strip())
+            and not (env.get("ANTHROPIC_AUTH_TOKEN") or "").strip())
 
 
 def _prepare_dir(folder) -> None:

@@ -339,3 +339,26 @@ def test_the_launch_env_refuses_nonessential_traffic_off(monkeypatch):
     with pytest.raises(h.Unavailable) as e:
         REAL_LAUNCH_ENV()
     assert e.value.reason == "no_login"
+
+
+def test_a_claude_ai_token_in_the_sessions_env_is_a_claude_ai_sign_in(monkeypatch):
+    """Sessions run on CLAUDE_CODE_OAUTH_TOKEN (setup-token): its claude.ai
+    connectors work, so the helper runs; an ANTHROPIC_AUTH_TOKEN beside it,
+    a token only from a settings file, or an empty one does not count."""
+    from aipager import claude_bootstrap, usage_refresh
+    from aipager.claude_bootstrap import SessionLogin
+    envs = iter([
+        {"HOME": "/home/alice", "CLAUDE_CODE_OAUTH_TOKEN": "x"},
+        {"CLAUDE_CODE_OAUTH_TOKEN": "x", "ANTHROPIC_AUTH_TOKEN": "y"},
+        {"HOME": "/home/alice"},
+        {"CLAUDE_CODE_OAUTH_TOKEN": "  "},
+    ])
+    monkeypatch.setattr(usage_refresh, "_session_env", lambda: dict(next(envs)))
+    monkeypatch.setattr(claude_bootstrap, "session_login",
+                        lambda env, folder: SessionLogin("token", "env"))
+    monkeypatch.setattr(usage_refresh, "_check_env", lambda env, folder: dict(env))
+    assert REAL_LAUNCH_ENV()["HOME"] == "/home/alice"
+    for _ in range(3):
+        with pytest.raises(h.Unavailable) as e:
+            REAL_LAUNCH_ENV()
+        assert e.value.reason == "no_login"
