@@ -1219,6 +1219,7 @@
 {"k": "ui.artifacts.gone", "src": "f52af180", "v": "Цей артефакт більше недоступний."}
 {"k": "ui.artifacts.link_open", "src": "cf9b7706", "v": "Відкрити"}
 {"k": "ui.artifacts.link_title", "src": "6c558380", "v": "Відкрити це посилання в браузері?"}
+{"k": "ui.artifacts.list_loading", "src": "c8b6145e", "v": "Завантажуємо ваші артефакти..."}
 {"k": "ui.artifacts.loading", "src": "e4c5727b", "v": "Зачекай трохи, завантажуємо артефакт."}
 {"k": "ui.artifacts.navigated", "src": "b347b301", "v": "Ця сторінка спробувала відкрити іншу адресу, тому її закрито. Відкрий її на claude.ai."}
 {"k": "ui.artifacts.no_connector", "src": "655b9cfb", "v": "Зараз у Claude Code немає конектора артефактів для цього акаунта claude.ai."}

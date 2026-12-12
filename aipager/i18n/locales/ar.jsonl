@@ -1219,6 +1219,7 @@
 {"k": "ui.artifacts.gone", "src": "f52af180", "v": "هذه الصفحة لم تعد متاحة."}
 {"k": "ui.artifacts.link_open", "src": "cf9b7706", "v": "فتح"}
 {"k": "ui.artifacts.link_title", "src": "6c558380", "v": "هل تريد فتح هذا الرابط في متصفحك؟"}
+{"k": "ui.artifacts.list_loading", "src": "c8b6145e", "v": "جارٍ تحميل صفحات Claude الخاصة بك..."}
 {"k": "ui.artifacts.loading", "src": "e4c5727b", "v": "لحظة من فضلك، نحمّل الصفحة الآن."}
 {"k": "ui.artifacts.navigated", "src": "b347b301", "v": "حاولت هذه الصفحة فتح عنوان آخر، لذا أُغلقت. افتحها في claude.ai."}
 {"k": "ui.artifacts.no_connector", "src": "655b9cfb", "v": "ليس لدى Claude Code الآن موصّل صفحات لحساب claude.ai هذا."}

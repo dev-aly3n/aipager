@@ -484,6 +484,7 @@ _ARTIFACTS_ADDED = {
         ["", ".art-wait-text", [["color", "var(--ink-2)"], ["font-size", "var(--fs-sm)"], ["line-height", "var(--lh-sm)"], ["margin-bottom", "0"], ["margin-left", "0"], ["margin-right", "0"], ["margin-top", "0"]]],
         ["", ".art-spin", [["animation", "spin 0.9s linear infinite"], ["border", "3px solid var(--fill)"], ["border-radius", "50%"], ["border-top-color", "var(--accent)"], ["height", "32px"], ["width", "32px"]]],
         ["", ".art-wait.is-error .art-spin", [["display", "none"]]],
+        ["", "#art-note.is-loading::before", [["animation", "spin 0.9s linear infinite"], ["border", "2px solid var(--fill)"], ["border-radius", "50%"], ["border-top-color", "var(--accent)"], ["content", "\"\""], ["display", "inline-block"], ["height", "12px"], ["margin-right", "8px"], ["vertical-align", "-1px"], ["width", "12px"]]],
         ["", ".pick", [["align-items", "center"], ["cursor", "pointer"], ["display", "flex"], ["gap", "var(--s3)"], ["min-height", "52px"], ["padding-bottom", "var(--s2)"], ["padding-left", "14px"], ["padding-right", "14px"], ["padding-top", "var(--s2)"]]],
         ["", ".pick + .pick", [["border-top", "1px solid var(--line)"]]],
         ["", ".pick input", [["accent-color", "var(--accent)"], ["flex", "0 0 auto"], ["height", "20px"], ["margin-bottom", "0"], ["margin-left", "0"], ["margin-right", "0"], ["margin-top", "0"], ["width", "20px"]]],
@@ -501,7 +502,7 @@ _ARTIFACTS_ADDED = {
         ["", ".share-stop-all", [["margin-top", "var(--s3)"]]],
     ],
     ('@media (prefers-reduced-motion: reduce)', '.updates-check.is-checking .ic'): [
-        ["@media (prefers-reduced-motion: reduce)", ".art-spin", [["animation", "none"]]],
+        ["@media (prefers-reduced-motion: reduce)", ".art-spin, #art-note.is-loading::before", [["animation", "none"]]],
     ],
 }
 

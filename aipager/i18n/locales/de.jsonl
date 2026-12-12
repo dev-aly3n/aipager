@@ -1219,6 +1219,7 @@
 {"k": "ui.artifacts.gone", "src": "f52af180", "v": "Dieses Artefakt ist nicht mehr verfügbar."}
 {"k": "ui.artifacts.link_open", "src": "cf9b7706", "v": "Öffnen"}
 {"k": "ui.artifacts.link_title", "src": "6c558380", "v": "Diesen Link im Browser öffnen?"}
+{"k": "ui.artifacts.list_loading", "src": "c8b6145e", "v": "Deine Artefakte werden geladen..."}
 {"k": "ui.artifacts.loading", "src": "e4c5727b", "v": "Einen Moment, das Artefakt wird geladen."}
 {"k": "ui.artifacts.navigated", "src": "b347b301", "v": "Diese Seite wollte eine andere Adresse öffnen und wurde deshalb geschlossen. Öffne sie auf claude.ai."}
 {"k": "ui.artifacts.no_connector", "src": "655b9cfb", "v": "Claude Code hat gerade keinen Artefakt-Connector für dieses claude.ai-Konto."}

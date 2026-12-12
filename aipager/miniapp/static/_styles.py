@@ -1581,6 +1581,7 @@ CSS = """
   .art-wait-text { margin: 0; font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--ink-2); }
   .art-spin { width: 32px; height: 32px; border-radius: 50%; border: 3px solid var(--fill); border-top-color: var(--accent); animation: spin 0.9s linear infinite; }
   .art-wait.is-error .art-spin { display: none; }
+  #art-note.is-loading::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-inline-end: 8px; vertical-align: -1px; border-radius: 50%; border: 2px solid var(--fill); border-top-color: var(--accent); animation: spin 0.9s linear infinite; }
   .pick { display: flex; align-items: center; gap: var(--s3); min-height: 52px; padding: var(--s2) 14px; cursor: pointer; }
   .pick + .pick { border-top: 1px solid var(--line); }
   .pick input { flex: 0 0 auto; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
@@ -1769,7 +1770,7 @@ CSS = """
     .skel::after { animation: none; display: none; }
     .lamp-spin::before { animation: none; }
     .updates-check.is-checking .ic { animation: none; }
-    .art-spin { animation: none; }
+    .art-spin, #art-note.is-loading::before { animation: none; }
     section:not([hidden]), .is-new, .menu, .modal, .modal.is-sheet, .overlay, .grp-body { animation: none; }
     #notice, .tile, .fab, .primary, .chip, .grp-caret::before, .chev { transition: none; }
     .tile:active, .primary:active, .fab:active, .pill:active, .chip:active,

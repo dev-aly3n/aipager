@@ -490,7 +490,16 @@ def _launch_env() -> dict[str, str]:
         raise Unavailable("no_login") from None
     if not (login.kind == "saved" or (login.kind == "token" and _claude_ai_token(env))):
         raise Unavailable("no_login")
-    return usage_refresh._check_env(env, config.ARTIFACT_HELPER_DIR)
+    out = usage_refresh._check_env(env, config.ARTIFACT_HELPER_DIR)
+    # Print mode leaves the Artifacts server off ("sdk_default_off" in
+    # Claude Code 2.1.346's debug log, the enableArtifact setting alone
+    # did not turn it on): ask for it the way a host does.
+    out.pop("CLAUDE_CODE_DISABLE_ARTIFACT", None)
+    out.update(_ARTIFACT_ENV)
+    return out
+
+
+_ARTIFACT_ENV = {"CLAUDE_CODE_ARTIFACT": "1", "CLAUDE_CODE_ARTIFACT_MCP": "1"}
 
 
 def _claude_ai_token(env: dict[str, str]) -> bool:

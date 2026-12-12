@@ -977,6 +977,9 @@ ART_UNAVAILABLE = Msg("ui.artifacts.unavailable",
                       note="Mini App, owner only: artifacts cannot be listed with an API key, "
                            "a gateway or another provider")
 ART_FAILED = Msg("ui.artifacts.failed", "Couldn't load the artifacts. Try again in a moment.")
+ART_LIST_LOADING = Msg("ui.artifacts.list_loading", "Loading your artifacts...",
+                       note="Mini App, owner only: the list of artifacts is being fetched; "
+                            "the first time takes up to half a minute")
 ART_TOO_OLD = Msg("ui.artifacts.too_old",
                   "Artifacts need a newer Claude Code. Update it, then try again.",
                   note="Mini App, owner only: the installed Claude Code cannot fetch artifacts")

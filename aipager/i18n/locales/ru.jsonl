@@ -1219,6 +1219,7 @@
 {"k": "ui.artifacts.gone", "src": "f52af180", "v": "Этот артефакт больше недоступен."}
 {"k": "ui.artifacts.link_open", "src": "cf9b7706", "v": "Открыть"}
 {"k": "ui.artifacts.link_title", "src": "6c558380", "v": "Открыть эту ссылку в браузере?"}
+{"k": "ui.artifacts.list_loading", "src": "c8b6145e", "v": "Загружаем ваши артефакты..."}
 {"k": "ui.artifacts.loading", "src": "e4c5727b", "v": "Подожди немного, загружаем артефакт."}
 {"k": "ui.artifacts.navigated", "src": "b347b301", "v": "Эта страница попыталась открыть другой адрес, поэтому её закрыли. Открой её на claude.ai."}
 {"k": "ui.artifacts.no_connector", "src": "655b9cfb", "v": "Сейчас у Claude Code нет коннектора артефактов для этого аккаунта claude.ai."}

@@ -1219,6 +1219,7 @@
 {"k": "ui.artifacts.gone", "src": "f52af180", "v": "این آرتیفکت دیگر در دسترس نیست."}
 {"k": "ui.artifacts.link_open", "src": "cf9b7706", "v": "باز کن"}
 {"k": "ui.artifacts.link_title", "src": "6c558380", "v": "این لینک در مرورگرتان باز شود؟"}
+{"k": "ui.artifacts.list_loading", "src": "c8b6145e", "v": "داریم آرتیفکت‌هایتان را لود می‌کنیم..."}
 {"k": "ui.artifacts.loading", "src": "e4c5727b", "v": "چند لحظه صبر کنید، داریم آرتیفکت را لود می‌کنیم."}
 {"k": "ui.artifacts.navigated", "src": "b347b301", "v": "این صفحه خواست آدرس دیگری را باز کند، برای همین بسته شد. آن را در claude.ai باز کنید."}
 {"k": "ui.artifacts.no_connector", "src": "655b9cfb", "v": "Claude Code فعلاً برای این حساب claude.ai کانکتور آرتیفکت ندارد."}

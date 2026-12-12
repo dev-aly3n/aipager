@@ -434,12 +434,15 @@ class ArtifactService:
             return self._listing
         return None
 
-    async def listing(self, *, fresh: bool = False) -> Listing:
+    async def listing(self, *, fresh: bool = False, wait: float | None = None) -> Listing:
         """The artifacts list (``LIST_TTL`` old at most). *fresh* (the
         owner's) reads it now, at most every ``FRESH_EVERY`` seconds, and
         ends a back-off. During a back-off the helper is not started: the
         list is ``unavailable`` with the reason it gave. Callers at the same
-        time share one read. Never raises."""
+        time share one read. With *wait*, a read still running after that
+        many seconds goes on in the background and the answer is the kept
+        list when there is one, else ``loading`` (the Mini App asks again).
+        Never raises."""
         if fresh and _monotonic() - self._last_fresh >= FRESH_EVERY:
             self._last_fresh = _monotonic()
             self._blocked_until = 0.0
@@ -455,7 +458,14 @@ class ArtifactService:
             task = asyncio.get_running_loop().create_task(self._read_list())
             self._list_task = task
         try:
-            return await asyncio.shield(task)
+            if wait is None:
+                return await asyncio.shield(task)
+            return await asyncio.wait_for(asyncio.shield(task), wait)
+        except asyncio.TimeoutError:
+            kept = self._listing
+            if kept is not None and kept.status == "ok":
+                return kept
+            return Listing("loading")
         except asyncio.CancelledError:
             raise
         except Exception:  # noqa: BLE001 - never raises

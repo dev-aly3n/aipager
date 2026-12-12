@@ -1219,6 +1219,7 @@
 {"k": "ui.artifacts.gone", "src": "f52af180", "v": "Artifact ini sudah tidak tersedia."}
 {"k": "ui.artifacts.link_open", "src": "cf9b7706", "v": "Buka"}
 {"k": "ui.artifacts.link_title", "src": "6c558380", "v": "Buka link ini di browser-mu?"}
+{"k": "ui.artifacts.list_loading", "src": "c8b6145e", "v": "Memuat artifact kamu..."}
 {"k": "ui.artifacts.loading", "src": "e4c5727b", "v": "Tunggu sebentar, artifact sedang dimuat."}
 {"k": "ui.artifacts.navigated", "src": "b347b301", "v": "Halaman ini mencoba membuka alamat lain, jadi ditutup. Buka di claude.ai."}
 {"k": "ui.artifacts.no_connector", "src": "655b9cfb", "v": "Saat ini Claude Code tidak punya konektor artifact untuk akun claude.ai ini."}

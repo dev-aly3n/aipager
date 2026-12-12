@@ -1219,6 +1219,7 @@
 {"k": "ui.artifacts.gone", "src": "f52af180", "v": "이 아티팩트는 더 이상 볼 수 없어요."}
 {"k": "ui.artifacts.link_open", "src": "cf9b7706", "v": "열기"}
 {"k": "ui.artifacts.link_title", "src": "6c558380", "v": "이 링크를 브라우저에서 열까요?"}
+{"k": "ui.artifacts.list_loading", "src": "c8b6145e", "v": "아티팩트를 불러오는 중..."}
 {"k": "ui.artifacts.loading", "src": "e4c5727b", "v": "잠시만 기다려 주세요. 아티팩트를 불러오는 중이에요."}
 {"k": "ui.artifacts.navigated", "src": "b347b301", "v": "이 페이지가 다른 주소를 열려고 해서 닫았어요. claude.ai에서 열어 주세요."}
 {"k": "ui.artifacts.no_connector", "src": "655b9cfb", "v": "지금은 이 claude.ai 계정에 대한 Claude Code의 아티팩트 커넥터가 없어요."}

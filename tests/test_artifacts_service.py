@@ -4,6 +4,7 @@ sees what. The helper is a fake that answers like the connector."""
 
 from __future__ import annotations
 
+import asyncio
 import json
 
 import pytest
@@ -417,3 +418,48 @@ def test_a_list_read_logs_counts_and_shape(svc, fake, caplog, run_async):
     assert lines == ["artifacts: list read (3 items, 2 mine, 2 pages; "
                      "top=artifacts,next_cursor group=artifacts "
                      "entry=ownership,slug,title,url,version marker=ownership)"]
+
+
+# ---- a slow first read answers "loading" -----------------------------------------------
+
+def test_a_read_slower_than_the_wait_answers_loading_and_goes_on(svc, fake, run_async):
+    gate = asyncio.Event()
+    real_call = fake.call
+
+    async def slow_call(tool, arguments):
+        if tool == "list_artifacts":
+            await gate.wait()
+        return await real_call(tool, arguments)
+    fake.call = slow_call
+
+    async def go():
+        first = await svc.listing(wait=0.01)
+        gate.set()
+        for _ in range(20):
+            await asyncio.sleep(0)
+        second = await svc.listing(wait=0.01)
+        return first, second
+
+    first, second = run_async(go())
+    assert first.status == "loading"
+    assert second.status == "ok" and [i.slug for i in second.items] == ["s1", "s2"]
+    assert len([c for c in fake.calls if c[0] == "list_artifacts"]) == 1
+
+
+def test_a_slow_fresh_read_answers_the_kept_list(svc, fake, run_async):
+    run_async(svc.listing())
+    gate = asyncio.Event()
+    real_call = fake.call
+
+    async def slow_call(tool, arguments):
+        if tool == "list_artifacts":
+            await gate.wait()
+        return await real_call(tool, arguments)
+    fake.call = slow_call
+
+    async def go():
+        kept = await svc.listing(fresh=True, wait=0.01)
+        gate.set()
+        return kept
+
+    assert run_async(go()).status == "ok"

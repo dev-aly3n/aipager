@@ -5328,13 +5328,18 @@ APP_JS = r"""
       art.loadedAt = Date.now();
       if (r.status === 200) { art.data = r.data; }
       renderArtifacts();
+      // Still being read: ask again soon instead of in 30 s.
+      if (r.status === 200 && r.data && r.data.state === "loading") {
+        art.loadedAt = Date.now() - ART_LIST_EVERY_MS + ART_LOADING_POLL_MS;
+      }
     }, function () {
       art.loading = 0;
       art.loadedAt = Date.now();
     });
   }
 
-  var ART_SHOWN = { ok: true, unavailable: true, failed: true };
+  var ART_SHOWN = { ok: true, unavailable: true, failed: true, loading: true };
+  var ART_LOADING_POLL_MS = 2000;
 
   function renderArtifacts() {
     var d = art.data;
@@ -5348,12 +5353,16 @@ APP_JS = r"""
     wrap.hidden = false;
     document.getElementById("art-share-btn").hidden = !d.can_share;
     var msg = "";
-    if (d.state === "unavailable") { msg = t(artReasonKey(d.reason)); }
+    if (d.state === "loading") { msg = t("ui.artifacts.list_loading"); }
+    else if (d.state === "unavailable") { msg = t(artReasonKey(d.reason)); }
     else if (d.state === "failed") { msg = t("ui.artifacts.failed"); }
     else if (!items.length) { msg = t("ui.artifacts.empty"); }
     var note = document.getElementById("art-note");
     note.hidden = !msg;
     setText(note, msg);
+    note.classList.toggle("is-loading", d.state === "loading");
+    document.getElementById("art-list-retry").hidden =
+      !(d.owner && (d.state === "unavailable" || d.state === "failed"));
     var list = document.getElementById("art-list");
     list.hidden = !items.length;
     list.innerHTML = "";
@@ -5721,6 +5730,12 @@ APP_JS = r"""
     document.getElementById("share-now-wrap").hidden = shown === 0;
   }
 
+  document.getElementById("art-list-retry").addEventListener("click", function () {
+    art.data = { state: "loading", owner: true, items: [] };
+    art.sig = "";
+    renderArtifacts();
+    artLoad(true);
+  });
   document.getElementById("art-share-btn").addEventListener("click", openShare);
   document.getElementById("share-go").addEventListener("click", function () {
     var slugs = Object.keys(shr.what);

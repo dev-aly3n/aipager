@@ -135,6 +135,7 @@ HTML_BODY = """\
       <button type="button" id="art-share-btn" class="updates-again art-share-btn" data-i18n="ui.artifacts.share" hidden>Share</button>
     </div>
     <p id="art-note" class="sect-note" hidden></p>
+    <button type="button" id="art-list-retry" class="updates-again" data-i18n="ui.btn.try_again" hidden>Try again</button>
     <div id="art-list" class="shelf-list" hidden></div>
   </div>
 </section>

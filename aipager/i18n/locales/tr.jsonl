@@ -1219,6 +1219,7 @@
 {"k": "ui.artifacts.gone", "src": "f52af180", "v": "Bu artifact artık kullanılamıyor."}
 {"k": "ui.artifacts.link_open", "src": "cf9b7706", "v": "Aç"}
 {"k": "ui.artifacts.link_title", "src": "6c558380", "v": "Bu bağlantı tarayıcında açılsın mı?"}
+{"k": "ui.artifacts.list_loading", "src": "c8b6145e", "v": "Artifact'lerin yükleniyor..."}
 {"k": "ui.artifacts.loading", "src": "e4c5727b", "v": "Biraz bekle, artifact yükleniyor."}
 {"k": "ui.artifacts.navigated", "src": "b347b301", "v": "Bu sayfa başka bir adresi açmaya çalıştı, bu yüzden kapatıldı. claude.ai'de aç."}
 {"k": "ui.artifacts.no_connector", "src": "655b9cfb", "v": "Claude Code'un şu an bu claude.ai hesabı için artifact bağlayıcısı yok."}

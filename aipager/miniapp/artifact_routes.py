@@ -35,6 +35,11 @@ log = logging.getLogger(__name__)
 #: How many ids or slugs one share request may name.
 SHARE_REQUEST_MAX = 500
 
+#: How long the list request waits for a read before it answers
+#: ``loading`` (the read goes on; the Mini App asks again): the section
+#: shows at once instead of after a slow first start.
+LIST_WAIT = 1.5
+
 
 def _service():
     from aipager.artifacts import service
@@ -110,7 +115,8 @@ class ArtifactRoutesMixin:
         svc = _service()
         # Only the owner may force a fresh read (and the service allows
         # one every FRESH_EVERY seconds): a member gets the kept list.
-        listing = await svc.listing(fresh=owner and request.query.get("fresh") == "1")
+        listing = await svc.listing(fresh=owner and request.query.get("fresh") == "1",
+                                    wait=LIST_WAIT)
         if listing.status != "ok":
             if not owner:
                 return web.json_response({"state": "hidden", "owner": False, "items": []})

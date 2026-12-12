@@ -1219,6 +1219,7 @@
 {"k": "ui.artifacts.gone", "src": "f52af180", "v": "这个工件已不可用。"}
 {"k": "ui.artifacts.link_open", "src": "cf9b7706", "v": "打开"}
 {"k": "ui.artifacts.link_title", "src": "6c558380", "v": "在浏览器中打开这个链接？"}
+{"k": "ui.artifacts.list_loading", "src": "c8b6145e", "v": "正在加载你的工件..."}
 {"k": "ui.artifacts.loading", "src": "e4c5727b", "v": "请稍等，正在加载工件。"}
 {"k": "ui.artifacts.navigated", "src": "b347b301", "v": "这个页面试图打开其他地址，所以已被关闭。请在 claude.ai 打开。"}
 {"k": "ui.artifacts.no_connector", "src": "655b9cfb", "v": "Claude Code 目前没有这个 claude.ai 账号的工件连接器。"}
