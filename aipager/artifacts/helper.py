@@ -134,6 +134,17 @@ def tool_prefix(server_name: str) -> str:
     return "mcp__" + _NAME_UNSAFE.sub("_", server_name) + "__"
 
 
+#: An absolute file path in this daemon variable makes the helper write
+#: Claude Code's own debug log there (``--debug-file``): for finding out
+#: why the artifacts server does not show up. Unset: no debug log.
+DEBUG_FILE_ENV = "AIPAGER_ARTIFACTS_DEBUG_FILE"
+
+
+def _debug_args() -> tuple[str, ...]:
+    path = os.environ.get(DEBUG_FILE_ENV, "")
+    return ("--debug-file", path) if path.startswith("/") and "\n" not in path else ()
+
+
 def mask_err(text: str) -> str:
     """A stderr line for the log: printable ASCII, key-like runs masked,
     at most 200 characters."""
@@ -251,7 +262,7 @@ class Helper:
         _prepare_dir(folder)
         if self._stopping:
             raise Unavailable("stopping")
-        args = ((*_BASE_ARGS, _STRICT) if strict else _BASE_ARGS) + _EXTRA_ARGS
+        args = ((*_BASE_ARGS, _STRICT) if strict else _BASE_ARGS) + _EXTRA_ARGS + _debug_args()
         try:
             proc = await _create_subprocess_exec(
                 binary, *args, stdin=asyncio.subprocess.PIPE,

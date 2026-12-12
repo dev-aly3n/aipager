@@ -398,3 +398,12 @@ def test_a_start_without_the_server_logs_the_servers_seen(spawn, run_async, monk
     lines = [r.getMessage() for r in caplog.records if "start failed" in r.getMessage()]
     assert len(lines) == 2
     assert all("(not_found)" in m and "servers=[docs:connected]" in m for m in lines)
+
+
+def test_a_debug_file_is_asked_for_only_with_an_absolute_path(monkeypatch):
+    monkeypatch.delenv(h.DEBUG_FILE_ENV, raising=False)
+    assert h._debug_args() == ()
+    monkeypatch.setenv(h.DEBUG_FILE_ENV, "rel/debug.log")
+    assert h._debug_args() == ()
+    monkeypatch.setenv(h.DEBUG_FILE_ENV, "/srv/x/debug.log")
+    assert h._debug_args() == ("--debug-file", "/srv/x/debug.log")
