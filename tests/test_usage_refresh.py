@@ -478,7 +478,7 @@ def clock(monkeypatch):
     return now
 
 
-@pytest.mark.parametrize("mode", ["ok", "no_windows", "unavailable"])
+@pytest.mark.parametrize("mode", ["ok", "no_windows"])
 def test_a_finished_check_is_reused_for_a_minute(env, fake_usage_check, run_async, clock,
                                                  mode):
     if mode != "ok":
@@ -492,12 +492,15 @@ def test_a_finished_check_is_reused_for_a_minute(env, fake_usage_check, run_asyn
     assert len(fake_usage_check.spawns) == 2
 
 
+@pytest.mark.parametrize("mode", ["unsupported", "unavailable"])
 def test_an_unsupported_answer_is_not_asked_again_for_an_hour(env, fake_usage_check,
-                                                              run_async, clock):
-    fake_usage_check.unsupported()
+                                                              run_async, clock, mode):
+    """unavailable: a sign-in Claude Code gives no numbers for (a token,
+    maybe) stays so; not a new process every minute."""
+    getattr(fake_usage_check, mode)()
     _check(run_async)
     clock[0] += 3599
-    assert _check(run_async).status == "unsupported"
+    assert _check(run_async).status == mode
     assert len(fake_usage_check.spawns) == 1
     clock[0] += 2
     _check(run_async)
@@ -585,11 +588,11 @@ def test_a_stored_saved_sign_in_is_checkable_even_off_the_default(env, tmp_path,
 
 
 @pytest.mark.parametrize("variables", [
-    {"CLAUDE_CODE_OAUTH_TOKEN": "tok"},
+    {"CLAUDE_CODE_OAUTH_TOKEN": "tok", "ANTHROPIC_AUTH_TOKEN": "tok2"},
     {"ANTHROPIC_AUTH_TOKEN": "tok"},
     {"ANTHROPIC_BASE_URL": "https://gateway.example"},
     {"CLAUDE_CODE_USE_BEDROCK": "1"},
-], ids=["token", "auth-token", "gateway", "cloud"])
+], ids=["token-and-auth-token", "auth-token", "gateway", "cloud"])
 def test_other_sign_ins_are_not_checked(env, variables):
     env.update(variables)
     assert usage_refresh.checkable_login() is None
@@ -632,8 +635,20 @@ def test_checkable_login_never_raises(monkeypatch):
     assert usage_refresh.checkable_login() is None
 
 
-def test_no_sign_in_to_check_is_skipped(env, fake_usage_check, run_async):
+def test_a_claude_ai_token_sign_in_is_checked(env, fake_usage_check, run_async):
+    """Sessions on CLAUDE_CODE_OAUTH_TOKEN (setup-token) get a check too
+    (2026-12-12: such a token reaches claude.ai's connectors, so Claude
+    Code may give its plan numbers as well; if not, the answer is
+    ``unavailable`` and kept an hour)."""
     env["CLAUDE_CODE_OAUTH_TOKEN"] = "tok"
+    login = usage_refresh.checkable_login()
+    assert login is not None and login.kind == "token"
+    env["CLAUDE_CODE_OAUTH_TOKEN"] = "  "
+    assert usage_refresh.checkable_login().kind == "saved"
+
+
+def test_no_sign_in_to_check_is_skipped(env, fake_usage_check, run_async):
+    env["ANTHROPIC_AUTH_TOKEN"] = "tok"
     assert run_async(usage_refresh.refresh_for_view()) == CheckResult("skipped")
     assert fake_usage_check.spawns == []
 
@@ -811,7 +826,7 @@ def _skip_lines(caplog):
 
 
 @pytest.mark.parametrize("variables, reason", [
-    ({"CLAUDE_CODE_OAUTH_TOKEN": "tok-secret-value"}, "token"),
+    ({"CLAUDE_CODE_OAUTH_TOKEN": "tok-secret-value", "ANTHROPIC_AUTH_TOKEN": "x"}, "token"),
     ({"ANTHROPIC_BASE_URL": "https://gateway.example"}, "gateway"),
     ({"CLAUDE_CODE_USE_BEDROCK": "1"}, "cloud"),
     ({"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"}, "no_traffic"),

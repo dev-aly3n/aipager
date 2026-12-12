@@ -244,9 +244,9 @@ def list_shape(text: str) -> str:
                        if isinstance(k, str) and _KEY_NAME_RE.fullmatch(k)
                        and k not in _FREE_TEXT_KEYS and isinstance(v, str) and v.lower() in ("mine", "shared")), "-")
         group = hint if _KEY_NAME_RE.fullmatch(hint or "") else "-"
-        return (f"top={_key_names(value)} group={group} entry={_key_names(entry)} "
-                f"marker={marker}")
-    return "no entries"
+        return " ".join((f"top={_key_names(value)}", f"group={group}",
+                         f"entry={_key_names(entry)}", f"marker={marker}"))
+    return "no_entries"
 
 
 def parse_list(text: str) -> tuple[list[Item], str]:

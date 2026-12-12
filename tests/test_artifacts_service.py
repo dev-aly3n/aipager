@@ -402,7 +402,7 @@ def test_list_shape_names_keys_and_the_ownership_key_but_never_a_value():
 
 
 def test_list_shape_without_entries_or_marker():
-    assert sv.list_shape("no json here") == "no entries"
+    assert sv.list_shape("no json here") == "no_entries"
     text = json.dumps({"items": [{"slug": "s1", "title": "mine"}]})
     assert sv.list_shape(text).endswith("marker=-")
     assert "title" in sv.list_shape(text)

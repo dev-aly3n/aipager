@@ -119,13 +119,15 @@ def test_the_token_is_removed_when_the_credentials_file_is_fresh(fake_usage_chec
     assert "CLAUDE_CODE_OAUTH_TOKEN" not in _env(fake_usage_check)
 
 
-def test_a_token_with_a_stale_credentials_file_is_not_checked(fake_usage_check, run_async,
-                                                              monkeypatch):
-    """The token stays the session's sign-in (kind token): no check."""
+def test_a_token_with_a_stale_credentials_file_is_checked_with_the_token(
+        fake_usage_check, run_async, monkeypatch):
+    """The token stays the session's sign-in (kind token): the check runs
+    on it, as the sessions do (it is not stripped)."""
     _fresh_credentials(-3600)
     monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "tok-test")
     _check(run_async)
-    assert fake_usage_check.spawns == []
+    assert len(fake_usage_check.spawns) == 1
+    assert _env(fake_usage_check).get("CLAUDE_CODE_OAUTH_TOKEN") == "tok-test"
 
 
 def test_the_check_keeps_unrelated_variables(fake_usage_check, run_async, monkeypatch):

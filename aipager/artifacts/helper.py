@@ -497,14 +497,9 @@ def _launch_env() -> dict[str, str]:
 
 
 def _claude_ai_token(env: dict[str, str]) -> bool:
-    """Whether the sessions' token sign-in is a claude.ai one: their own
-    environment carries ``CLAUDE_CODE_OAUTH_TOKEN`` (a ``claude
-    setup-token`` or a copied claude.ai sign-in, which has the claude.ai
-    connectors) and no ``ANTHROPIC_AUTH_TOKEN`` (a bearer for an API or a
-    gateway, which has none). A token set only in a settings file is not
-    taken. Looks at names only, never at a value beyond "not empty"."""
-    return (bool((env.get("CLAUDE_CODE_OAUTH_TOKEN") or "").strip())
-            and not (env.get("ANTHROPIC_AUTH_TOKEN") or "").strip())
+    """:func:`aipager.usage_refresh.claude_ai_token`: the same rule."""
+    from aipager import usage_refresh
+    return usage_refresh.claude_ai_token(env)
 
 
 def _prepare_dir(folder) -> None:

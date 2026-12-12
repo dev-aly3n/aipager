@@ -233,7 +233,7 @@ def _checkable(why: list[str] | None = None) -> tuple[SessionLogin, dict[str, st
             skip("no_traffic")
             return None
         login = claude_bootstrap.session_login(env, folder=str(_check_dir()))
-        if login.kind != "saved":
+        if not (login.kind == "saved" or (login.kind == "token" and claude_ai_token(env))):
             skip(login.kind if login.kind in _LOGIN_KINDS else "unknown")
             return None
         key = usage_store.plan_key(login)
@@ -252,6 +252,17 @@ def _checkable(why: list[str] | None = None) -> tuple[SessionLogin, dict[str, st
         log.debug("usage check: sign-in not worked out", exc_info=True)
         skip("error")
         return None
+
+
+def claude_ai_token(env: dict[str, str]) -> bool:
+    """Whether a token sign-in is a claude.ai one: the sessions' own
+    environment carries ``CLAUDE_CODE_OAUTH_TOKEN`` (``claude
+    setup-token`` or a copied claude.ai sign-in) and no
+    ``ANTHROPIC_AUTH_TOKEN`` (a bearer for an API or a gateway). A token
+    set only in a settings file is not taken. Names only, never a value
+    beyond "not empty"."""
+    return (bool((env.get("CLAUDE_CODE_OAUTH_TOKEN") or "").strip())
+            and not (env.get("ANTHROPIC_AUTH_TOKEN") or "").strip())
 
 
 def checkable_login() -> SessionLogin | None:
@@ -423,7 +434,10 @@ async def _run_process(login: SessionLogin, env: dict[str, str] | None = None) -
 
 
 def _reuse_for(result: CheckResult) -> float:
-    return UNSUPPORTED_RETRY if result.status == "unsupported" else MIN_CHECK_INTERVAL
+    # A sign-in Claude Code gives no numbers for (unavailable) stays so:
+    # asked again as rarely as an older Claude Code.
+    return (UNSUPPORTED_RETRY if result.status in ("unsupported", "unavailable")
+            else MIN_CHECK_INTERVAL)
 
 
 async def _check_and_remember(login: SessionLogin, key: str,
