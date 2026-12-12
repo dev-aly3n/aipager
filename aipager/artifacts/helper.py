@@ -84,6 +84,11 @@ _USABLE = ("connected", "pending")
 #: Claude Code's tool name rule: any character outside [a-zA-Z0-9_-] of the
 #: server's name becomes "_".
 _NAME_UNSAFE = re.compile(r"[^a-zA-Z0-9_-]")
+#: For a start failure's log line: what Claude Code wrote on stderr, with
+#: anything that could be a key (a long run of key characters) masked.
+_ERR_KEYLIKE = re.compile(r"[A-Za-z0-9_\-+/=.]{24,}")
+_ERR_UNPRINTABLE = re.compile(r"[^\x20-\x7e]")
+ERR_LINES = 3
 
 # -- seams ------------------------------------------------------------------
 # Tests replace THESE module attributes, never asyncio, os or time
@@ -127,6 +132,28 @@ class ToolError(Exception):
 def tool_prefix(server_name: str) -> str:
     """``mcp__<server>__`` for a server name, as Claude Code builds it."""
     return "mcp__" + _NAME_UNSAFE.sub("_", server_name) + "__"
+
+
+def mask_err(text: str) -> str:
+    """A stderr line for the log: printable ASCII, key-like runs masked,
+    at most 200 characters."""
+    text = _ERR_KEYLIKE.sub("<masked>", _ERR_UNPRINTABLE.sub(" ", text)).strip()
+    return text[:200]
+
+
+def server_names(status_body: Any) -> str:
+    """An ``mcp_status`` answer's servers for the log: each name (unsafe
+    characters as "_", cut) with its status, at most 20."""
+    rows = status_body.get("mcpServers") if isinstance(status_body, dict) else None
+    if not isinstance(rows, list):
+        return "-"
+    out = []
+    for row in rows[:20]:
+        if isinstance(row, dict) and isinstance(row.get("name"), str):
+            status = row.get("status")
+            out.append(_NAME_UNSAFE.sub("_", row["name"])[:40] + ":"
+                       + (_NAME_UNSAFE.sub("_", status)[:20] if isinstance(status, str) else "?"))
+    return ",".join(out) or "none"
 
 
 def _find_server(status_body: Any) -> dict | None:
@@ -178,6 +205,8 @@ class Helper:
         self._strict_works: bool | None = None
         self._stopping = False
         self._reapers: set[asyncio.Task] = set()
+        self._err_lines: list[str] = []
+        self._last_servers = "-"
 
     # -- lifecycle -----------------------------------------------------------
 
@@ -226,13 +255,17 @@ class Helper:
         try:
             proc = await _create_subprocess_exec(
                 binary, *args, stdin=asyncio.subprocess.PIPE,
-                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
                 cwd=str(folder), env=env, start_new_session=True, limit=LINE_LIMIT)
         except (FileNotFoundError, PermissionError):
             raise Unavailable("no_claude") from None
         self._proc = proc
         self._prefix = ""
         self._reader = asyncio.get_running_loop().create_task(self._read(proc))
+        self._err_lines = []
+        err_task = asyncio.get_running_loop().create_task(self._drain_err(proc))
+        self._reapers.add(err_task)
+        err_task.add_done_callback(self._reapers.discard)
         if self._stopping:
             self._kill(proc)
             raise Unavailable("stopping")
@@ -245,7 +278,8 @@ class Helper:
             status = row.get("status")
             if status not in _USABLE:
                 raise Unavailable("needs_auth" if status == "needs-auth" else "failed")
-        except Unavailable:
+        except Unavailable as e:
+            await self._log_start_failure(proc, e.reason)
             self._kill(proc)
             raise
         except Exception:  # noqa: BLE001 - any start failure is an Unavailable
@@ -257,6 +291,44 @@ class Helper:
         log.info("artifacts helper: started (strict=%s)", strict)
         return self._prefix
 
+    async def _drain_err(self, proc: Any) -> None:
+        """Keep the last ``ERR_LINES`` lines Claude Code writes on stderr
+        (masked, cut), for a start failure's log line. Never raises."""
+        stream = getattr(proc, "stderr", None)
+        if stream is None:
+            return
+        try:
+            while True:
+                try:
+                    raw = await stream.readline()
+                except ValueError:
+                    continue
+                if not raw:
+                    return
+                line = mask_err(raw.decode("utf-8", "replace"))
+                if line:
+                    self._err_lines = (self._err_lines + [line])[-ERR_LINES:]
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001 - a log aid never raises
+            return
+
+    async def _log_start_failure(self, proc: Any, reason: str) -> None:
+        """One INFO line on why a start failed: the reason, the exit code
+        (waited for briefly) and stderr's last lines, masked. Never raises."""
+        try:
+            if reason == "eof" and proc.returncode is None:
+                try:
+                    await asyncio.wait_for(proc.wait(), 2.0)
+                except (asyncio.TimeoutError, Exception):  # noqa: BLE001
+                    pass
+            await asyncio.sleep(0)
+            log.info("artifacts helper: start failed (%s) exit=%s servers=[%s] stderr=%s",
+                     reason, proc.returncode, self._last_servers,
+                     " | ".join(self._err_lines) or "-")
+        except Exception:  # noqa: BLE001 - a log aid never raises
+            pass
+
     async def _wait_for_server(self) -> dict:
         """The artifacts server's ``mcp_status`` row, asked again every
         ``STATUS_POLL`` while it is not listed (Claude Code is still
@@ -264,8 +336,9 @@ class Helper:
         A ``pending`` row is enough: the first call brings it up."""
         deadline = _monotonic() + SERVER_WAIT
         while True:
-            row = _find_server(await self._control({"subtype": "mcp_status"},
-                                                   CONTROL_TIMEOUT))
+            body = await self._control({"subtype": "mcp_status"}, CONTROL_TIMEOUT)
+            self._last_servers = server_names(body)
+            row = _find_server(body)
             if row is not None:
                 return row
             if _monotonic() >= deadline:

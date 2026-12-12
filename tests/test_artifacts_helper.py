@@ -362,3 +362,39 @@ def test_a_claude_ai_token_in_the_sessions_env_is_a_claude_ai_sign_in(monkeypatc
         with pytest.raises(h.Unavailable) as e:
             REAL_LAUNCH_ENV()
         assert e.value.reason == "no_login"
+
+
+# ---- why a start failed, in the log -------------------------------------------------
+
+def test_mask_err_hides_key_like_runs_and_unprintables():
+    line = "Error: token sk-ant-oat01-AbCdEfGhIjKlMnOpQrStUvWxYz0123 rejected\x1b[0m\n"
+    out = h.mask_err(line)
+    assert "AbCdEf" not in out and "<masked>" in out and "\x1b" not in out
+    assert out.startswith("Error: token") and out.endswith("rejected [0m")
+    assert len(h.mask_err("x " * 500)) == 200
+
+
+def test_server_names_lists_names_and_statuses_only():
+    body = {"mcpServers": [{"name": "claude.ai Drive", "status": "connected", "config": {"url": "u"}},
+                           {"name": "docs", "status": "pending"}, {"name": 5}, "x"]}
+    assert h.server_names(body) == "claude_ai_Drive:connected,docs:pending"
+    assert h.server_names({"mcpServers": []}) == "none"
+    assert h.server_names(None) == "-"
+
+
+def test_a_start_without_the_server_logs_the_servers_seen(spawn, run_async, monkeypatch, caplog):
+    t = [0.0]
+    monkeypatch.setattr(h, "_monotonic", lambda: t[0])
+
+    async def _tick(_s):
+        t[0] += 10
+        await asyncio.sleep(0)
+    monkeypatch.setattr(h, "_sleep", _tick)
+    spawn.kw = {"servers": [[{"name": "docs", "status": "connected"}]]}
+    helper = h.Helper()
+    with caplog.at_level("INFO", logger="aipager.artifacts.helper"):
+        with pytest.raises(h.Unavailable):
+            run_async(helper.call("list_artifacts", {}))
+    lines = [r.getMessage() for r in caplog.records if "start failed" in r.getMessage()]
+    assert len(lines) == 2
+    assert all("(not_found)" in m and "servers=[docs:connected]" in m for m in lines)
