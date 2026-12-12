@@ -304,7 +304,7 @@ def test_a_member_who_is_not_an_admin_starts_no_check(bot, env, fake_usage_check
 
 
 def test_a_skipped_check_shows_the_reply_as_before(bot, env, fake_usage_check, run_async):
-    env["CLAUDE_CODE_OAUTH_TOKEN"] = "tok"
+    env["ANTHROPIC_AUTH_TOKEN"] = "tok"
     (text,) = _usage(bot, _update(OWNER, OWNER), run_async)
     assert fake_usage_check.spawns == []
     assert FAILED_LINE not in text and "checked with" not in text
