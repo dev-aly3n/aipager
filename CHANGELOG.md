@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- Plan limits in `/usage` and the Mini App's Usage tab now follow a switch to another Claude account on the same kind of login token. The old account's higher number kept blocking the new account's real one for the rest of the week; now a session's numbers count when they come from a new answer from Claude, and a session that only repeats old numbers no longer changes what is shown.
 - Plan limits in `/usage` and the Mini App's Usage tab no longer drop back to an old, lower number when an idle session's status line repeats what it last heard: within the same window a lower number from a session's status line no longer replaces a higher one. When aipager cannot ask Claude Code for fresh numbers (for example on a login token), its log now says why.
 
 ## [1.9.0] - 2026-12-09

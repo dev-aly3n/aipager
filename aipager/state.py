@@ -1354,6 +1354,12 @@ class TrackedSession:
     # longer uses, so the note waits for the session's next reading.
     usage_plan_key: str = ""
     card_usage_windows: dict | None = None
+    # The last plan usage this session's status line showed
+    # (``usage_store.reading_signature``), to tell a new reading from an
+    # idle repeat; USAGE_NEW_PROCESS after its Claude Code started (no
+    # status line carries rate_limits before its first API answer); None
+    # when not known (after a daemon restart). Transient.
+    usage_last_reading: object = None
     # roadmap 8.24: the "typing…" task for this session's busy card —
     # `animation._animate_typing`, started and cancelled alongside
     # `animate_task` by `_start_animation` / `_stop_animation`. A SECOND

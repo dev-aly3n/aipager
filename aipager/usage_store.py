@@ -413,8 +413,34 @@ def _store_reading(key: str, kind: str, host: str, session: str, scope: int, ts:
     return changed
 
 
+#: ``TrackedSession.usage_last_reading`` after the session's Claude Code
+#: started: its first reading with plan usage is a new API answer.
+USAGE_NEW_PROCESS = "new-process"
+
+
+def reading_signature(windows: dict[str, Window]) -> tuple:
+    """What a status line's plan usage showed, to compare with the same
+    session's next one: Claude Code changes it only on an API answer."""
+    return tuple(sorted((name, w.pct, w.resets_at) for name, w in windows.items()))
+
+
+def fresh_reading(previous: Any, windows: dict[str, Window], *, busy: bool) -> bool | None:
+    """Whether a session's status-line *windows* came from a new API
+    answer. True: its Claude Code just started (*previous* is
+    :data:`USAGE_NEW_PROCESS`), or they differ from what its status line
+    showed before (*previous*, a :func:`reading_signature`). False: the
+    same as before, a repeat with nothing new in it, busy or not (a
+    turn's status line shows the old numbers until its first answer).
+    When it is not known (*previous* None, after a daemon restart): True
+    for a working (*busy*) session, else None (unknown)."""
+    # USAGE_NEW_PROCESS never equals a signature (a tuple): fresh below.
+    if previous is None:
+        return True if busy else None
+    return previous != reading_signature(windows)
+
+
 def note_plan(session_label: str, windows: dict[str, Window], login: SessionLogin, *,
-              scope: Any = 0, now: float | None = None) -> bool:
+              scope: Any = 0, now: float | None = None, fresh: bool | None = None) -> bool:
     """Keep *windows* as the newest reading of *login*'s sign-in, seen now
     in session *session_label* of chat scope *scope* (0: none known, which
     only the owner and a personal-mode operator see by name). It wholly
@@ -425,6 +451,13 @@ def note_plan(session_label: str, windows: dict[str, Window], login: SessionLogi
     not make a reading newer. A status line showing the same numbers as
     the stored status-line reading (:func:`_repeats`) also replaces it, so
     the time it was last seen stays current; it never replaces a check.
+    *fresh* (:func:`fresh_reading`) overrides that for a status-line
+    reading: True (from a new API answer) replaces it whatever the
+    numbers, since after an account switch two tokens share one key and
+    the new account's lower number is the true one; False (the session's
+    own repeat, nothing new in it: it was judged when first seen) never
+    replaces a stored reading with other numbers (the same numbers still
+    keep the time current). None (not known) keeps the rule above.
     Otherwise nothing changes. Other sign-ins' readings are untouched.
     Returns whether the stored document changed. Never raises."""
     try:
@@ -442,8 +475,14 @@ def note_plan(session_label: str, windows: dict[str, Window], login: SessionLogi
             old = _plan.get(key)
             if old is not None:
                 new_w, old_w = _doc_windows(doc), _doc_windows(old["windows"])
-                if not (newer_than_check(new_w, old_w, ts)
-                        or (old.get("source") != SOURCE_CHECK and _repeats(new_w, old_w))):
+                by_status_line = old.get("source") != SOURCE_CHECK
+                if fresh is False:
+                    # Only the time of the same numbers is kept current.
+                    if not (by_status_line and _repeats(new_w, old_w)):
+                        return False
+                elif not ((fresh and by_status_line)
+                        or newer_than_check(new_w, old_w, ts)
+                        or (by_status_line and _repeats(new_w, old_w))):
                     return False
             return _store_reading(key, kind, host, clean_text(str(session_label)[:128]),
                                   _scope_value(scope), ts, doc, SOURCE_STATUSLINE)

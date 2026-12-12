@@ -325,3 +325,81 @@ def test_an_ended_window_the_stored_reading_lacks_does_not_win():
 def test_an_ended_window_the_check_lacks_is_not_newer():
     assert not newer_than_check({"five_hour": _w(1, NOW), "seven_day": _w(61, WEEK_END)},
                                 {"seven_day": _w(61, WEEK_END)}, NOW)
+
+
+# ---- a fresh reading (from a new API answer) wins whatever its number --------------------
+
+TOKEN = SessionLogin("token", "env", "/home/alice/.claude")
+
+
+def test_after_an_account_switch_a_fresh_lower_reading_replaces_the_old_accounts():
+    """The 2026-12-12 report: two tokens share one key, so the old
+    account's 28% blocked the new account's real, lower number."""
+    usage_store.note_plan("frontend", _checked(60, 28), TOKEN, now=NOW)
+    assert usage_store.note_plan("backend", _checked(3, 5), TOKEN, scope=-200, now=NOW + 60,
+                                 fresh=True)
+    reading = _only()
+    assert reading.windows == _checked(3, 5) and reading.session == "backend"
+
+
+def test_a_fresh_reading_whose_reset_moved_earlier_replaces():
+    usage_store.note_plan("frontend", _checked(60, 28), TOKEN, now=NOW)
+    earlier = {"five_hour": _w(3, FIVE_END - 3600), "seven_day": _w(5, WEEK_END - 86400)}
+    assert usage_store.note_plan("backend", earlier, TOKEN, now=NOW + 60, fresh=True)
+    assert _only().windows == earlier
+
+
+def test_an_unknown_reading_keeps_the_newer_only_rule():
+    usage_store.note_plan("backend", _checked(3, 5), TOKEN, now=NOW, fresh=True)
+    assert not usage_store.note_plan("frontend", _checked(3, 4), TOKEN, now=NOW + 60)
+    assert usage_store.note_plan("frontend", _checked(3, 9), TOKEN, now=NOW + 60)
+    assert _only().session == "frontend"
+
+
+def test_a_known_repeat_never_replaces_even_when_higher():
+    """An idle old-account session re-running its status line: its 28%
+    was judged when first seen and lost since; it carries nothing new."""
+    usage_store.note_plan("backend", _checked(3, 5), TOKEN, now=NOW, fresh=True)
+    assert not usage_store.note_plan("frontend", _checked(60, 28), TOKEN, now=NOW + 60,
+                                     fresh=False)
+    assert _only().session == "backend"
+
+
+def test_a_known_repeat_is_kept_when_nothing_is_stored():
+    assert usage_store.note_plan("frontend", _checked(60, 28), TOKEN, now=NOW, fresh=False)
+
+
+def test_a_fresh_status_line_does_not_override_the_check_rule():
+    usage_store.note_check(_checked(42, 61), LOGIN, now=NOW)
+    assert not usage_store.note_plan("frontend", _checked(10, 40), LOGIN, now=NOW + 60,
+                                     fresh=True)
+    assert _only().source == usage_store.SOURCE_CHECK
+
+
+def test_fresh_reading_rule():
+    windows = _checked(3, 5)
+    sig = usage_store.reading_signature(windows)
+    assert usage_store.fresh_reading(usage_store.USAGE_NEW_PROCESS, windows, busy=False)
+    assert usage_store.fresh_reading(usage_store.reading_signature(_checked(3, 4)),
+                                     windows, busy=False)
+    assert usage_store.fresh_reading(sig, windows, busy=False) is False
+    # A known repeat is not fresh even in a working session: a turn's
+    # status line shows the old numbers until its first answer.
+    assert usage_store.fresh_reading(sig, windows, busy=True) is False
+    assert usage_store.fresh_reading(None, windows, busy=True) is True
+    assert usage_store.fresh_reading(None, windows, busy=False) is None
+    later = {"five_hour": _w(3, FIVE_END + 1), "seven_day": _w(5, WEEK_END)}
+    assert usage_store.fresh_reading(sig, later, busy=False)
+
+
+def test_a_known_repeat_of_the_stored_numbers_keeps_the_time_current():
+    usage_store.note_plan("backend", _checked(3, 5), TOKEN, now=NOW, fresh=True)
+    assert usage_store.note_plan("backend", _checked(3, 5), TOKEN, now=NOW + 600, fresh=False)
+    assert _only().seen_at == NOW + 600
+
+
+def test_a_known_repeat_of_a_checks_numbers_does_not_replace_the_check():
+    usage_store.note_check(_checked(42, 61), LOGIN, now=NOW)
+    assert not usage_store.note_plan("frontend", _checked(42, 61), LOGIN, now=NOW + 60,
+                                     fresh=False)
+    assert _only().source == usage_store.SOURCE_CHECK
