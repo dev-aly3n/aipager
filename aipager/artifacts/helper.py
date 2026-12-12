@@ -6,7 +6,7 @@ limits: it runs the resolved ``claude`` binary as
 
     claude -p --input-format stream-json --output-format stream-json
            --verbose --no-session-persistence
-           --settings {"disableAllHooks":true} [--strict-mcp-config]
+           --settings {"disableAllHooks":true,"enableArtifact":true}
 
 and writes SDK control requests on its stdin. No prompt is ever sent, so
 there is no model turn, no token is spent and no transcript is kept.
@@ -28,10 +28,11 @@ It starts on first use, serves every call after that, and stops after
 ``IDLE_STOP`` without a call, when it dies, and at daemon stop
 (:func:`stop_all`).
 
-``--strict-mcp-config`` keeps the operator's own MCP servers down. Whether
-it also keeps the claude.ai artifacts connector down is not known for
-every Claude Code version, so when no artifacts server shows up with it
-the helper starts once more without it and remembers what worked.
+No ``--strict-mcp-config``: Claude Code 2.1.346 does not add its
+Artifacts server under it ("not added: managed_or_strict_mcp_config"). In
+print mode the Artifacts server is off by default ("artifact_tool_off
+(sdk_default_off)"), so the settings turn it on (``enableArtifact``).
+Both read from Claude Code's own debug log, 2026-12-12.
 
 Daemon side only: never in the hook's import closure, never imports
 ``aipager.i18n`` or ``aipager.bot``.
@@ -76,8 +77,7 @@ HELPER_DIR_MODE = 0o700
 CAPABILITY = "mcp_call_result_not_for_model_v1"
 _BASE_ARGS = ("-p", "--input-format", "stream-json", "--output-format", "stream-json",
               "--verbose", "--no-session-persistence",
-              "--settings", '{"disableAllHooks":true}')
-_STRICT = "--strict-mcp-config"
+              "--settings", '{"disableAllHooks":true,"enableArtifact":true}')
 #: mcp_status values that mean the server is there and usable now or on
 #: the first call (Claude Code brings a pending server up on demand).
 _USABLE = ("connected", "pending")
@@ -211,9 +211,6 @@ class Helper:
         self._start_lock: asyncio.Lock | None = None
         self._prefix: str = ""
         self._last_used = 0.0
-        #: True / False once known whether the artifacts server shows up
-        #: with --strict-mcp-config; None: not tried yet.
-        self._strict_works: bool | None = None
         self._stopping = False
         self._reapers: set[asyncio.Task] = set()
         self._err_lines: list[str] = []
@@ -241,20 +238,9 @@ class Helper:
             if self.running:
                 return self._prefix
             env = await _to_thread(_launch_env)
-            if self._strict_works is not False:
-                try:
-                    prefix = await self._start(env, strict=True)
-                    self._strict_works = True
-                    return prefix
-                except Unavailable as e:
-                    if e.reason != "not_found" or self._strict_works is True:
-                        raise
-                    log.info("artifacts helper: no artifacts server with %s; "
-                             "starting without it", _STRICT)
-                    self._strict_works = False
-            return await self._start(env, strict=False)
+            return await self._start(env)
 
-    async def _start(self, env: dict[str, str], *, strict: bool) -> str:
+    async def _start(self, env: dict[str, str]) -> str:
         from aipager import config
         from aipager.usage_refresh import _binary
         folder = config.ARTIFACT_HELPER_DIR
@@ -262,7 +248,7 @@ class Helper:
         _prepare_dir(folder)
         if self._stopping:
             raise Unavailable("stopping")
-        args = ((*_BASE_ARGS, _STRICT) if strict else _BASE_ARGS) + _EXTRA_ARGS + _debug_args()
+        args = _BASE_ARGS + _EXTRA_ARGS + _debug_args()
         try:
             proc = await _create_subprocess_exec(
                 binary, *args, stdin=asyncio.subprocess.PIPE,
@@ -299,7 +285,7 @@ class Helper:
             raise Unavailable("error") from None
         self._prefix = tool_prefix(name)
         self._touch()
-        log.info("artifacts helper: started (strict=%s)", strict)
+        log.info("artifacts helper: started")
         return self._prefix
 
     async def _drain_err(self, proc: Any) -> None:

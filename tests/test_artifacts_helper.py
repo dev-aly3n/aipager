@@ -1,7 +1,7 @@
 """aipager.artifacts.helper against a fake Claude Code process speaking the
 stream-json control protocol: the capability check, waiting for the
 artifacts server, the mcp_call request, falling back from
---strict-mcp-config, errors, a dead process and the stops. No real
+the start flags, errors, a dead process and the stops. No real
 claude, no real sign-in, no real signal."""
 
 from __future__ import annotations
@@ -144,8 +144,8 @@ def test_a_call_is_an_mcp_call_not_for_the_model(spawn, run_async):
     assert req[0]["result_not_for_model"] is True
     proc = spawn.procs[0]
     assert "--no-session-persistence" in proc.args
-    assert '{"disableAllHooks":true}' in proc.args
-    assert "--strict-mcp-config" in proc.args
+    assert '{"disableAllHooks":true,"enableArtifact":true}' in proc.args
+    assert "--strict-mcp-config" not in proc.args
     assert proc.kwargs["start_new_session"] is True
     helper.stop_all()
 
@@ -188,26 +188,6 @@ def test_it_waits_for_the_server_to_show_up(spawn, run_async):
     helper.stop_all()
 
 
-def test_no_server_with_strict_starts_once_more_without_it(spawn, run_async, monkeypatch):
-    t = [0.0]
-    monkeypatch.setattr(h, "_monotonic", lambda: t[0])
-
-    async def _tick(_s):
-        t[0] += 10
-        await asyncio.sleep(0)
-    monkeypatch.setattr(h, "_sleep", _tick)
-    spawn.per_call = [{"servers": [[]]}, {}]
-    helper = h.Helper()
-    assert run_async(helper.call("list_artifacts", {})) == "ok"
-    assert "--strict-mcp-config" in spawn.procs[0].args
-    assert "--strict-mcp-config" not in spawn.procs[1].args
-    helper.stop()
-    # remembered: the next start goes straight without it
-    run_async(helper.call("list_artifacts", {}))
-    assert "--strict-mcp-config" not in spawn.procs[2].args
-    helper.stop_all()
-
-
 def test_no_server_at_all_is_not_found(spawn, run_async, monkeypatch):
     t = [0.0]
     monkeypatch.setattr(h, "_monotonic", lambda: t[0])
@@ -221,7 +201,7 @@ def test_no_server_at_all_is_not_found(spawn, run_async, monkeypatch):
     with pytest.raises(h.Unavailable) as e:
         run_async(helper.call("list_artifacts", {}))
     assert e.value.reason == "not_found"
-    assert len(spawn.procs) == 2
+    assert len(spawn.procs) == 1
 
 
 def test_a_server_needing_a_login_is_needs_auth(spawn, run_async):
@@ -396,7 +376,7 @@ def test_a_start_without_the_server_logs_the_servers_seen(spawn, run_async, monk
         with pytest.raises(h.Unavailable):
             run_async(helper.call("list_artifacts", {}))
     lines = [r.getMessage() for r in caplog.records if "start failed" in r.getMessage()]
-    assert len(lines) == 2
+    assert len(lines) == 1
     assert all("(not_found)" in m and "servers=[docs:connected]" in m for m in lines)
 
 
