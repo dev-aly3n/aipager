@@ -379,17 +379,24 @@ def test_a_fresh_status_line_does_not_override_the_check_rule():
 def test_fresh_reading_rule():
     windows = _checked(3, 5)
     sig = usage_store.reading_signature(windows)
-    assert usage_store.fresh_reading(usage_store.USAGE_NEW_PROCESS, windows, busy=False)
+    assert usage_store.fresh_reading(usage_store.USAGE_NEW_PROCESS, windows) is True
     assert usage_store.fresh_reading(usage_store.reading_signature(_checked(3, 4)),
-                                     windows, busy=False)
-    assert usage_store.fresh_reading(sig, windows, busy=False) is False
-    # A known repeat is not fresh even in a working session: a turn's
-    # status line shows the old numbers until its first answer.
-    assert usage_store.fresh_reading(sig, windows, busy=True) is False
-    assert usage_store.fresh_reading(None, windows, busy=True) is True
-    assert usage_store.fresh_reading(None, windows, busy=False) is None
+                                     windows) is True
+    # A known repeat is not fresh: a turn's status line shows the old
+    # numbers until its first answer.
+    assert usage_store.fresh_reading(sig, windows) is False
+    # Not known (after a daemon restart): unknown, busy or not.
+    assert usage_store.fresh_reading(None, windows) is None
     later = {"five_hour": _w(3, FIVE_END + 1), "seven_day": _w(5, WEEK_END)}
-    assert usage_store.fresh_reading(sig, later, busy=False)
+    assert usage_store.fresh_reading(sig, later) is True
+
+
+def test_a_reading_that_only_lost_a_window_is_not_fresh():
+    sig = usage_store.reading_signature(_checked(3, 5))
+    assert usage_store.fresh_reading(sig, {"seven_day": _w(5, WEEK_END)}) is False
+    assert usage_store.fresh_reading(sig, {"seven_day": _w(6, WEEK_END)}) is True
+    week_sig = usage_store.reading_signature({"seven_day": _w(5, WEEK_END)})
+    assert usage_store.fresh_reading(week_sig, _checked(3, 5)) is True
 
 
 def test_a_known_repeat_of_the_stored_numbers_keeps_the_time_current():

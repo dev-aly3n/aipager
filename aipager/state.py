@@ -1358,7 +1358,7 @@ class TrackedSession:
     # (``usage_store.reading_signature``), to tell a new reading from an
     # idle repeat; USAGE_NEW_PROCESS after its Claude Code started (no
     # status line carries rate_limits before its first API answer); None
-    # when not known (after a daemon restart). Transient.
+    # when not known (after a daemon restart). Transient, a few windows.
     usage_last_reading: object = None
     # roadmap 8.24: the "typing…" task for this session's busy card —
     # `animation._animate_typing`, started and cancelled alongside

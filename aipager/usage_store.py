@@ -424,19 +424,27 @@ def reading_signature(windows: dict[str, Window]) -> tuple:
     return tuple(sorted((name, w.pct, w.resets_at) for name, w in windows.items()))
 
 
-def fresh_reading(previous: Any, windows: dict[str, Window], *, busy: bool) -> bool | None:
+def fresh_reading(previous: Any, windows: dict[str, Window]) -> bool | None:
     """Whether a session's status-line *windows* came from a new API
     answer. True: its Claude Code just started (*previous* is
     :data:`USAGE_NEW_PROCESS`), or they differ from what its status line
     showed before (*previous*, a :func:`reading_signature`). False: the
-    same as before, a repeat with nothing new in it, busy or not (a
-    turn's status line shows the old numbers until its first answer).
-    When it is not known (*previous* None, after a daemon restart): True
-    for a working (*busy*) session, else None (unknown)."""
-    # USAGE_NEW_PROCESS never equals a signature (a tuple): fresh below.
+    same as before, a repeat with nothing new in it (a turn's status line
+    shows the old numbers until its first answer), or the same windows
+    with some left out and none changed (a window dropped is not an
+    answer). None when it is not known (*previous* None, after a daemon
+    restart), whether the session works or not: an idle session's first
+    status line after a restart comes with its next prompt, old numbers."""
     if previous is None:
-        return True if busy else None
-    return previous != reading_signature(windows)
+        return None
+    # USAGE_NEW_PROCESS (a str) equals no signature and holds no window
+    # tuple, so it is fresh below.
+    now = reading_signature(windows)
+    if now == previous:
+        return False
+    if set(now) < set(previous):
+        return False         # only windows left out, none changed
+    return True
 
 
 def note_plan(session_label: str, windows: dict[str, Window], login: SessionLogin, *,

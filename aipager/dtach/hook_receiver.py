@@ -1717,10 +1717,8 @@ class HookReceiver:
             windows = statusline_file.parse_rate_limits(statusline_file.read_raw(sess.name))
             if windows:
                 login = usage_store.login_for(sess)
-                busy = (sess.status is Status.BUSY
-                        or sess.work_in_flight(time.monotonic()))
                 fresh = usage_store.fresh_reading(
-                    getattr(sess, "usage_last_reading", None), windows, busy=busy)
+                    getattr(sess, "usage_last_reading", None), windows)
                 sess.usage_last_reading = usage_store.reading_signature(windows)
                 # The session's chat goes with it: its name is shown only
                 # to who may see that chat (usage_cmd).
@@ -1943,7 +1941,10 @@ class HookReceiver:
                        and msg.get("source") == ("fork" if bg_job else "startup"))
         if new_process:
             # Its status line carries no plan usage before the first API
-            # answer: the first reading with some is fresh.
+            # answer: the first reading with some is fresh. aipager's own
+            # relaunch (`claude --resume`) fires SessionStart "resume", not
+            # this: its first reading counts as fresh only when it differs
+            # from the session's last one (usage_store.fresh_reading).
             sess_ref.usage_last_reading = usage_store.USAGE_NEW_PROCESS
         if (cwd and isinstance(cwd, str) and cwd != sess_ref.cwd and adopt_ids
                 and (not sess_ref.cwd or new_process)):

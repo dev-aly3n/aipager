@@ -81,19 +81,21 @@ def test_an_idle_repeat_does_not_win_back_but_a_changed_reading_does(receiver, r
     assert _week_pct() == 6
 
 
-def test_after_a_daemon_restart_only_a_working_sessions_reading_counts(receiver, run_async):
+def test_after_a_daemon_restart_a_sessions_first_reading_is_not_trusted(receiver, run_async):
+    """Not known what the session showed before (memory only): its first
+    status line after a restart usually comes with its next prompt, busy
+    and still showing old numbers. The older rule judges it; its next
+    changed reading is fresh."""
     registry, recv = receiver
     old = registry.get_or_create(OLD)
     new = registry.get_or_create(NEW)
     _status(recv, run_async, OLD, _week(28))
-    # Not known what the session showed before (memory only): idle -> rule.
-    new.usage_last_reading = None
-    _status(recv, run_async, NEW, _week(5))
-    assert _week_pct() == 28
     new.usage_last_reading = None
     new.status = Status.BUSY
     _status(recv, run_async, NEW, _week(5))
-    assert _week_pct() == 5
+    assert _week_pct() == 28
+    _status(recv, run_async, NEW, _week(6))
+    assert _week_pct() == 6
     assert old.usage_last_reading == usage_store.reading_signature(
         statusline_file.parse_rate_limits({"rate_limits": _week(28)}))
 
