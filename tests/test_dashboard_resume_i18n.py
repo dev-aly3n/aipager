@@ -127,7 +127,7 @@ def test_the_picker_in_persian_and_russian(mk_bot, monkeypatch):
     preferences.set_ui_language(CHAT, "fa")
     text, kb = bot._render_resume_picker(page=1, scope_chat_id=CHAT)
     labels = [b.text for row in kb.inline_keyboard for b in row]
-    assert labels[-2:] == ["\u200f« قبلی\u200f", "\u200fصفحهٔ ۲/۲\u200f"]
+    assert labels[-2:] == ["\u200f« قبلی\u200f", "\u200fصفحه ۲/۲\u200f"]
 
 
 def test_the_unscoped_picker_speaks_the_one_pinned_chats_language(mk_bot, monkeypatch):

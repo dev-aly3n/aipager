@@ -9,7 +9,7 @@ Plain, direct and friendly. Address the reader as شما (decided: the standard 
 شما
 
 ## Punctuation and quotation marks
-Use the Persian comma ، semicolon ؛ and question mark ؟, and « » for quotations. Use the Persian forms ی and ک, and a zero-width non-joiner where Persian spelling needs one. Right to left: write ← where the English has →; « » and › flip on their own and stay as they are.
+Use the Persian comma ، semicolon ؛ and question mark ؟, and « » for quotations. Use the Persian forms ی and ک, and a zero-width non-joiner where Persian spelling needs one. No ezafe hamza (U+0654) after ه: write «پوشه جدید», «همه سشن‌ها», «مقایسه» (site owner, 2026-12-13). Right to left: write ← where the English has →; « » and › flip on their own and stay as they are.
 - No long dashes (U+2014): use "-" or parentheses, as the English does.
 - No exclamation marks.
 
@@ -62,7 +62,7 @@ Spell a loanword the common Persian way, with a zero-width non-joiner where it s
 | check (look whether) | چک کردن (چک کردن آپدیت) | بررسی (fine for a careful review) |
 | voice message | ویس | پیام صوتی |
 | online, offline | آنلاین، آفلاین | برخط، برون‌خط |
-| context window (Claude's) | کانتکست | حافظهٔ گفتگو |
+| context window (Claude's) | کانتکست | حافظه گفتگو |
 | compact (Claude Code's /compact) | کامپکت (کامپکت کردن گفتگو) | خلاصه‌سازی گفتگو |
 | configuration, setup (a summary label) | تنظیمات | پیکربندی |
 | screenshot | اسکرین‌شات | تصویر صفحه |
@@ -84,7 +84,7 @@ Spell a loanword the common Persian way, with a zero-width non-joiner where it s
 | busy / working | در حال کار |
 | waiting on you | منتظر شما |
 | admin | ادمین |
-| root folder (the folder a chat's members are held to) | پوشهٔ root (Persian speakers keep "root" in English: پوشهٔ root چت, پوشه‌های root, پوشهٔ root خودش; site owner, 2026-10-18); never پوشهٔ ریشه. A message to the person may still say پوشهٔ شما {folder}, as the catalog does |
+| root folder (the folder a chat's members are held to) | پوشه root (Persian speakers keep "root" in English: پوشه root چت, پوشه‌های root, پوشه root خودش; site owner, 2026-10-18); never پوشه ریشه. A message to the person may still say پوشه شما {folder}, as the catalog does |
 | owner | مالک |
 | member | عضو |
 | mode (Ask, Auto, Full access) | مود (never حالت) |
@@ -96,7 +96,7 @@ Spell a loanword the common Persian way, with a zero-width non-joiner where it s
 | the Telegram chat | چت |
 | the conversation with Claude | گفتگو |
 | restart | ری‌استارت |
-| update (a new version) | آپدیت / نسخهٔ جدید |
+| update (a new version) | آپدیت / نسخه جدید |
 | background agent | ایجنت پس‌زمینه |
 | background shell command | دستور پس‌زمینه (never bare دستور; the first line under an answer says دستور پس‌زمینه (shell)) |
 | template (ready-made message) | قالب |

@@ -25,7 +25,7 @@
 
 **به زبان‌های دیگر:** [English](../../../README.md) ·&rlm; [Español](../es/README.md) ·&rlm; [Русский](../ru/README.md) ·&rlm; [Português (Brasil)](../pt-BR/README.md) ·&rlm; [简体中文](../zh-Hans/README.md) ·&rlm; [Français](../fr/README.md) ·&rlm; [Deutsch](../de/README.md) ·&rlm; [한국어](../ko/README.md) · [العربية](../ar/README.md) · [Bahasa Indonesia](../id/README.md) ·&rlm; [Українська](../uk/README.md) ·&rlm; [Italiano](../it/README.md) ·&rlm; [Türkçe](../tr/README.md) ·&rlm; [Tiếng Việt](../vi/README.md)
 
-<sub>این صفحه ترجمهٔ صفحهٔ انگلیسی است؛ اگر جایی با هم فرق داشتند، نسخهٔ انگلیسی درست است. ([English](../../../README.md))</sub>
+<sub>این صفحه ترجمه صفحه انگلیسی است؛ اگر جایی با هم فرق داشتند، نسخه انگلیسی درست است. ([English](../../../README.md))</sub>
 
 <br>
 
@@ -70,7 +70,7 @@
 <td width="33%" valign="top">
 
 **👥 برای کار تیمی**<br>
-ربات را به یک گروه اضافه کنید. هر پیام با نقش فرستنده‌اش اجرا می‌شود، می‌شود اعضا را به پوشهٔ خودشان محدود کرد و هر دکمه‌ای که کسی بزند در لاگ ممیزی ثبت می‌شود.
+ربات را به یک گروه اضافه کنید. هر پیام با نقش فرستنده‌اش اجرا می‌شود، می‌شود اعضا را به پوشه خودشان محدود کرد و هر دکمه‌ای که کسی بزند در لاگ ممیزی ثبت می‌شود.
 
 </td>
 <td width="33%" valign="top">
@@ -97,8 +97,8 @@
 
 **کِی Remote Control کافیه؟** اگه تنها کار می‌کنید، با پلن claude.ai لاگین می‌کنید و اپ خود Anthropic رو می‌خواید، Remote Control داخل Claude Code هست و با یه دستور شروع می‌شه. ازش استفاده کنید. روزی که یه نفر دیگه، یه API key، یه گیت‌وی یا یه سرویس ابری وارد ماجرا شد، اون‌جا کار aipager شروع می‌شه.
 
-**[مقایسهٔ کامل ←](https://aipager.run/fa/vs/claude-code-remote-control)**<br>
-<sub>بررسی‌شده در ۱۸ آذر ۱۴۰۵، با مستندات Remote Control و aipager نسخهٔ 1.8.2.</sub>
+**[مقایسه کامل ←](https://aipager.run/fa/vs/claude-code-remote-control)**<br>
+<sub>بررسی‌شده در ۱۸ آذر ۱۴۰۵، با مستندات Remote Control و aipager نسخه 1.8.2.</sub>
 
 ## <a id="a-quick-tour"></a>یک گشت کوتاه
 
@@ -124,13 +124,13 @@
 
 ### <a id="your-team-in-one-group"></a>تیمتان، در یک گروه
 
-ربات را به یک گروه اضافه کنید و به هر عضو یک نقش بدهید: `owner`،&rlm; `admin`،&rlm; `user` یا `read_only`. ربات در گروه فقط به فرمان‌ها، جواب به پیام‌های خودش و منشن‌ها واکنش نشان می‌دهد (&lrm;`@aipagerbot fix the tests`،&rlm; &lrm;`/web run the tests`) و هر پیام با نقش فرستنده‌اش اجرا می‌شود: ابزاری که نقش اجازه‌اش را ندارد، قبل از اجرا رد می‌شود. عضوی با نقش `user` یا `read_only` فقط داخل پوشهٔ root خودش کار می‌کند (پیش‌فرض: &lrm;`~/aipager-users/<label>`&lrm;). آدم‌های دیگر هم می‌توانند چت خصوصی خودشان را با ربات داشته باشند.
+ربات را به یک گروه اضافه کنید و به هر عضو یک نقش بدهید: `owner`،&rlm; `admin`،&rlm; `user` یا `read_only`. ربات در گروه فقط به فرمان‌ها، جواب به پیام‌های خودش و منشن‌ها واکنش نشان می‌دهد (&lrm;`@aipagerbot fix the tests`،&rlm; &lrm;`/web run the tests`) و هر پیام با نقش فرستنده‌اش اجرا می‌شود: ابزاری که نقش اجازه‌اش را ندارد، قبل از اجرا رد می‌شود. عضوی با نقش `user` یا `read_only` فقط داخل پوشه root خودش کار می‌کند (پیش‌فرض: &lrm;`~/aipager-users/<label>`&lrm;). آدم‌های دیگر هم می‌توانند چت خصوصی خودشان را با ربات داشته باشند.
 
 <img src="https://raw.githubusercontent.com/dev-aly3n/aipager/main/docs/assets/team.webp" width="100%" alt="گروهی تیمی که در آن یک فرمان به خاطر نقش یکی از اعضا رد می‌شود و تست‌ها پاس می‌شوند">
 
-> **⚠️ مهم:** اضافه کردن یک عضو یعنی به او اجازهٔ اجرای کد روی کامپیوترتان را می‌دهید. قبل از اینکه ربات را با کسی شریک شوید، [مدل اعتماد](groups.md) را بخوانید.
+> **⚠️ مهم:** اضافه کردن یک عضو یعنی به او اجازه اجرای کد روی کامپیوترتان را می‌دهید. قبل از اینکه ربات را با کسی شریک شوید، [مدل اعتماد](groups.md) را بخوانید.
 
-برای راه‌اندازی، ربات را به‌عنوان ادمین به گروه اضافه کنید (تا بتواند نوار وضعیت گروه را سنجاق کند)، دوباره `aipager config` را اجرا کنید و **Add a group scope** را انتخاب کنید. ویزارد هر عضو را با یک نقش اضافه می‌کند، پوشهٔ root اعضا را می‌پرسد و بدون ری‌استارت تنظیمات جدید را به aipager در حال اجرا می‌دهد.
+برای راه‌اندازی، ربات را به‌عنوان ادمین به گروه اضافه کنید (تا بتواند نوار وضعیت گروه را سنجاق کند)، دوباره `aipager config` را اجرا کنید و **Add a group scope** را انتخاب کنید. ویزارد هر عضو را با یک نقش اضافه می‌کند، پوشه root اعضا را می‌پرسد و بدون ری‌استارت تنظیمات جدید را به aipager در حال اجرا می‌دهد.
 
 ### <a id="a-dashboard-inside-telegram"></a>یک داشبورد داخل تلگرام
 
@@ -152,7 +152,7 @@
 
 - **چند سشن، یک ربات.** پیام معمولی به سشنی ارسال می‌شود که آخرین بار با آن حرف زده‌اید؛ برای حرف زدن با سشن دیگر، به یکی از پیام‌هایش جواب بدهید یا &lrm;`/x1 <message>`&lrm; را بفرستید.
 - **هیچ‌چیز قاطی نمی‌شود.** پیامی که وقتی یک درخواست اجازه یا سؤال باز است می‌فرستید، صبر می‌کند تا جواب بدهید، پس هیچ‌وقت جواب آن حساب نمی‌شود.
-- **عکس، فایل و ویس.** ویس‌ها روی کامپیوتر خودتان به متن تبدیل می‌شوند، با افزونهٔ اختیاری `voice`.
+- **عکس، فایل و ویس.** ویس‌ها روی کامپیوتر خودتان به متن تبدیل می‌شوند، با افزونه اختیاری `voice`.
 - **خبرتان می‌کند.** هشدار کانتکست، کامپکت شدن گفتگو، سشنی که بسته شد و سشنی که مدتی ساکت مانده.
 - **سشن‌ها سر جایشان می‌مانند.** Claude داخل `dtach` اجرا می‌شود، پس بعد از بستن ترمینال، قطع شدن SSH یا ری‌استارت aipager هم به کارش ادامه می‌دهد.
 
@@ -218,7 +218,7 @@ Install aipager for me by following https://aipager.run/agent.md. My Telegram bo
 ```sh
 uv tool install aipager                        # uv: پیشنهادی روی macOS، Python خودش را همراه دارد
 pipx install aipager                           # pipx
-brew install dev-aly3n/tap/aipager             # Homebrew، روی macOS و Linuxbrew (نکتهٔ پایین را ببینید)
+brew install dev-aly3n/tap/aipager             # Homebrew، روی macOS و Linuxbrew (نکته پایین را ببینید)
 nix profile install github:dev-aly3n/aipager   # Nix: claude همراهش نیست (پایین‌تر را ببینید)
 snap install aipager                           # Snap: با محدودیت کامل، claude داخلش، پوشه‌های کاری زیر ~/
 ```
@@ -228,11 +228,11 @@ snap install aipager                           # Snap: با محدودیت کا�
 یا آن را در [Docker](#docker) اجرا کنید، با Python،&rlm; Node،&rlm; `claude` و `dtach` داخلش.
 
 <details>
-<summary><b>نکتهٔ Homebrew روی macOS 26 (Tahoe)</b></summary>
+<summary><b>نکته Homebrew روی macOS 26 (Tahoe)</b></summary>
 
 <br>
 
-فرمول brew وقتی کار می‌کند که بستهٔ `python@3.12` هوم‌برو با Xcode و Command Line Tools شما هماهنگ باشد، اما هر از گاهی این دو از هم جدا می‌افتند. روی macOS 26 نصب با خطای `pyexpat _XML_SetAllocTrackerActivationThreshold` شکست می‌خورد ([issue در upstream](https://github.com/Homebrew/homebrew-core/issues?q=_XML_SetAllocTrackerActivationThreshold)). معمولاً آپدیت Xcode و Command Line Tools درستش می‌کند، ولی با `uv tool install aipager` کلاً به این مشکل نمی‌خورید. فرمول، `dtach` را از Homebrew می‌گیرد و aipager را در یک محیط Python نصب می‌کند که Homebrew مدیریتش می‌کند.
+فرمول brew وقتی کار می‌کند که بسته `python@3.12` هوم‌برو با Xcode و Command Line Tools شما هماهنگ باشد، اما هر از گاهی این دو از هم جدا می‌افتند. روی macOS 26 نصب با خطای `pyexpat _XML_SetAllocTrackerActivationThreshold` شکست می‌خورد ([issue در upstream](https://github.com/Homebrew/homebrew-core/issues?q=_XML_SetAllocTrackerActivationThreshold)). معمولاً آپدیت Xcode و Command Line Tools درستش می‌کند، ولی با `uv tool install aipager` کلاً به این مشکل نمی‌خورید. فرمول، `dtach` را از Homebrew می‌گیرد و aipager را در یک محیط Python نصب می‌کند که Homebrew مدیریتش می‌کند.
 
 </details>
 
@@ -249,7 +249,7 @@ docker run --rm -it \
   -v aipager-config:/home/aipager/.config/aipager \
   ghcr.io/dev-aly3n/aipager:latest config
 
-# 2. aipager را اجرا کنید (در پس‌زمینه، با اجرای دوبارهٔ خودکار)
+# 2. aipager را اجرا کنید (در پس‌زمینه، با اجرای دوباره خودکار)
 docker run -d --restart=unless-stopped --name aipager \
   -v "$HOME/.claude:/home/aipager/.claude" \
   -v aipager-config:/home/aipager/.config/aipager \
@@ -259,9 +259,9 @@ docker run -d --restart=unless-stopped --name aipager \
 
 </div>
 
-پوشه‌هایی را که می‌خواهید Claude ویرایششان کند زیر &lrm;`/workspace` مونت کنید. مونت &lrm;`~/.claude` اطلاعات ورود Claude و تاریخچهٔ گفتگوهایتان را به کانتینر می‌برد؛ برای لاگین، یک بار `claude` را روی خود سیستم اجرا کنید، یا با `docker exec -it aipager claude` داخل کانتینر لاگین کنید.
+پوشه‌هایی را که می‌خواهید Claude ویرایششان کند زیر &lrm;`/workspace` مونت کنید. مونت &lrm;`~/.claude` اطلاعات ورود Claude و تاریخچه گفتگوهایتان را به کانتینر می‌برد؛ برای لاگین، یک بار `claude` را روی خود سیستم اجرا کنید، یا با `docker exec -it aipager claude` داخل کانتینر لاگین کنید.
 
-تگ‌ها: `latest`،&rlm; `1.9`،&rlm; `1.9.0` (یکی برای هر نسخهٔ دقیق و یکی برای هر نسخهٔ minor).
+تگ‌ها: `latest`،&rlm; `1.9`،&rlm; `1.9.0` (یکی برای هر نسخه دقیق و یکی برای هر نسخه minor).
 
 ### <a id="nix"></a>Nix
 
@@ -274,14 +274,14 @@ nix profile install github:dev-aly3n/aipager
 
 </div>
 
-این دستورها aipager را از سورس، با وابستگی‌های قفل‌شدهٔ nixpkgs، می‌سازند. `dtach` را Nix می‌دهد ولی `claude` را نه؛ آن را جدا نصب کنید (`nix profile install nixpkgs#nodejs && npm install -g @anthropic-ai/claude-code`، یا طبق مستندات Anthropic).
+این دستورها aipager را از سورس، با وابستگی‌های قفل‌شده nixpkgs، می‌سازند. `dtach` را Nix می‌دهد ولی `claude` را نه؛ آن را جدا نصب کنید (`nix profile install nixpkgs#nodejs && npm install -g @anthropic-ai/claude-code`، یا طبق مستندات Anthropic).
 
 <details>
 <summary><b>برای NixOS و Home Manager</b></summary>
 
 <br>
 
-پروژهٔ aipager را به‌عنوان یک ورودی flake اضافه کنید و پکیجش را در `environment.systemPackages` بگذارید:
+پروژه aipager را به‌عنوان یک ورودی flake اضافه کنید و پکیجش را در `environment.systemPackages` بگذارید:
 
 <div dir="ltr">
 
@@ -307,7 +307,7 @@ nix profile install github:dev-aly3n/aipager
 
 </details>
 
-## <a id="everyday-use"></a>استفادهٔ روزمره
+## <a id="everyday-use"></a>استفاده روزمره
 
 ### <a id="in-telegram"></a>در تلگرام
 
@@ -323,7 +323,7 @@ nix profile install github:dev-aly3n/aipager
 | &lrm;`/update` | آپدیت aipager و Claude Code و بعد ری‌استارت همان‌جا (برای ادمین‌ها). |
 | &lrm;`/help` | یک راهنمای کوتاه، کار به کار. |
 
-همهٔ فرمان‌ها، دکمه‌ها و تنظیمات در [فرمان‌های ربات](commands.md) آمده است.
+همه فرمان‌ها، دکمه‌ها و تنظیمات در [فرمان‌های ربات](commands.md) آمده است.
 
 ### <a id="on-the-command-line"></a>در خط فرمان
 
@@ -341,7 +341,7 @@ aipager doctor                            # نصب را چک کنید
 
 برای بیرون آمدن از سشن بدون متوقف کردن Claude، ترمینال یا پنل tmux را ببندید: سشن به کارش ادامه می‌دهد و همان دستور دوباره به آن وصل می‌شود.
 
-دستور `aipager service install` خود aipager را در پس‌زمینه روشن نگه می‌دارد: روی Linux یک سرویس systemd کاربری (&lrm;`~/.config/systemd/user/aipager.service`) و روی macOS یک agent برای launchd (`~/Library/LaunchAgents/com.aipager.daemon.plist`). در هر دو حالت aipager در پوشهٔ خانهٔ شما اجرا می‌شود و سشن جدید هم همان‌جا شروع می‌شود، مگر اینکه پوشهٔ دیگری انتخاب کنید. با `aipager service start`،&rlm; `stop`،&rlm; `status`،&rlm; `logs` و `uninstall` مدیریتش کنید.
+دستور `aipager service install` خود aipager را در پس‌زمینه روشن نگه می‌دارد: روی Linux یک سرویس systemd کاربری (&lrm;`~/.config/systemd/user/aipager.service`) و روی macOS یک agent برای launchd (`~/Library/LaunchAgents/com.aipager.daemon.plist`). در هر دو حالت aipager در پوشه خانه شما اجرا می‌شود و سشن جدید هم همان‌جا شروع می‌شود، مگر اینکه پوشه دیگری انتخاب کنید. با `aipager service start`،&rlm; `stop`،&rlm; `status`،&rlm; `logs` و `uninstall` مدیریتش کنید.
 
 ## <a id="security"></a>امنیت
 
@@ -386,7 +386,7 @@ aipager doctor                            # نصب را چک کنید
 
 <br>
 
-درخواست‌ها منتظر دکمهٔ شما می‌مانند، &lrm;`/stop` کار را قطع می‌کند و هر چیزی را که در صف است دور می‌ریزد، &lrm;`/kill` سشن را می‌بندد، و دکمه‌های یک کار تمام‌شده دیگر عمل نمی‌کنند.
+درخواست‌ها منتظر دکمه شما می‌مانند، &lrm;`/stop` کار را قطع می‌کند و هر چیزی را که در صف است دور می‌ریزد، &lrm;`/kill` سشن را می‌بندد، و دکمه‌های یک کار تمام‌شده دیگر عمل نمی‌کنند.
 
 </details>
 
@@ -404,12 +404,12 @@ aipager doctor                            # نصب را چک کنید
 
 <br>
 
-منوی **مدل** در کیبورد و Mini App اسم‌های کوتاه خانواده‌های مدل در Claude Code (`sonnet`،&rlm; `opus`،&rlm; `haiku`،&rlm; `fable`،&rlm; `opusplan`) و `opus[1m]`، یعنی Opus با پنجرهٔ کانتکست ۱ میلیونی، را پیشنهاد می‌کنند. روی API خود Anthropic، اسم کوتاه به جدیدترین مدل آن خانواده می‌رسد. روی Bedrock و Vertex همین اسم ممکن است بسته به آنچه ارائه‌دهنده‌تان دارد به نسخهٔ قدیمی‌تری برسد؛ برای انتخاب یک مدل مشخص، &lrm;`/model <full-id>`&lrm; را بفرستید.
+منوی **مدل** در کیبورد و Mini App اسم‌های کوتاه خانواده‌های مدل در Claude Code (`sonnet`،&rlm; `opus`،&rlm; `haiku`،&rlm; `fable`،&rlm; `opusplan`) و `opus[1m]`، یعنی Opus با پنجره کانتکست ۱ میلیونی، را پیشنهاد می‌کنند. روی API خود Anthropic، اسم کوتاه به جدیدترین مدل آن خانواده می‌رسد. روی Bedrock و Vertex همین اسم ممکن است بسته به آنچه ارائه‌دهنده‌تان دارد به نسخه قدیمی‌تری برسد؛ برای انتخاب یک مدل مشخص، &lrm;`/model <full-id>`&lrm; را بفرستید.
 
 </details>
 
 <details>
-<summary><b>از کلید API، یک گیت‌وی یا ارائه‌دهندهٔ دیگری استفاده می‌کنم. aipager کار می‌کند؟</b></summary>
+<summary><b>از کلید API، یک گیت‌وی یا ارائه‌دهنده دیگری استفاده می‌کنم. aipager کار می‌کند؟</b></summary>
 
 <br>
 
@@ -428,10 +428,10 @@ aipager doctor                            # نصب را چک کنید
 
 ## <a id="documentation"></a>مستندات
 
-| صفحه | دربارهٔ چه |
+| صفحه | درباره چه |
 |---|---|
-| [فرمان‌های ربات](commands.md) | همهٔ فرمان‌ها، دکمه‌ها، تنظیمات و گزینه‌های خط فرمان |
-| [استفادهٔ تیمی و گروه](groups.md) | نقش‌ها، پوشه‌های root، اینکه چه کسی چه دکمه‌ای را می‌تواند بزند، مدل اعتماد |
+| [فرمان‌های ربات](commands.md) | همه فرمان‌ها، دکمه‌ها، تنظیمات و گزینه‌های خط فرمان |
+| [استفاده تیمی و گروه](groups.md) | نقش‌ها، پوشه‌های root، اینکه چه کسی چه دکمه‌ای را می‌تواند بزند، مدل اعتماد |
 | [مدل امنیتی](security.md) | مرز اعتماد، رازها، لاگ ممیزی، شبکه |
 | [رویدادهای هوک](hooks.md) | کاری که هر هوک Claude Code در aipager انجام می‌دهد |
 | [معماری](architecture.md) | اجزای aipager، فایل‌ها و سوکت‌ها |
@@ -454,7 +454,7 @@ ruff check aipager tests
 
 </div>
 
-&rlm;`dtach` با وابستگی `dtach-bin` می‌آید، پس چیز دیگری لازم نیست. تست‌ها را مثل بالا با سقف حافظه اجرا کنید (روی macOS بدون `systemd-run`): وگرنه یک تست از کنترل خارج‌شده ممکن است همهٔ حافظهٔ کامپیوتر را بگیرد. روند انتشار نسخه در [CONTRIBUTING.md](../../../CONTRIBUTING.md) آمده است.
+&rlm;`dtach` با وابستگی `dtach-bin` می‌آید، پس چیز دیگری لازم نیست. تست‌ها را مثل بالا با سقف حافظه اجرا کنید (روی macOS بدون `systemd-run`): وگرنه یک تست از کنترل خارج‌شده ممکن است همه حافظه کامپیوتر را بگیرد. روند انتشار نسخه در [CONTRIBUTING.md](../../../CONTRIBUTING.md) آمده است.
 
 ## <a id="license"></a>مجوز
 

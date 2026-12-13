@@ -39,7 +39,7 @@
 {"k": "ans.verb.allow_always", "src": "141216b0", "v": "برای همیشه اجازه داده شد"}
 {"k": "ans.verb.continue", "src": "0e4aa789", "v": "ادامه داده شد"}
 {"k": "ans.verb.deny", "src": "63b16bd4", "v": "رد شد"}
-{"k": "ans.verb.option", "src": "7a8b9272", "v": "گزینهٔ {n} انتخاب شد"}
+{"k": "ans.verb.option", "src": "7a8b9272", "v": "گزینه {n} انتخاب شد"}
 {"k": "ans.verb.refused_by_claude", "src": "ef53b759", "v": "خود Claude Code رد کرد"}
 {"k": "ans.verb.selected", "src": "5462eaaf", "v": "انتخاب‌ها: {options}"}
 {"k": "ans.verb.submitted_none", "src": "36a62d88", "v": "بدون انتخاب فرستاده شد"}
@@ -51,9 +51,9 @@
 {"k": "app.err.answer_not_waiting", "src": "2e4f8c10", "v": "این سشن دیگر منتظر شما نیست."}
 {"k": "app.err.answer_send_failed", "src": "d9cf2cea", "v": "این درخواست به چت فرستاده نشد."}
 {"k": "app.err.bad_mode", "src": "b0920696", "v": "مود پرسش، خودکار یا دسترسی کامل را انتخاب کنید."}
-{"k": "app.err.bg_busy", "src": "48df0bc7", "v": "{session} هنوز در پس‌زمینهٔ Claude Code در حال کار است: آن کار متوقف شود و گفتگو به اینجا برگردد؟"}
+{"k": "app.err.bg_busy", "src": "48df0bc7", "v": "{session} هنوز در پس‌زمینه Claude Code در حال کار است: آن کار متوقف شود و گفتگو به اینجا برگردد؟"}
 {"k": "app.err.bg_no_conversation", "src": "b995e81a", "v": "Claude Code هیچ گفتگوی ذخیره‌شده‌ای برای برگرداندن {session} ندارد."}
-{"k": "app.err.bg_stop_failed", "src": "ae1048bb", "v": "برگرداندن {session} از پس‌زمینهٔ Claude Code نشد: {error}"}
+{"k": "app.err.bg_stop_failed", "src": "ae1048bb", "v": "برگرداندن {session} از پس‌زمینه Claude Code نشد: {error}"}
 {"k": "app.err.delete_running", "src": "71f25b50", "v": "سشن هنوز باز است. اول با «بستن» متوقفش کنید."}
 {"k": "app.err.effort_invalid", "src": "11239a40", "v": "یکی از سطح‌های فکر را انتخاب کنید: low، medium، high، xhigh یا max."}
 {"k": "app.err.full_needs_admin", "src": "1a9bee51", "v": "مود دسترسی کامل فقط برای ادمین است."}
@@ -61,7 +61,7 @@
 {"k": "app.err.mode_send_failed", "src": "887b8615", "v": "به ترمینال سشن نرسید - مود عوض نشد."}
 {"k": "app.err.name_taken", "src": "9ab9e08f", "v": "در این چت از قبل سشنی به اسم {session} هست."}
 {"k": "app.err.not_busy", "src": "bbafa529", "v": "این سشن الان کاری انجام نمی‌دهد - چیزی برای توقف نیست."}
-{"k": "app.err.not_parked", "src": "ec56a8ac", "v": "{session} در پس‌زمینهٔ Claude Code نیست."}
+{"k": "app.err.not_parked", "src": "ec56a8ac", "v": "{session} در پس‌زمینه Claude Code نیست."}
 {"k": "app.err.not_resendable", "src": "82303f6c", "v": "این درخواست را نمی‌شود دوباره فرستاد. در ترمینال جوابش را بدهید."}
 {"k": "app.err.not_running", "src": "af9ca5bc", "v": "این سشن الان اجرا نمی‌شود."}
 {"k": "app.err.perms_still_stopping", "src": "f5988eb7", "v": "{session} هنوز در حال توقف است - مود عوض نشد. چند لحظه بعد دوباره امتحان کنید."}
@@ -90,9 +90,9 @@
 {"k": "app.launch.folder_empty", "src": "aa11b815", "v": "اسم پوشه نمی‌تواند خالی باشد."}
 {"k": "app.launch.folder_exists", "src": "8dec41ad", "v": "آنجا از قبل پوشه‌ای با این اسم هست. اسم دیگری بگذارید."}
 {"k": "app.launch.folder_failed", "src": "4d757c2b", "v": "این پوشه ساخته نشد."}
-{"k": "app.launch.folder_loads_code", "src": "78ba6bd6", "v": "«{name}» اینجا نمی‌تواند پوشهٔ پروژه باشد: برنامه‌های دیگر از آن کد می‌خوانند. اسم دیگری بگذارید."}
+{"k": "app.launch.folder_loads_code", "src": "78ba6bd6", "v": "«{name}» اینجا نمی‌تواند پوشه پروژه باشد: برنامه‌های دیگر از آن کد می‌خوانند. اسم دیگری بگذارید."}
 {"k": "app.launch.folder_not_text", "src": "3988a95d", "v": "اسم پوشه باید متن باشد."}
-{"k": "app.launch.folder_parent", "src": "0a28b1e0", "v": "یک پوشه انتخاب کنید تا پوشهٔ جدید داخلش ساخته شود."}
+{"k": "app.launch.folder_parent", "src": "0a28b1e0", "v": "یک پوشه انتخاب کنید تا پوشه جدید داخلش ساخته شود."}
 {"k": "app.launch.folder_pattern", "src": "c3b51490", "v": "فقط حروف انگلیسی، عدد، نقطه، خط تیره و زیرخط؛ اولش حرف یا عدد باشد."}
 {"k": "app.launch.folder_too_long", "src": "ae5dc64d", "v": "اسم پوشه حداکثر {max} حرف می‌تواند باشد."}
 {"k": "app.launch.model_not_text", "src": "55a7cf25", "v": "مدل باید متن باشد."}
@@ -104,13 +104,13 @@
 {"k": "app.launch.name_pattern", "src": "b916e083", "v": "فقط حروف انگلیسی، عدد، خط تیره و زیرخط؛ اولش حرف یا عدد باشد."}
 {"k": "app.launch.name_reserved", "src": "2efe289d", "v": "«{name}» اسم یکی از فرمان‌های ربات است ({command}). اسم دیگری بگذارید."}
 {"k": "app.launch.name_too_long", "src": "9b31bc40", "v": "اسم سشن حداکثر {max} حرف می‌تواند باشد."}
-{"k": "app.launch.no_folder_at_all", "src": "3d2c3604", "v": "هنوز پوشهٔ پروژه‌ای برای شروع نیست: از یک ادمین بخواهید سشن را شروع کند."}
-{"k": "app.launch.no_project_folder", "src": "36c0c4fb", "v": "یک پوشهٔ پروژه انتخاب کنید: با «پوشهٔ جدید» یکی بسازید، یا از یک ادمین بخواهید سشن را شروع کند."}
+{"k": "app.launch.no_folder_at_all", "src": "3d2c3604", "v": "هنوز پوشه پروژه‌ای برای شروع نیست: از یک ادمین بخواهید سشن را شروع کند."}
+{"k": "app.launch.no_project_folder", "src": "36c0c4fb", "v": "یک پوشه پروژه انتخاب کنید: با «پوشه جدید» یکی بسازید، یا از یک ادمین بخواهید سشن را شروع کند."}
 {"k": "app.launch.no_root", "src": "19345855", "v": "اینجا پوشه‌ای برای کار ندارید. از مالک بخواهید شما را در aipager config اضافه کند."}
-{"k": "app.launch.outside_root", "src": "f8761328", "v": "نقش شما فقط در پوشهٔ خودتان {folder} یا پوشه‌ای داخل آن می‌تواند سشن شروع کند."}
-{"k": "app.launch.root_unavailable", "src": "6d332ade", "v": "پوشهٔ شما {folder} آماده نشد. از مالک بخواهید آن را در aipager config چک کند."}
-{"k": "app.launch.session_outside_root", "src": "c501e96d", "v": "این سشن بیرون از پوشهٔ شما {folder} کار می‌کند، پس نقش شما نمی‌تواند آن را ادامه دهد، ری‌استارت کند یا مودش را عوض کند. از یک ادمین بخواهید."}
-{"k": "app.launch.wide_folder", "src": "1da61d6f", "v": "نقش شما اجازه نمی‌دهد در پوشهٔ خانه یا بالاتر از آن سشن شروع کنید. یک پوشهٔ پروژه انتخاب کنید: با «پوشهٔ جدید» یکی بسازید، یا از یک ادمین بخواهید سشن را شروع کند."}
+{"k": "app.launch.outside_root", "src": "f8761328", "v": "نقش شما فقط در پوشه خودتان {folder} یا پوشه‌ای داخل آن می‌تواند سشن شروع کند."}
+{"k": "app.launch.root_unavailable", "src": "6d332ade", "v": "پوشه شما {folder} آماده نشد. از مالک بخواهید آن را در aipager config چک کند."}
+{"k": "app.launch.session_outside_root", "src": "c501e96d", "v": "این سشن بیرون از پوشه شما {folder} کار می‌کند، پس نقش شما نمی‌تواند آن را ادامه دهد، ری‌استارت کند یا مودش را عوض کند. از یک ادمین بخواهید."}
+{"k": "app.launch.wide_folder", "src": "1da61d6f", "v": "نقش شما اجازه نمی‌دهد در پوشه خانه یا بالاتر از آن سشن شروع کنید. یک پوشه پروژه انتخاب کنید: با «پوشه جدید» یکی بسازید، یا از یک ادمین بخواهید سشن را شروع کند."}
 {"k": "app.mirror.cleared", "src": "b4b3d081", "v": {"one": "🧹 {n} پیام صف [{session}] از Mini App پاک شد", "other": "🧹 {n} پیام صف [{session}] از Mini App پاک شد"}}
 {"k": "app.mirror.compacted", "src": "c31c06fc", "v": "📦 کامپکت گفتگوی [{session}] از Mini App شروع شد"}
 {"k": "app.mirror.conversation_cleared", "src": "1e641ff6", "v": "🧹 {command} از Mini App برای [{session}] ارسال شد"}
@@ -118,7 +118,7 @@
 {"k": "app.mirror.created_in", "src": "78c65389", "v": "🚀 {session} از Mini App ساخته شد · {mode}\n📁 {folder}"}
 {"k": "app.mirror.deleted", "src": "94f25a78", "v": "🗑️ [{session}] از Mini App حذف شد"}
 {"k": "app.mirror.effort", "src": "ef1409db", "v": "⚡ [{session}] ← سطح فکر {level} از Mini App"}
-{"k": "app.mirror.folder", "src": "603d7ae2", "v": "📁 یک پوشهٔ جدید از Mini App ساخته شد:\n{path}"}
+{"k": "app.mirror.folder", "src": "603d7ae2", "v": "📁 یک پوشه جدید از Mini App ساخته شد:\n{path}"}
 {"k": "app.mirror.killed", "src": "63565832", "v": "💀 [{session}] از Mini App بسته شد"}
 {"k": "app.mirror.mode_sent", "src": "c1718968", "v": "⚙️ {session} از Mini App بدون ری‌استارت به {mode} تغییر می‌کند."}
 {"k": "app.mirror.model", "src": "6df57f60", "v": "🔄 [{session}] ← {model} از Mini App"}
@@ -154,59 +154,59 @@
 {"k": "app.reason.model_unconfirmed", "src": "316e6e23", "v": "تأیید نشد - سشن را چک کنید. شاید Claude Code در ترمینال «Switch model?» می‌پرسد، یا از قبل روی همان مدل بود."}
 {"k": "app.reason.model_unknown", "src": "4e5022f6", "v": "aipager هنوز وضعیت این سشن را ندیده - چند لحظه بعد دوباره امتحان کنید."}
 {"k": "app.reason.no_context", "src": "8f590315", "v": "چیزی برای کامپکت نیست - کانتکست خالی است."}
-{"k": "app.reason.no_permission", "src": "e1081627", "v": "شما اجازهٔ کنترل این سشن را ندارید."}
+{"k": "app.reason.no_permission", "src": "e1081627", "v": "شما اجازه کنترل این سشن را ندارید."}
 {"k": "app.reason.no_transcript", "src": "3426f123", "v": "گفتگوی ذخیره‌شده‌ای برای ادامه نیست - به‌جایش یک سشن جدید شروع کنید."}
 {"k": "app.reason.perms_admin", "src": "c9f440cf", "v": "رفتن به مود دسترسی کامل فقط برای ادمین است."}
 {"k": "app.reason.queue_empty", "src": "35da34dc", "v": "صف خالی است."}
 {"k": "app.reason.queue_full", "src": "2bf9f868", "v": "صف پر است ({cap} پیام منتظر) - خالی‌اش کنید یا صبر کنید تا پیام‌ها برداشته شوند."}
 {"k": "appcmd.btn.open", "src": "0bfb9312", "v": "📱 باز کردن Mini App"}
-{"k": "appcmd.cant_start", "src": "24d56baf", "v": "📱 Mini App روی این کامپیوتر بالا نمی‌آید - انگار نصبش ناقص است.\n\nبقیهٔ چیزها کار می‌کنند؛ از کسی که aipager را راه انداخته بخواهید دوباره نصبش کند."}
+{"k": "appcmd.cant_start", "src": "24d56baf", "v": "📱 Mini App روی این کامپیوتر بالا نمی‌آید - انگار نصبش ناقص است.\n\nبقیه چیزها کار می‌کنند؛ از کسی که aipager را راه انداخته بخواهید دوباره نصبش کند."}
 {"k": "appcmd.in_group", "src": "edb98eb2", "v": "📱 Mini App فقط در چت خصوصی کار می‌کند - به ربات پیام خصوصی بدهید و /app را آنجا بفرستید."}
 {"k": "appcmd.no_dm", "src": "96dd0730", "v": "Mini App از چت خصوصی خودتان با ربات باز می‌شود. از مالک ربات بخواهید شما را اضافه کند."}
 {"k": "appcmd.not_enabled", "src": "31154296", "v": "سرور Mini App روی این کامپیوتر روشن نیست.\nاز مالک ربات بخواهید {command} را اجرا کند و aipager را ری‌استارت کند."}
-{"k": "appcmd.setting_up", "src": "1aa4471d", "v": "📱 لینک Mini App هنوز آماده نشده - چند ثانیهٔ دیگر دوباره /app بفرستید."}
-{"k": "appcmd.stranger", "src": "d08aa656", "v": "🚫 این ربات برای گفتگو با شما تنظیم نشده. از مالک ربات بخواهید شناسهٔ Telegram شما ({user_id}) را با {command} اضافه کند."}
+{"k": "appcmd.setting_up", "src": "1aa4471d", "v": "📱 لینک Mini App هنوز آماده نشده - چند ثانیه دیگر دوباره /app بفرستید."}
+{"k": "appcmd.stranger", "src": "d08aa656", "v": "🚫 این ربات برای گفتگو با شما تنظیم نشده. از مالک ربات بخواهید شناسه Telegram شما ({user_id}) را با {command} اضافه کند."}
 {"k": "appcmd.tap_to_open", "src": "371e3eaa", "v": "برای باز کردن داشبورد aipager بزنید:"}
 {"k": "appcmd.tunnel.binary_missing", "src": "14689681", "v": "📱 Mini App وصل نمی‌شود: aipager نتوانست cloudflared را دانلود یا اجرا کند (برنامه‌ای که لینک Mini App را می‌سازد). اینترنت کامپیوتر را چک کنید. aipager خودش مرتب دوباره امتحان می‌کند."}
 {"k": "appcmd.tunnel.dns_incomplete", "src": "5fdf573a", "v": "📱 Mini App وصل نمی‌شود: وقتی cloudflared دنبال سرورهای Cloudflare می‌گشت، سرور DNS این کامپیوتر جواب ناقص داد. کامپیوتر را روی یک سرور DNS دیگر تنظیم کنید، مثلاً <code>1.1.1.1</code>. aipager خودش مرتب دوباره امتحان می‌کند."}
 {"k": "appcmd.tunnel.dns_lookup_failed", "src": "a2b110d4", "v": "📱 Mini App وصل نمی‌شود: این کامپیوتر نتوانست سرورهای Cloudflare را در DNS پیدا کند. اینترنت کامپیوتر و سرور DNS آن را چک کنید، مثلاً سرور DNS را به <code>1.1.1.1</code> عوض کنید. aipager خودش مرتب دوباره امتحان می‌کند."}
-{"k": "appcmd.tunnel.edge_unreachable", "src": "d73ce83a", "v": "📱 Mini App وصل نمی‌شود: این کامپیوتر نمی‌تواند روی پورت <code>7844</code> (UDP) به سرورهای Cloudflare وصل شود، و cloudflared به این پورت نیاز دارد. فایروال یا شبکهٔ کامپیوتر را چک کنید. aipager خودش مرتب دوباره امتحان می‌کند."}
+{"k": "appcmd.tunnel.edge_unreachable", "src": "d73ce83a", "v": "📱 Mini App وصل نمی‌شود: این کامپیوتر نمی‌تواند روی پورت <code>7844</code> (UDP) به سرورهای Cloudflare وصل شود، و cloudflared به این پورت نیاز دارد. فایروال یا شبکه کامپیوتر را چک کنید. aipager خودش مرتب دوباره امتحان می‌کند."}
 {"k": "appcmd.tunnel.other", "src": "55e74bcb", "v": "📱 Mini App الان کار نمی‌کند. برای دیدن علتش {command} را روی این کامپیوتر اجرا کنید. aipager خودش مرتب دوباره امتحان می‌کند."}
 {"k": "appcmd.tunnel.quick_tunnel", "src": "5ecd1451", "v": "📱 Mini App وصل نمی‌شود: cloudflared نتوانست از Cloudflare لینک بگیرد. چک کنید این کامپیوتر به اینترنت وصل باشد. aipager خودش مرتب دوباره امتحان می‌کند."}
 {"k": "appcmd.tunnel.unavailable", "src": "6653691e", "v": "📱 Mini App الان در دسترس نیست. کمی بعد دوباره /app بفرستید."}
-{"k": "appcmd.tunnel.unreachable", "src": "f975a616", "v": "📱 Mini App وصل نمی‌شود: cloudflared در حال اجراست، اما لینکش هیچ‌وقت از اینترنت جواب نداد. شبکهٔ کامپیوتر را چک کنید. aipager خودش مرتب دوباره امتحان می‌کند."}
+{"k": "appcmd.tunnel.unreachable", "src": "f975a616", "v": "📱 Mini App وصل نمی‌شود: cloudflared در حال اجراست، اما لینکش هیچ‌وقت از اینترنت جواب نداد. شبکه کامپیوتر را چک کنید. aipager خودش مرتب دوباره امتحان می‌کند."}
 {"k": "auth.blocked", "src": "396a88b7", "v": "⛔ <b>{session}</b> · {tool} مسدود شد"}
 {"k": "auth.blocked_for", "src": "c18be30f", "v": "⛔ <b>{session}</b> · {tool} برای {person} مسدود شد"}
 {"k": "auth.blocked_for_role", "src": "8f1c4535", "v": "⛔ <b>{session}</b> · {tool} برای {person} (نقش {role}) مسدود شد"}
 {"k": "auth.read_only.scope", "src": "88683fbb", "v": "👀 {who} - نقش شما <i>{role}</i> است؛ می‌توانید <code>/status</code> را ببینید اما نمی‌توانید سشن‌ها را کنترل کنید."}
 {"k": "auth.read_only.team", "src": "87e66c02", "v": "👀 {who} - نقش شما <i>read_only</i> است؛ می‌توانید <code>/status</code> را ببینید اما نمی‌توانید سشن‌ها را کنترل کنید."}
-{"k": "auth.refuse.scope", "src": "a54afba9", "v": "🚫 شما اجازهٔ استفاده از ربات در این چت را ندارید. از مالک ربات بخواهید شناسهٔ Telegram شما ({user_id}) را با {command} اضافه کند."}
-{"k": "auth.refuse.team", "src": "720c0169", "v": "🚫 شما اجازهٔ استفاده از این ربات را ندارید. از مالک ربات بخواهید شناسهٔ Telegram شما ({user_id}) را با {command} اضافه کند."}
-{"k": "auth.refuse.unknown_dm", "src": "d08aa656", "v": "🚫 این ربات برای گفتگو با شما تنظیم نشده. از مالک ربات بخواهید شناسهٔ Telegram شما ({user_id}) را با {command} اضافه کند."}
-{"k": "bg.answer_refused", "src": "ce9faf0f", "v": "برای جواب دادن به این، اول <b>{session}</b> را از پس‌زمینهٔ Claude Code برگردانید."}
-{"k": "bg.back", "src": "061be6c6", "v": "↩️ <b>{session}</b> از پس‌زمینهٔ Claude Code برگشت."}
+{"k": "auth.refuse.scope", "src": "a54afba9", "v": "🚫 شما اجازه استفاده از ربات در این چت را ندارید. از مالک ربات بخواهید شناسه Telegram شما ({user_id}) را با {command} اضافه کند."}
+{"k": "auth.refuse.team", "src": "720c0169", "v": "🚫 شما اجازه استفاده از این ربات را ندارید. از مالک ربات بخواهید شناسه Telegram شما ({user_id}) را با {command} اضافه کند."}
+{"k": "auth.refuse.unknown_dm", "src": "d08aa656", "v": "🚫 این ربات برای گفتگو با شما تنظیم نشده. از مالک ربات بخواهید شناسه Telegram شما ({user_id}) را با {command} اضافه کند."}
+{"k": "bg.answer_refused", "src": "ce9faf0f", "v": "برای جواب دادن به این، اول <b>{session}</b> را از پس‌زمینه Claude Code برگردانید."}
+{"k": "bg.back", "src": "061be6c6", "v": "↩️ <b>{session}</b> از پس‌زمینه Claude Code برگشت."}
 {"k": "bg.btn_bring_back", "src": "af762d34", "v": "↩️ همین حالا برگردان"}
 {"k": "bg.btn_leave", "src": "e7c7e7b3", "v": "بماند"}
 {"k": "bg.btn_stop_and_bring", "src": "c283f239", "v": "توقف و برگرداندن"}
-{"k": "bg.busy_question", "src": "d137687d", "v": "<b>{session}</b> هنوز در پس‌زمینهٔ Claude Code در حال کار است: آن کار متوقف شود و گفتگو به اینجا برگردد؟"}
+{"k": "bg.busy_question", "src": "d137687d", "v": "<b>{session}</b> هنوز در پس‌زمینه Claude Code در حال کار است: آن کار متوقف شود و گفتگو به اینجا برگردد؟"}
 {"k": "bg.err.no_claude", "src": "4d12bc6b", "v": "دستور claude اجرا نشد"}
 {"k": "bg.err.still_running", "src": "5914ed5a", "v": "کار پس‌زمینه هنوز در حال اجراست"}
 {"k": "bg.err.stop_exit", "src": "43459cfa", "v": "دستور توقف claude stop با کد خروج {code} تمام شد"}
 {"k": "bg.err.stop_timeout", "src": "fc33b6ae", "v": "دستور توقف claude stop به‌موقع جواب نداد"}
-{"k": "bg.failed", "src": "00860287", "v": "برگرداندن <b>{session}</b> از پس‌زمینهٔ Claude Code نشد: {error}"}
-{"k": "bg.halt_not_stopped", "src": "6866d8bb", "v": "⚠️ کار پس‌زمینهٔ Claude Code برای <b>{session}</b> متوقف نشد، پس ممکن است کاری که جلویش گرفته شد هنوز آنجا در حال اجرا باشد: {error}"}
-{"k": "bg.halt_not_stopped_plain", "src": "5810033d", "v": "⚠️ کار پس‌زمینهٔ Claude Code برای <b>{session}</b> متوقف نشد، پس ممکن است کاری که جلویش گرفته شد هنوز آنجا در حال اجرا باشد."}
-{"k": "bg.held_notice", "src": "8311ad6a", "v": "پیام شما به <b>{session}</b> منتظر می‌ماند تا کسی سشن را از پس‌زمینهٔ Claude Code برگرداند."}
-{"k": "bg.left", "src": "ad53343e", "v": "<b>{session}</b> در پس‌زمینهٔ Claude Code به کارش ادامه می‌دهد."}
+{"k": "bg.failed", "src": "00860287", "v": "برگرداندن <b>{session}</b> از پس‌زمینه Claude Code نشد: {error}"}
+{"k": "bg.halt_not_stopped", "src": "6866d8bb", "v": "⚠️ کار پس‌زمینه Claude Code برای <b>{session}</b> متوقف نشد، پس ممکن است کاری که جلویش گرفته شد هنوز آنجا در حال اجرا باشد: {error}"}
+{"k": "bg.halt_not_stopped_plain", "src": "5810033d", "v": "⚠️ کار پس‌زمینه Claude Code برای <b>{session}</b> متوقف نشد، پس ممکن است کاری که جلویش گرفته شد هنوز آنجا در حال اجرا باشد."}
+{"k": "bg.held_notice", "src": "8311ad6a", "v": "پیام شما به <b>{session}</b> منتظر می‌ماند تا کسی سشن را از پس‌زمینه Claude Code برگرداند."}
+{"k": "bg.left", "src": "ad53343e", "v": "<b>{session}</b> در پس‌زمینه Claude Code به کارش ادامه می‌دهد."}
 {"k": "bg.no_conversation", "src": "42ccba55", "v": "<b>{session}</b> برنگشت، چون Claude Code هیچ گفتگوی ذخیره‌شده‌ای برای آن ندارد."}
-{"k": "bg.park_notice", "src": "92f21b2f", "v": "🌙 <b>{session}</b> به پس‌زمینهٔ Claude Code رفت و پیام بعدی شما آن را به اینجا برمی‌گرداند."}
-{"k": "bg.refused_parked", "src": "4dc23fb4", "v": "اول <b>{session}</b> را از پس‌زمینهٔ Claude Code برگردانید."}
-{"k": "bg.toast_answer_refused", "src": "ff6e9987", "v": "برای جواب دادن به این، اول {session} را از پس‌زمینهٔ Claude Code برگردانید."}
+{"k": "bg.park_notice", "src": "92f21b2f", "v": "🌙 <b>{session}</b> به پس‌زمینه Claude Code رفت و پیام بعدی شما آن را به اینجا برمی‌گرداند."}
+{"k": "bg.refused_parked", "src": "4dc23fb4", "v": "اول <b>{session}</b> را از پس‌زمینه Claude Code برگردانید."}
+{"k": "bg.toast_answer_refused", "src": "ff6e9987", "v": "برای جواب دادن به این، اول {session} را از پس‌زمینه Claude Code برگردانید."}
 {"k": "bg.toast_bringing_back", "src": "2c4f2966", "v": "در حال برگرداندن {session}…"}
-{"k": "bg.toast_failed", "src": "ae1048bb", "v": "برگرداندن {session} از پس‌زمینهٔ Claude Code نشد: {error}"}
+{"k": "bg.toast_failed", "src": "ae1048bb", "v": "برگرداندن {session} از پس‌زمینه Claude Code نشد: {error}"}
 {"k": "bg.toast_no_conversation", "src": "5cdeb54e", "v": "{session} برنگشت، چون Claude Code هیچ گفتگوی ذخیره‌شده‌ای برای آن ندارد."}
-{"k": "bg.toast_not_parked", "src": "ec56a8ac", "v": "{session} در پس‌زمینهٔ Claude Code نیست."}
-{"k": "bg.toast_refused_parked", "src": "b38738f6", "v": "اول {session} را از پس‌زمینهٔ Claude Code برگردانید."}
+{"k": "bg.toast_not_parked", "src": "ec56a8ac", "v": "{session} در پس‌زمینه Claude Code نیست."}
+{"k": "bg.toast_refused_parked", "src": "b38738f6", "v": "اول {session} را از پس‌زمینه Claude Code برگردانید."}
 {"k": "botdesc.description", "src": "8ea2e350", "v": "aipager این ربات را به سشن‌های Claude Code روی کامپیوتر مالکش وصل می‌کند. از همین‌جا می‌بینید Claude مشغول چه کاری است، به سؤال‌ها و درخواست‌های اجازه‌اش جواب می‌دهید و پیام جدید برایش می‌فرستید. فقط کسانی که مالک اضافه کرده باشد می‌توانند از آن استفاده کنند."}
 {"k": "botdesc.short", "src": "483b3675", "v": "سشن‌های Claude Code را از Telegram کنترل کنید."}
 {"k": "btn.rep.back", "src": "dc381ae2", "v": "‹ بازگشت"}
@@ -219,7 +219,7 @@
 {"k": "btn.rep.report_this", "src": "4a993c9d", "v": "🐞 گزارشش کن"}
 {"k": "btn.rep.send", "src": "22abdd99", "v": "📤 ارسال"}
 {"k": "btn.resume.next", "src": "315a382a", "v": "بعدی »"}
-{"k": "btn.resume.page", "src": "378cafa4", "v": "صفحهٔ {pages}"}
+{"k": "btn.resume.page", "src": "378cafa4", "v": "صفحه {pages}"}
 {"k": "btn.resume.prev", "src": "ac05dfe9", "v": "« قبلی"}
 {"k": "btn.resume.session", "src": "1d8ba7fd", "v": "{session} ({ago})"}
 {"k": "btn.settings_back", "src": "a4b7fcb6", "v": "« بازگشت"}
@@ -231,7 +231,7 @@
 {"k": "btn.upd.claude", "src": "8b854ad6", "v": "آپدیت Claude Code"}
 {"k": "btn.upd.restart", "src": "3d234ba0", "v": "🔄 همین حالا ری‌استارت کن"}
 {"k": "btn.upd.restart_now", "src": "af2c3d8e", "v": "همین حالا ری‌استارت کن"}
-{"k": "btn.upd.wait", "src": "060c561a", "v": "{mins} دقیقهٔ دیگر صبر کن"}
+{"k": "btn.upd.wait", "src": "060c561a", "v": "{mins} دقیقه دیگر صبر کن"}
 {"k": "card.compacting", "src": "43a60b9a", "v": "🔄 <b>{session}</b> · در حال کامپکت کردن گفتگو{dots}"}
 {"k": "card.denied", "src": "bdf5a852", "v": "🚫 <b>{session}</b> · رد شد"}
 {"k": "card.denied_by", "src": "b2af9d18", "v": "🚫 <b>{session}</b> · {person} رد کرد"}
@@ -289,10 +289,10 @@
 {"k": "card.waiting.state", "src": "921fa931", "v": "🔄 **{session}** · {phrase}"}
 {"k": "card.waiting.working", "src": "237a8ad3", "v": "🔄 **{session}** · {agents} هنوز در حال کار"}
 {"k": "chatmove.notice", "src": "01364acb", "v": "Telegram این گروه را آپگرید کرد. aipager هم همراهش آمد؛ لازم نیست کاری بکنید."}
-{"k": "cli.session.bg_busy", "src": "e8f1ee8a", "v": "گفتگو هنوز در کار پس‌زمینهٔ {job} در Claude Code در حال کار است: با {stop_command} متوقفش کنید یا با {attach_command} بازش کنید و دوباره امتحان کنید."}
-{"k": "cli.session.bg_stop_failed", "src": "1f4af338", "v": "کار پس‌زمینهٔ {job} در Claude Code متوقف نشد: {error}"}
+{"k": "cli.session.bg_busy", "src": "e8f1ee8a", "v": "گفتگو هنوز در کار پس‌زمینه {job} در Claude Code در حال کار است: با {stop_command} متوقفش کنید یا با {attach_command} بازش کنید و دوباره امتحان کنید."}
+{"k": "cli.session.bg_stop_failed", "src": "1f4af338", "v": "کار پس‌زمینه {job} در Claude Code متوقف نشد: {error}"}
 {"k": "cli.session.continued", "src": "ae69418c", "v": "گفتگو به {session_id} منتقل شد، پس این سشن همان‌جا ادامه پیدا می‌کند."}
-{"k": "cli.session.stopped_bg", "src": "a1bda078", "v": "کار پس‌زمینهٔ {job} در Claude Code که گفتگو دستش بود متوقف شد تا اینجا ادامه پیدا کند."}
+{"k": "cli.session.stopped_bg", "src": "a1bda078", "v": "کار پس‌زمینه {job} در Claude Code که گفتگو دستش بود متوقف شد تا اینجا ادامه پیدا کند."}
 {"k": "cmd.app", "src": "486dfc4e", "v": "باز کردن داشبورد Mini App"}
 {"k": "cmd.effort", "src": "4e55c7ca", "v": "سطح فکر یک سشن یا سشن‌های جدید"}
 {"k": "cmd.help", "src": "fb2dbad1", "v": "چه کارهایی از دستتان برمی‌آید"}
@@ -301,7 +301,7 @@
 {"k": "cmd.model", "src": "3ea2ccdb", "v": "مدل یک سشن یا سشن‌های جدید"}
 {"k": "cmd.new", "src": "959b093b", "v": "شروع سشن جدید"}
 {"k": "cmd.now", "src": "3673f6f7", "v": "پیام‌های صف را الان به Claude بفرست"}
-{"k": "cmd.resume", "src": "88f33259", "v": "ادامهٔ سشنی که بسته شده"}
+{"k": "cmd.resume", "src": "88f33259", "v": "ادامه سشنی که بسته شده"}
 {"k": "cmd.settings", "src": "5fdf8e23", "v": "شکل جواب، قالب‌بندی، سشن‌های جدید"}
 {"k": "cmd.status", "src": "b3ddc08d", "v": "سشن‌های شما"}
 {"k": "cmd.stop", "src": "7c4cbc32", "v": "متوقف کردن کار Claude"}
@@ -359,7 +359,7 @@
 {"k": "home.btn.resume", "src": "12a3163c", "v": "↩️ ادامه"}
 {"k": "home.btn.settings", "src": "b1f2d607", "v": "⚙️ تنظیمات"}
 {"k": "home.dm_target", "src": "099ec348", "v": "✍️ پیام‌ها به <b>{session}</b> ارسال می‌شوند."}
-{"k": "home.help_hint", "src": "d62b118c", "v": "<i>با /help همهٔ کارهایی را که می‌شود کرد ببینید.</i>"}
+{"k": "home.help_hint", "src": "d62b118c", "v": "<i>با /help همه کارهایی را که می‌شود کرد ببینید.</i>"}
 {"k": "home.start_one", "src": "ef9f6ba9", "v": "با /new یک سشن شروع کنید."}
 {"k": "home.tap_session", "src": "f14797d7", "v": "برای حرف زدن با یک سشن، روی اسمش در کیبورد بزنید."}
 {"k": "home.title", "src": "7f9d39bf", "v": "👋 <b>aipager</b> - Claude Code در Telegram"}
@@ -379,7 +379,7 @@
 {"k": "kbl.cmd.security_review", "src": "52fab0c7", "v": "بررسی امنیتی"}
 {"k": "kbl.tpl.commit", "src": "1a1873ab", "v": "Commit"}
 {"k": "kbl.tpl.continue", "src": "2e026239", "v": "ادامه بده"}
-{"k": "kbl.tpl.explain_plan", "src": "8197049c", "v": "توضیح نقشهٔ کار"}
+{"k": "kbl.tpl.explain_plan", "src": "8197049c", "v": "توضیح نقشه کار"}
 {"k": "kbl.tpl.lgtm", "src": "fddf8bc1", "v": "خوب است، منتشرش کن"}
 {"k": "kbl.tpl.run_tests", "src": "fcab481b", "v": "اجرای تست‌ها"}
 {"k": "kbl.tpl.show_diff", "src": "78016e77", "v": "نمایش diff"}
@@ -414,14 +414,14 @@
 {"k": "login.kind.bedrock_token", "src": "5d77e4f5", "v": "توکن Bedrock ({name})"}
 {"k": "login.kind.cloud_switch", "src": "b29720b1", "v": "تنظیم سرویس ابری ({name})"}
 {"k": "login.kind.setup_token", "src": "f2ada5c8", "v": "توکن setup-token ({name})"}
-{"k": "login.kind.stored_login", "src": "917d972e", "v": "لاگین ذخیره‌شدهٔ Claude"}
+{"k": "login.kind.stored_login", "src": "917d972e", "v": "لاگین ذخیره‌شده Claude"}
 {"k": "login.missing", "src": "ed849a76", "v": "⚠️ Claude لاگین نیست و در هیچ‌کدام از جاهایی که می‌شناسم اطلاعات ورودی پیدا نکردم."}
 {"k": "login.rejected", "src": "51a6b23b", "v": "⚠️ Claude اطلاعات ورودش را قبول نکرد؛ احتمالاً تاریخش گذشته یا باطل شده."}
 {"k": "login.unused", "src": "e10a4542", "v": "⚠️ Claude لاگین نیست، با اینکه روی این کامپیوتر اطلاعات ورودی پیدا کردم که Claude از آن استفاده نمی‌کند."}
 {"k": "media.album_failed_many", "src": "d5c0706e", "v": "❌ این فایل‌ها دانلود نشدند: {names}"}
 {"k": "media.album_failed_one", "src": "fbe66a07", "v": "❌ این فایل دانلود نشد: {names}"}
-{"k": "media.album_left_out_many", "src": "aaa8fc18", "v": "❌ این فایل‌ها دانلود نشدند و بقیهٔ آلبوم بدون آن‌ها ارسال شد: {names}"}
-{"k": "media.album_left_out_one", "src": "c91cd106", "v": "❌ این فایل دانلود نشد و بقیهٔ آلبوم بدون آن ارسال شد: {names}"}
+{"k": "media.album_left_out_many", "src": "aaa8fc18", "v": "❌ این فایل‌ها دانلود نشدند و بقیه آلبوم بدون آن‌ها ارسال شد: {names}"}
+{"k": "media.album_left_out_one", "src": "c91cd106", "v": "❌ این فایل دانلود نشد و بقیه آلبوم بدون آن ارسال شد: {names}"}
 {"k": "media.brew_footer", "src": "accb7c5a", "v": "<i>توجه: ممکن است یک {command} بعدی، venv فرمول را از نو بسازد و faster-whisper را پاک کند. اگر قابلیت ویس متوقف شد، دوباره «نصب قابلیت ویس» را بزنید.</i>"}
 {"k": "media.btn.cancel", "src": "77dfd213", "v": "لغو"}
 {"k": "media.btn.install", "src": "75e85c25", "v": "📦 نصب قابلیت ویس"}
@@ -432,7 +432,7 @@
 {"k": "media.heard", "src": "3164d86a", "v": "🎙️ <i>شنیدم:</i> {text}"}
 {"k": "media.install_cant_start", "src": "8f8e8cec", "v": "❌ نصب شروع نشد: {error}"}
 {"k": "media.install_failed", "src": "31267ed7", "v": "❌ نصب نشد (کد خروج {code}):\n<pre>{output}</pre>"}
-{"k": "media.install_no_recipe", "src": "065dd801", "v": "⚠️ این نسخهٔ aipager راهی برای نصب\nقابلیت ویس ندارد. aipager را آپدیت کنید و دوباره امتحان کنید."}
+{"k": "media.install_no_recipe", "src": "065dd801", "v": "⚠️ این نسخه aipager راهی برای نصب\nقابلیت ویس ندارد. aipager را آپدیت کنید و دوباره امتحان کنید."}
 {"k": "media.install_working", "src": "7ef2a045", "v": "📦 در حال نصب قابلیت ویس - هنوز ادامه دارد… ({seconds} ثانیه)"}
 {"k": "media.installed", "src": "6e9fbf9b", "v": "✅ نصب شد. برای اینکه ویس کار کند، aipager باید ری‌استارت شود."}
 {"k": "media.installing", "src": "1978f3ef", "v": "📦 در حال نصب قابلیت ویس…"}
@@ -442,15 +442,15 @@
 {"k": "media.restart_busy_update", "src": "a6e0a620", "v": "⏳ الان ری‌استارت نمی‌شود: یک آپدیت aipager در جریان است یا به‌زودی aipager را ری‌استارت می‌کند. وقتی تمام شد، دوباره امتحان کنید."}
 {"k": "media.restart_cant_open", "src": "d591e073", "v": "⚠️ {path} باز نشد: {error}\nلطفاً خودتان ری‌استارت کنید."}
 {"k": "media.restart_cant_schedule", "src": "aa7ee7e7", "v": "⚠️ ری‌استارت زمان‌بندی نشد: {detail}\nلطفاً خودتان ری‌استارت کنید."}
-{"k": "media.restart_cant_spawn", "src": "30877338", "v": "⚠️ نسخهٔ جایگزین اجرا نشد: {error}\nلطفاً خودتان ری‌استارت کنید."}
-{"k": "media.restart_failed_start", "src": "0aad8df0", "v": "⚠️ نسخهٔ جایگزین aipager راه نیفتاد. لطفاً خودتان ری‌استارت کنید."}
+{"k": "media.restart_cant_spawn", "src": "30877338", "v": "⚠️ نسخه جایگزین اجرا نشد: {error}\nلطفاً خودتان ری‌استارت کنید."}
+{"k": "media.restart_failed_start", "src": "0aad8df0", "v": "⚠️ نسخه جایگزین aipager راه نیفتاد. لطفاً خودتان ری‌استارت کنید."}
 {"k": "media.restart_killmode", "src": "08a54162", "v": "⚠️ الان ری‌استارت نمی‌شود: با تنظیم KillMode این سرویس، سشن‌های شما هم متوقف می‌شوند."}
 {"k": "media.restart_launchctl", "src": "1c55d98b", "v": "🔄 در حال ری‌استارت با {command}…"}
 {"k": "media.restart_locked", "src": "3f061ea2", "v": "⏳ الان ری‌استارت نمی‌شود: یک آپدیت aipager در جریان است (قفل آپدیت گرفته شده). وقتی تمام شد، دوباره امتحان کنید."}
 {"k": "media.restart_refused", "src": "41b49bd1", "v": "⚠️ الان ری‌استارت نمی‌شود: {reason}."}
-{"k": "media.restart_resend_voice", "src": "f5ed81e2", "v": "🔄 در حال ری‌استارت - چند ثانیهٔ دیگر ویس‌تان را دوباره بفرستید."}
+{"k": "media.restart_resend_voice", "src": "f5ed81e2", "v": "🔄 در حال ری‌استارت - چند ثانیه دیگر ویس‌تان را دوباره بفرستید."}
 {"k": "media.restart_would_kill", "src": "d49632de", "v": "سشن‌هایی که با ری‌استارت بسته می‌شوند: {sessions}"}
-{"k": "media.restarting_in", "src": "f8016b1a", "v": "🔄 {seconds} ثانیهٔ دیگر ری‌استارت می‌شود - کمی بعد ویس‌تان را دوباره بفرستید."}
+{"k": "media.restarting_in", "src": "f8016b1a", "v": "🔄 {seconds} ثانیه دیگر ری‌استارت می‌شود - کمی بعد ویس‌تان را دوباره بفرستید."}
 {"k": "media.transcribe_failed", "src": "930964f7", "v": "❌ صدا به متن تبدیل نشد: {error}"}
 {"k": "media.transcribing", "src": "56629b0b", "v": "🎙️ <i>در حال تبدیل به متن…</i>"}
 {"k": "media.voice_not_installed_ok", "src": "3103990a", "v": "↩️ باشد، نصب نشد."}
@@ -509,7 +509,7 @@
 {"k": "newflow.btn.cancel", "src": "196a9f45", "v": "✖️ لغو"}
 {"k": "newflow.btn.folder", "src": "2fb30e02", "v": "📁 پوشه"}
 {"k": "newflow.btn.model", "src": "e252b8c8", "v": "🧠 مدل"}
-{"k": "newflow.btn.new_folder", "src": "27a1f4a2", "v": "➕ پوشهٔ جدید"}
+{"k": "newflow.btn.new_folder", "src": "27a1f4a2", "v": "➕ پوشه جدید"}
 {"k": "newflow.btn.other_model", "src": "48915641", "v": "✏️ مدل دیگر..."}
 {"k": "newflow.btn.replace", "src": "caede00c", "v": "🆕 جایگزینی با سشن جدید"}
 {"k": "newflow.btn.resume", "src": "cad6f900", "v": "♻️ ادامه"}
@@ -529,19 +529,19 @@
 {"k": "newflow.folder_page", "src": "f6e221a1", "v": "📁 <b>پوشه</b>\n\nاین سشن در کدام پوشه کار کند؟"}
 {"k": "newflow.full_needs_admin_note", "src": "3d60c811", "v": "مود دسترسی کامل فقط برای ادمین است، پس این سشن در مود خودکار شروع می‌شود."}
 {"k": "newflow.group_name_ask", "src": "eb31141c", "v": "اسم سشن را در جواب همین پیام بفرستید؛ اگر خواستید، اولین کار را هم بنویسید:"}
-{"k": "newflow.hint_folder", "src": "f27c8294", "v": "📁 اول با دکمهٔ 📁 پوشه یک پوشهٔ پروژه انتخاب کنید."}
+{"k": "newflow.hint_folder", "src": "f27c8294", "v": "📁 اول با دکمه 📁 پوشه یک پوشه پروژه انتخاب کنید."}
 {"k": "newflow.just_send", "src": "0b7a9b82", "v": "✍️ کافی است پیام بفرستید، به {session} ارسال می‌شود."}
 {"k": "newflow.model_page", "src": "580279ec", "v": "🧠 <b>مدل</b>\n\nاین سشن با کدام مدل کار کند؟"}
 {"k": "newflow.name_empty", "src": "e00fbfca", "v": "اسم سشن نمی‌تواند خالی باشد."}
-{"k": "newflow.new_folder_title", "src": "64007145", "v": "📁 <b>پوشهٔ جدید</b>"}
+{"k": "newflow.new_folder_title", "src": "64007145", "v": "📁 <b>پوشه جدید</b>"}
 {"k": "newflow.note_mode_failed", "src": "12f5a535", "v": "مود عوض نشد."}
 {"k": "newflow.note_mode_failed_err", "src": "8e216733", "v": "مود عوض نشد: {error}"}
 {"k": "newflow.note_mode_not_switched", "src": "43b54091", "v": "{session} کارش را شروع کرد، پس مود عوض نشد."}
 {"k": "newflow.other_model_title", "src": "3c30c486", "v": "🧠 <b>مدل دیگر</b>"}
 {"k": "newflow.others_card_named", "src": "6ad64798", "v": "این کارت مال {owner} است. برای کارت خودتان /new بفرستید."}
 {"k": "newflow.others_card_someone", "src": "e2435dc7", "v": "این کارت مال کس دیگری است. برای کارت خودتان /new بفرستید."}
-{"k": "newflow.prompt_folder_reply", "src": "21f1cb23", "v": "اسم پوشهٔ جدید را در جواب همین پیام بفرستید."}
-{"k": "newflow.prompt_folder_type", "src": "e8783fd7", "v": "اسم پوشهٔ جدید را بنویسید."}
+{"k": "newflow.prompt_folder_reply", "src": "21f1cb23", "v": "اسم پوشه جدید را در جواب همین پیام بفرستید."}
+{"k": "newflow.prompt_folder_type", "src": "e8783fd7", "v": "اسم پوشه جدید را بنویسید."}
 {"k": "newflow.prompt_model_reply", "src": "7d73f8ac", "v": "اسم مدل را در جواب همین پیام بفرستید."}
 {"k": "newflow.prompt_model_reply_eg", "src": "b8f4f722", "v": "اسم مدل را در جواب همین پیام بفرستید (مثلاً {example})."}
 {"k": "newflow.prompt_model_type", "src": "9d5677e2", "v": "اسم مدل را بنویسید."}
@@ -570,8 +570,8 @@
 {"k": "notice.memcap_head", "src": "7a7e07f4", "v": "⚠️ <b>{session}</b> · به سقف حافظه رسید"}
 {"k": "notice.memcap_head_tool", "src": "d02739f6", "v": "⚠️ <b>{session}</b> · هنگام <code>{tool}</code> به سقف حافظه رسید"}
 {"k": "notice.memcap_hook", "src": "657f02c3", "v": "<code>{hook}</code> از سقف {limit} گیگابایتی حافظه‌اش جلوتر رفت و متوقف شد. اگر داشت یک ابزار را چک می‌کرد، احتمالاً Claude Code آن را رد کرده و Claude می‌تواند دوباره امتحانش کند؛ وگرنه فقط همان یک رویداد جا افتاد. سشن به کارش ادامه می‌دهد."}
-{"k": "notice.memcap_nudge_cli", "src": "726ab6ea", "v": "<i>اگر این تکرار شد، {command} را در ترمینال اجرا کنید تا گزارشی برای سازندهٔ aipager ارسال شود.</i>"}
-{"k": "notice.memcap_nudge_owner", "src": "446f75d0", "v": "<i>اگر این تکرار شد، مالک می‌تواند روی «گزارشش کن» بزند تا گزارشی برای سازندهٔ aipager ارسال شود.</i>"}
+{"k": "notice.memcap_nudge_cli", "src": "726ab6ea", "v": "<i>اگر این تکرار شد، {command} را در ترمینال اجرا کنید تا گزارشی برای سازنده aipager ارسال شود.</i>"}
+{"k": "notice.memcap_nudge_owner", "src": "446f75d0", "v": "<i>اگر این تکرار شد، مالک می‌تواند روی «گزارشش کن» بزند تا گزارشی برای سازنده aipager ارسال شود.</i>"}
 {"k": "notice.memcap_statusline", "src": "e223e66d", "v": "<code>{hook}</code> از سقف {limit} گیگابایتی حافظه‌اش جلوتر رفت، پس یک بار آپدیت خط وضعیت جا افتاد. سشن به کارش ادامه می‌دهد."}
 {"k": "notice.not_taken", "src": "26215b09", "v": "⚠️ <b>{session}</b> · Claude Code پیام را تحویل نگرفت\n\nتا {grace} ثانیه بعد از ارسال، هیچ هوکی نرسید. پیامی که با «/» شروع شود فرمان حساب می‌شود؛ ترمینال را چک کنید."}
 {"k": "notice.peer.halt_from", "src": "61e473d1", "v": "این کار از طرف <b>{session}</b> آمده بود."}
@@ -590,12 +590,12 @@
 {"k": "notice.session_end.resume", "src": "86761a3d", "v": "🔴 <b>{session}</b> · سشن به گفتگوی دیگری رفت"}
 {"k": "notice.session_end.signal", "src": "277af33d", "v": "🔴 <b>{session}</b> · سشن با سیگنال {signal} بسته شد"}
 {"k": "notice.session_end.start_failed", "src": "6d755572", "v": "🔴 <b>{session}</b> · Claude Code درست بعد از شروع بسته شد (کد خروج {code})"}
-{"k": "notice.session_end.start_failed_bg", "src": "4aa81617", "v": "🔴 <b>{session}</b> · Claude Code درست بعد از شروع بسته شد، چون گفتگوی آن در پس‌زمینهٔ Claude Code در حال اجراست"}
+{"k": "notice.session_end.start_failed_bg", "src": "4aa81617", "v": "🔴 <b>{session}</b> · Claude Code درست بعد از شروع بسته شد، چون گفتگوی آن در پس‌زمینه Claude Code در حال اجراست"}
 {"k": "notice.waiting", "src": "f784d26b", "v": "⬆️ <b>{session}</b> · هنوز بالاتر منتظر جواب شماست"}
 {"k": "notice.waiting_permission", "src": "e39388ee", "v": "اجازه: {summary}"}
 {"k": "notice.waiting_question", "src": "2348fa66", "v": "سؤال: {summary}"}
 {"k": "outbox.failed.gone", "src": "a6fd4b38", "v": "⚠️ {name} ارسال نشد: فایل قبل از اینکه aipager از آن کپی بگیرد پاک شد یا تغییر کرد."}
-{"k": "outbox.failed.not_allowed", "src": "1146a803", "v": "⚠️ {name} ارسال نشد: دیگر اجازهٔ ارسالش نیست."}
+{"k": "outbox.failed.not_allowed", "src": "1146a803", "v": "⚠️ {name} ارسال نشد: دیگر اجازه ارسالش نیست."}
 {"k": "outbox.failed.other", "src": "e37a511a", "v": "⚠️ {name} ارسال نشد."}
 {"k": "outbox.failed.refused", "src": "48720b69", "v": "⚠️ {name} ارسال نشد: Telegram آن را قبول نکرد."}
 {"k": "outbox.failed.too_big", "src": "fe4835b7", "v": "⚠️ {name} ارسال نشد: حجمش برای Telegram زیاد است."}
@@ -626,7 +626,7 @@
 {"k": "perm.btn.default_suffix", "src": "613e7977", "v": "{mode} (پیش‌فرض)"}
 {"k": "perm.btn.deny", "src": "8b9d9edb", "v": "❌ رد کن"}
 {"k": "perm.btn.not_now", "src": "f677ca32", "v": "⏳ فعلاً نه"}
-{"k": "perm.btn.option", "src": "881fbd74", "v": "گزینهٔ {n}"}
+{"k": "perm.btn.option", "src": "881fbd74", "v": "گزینه {n}"}
 {"k": "perm.btn.retry", "src": "fabc7541", "v": "🔄 دوباره امتحان کن"}
 {"k": "perm.btn.stop", "src": "e3f8b9ee", "v": "⏹ توقف"}
 {"k": "perm.btn.stop_plain", "src": "9e253470", "v": "توقف"}
@@ -672,18 +672,18 @@
 {"k": "rdlg.closed_new", "src": "d75168f2", "v": "🧹 <b>{session}</b>: یک گفتگوی جدید شروع شد."}
 {"k": "rdlg.closed_restarted", "src": "be9a0413", "v": "<b>{session}</b>: سشن قبل از اینکه به سؤال جواب داده شود ری‌استارت شد."}
 {"k": "rdlg.closed_terminal", "src": "4a247f15", "v": "<b>{session}</b>: به سؤال در ترمینال جواب داده شد."}
-{"k": "rdlg.cold_question", "src": "4def5a15", "v": "❓ <b>{session}</b>: Claude Code می‌پرسد این گفتگو ادامه پیدا کند یا نه. این گفتگو مدت زیادی بی‌استفاده مانده و ادامه دادنش بخشی از سقف استفادهٔ ۵ ساعتهٔ شما را مصرف می‌کند."}
+{"k": "rdlg.cold_question", "src": "4def5a15", "v": "❓ <b>{session}</b>: Claude Code می‌پرسد این گفتگو ادامه پیدا کند یا نه. این گفتگو مدت زیادی بی‌استفاده مانده و ادامه دادنش بخشی از سقف استفاده ۵ ساعته شما را مصرف می‌کند."}
 {"k": "rdlg.new_failed", "src": "81abd88c", "v": "<b>{session}</b>: گفتگو ادامه پیدا می‌کند، اما گفتگوی جدید شروع نشد. برای شروعش {clear} را بفرستید."}
 {"k": "rdlg.other_note", "src": "bc9f2732", "v": "❓ <b>{session}</b> در ترمینالش منتظر جواب یک سؤال است. همان‌جا جواب بدهید؛ پیام‌هایی که در این فاصله بفرستید بلافاصله بعدش برای Claude ارسال می‌شوند."}
-{"k": "rdlg.unsure_hint", "src": "b4d640aa", "v": "برای شروع دوباره یا کوتاه کردن گفتگو، دکمهٔ ادامه را بزنید و بعد {clear} یا {compact} را بفرستید."}
-{"k": "rdlg.unsure_question", "src": "c57996a8", "v": "❓ <b>{session}</b>: Claude Code قبل از ادامهٔ این گفتگو در ترمینال یک سؤال پرسیده است."}
+{"k": "rdlg.unsure_hint", "src": "b4d640aa", "v": "برای شروع دوباره یا کوتاه کردن گفتگو، دکمه ادامه را بزنید و بعد {clear} یا {compact} را بفرستید."}
+{"k": "rdlg.unsure_question", "src": "c57996a8", "v": "❓ <b>{session}</b>: Claude Code قبل از ادامه این گفتگو در ترمینال یک سؤال پرسیده است."}
 {"k": "rep.area.animation", "src": "6a3a8292", "v": "کارت در حال کار"}
 {"k": "rep.area.callbacks", "src": "397d02b3", "v": "زدن دکمه‌ها"}
 {"k": "rep.area.daemon", "src": "dbcc03a0", "v": "خود aipager"}
 {"k": "rep.area.dashboard", "src": "319e1d71", "v": "نوار سنجاق‌شده"}
-{"k": "rep.area.flood_budget", "src": "75f9bcb6", "v": "سهمیهٔ ارسال"}
+{"k": "rep.area.flood_budget", "src": "75f9bcb6", "v": "سهمیه ارسال"}
 {"k": "rep.area.handlers", "src": "0ff1035f", "v": "پردازش پیام‌ها"}
-{"k": "rep.area.hook_receiver", "src": "617c16eb", "v": "گیرندهٔ هوک"}
+{"k": "rep.area.hook_receiver", "src": "617c16eb", "v": "گیرنده هوک"}
 {"k": "rep.area.inject", "src": "d784f7db", "v": "ارسال پیام‌ها به Claude"}
 {"k": "rep.area.notify", "src": "c522bd84", "v": "ارسال پیام‌ها به Telegram"}
 {"k": "rep.area.notify_hook", "src": "a7fb0956", "v": "هوک"}
@@ -694,12 +694,12 @@
 {"k": "rep.cancelled", "src": "ca0ed5b3", "v": "لغو شد. چیزی فرستاده نشد."}
 {"k": "rep.doc_failed", "src": "321fac57", "v": "فایل report.json ارسال نشد، پس گزارشی هم ارسال نشد. بعداً دوباره «گزارش مشکل» را باز کنید."}
 {"k": "rep.document_line", "src": "f2943506", "v": "گزارش کامل در فایل report.json است که در جواب همین کارت آمده."}
-{"k": "rep.explanation", "src": "d470a7df", "v": "این همهٔ چیزی است که در گزارش هست. هنوز چیزی فرستاده نشده.\nهیچ چت، پیام، اسم سشن، پوشه، توکن، شناسهٔ چت یا نام کاربری در آن نیست.\nبی‌نام به صندوق خطاهای سازندهٔ aipager (Sentry) ارسال می‌شود."}
+{"k": "rep.explanation", "src": "d470a7df", "v": "این همه چیزی است که در گزارش هست. هنوز چیزی فرستاده نشده.\nهیچ چت، پیام، اسم سشن، پوشه، توکن، شناسه چت یا نام کاربری در آن نیست.\nبی‌نام به صندوق خطاهای سازنده aipager (Sentry) ارسال می‌شود."}
 {"k": "rep.heading", "src": "ad1633d0", "v": "🐞 <b>گزارش مشکل</b>"}
 {"k": "rep.lost", "src": "6b4837a4", "v": "این پیش‌نمایش دیگر باز نیست، برای همین چیزی فرستاده نشد. برای دیدن یک گزارش جدید، دوباره «گزارش مشکل» را باز کنید."}
 {"k": "rep.note.prompt", "src": "dc71be87", "v": {"one": "✏️ توضیحتان را در یک پیام بنویسید (حداکثر {n} حرف). پیش از ارسال دقیقاً همان‌طور که در گزارش قرار می‌گیرد نشانتان داده می‌شود. هر کار دیگری بکنید، این بسته می‌شود.", "other": "✏️ توضیحتان را در یک پیام بنویسید (حداکثر {n} حرف). پیش از ارسال دقیقاً همان‌طور که در گزارش قرار می‌گیرد نشانتان داده می‌شود. هر کار دیگری بکنید، این بسته می‌شود."}}
 {"k": "rep.offer.also_other", "src": "2b336900", "v": {"one": "و {n} خطای دیگر.", "other": "و {n} خطای دیگر."}}
-{"k": "rep.offer.declined", "src": "5d912282", "v": "باشد. aipager در این نسخه دیگر دربارهٔ این مورد نمی‌پرسد."}
+{"k": "rep.offer.declined", "src": "5d912282", "v": "باشد. aipager در این نسخه دیگر درباره این مورد نمی‌پرسد."}
 {"k": "rep.offer.internal", "src": "4df624aa", "v": {"one": "aipager {n} بار به خطای داخلی خورد ({error} در {area}).", "other": "aipager {n} بار به خطای داخلی خورد ({error} در {area})."}}
 {"k": "rep.offer.internal_once", "src": "c9bd4098", "v": "aipager یک بار به خطای داخلی خورد ({error} در {area})."}
 {"k": "rep.offer.memcap", "src": "698bc999", "v": {"one": "هوک aipager {n} بار به سقف حافظه‌اش رسید.", "other": "هوک aipager {n} بار به سقف حافظه‌اش رسید."}}
@@ -711,10 +711,10 @@
 {"k": "rep.offer.stopped_once", "src": "98a8d806", "v": "aipager یک بار ناگهان کرش کرد."}
 {"k": "rep.offer.tail", "src": "e58f2a0c", "v": "با یک گزارش، این مشکل زودتر درست می‌شود. در آن فقط نسخه‌ها و جای خطا در کد هست، هیچ‌وقت چت‌ها، پیام‌ها، اسم‌ها یا مسیرهای شما."}
 {"k": "rep.outcome.daily_cap", "src": "2095768c", "v": {"one": "از هر کامپیوتر روزی حداکثر {n} گزارش می‌شود فرستاد. فردا دوباره امتحان کنید.", "other": "از هر کامپیوتر روزی حداکثر {n} گزارش می‌شود فرستاد. فردا دوباره امتحان کنید."}}
-{"k": "rep.outcome.disabled", "src": "23061011", "v": "سازندهٔ aipager فعلاً گزارش مشکل را خاموش کرده. چیزی فرستاده نشد."}
+{"k": "rep.outcome.disabled", "src": "23061011", "v": "سازنده aipager فعلاً گزارش مشکل را خاموش کرده. چیزی فرستاده نشد."}
 {"k": "rep.outcome.invalid", "src": "55ae1194", "v": "این گزارش در بررسی‌های خودش قبول نشد، برای همین فرستاده نشد."}
 {"k": "rep.outcome.sent", "src": "3456aede", "v": "فرستاده شد. کد پیگیری: {reference} (اگر در GitHub مشکلی ثبت کردید، این کد را هم بنویسید)."}
-{"k": "rep.outcome.too_old", "src": "3e8e0bff", "v": "این نسخهٔ aipager دیگر نمی‌تواند گزارش بفرستد. اول آپدیتش کنید ({command}) و دوباره امتحان کنید."}
+{"k": "rep.outcome.too_old", "src": "3e8e0bff", "v": "این نسخه aipager دیگر نمی‌تواند گزارش بفرستد. اول آپدیتش کنید ({command}) و دوباره امتحان کنید."}
 {"k": "rep.outcome.try_later", "src": "ab0f2d7c", "v": "الان فرستاده نشد. چیزی از دست نرفته؛ بعداً دوباره امتحان کنید."}
 {"k": "rep.status.note_added", "src": "96d23c70", "v": "توضیح اضافه شد."}
 {"k": "rep.status.note_closed", "src": "8187cfb3", "v": "توضیح اضافه نشد: سراغ کار دیگری رفتید. برای امتحان دوباره «افزودن توضیح» را بزنید."}
@@ -750,7 +750,7 @@
 {"k": "resume.tap", "src": "c118e3b9", "v": "برای ادامه، یکی از دکمه‌های زیر را بزنید."}
 {"k": "resume.title", "src": "d5cecda8", "v": {"one": "📚 <b>سشن‌های قبلی</b> ({n} سشن)", "other": "📚 <b>سشن‌های قبلی</b> ({n} سشن)"}}
 {"k": "route.btn.resume", "src": "2db3fd81", "v": "🔁 ادامه"}
-{"k": "route.btn.resume_label", "src": "5a3f876a", "v": "▶️ ادامهٔ {session}"}
+{"k": "route.btn.resume_label", "src": "5a3f876a", "v": "▶️ ادامه {session}"}
 {"k": "route.cant_clear_busy", "src": "cf8384cd", "v": "⚠️ وقتی سشن در حال کار است نمی‌شود گفتگو را پاک کرد"}
 {"k": "route.clear_no_active", "src": "1ada2799", "v": "هیچ سشن فعالی نیست - اول با {command} یکی را انتخاب کنید."}
 {"k": "route.clear_nothing", "src": "75578929", "v": "در [{session}] چیزی برای پاک کردن نیست."}
@@ -762,7 +762,7 @@
 {"k": "route.held_peer_message", "src": "17037940", "v": "❓ یک پیام از سشن دیگر منتظر جواب شماست. اول آن را در بالا تحویل بدهید یا رد کنید، بعد پیام جدیدتان بلافاصله برای Claude ارسال می‌شود."}
 {"k": "route.held_permission", "src": "bf26d315", "v": "❓ Claude هنوز منتظر جواب شما به این درخواست اجازه است. اول جوابش را بدهید، بعد پیام جدیدتان بلافاصله برای Claude ارسال می‌شود."}
 {"k": "route.held_question", "src": "36ea2c5c", "v": "❓ Claude هنوز منتظر جواب شما به این سؤال است. اول جوابش را بدهید، بعد پیام جدیدتان بلافاصله برای Claude ارسال می‌شود."}
-{"k": "route.held_resume_dialog", "src": "e5d3bcd9", "v": "❓ Claude Code دربارهٔ این گفتگو سؤالی پرسیده است. اول به سؤال بالا جواب بدهید، بعد پیام جدیدتان بلافاصله برای Claude ارسال می‌شود."}
+{"k": "route.held_resume_dialog", "src": "e5d3bcd9", "v": "❓ Claude Code درباره این گفتگو سؤالی پرسیده است. اول به سؤال بالا جواب بدهید، بعد پیام جدیدتان بلافاصله برای Claude ارسال می‌شود."}
 {"k": "route.held_terminal", "src": "a39b06b3", "v": "❓ Claude در ترمینال منتظر جواب است. همان‌جا جواب بدهید یا «توقف» را بزنید، بعد پیام جدیدتان بلافاصله برای Claude ارسال می‌شود."}
 {"k": "route.inject_failed", "src": "4793e79c", "v": "❌ متن ویس به [{session}] ارسال نشد"}
 {"k": "route.kill_none", "src": "1c62fda9", "v": "سشنی برای بستن نیست."}
@@ -795,33 +795,33 @@
 {"k": "safety.notice", "src": "d9e4c4b5", "v": "🛑 <b>{session}</b> · قانون ایمنی جلویش را گرفت: {reason} (متوقف شد)"}
 {"k": "safety.notice_not_stopped", "src": "e5c1a7f7", "v": "🛑 <b>{session}</b> · قانون ایمنی جلویش را گرفت: {reason}"}
 {"k": "safety.reason.bash", "src": "f380389e", "v": "قانون ایمنی جلوی دستور Bash را گرفت"}
-{"k": "safety.reason.bash_search", "src": "74dafe28", "v": "قانون ایمنی جلوی دستور Bash را گرفت: جست‌وجو یا فهرست گرفتن از کل پوشهٔ خانه یا / مجاز نیست؛ به‌جایش داخل پوشهٔ یک پروژه جست‌وجو کنید"}
+{"k": "safety.reason.bash_search", "src": "74dafe28", "v": "قانون ایمنی جلوی دستور Bash را گرفت: جست‌وجو یا فهرست گرفتن از کل پوشه خانه یا / مجاز نیست؛ به‌جایش داخل پوشه یک پروژه جست‌وجو کنید"}
 {"k": "safety.reason.glob_climbs", "src": "a10bc4b6", "v": "{tool} با یک glob که با .. از پوشه بیرون می‌رود"}
 {"k": "safety.reason.glob_escaped", "src": "bf605149", "v": "{tool} با یک glob که بک‌اسلش دارد"}
 {"k": "safety.reason.glob_not_plain", "src": "6db7d611", "v": "{tool} با یک glob که الگوی نسبی ساده نیست"}
 {"k": "safety.reason.glob_unreadable", "src": "da95c3b5", "v": "{tool} با یک glob که خوانده نشد"}
 {"k": "safety.reason.halted", "src": "343e090e", "v": "سشن متوقف شد - قانون ایمنی پیش‌تر در همین نوبت جلوی یک ابزار را گرفته بود؛ یک درخواست جدید شروع کنید"}
-{"k": "safety.reason.outside_root_read", "src": "377378fa", "v": "{tool} رد شد - این نقش در پوشهٔ خانه فقط داخل پوشهٔ خودش می‌تواند بخواند"}
-{"k": "safety.reason.outside_search", "src": "61cc3e36", "v": "{tool} بیرون از پوشهٔ سشن - در نوبت محدود فقط داخل پروژه و scratchpad خودش جست‌وجو می‌شود"}
-{"k": "safety.reason.outside_write", "src": "0060bf56", "v": "{tool} بیرون از پوشهٔ سشن - در نوبت محدود فقط داخل پروژه و scratchpad خودش نوشته می‌شود"}
-{"k": "safety.reason.path_protected", "src": "feff9877", "v": "{tool} روی مسیر محافظت‌شدهٔ {glob}"}
-{"k": "safety.reason.path_protected_write", "src": "2bdf96bb", "v": "{tool}: نوشتن در مسیر محافظت‌شدهٔ {glob}"}
+{"k": "safety.reason.outside_root_read", "src": "377378fa", "v": "{tool} رد شد - این نقش در پوشه خانه فقط داخل پوشه خودش می‌تواند بخواند"}
+{"k": "safety.reason.outside_search", "src": "61cc3e36", "v": "{tool} بیرون از پوشه سشن - در نوبت محدود فقط داخل پروژه و scratchpad خودش جست‌وجو می‌شود"}
+{"k": "safety.reason.outside_write", "src": "0060bf56", "v": "{tool} بیرون از پوشه سشن - در نوبت محدود فقط داخل پروژه و scratchpad خودش نوشته می‌شود"}
+{"k": "safety.reason.path_protected", "src": "feff9877", "v": "{tool} روی مسیر محافظت‌شده {glob}"}
+{"k": "safety.reason.path_protected_write", "src": "2bdf96bb", "v": "{tool}: نوشتن در مسیر محافظت‌شده {glob}"}
 {"k": "safety.reason.path_unreadable", "src": "84b28972", "v": "{tool} با مسیری که خوانده نشد"}
 {"k": "safety.reason.pattern_unreadable", "src": "88053cf7", "v": "{tool} با الگویی که خوانده نشد"}
-{"k": "safety.reason.root_cwd_search", "src": "086246f6", "v": "{tool} رد شد - این سشن بیرون از پوشهٔ خود این نقش اجرا می‌شود، پس این نقش فقط در scratchpad خودش می‌تواند جست‌وجو کند"}
-{"k": "safety.reason.root_cwd_write", "src": "bc6e509f", "v": "{tool} رد شد - این سشن بیرون از پوشهٔ خود این نقش اجرا می‌شود، پس این نقش فقط در scratchpad خودش می‌تواند بنویسد"}
+{"k": "safety.reason.root_cwd_search", "src": "086246f6", "v": "{tool} رد شد - این سشن بیرون از پوشه خود این نقش اجرا می‌شود، پس این نقش فقط در scratchpad خودش می‌تواند جست‌وجو کند"}
+{"k": "safety.reason.root_cwd_write", "src": "bc6e509f", "v": "{tool} رد شد - این سشن بیرون از پوشه خود این نقش اجرا می‌شود، پس این نقش فقط در scratchpad خودش می‌تواند بنویسد"}
 {"k": "safety.reason.runs_commands", "src": "e180a703", "v": "{tool} در فایلی که دستور اجرا می‌کند (.claude/, .git/, .mcp.json)"}
-{"k": "safety.reason.search_anywhere", "src": "c1ad4431", "v": "{tool} رد شد - مسیر محافظت‌شدهٔ {glob} ممکن است در هر پوشه‌ای باشد، پس این نقش نمی‌تواند با Grep یا Glob جست‌وجو کند"}
-{"k": "safety.reason.search_could_reach", "src": "a95243b1", "v": "جست‌وجوی {tool} ممکن است به مسیر محافظت‌شدهٔ {glob} برسد"}
-{"k": "safety.reason.search_folder_unreadable", "src": "c14493b7", "v": "{tool} با پوشهٔ جست‌وجویی که خوانده نشد"}
-{"k": "safety.reason.search_protected_files", "src": "1133aa2e", "v": "{tool} رد شد - این جست‌وجو به فایل‌های محافظت‌شده ({shown}) می‌رسد؛ به‌جایش داخل پوشهٔ یک پروژه جست‌وجو کنید"}
-{"k": "safety.reason.search_reaches", "src": "3e342a42", "v": "جست‌وجوی {tool} به مسیر محافظت‌شدهٔ {glob} می‌رسد"}
+{"k": "safety.reason.search_anywhere", "src": "c1ad4431", "v": "{tool} رد شد - مسیر محافظت‌شده {glob} ممکن است در هر پوشه‌ای باشد، پس این نقش نمی‌تواند با Grep یا Glob جست‌وجو کند"}
+{"k": "safety.reason.search_could_reach", "src": "a95243b1", "v": "جست‌وجوی {tool} ممکن است به مسیر محافظت‌شده {glob} برسد"}
+{"k": "safety.reason.search_folder_unreadable", "src": "c14493b7", "v": "{tool} با پوشه جست‌وجویی که خوانده نشد"}
+{"k": "safety.reason.search_protected_files", "src": "1133aa2e", "v": "{tool} رد شد - این جست‌وجو به فایل‌های محافظت‌شده ({shown}) می‌رسد؛ به‌جایش داخل پوشه یک پروژه جست‌وجو کنید"}
+{"k": "safety.reason.search_reaches", "src": "3e342a42", "v": "جست‌وجوی {tool} به مسیر محافظت‌شده {glob} می‌رسد"}
 {"k": "safety.reason.send_unmanaged", "src": "430e7046", "v": "SendMessage به سشنی از Claude که aipager آن را مدیریت نمی‌کند"}
 {"k": "safety.reason.tool_denied", "src": "d12d8855", "v": "{tool} در deny_tools این نقش است"}
 {"k": "safety.reason.tool_not_allowed", "src": "3f3efe13", "v": "{tool} در allow_tools این نقش نیست"}
 {"k": "safety.reason.unchecked", "src": "8ba35d77", "v": "اجرای این ابزار چک نشد، برای همین رد شد"}
-{"k": "safety.reason.wide_cwd_search", "src": "5112bac1", "v": "{tool} رد شد - این سشن در پوشهٔ خانه (یا بالاتر از آن) اجرا می‌شود و این نقش فقط داخل پوشهٔ یک پروژه می‌تواند جست‌وجو کند"}
-{"k": "safety.reason.wide_cwd_write", "src": "90769493", "v": "{tool} رد شد - این سشن در پوشهٔ خانه (یا بالاتر از آن) اجرا می‌شود و این نقش فقط داخل پوشهٔ یک پروژه می‌تواند بنویسد"}
+{"k": "safety.reason.wide_cwd_search", "src": "5112bac1", "v": "{tool} رد شد - این سشن در پوشه خانه (یا بالاتر از آن) اجرا می‌شود و این نقش فقط داخل پوشه یک پروژه می‌تواند جست‌وجو کند"}
+{"k": "safety.reason.wide_cwd_write", "src": "90769493", "v": "{tool} رد شد - این سشن در پوشه خانه (یا بالاتر از آن) اجرا می‌شود و این نقش فقط داخل پوشه یک پروژه می‌تواند بنویسد"}
 {"k": "sendnow.btn.send", "src": "edac6f66", "v": "⚡ همین حالا بفرست"}
 {"k": "sendnow.line", "src": "41e9ef1b", "v": "⏳ در صف - Claude بعد از قدم فعلی آن را می‌خواند"}
 {"k": "sendnow.line_unreached", "src": "d8eeb821", "v": "⏳ در صف - به Claude نرسید؛ «همین حالا بفرست» را دوباره بزنید"}
@@ -856,13 +856,13 @@
 {"k": "sess.deleted", "src": "5af8d1c8", "v": "🗑️ [<b>{session}</b>] حذف شد."}
 {"k": "sess.deleted_by", "src": "38b3ffbc", "v": "🗑️ {person} سشن [<b>{session}</b>] را حذف کرد."}
 {"k": "sess.diff_files", "src": "84597d92", "v": {"one": "📝 [<b>{session}</b>] {n} فایل تغییر کرده، +{added}/-{removed}", "other": "📝 [<b>{session}</b>] {n} فایل تغییر کرده، +{added}/-{removed}"}}
-{"k": "sess.diff_none", "src": "3b2e4538", "v": "در پوشهٔ [<b>{session}</b>] تغییری نیست."}
+{"k": "sess.diff_none", "src": "3b2e4538", "v": "در پوشه [<b>{session}</b>] تغییری نیست."}
 {"k": "sess.diff_none_live", "src": "3f72a95c", "v": "سشن بازی برای diff نیست."}
-{"k": "sess.diff_reason.cwd_missing", "src": "e6e5befa", "v": "پوشهٔ [{label}] دیگر وجود ندارد."}
+{"k": "sess.diff_reason.cwd_missing", "src": "e6e5befa", "v": "پوشه [{label}] دیگر وجود ندارد."}
 {"k": "sess.diff_reason.git_error", "src": "18d7631e", "v": "الان diff خوانده نشد - دوباره امتحان کنید."}
 {"k": "sess.diff_reason.git_not_installed", "src": "171dd6a9", "v": "git روی این کامپیوتر نصب نیست."}
 {"k": "sess.diff_reason.no_commits_yet", "src": "94fb37e6", "v": "ریپوی [{label}] هنوز هیچ commit ندارد."}
-{"k": "sess.diff_reason.not_a_git_repo", "src": "c639ff9f", "v": "پوشهٔ [{label}] ریپوی git نیست."}
+{"k": "sess.diff_reason.not_a_git_repo", "src": "c639ff9f", "v": "پوشه [{label}] ریپوی git نیست."}
 {"k": "sess.diff_which", "src": "2485be52", "v": "diff کدام سشن را ببینید؟"}
 {"k": "sess.end_confirm", "src": "dffc4f34", "v": "⏹ سشن <b>{session}</b> بسته شود؟ کار Claude متوقف می‌شود و سشن بسته می‌شود."}
 {"k": "sess.ended", "src": "6659a4fd", "v": "⏹ <b>{session}</b> بسته شد"}
@@ -879,7 +879,7 @@
 {"k": "sess.rename_expired", "src": "0235f755", "v": "⏱ وقت این تغییر نام تمام شد. دوباره /rename بفرستید."}
 {"k": "sess.rename_gone", "src": "86c694ee", "v": "⚠️ این سشن دیگر در دسترس نیست - دوباره /rename بفرستید."}
 {"k": "sess.rename_none", "src": "2d24aff4", "v": "سشنی برای تغییر نام نیست."}
-{"k": "sess.rename_not_allowed", "src": "97c2b455", "v": "🚫 شما اجازهٔ تغییر نام این سشن را ندارید."}
+{"k": "sess.rename_not_allowed", "src": "97c2b455", "v": "🚫 شما اجازه تغییر نام این سشن را ندارید."}
 {"k": "sess.rename_prompt_reply", "src": "eaadafac", "v": "✏️ اسم جدید [<b>{session}</b>] چه باشد؟ به همین پیام با اسم جدید جواب بدهید."}
 {"k": "sess.rename_prompt_type", "src": "fdf5e253", "v": "✏️ اسم جدید [<b>{session}</b>] چه باشد؟ آن را در یک پیام بفرستید."}
 {"k": "sess.rename_unchanged", "src": "f41d7d6e", "v": "اسم [<b>{session}</b>] همان قبلی ماند."}
@@ -896,8 +896,8 @@
 {"k": "sess.restart_which", "src": "0eada720", "v": "کدام سشن ری‌استارت شود؟"}
 {"k": "sess.restarted", "src": "dc0ed3cb", "v": "🔄 [<b>{session}</b>] ری‌استارت شد."}
 {"k": "sess.restarted_by", "src": "f2ddb551", "v": "🔄 {person} سشن [<b>{session}</b>] را ری‌استارت کرد."}
-{"k": "sess.resume_as", "src": "95516616", "v": "ادامهٔ <b>{session}</b> در:"}
-{"k": "sess.resume_failed", "src": "f19c1968", "v": "❌ ادامهٔ <b>{session}</b> نشد: {error}"}
+{"k": "sess.resume_as", "src": "95516616", "v": "ادامه <b>{session}</b> در:"}
+{"k": "sess.resume_failed", "src": "f19c1968", "v": "❌ ادامه <b>{session}</b> نشد: {error}"}
 {"k": "sess.resume_last_response", "src": "9e8e3733", "v": "<i>📜 آخرین جواب این سشن</i>\n<blockquote>{preview}</blockquote>"}
 {"k": "sess.resume_no_transcript", "src": "6b8a4001", "v": "⚠️ گفتگوی ذخیره‌شده‌ای از سشن <b>{session}</b> برای ادامه نیست.\nبا {command} یک سشن جدید شروع کنید."}
 {"k": "sess.resume_not_found", "src": "4c1d68d2", "v": "⚠️ در تاریخچه سشنی به اسم <b>{session}</b> نیست.\nبرای دیدن سشن‌های موجود، {command} را بدون اسم بفرستید."}
@@ -905,23 +905,23 @@
 {"k": "sess.resumed", "src": "57e147d3", "v": "♻️ <b>{session}</b> دوباره باز شد"}
 {"k": "sess.resumed_in_auto", "src": "7d881ea6", "v": "♻️ <b>{session}</b> در مود خودکار دوباره باز شد: مود دسترسی کامل فقط برای ادمین است."}
 {"k": "sess.sent_to", "src": "d856101f", "v": "به {session} ارسال شد."}
-{"k": "set.ap.app.title", "src": "86920bff", "v": "📱 دکمهٔ App"}
-{"k": "set.ap.help.normal", "src": "bfa72d24", "v": "همان ظاهر خود Telegram، مثل بقیهٔ دکمه‌ها."}
-{"k": "set.ap.help.settings_normal", "src": "d7830ec5", "v": "فقط ✅ گزینهٔ فعلی را نشان می‌دهد."}
-{"k": "set.ap.intro.app", "src": "24955be8", "v": "دکمهٔ App روی پیام سنجاق‌شده و زیر /app. دکمهٔ منو کنار جای نوشتن پیام همیشه همین شکل می‌ماند."}
+{"k": "set.ap.app.title", "src": "86920bff", "v": "📱 دکمه App"}
+{"k": "set.ap.help.normal", "src": "bfa72d24", "v": "همان ظاهر خود Telegram، مثل بقیه دکمه‌ها."}
+{"k": "set.ap.help.settings_normal", "src": "d7830ec5", "v": "فقط ✅ گزینه فعلی را نشان می‌دهد."}
+{"k": "set.ap.intro.app", "src": "24955be8", "v": "دکمه App روی پیام سنجاق‌شده و زیر /app. دکمه منو کنار جای نوشتن پیام همیشه همین شکل می‌ماند."}
 {"k": "set.ap.intro.prompt", "src": "98ac28c7", "v": "دکمه‌های «اجازه بده» و «رد کن» زیر درخواست اجازه."}
-{"k": "set.ap.intro.settings", "src": "d578c71b", "v": "اینکه /settings گزینهٔ فعلی را چطور نشان بدهد."}
-{"k": "set.ap.intro.stop", "src": "8ffbb917", "v": "دکمهٔ توقف روی کارت در حال کار و زیر سؤال یا درخواست اجازه."}
+{"k": "set.ap.intro.settings", "src": "d578c71b", "v": "اینکه /settings گزینه فعلی را چطور نشان بدهد."}
+{"k": "set.ap.intro.stop", "src": "8ffbb917", "v": "دکمه توقف روی کارت در حال کار و زیر سؤال یا درخواست اجازه."}
 {"k": "set.ap.opt.blue", "src": "7d44bc44", "v": "آبی"}
 {"k": "set.ap.opt.coloured", "src": "9cb35f64", "v": "رنگی - اجازه سبز، رد قرمز"}
 {"k": "set.ap.opt.green", "src": "933bf21a", "v": "سبز"}
-{"k": "set.ap.opt.highlight", "src": "64695a26", "v": "گزینهٔ فعلی آبی"}
+{"k": "set.ap.opt.highlight", "src": "64695a26", "v": "گزینه فعلی آبی"}
 {"k": "set.ap.opt.normal", "src": "45e118d0", "v": "معمولی"}
 {"k": "set.ap.opt.red", "src": "cc9db3a7", "v": "قرمز"}
 {"k": "set.ap.prompt.title", "src": "6d208c65", "v": "🔐 دکمه‌های اجازه و رد"}
 {"k": "set.ap.settings.title", "src": "e264c4ca", "v": "⚙️ منوی تنظیمات"}
-{"k": "set.ap.stop.title", "src": "15b66004", "v": "🛑 دکمهٔ توقف"}
-{"k": "set.ap.text", "src": "b16481f8", "v": "🎨 <b>ظاهر</b>\n\nدکمه‌های aipager در این چت چه شکلی باشند. Telegram به ربات اجازه می‌دهد دکمه را آبی، سبز یا قرمز کند یا ساده بگذارد. اپ‌هایی که رنگ دکمه را پشتیبانی نمی‌کنند همهٔ دکمه‌ها را ساده نشان می‌دهند."}
+{"k": "set.ap.stop.title", "src": "15b66004", "v": "🛑 دکمه توقف"}
+{"k": "set.ap.text", "src": "b16481f8", "v": "🎨 <b>ظاهر</b>\n\nدکمه‌های aipager در این چت چه شکلی باشند. Telegram به ربات اجازه می‌دهد دکمه را آبی، سبز یا قرمز کند یا ساده بگذارد. اپ‌هایی که رنگ دکمه را پشتیبانی نمی‌کنند همه دکمه‌ها را ساده نشان می‌دهند."}
 {"k": "set.btn.appearance", "src": "be0e75bb", "v": "🎨 ظاهر"}
 {"k": "set.btn.close", "src": "d7bfbcc3", "v": "✖️ بستن"}
 {"k": "set.btn.new_sessions", "src": "0b5194d8", "v": "🆕 سشن‌های جدید"}
@@ -954,7 +954,7 @@
 {"k": "set.help.length.xshort", "src": "b3629257", "v": "یکی دو جمله. بی‌مقدمه و بی‌جمع‌بندی."}
 {"k": "set.help.level.advanced", "src": "820e1448", "v": "فرض می‌کند متخصص هستید؛ بدون توضیح اضافه."}
 {"k": "set.help.level.none", "src": "643f8019", "v": "هیچ قیدی برای کلمه‌ها نیست."}
-{"k": "set.help.level.normal", "src": "530e152e", "v": "نوشتهٔ فنی معمولی."}
+{"k": "set.help.level.normal", "src": "530e152e", "v": "نوشته فنی معمولی."}
 {"k": "set.help.level.simple", "src": "748c89ff", "v": "کلمه‌های روزمره، جمله‌های کوتاه."}
 {"k": "set.layout.title", "src": "415df682", "v": "🖼 شکل جواب در چت"}
 {"k": "set.length.title", "src": "0b4f4428", "v": "📏 طول جواب"}
@@ -978,7 +978,7 @@
 {"k": "set.opt.level.none", "src": "e6752500", "v": "بدون قاعده"}
 {"k": "set.opt.level.normal", "src": "45e118d0", "v": "معمولی"}
 {"k": "set.opt.level.simple", "src": "0406a446", "v": "کلمه‌های ساده"}
-{"k": "set.opt.ns_default_folder", "src": "56d18a09", "v": "پوشهٔ پیش‌فرض"}
+{"k": "set.opt.ns_default_folder", "src": "56d18a09", "v": "پوشه پیش‌فرض"}
 {"k": "set.opt.ns_default_model", "src": "5fbae11e", "v": "مدل پیش‌فرض"}
 {"k": "set.opt.ns_older_model", "src": "3e0492cf", "v": "{model} (مدل قدیمی‌تر)"}
 {"k": "set.opt.reports.ask", "src": "10a8fd63", "v": "از من بپرس"}
@@ -987,7 +987,7 @@
 {"k": "set.text.changed_by", "src": "63c7cabd", "v": "<i>{person} تغییرش داد.</i>"}
 {"k": "set.text.closed", "src": "731152a0", "v": "بسته شد."}
 {"k": "set.text.intro.cadence", "src": "c2f74acd", "v": "کارت در حال کار، در یک نوبت طولانی هر چند وقت یک بار آپدیت شود. روشن: هرچه نوبت جلوتر برود کارت کندتر آپدیت می‌شود و ساعتش ۳۰ ثانیه ۳۰ ثانیه جلو می‌رود؛ این‌طور یک چت پرکار راحت زیر سقف Telegram می‌ماند. خاموش: همان سرعت دقیقه‌های اول تا آخر نوبت."}
-{"k": "set.text.intro.diffs", "src": "7a426bb1", "v": "هر ویرایش فایل جداگانه به شکل پیام diff زیر کارت در حال کار بیاید یا نه. خاموش یعنی یک کارت و یک جواب - کارت همچنان همهٔ ویرایش‌ها را فهرست می‌کند و Mini App هم نمایشگر diff دارد."}
+{"k": "set.text.intro.diffs", "src": "7a426bb1", "v": "هر ویرایش فایل جداگانه به شکل پیام diff زیر کارت در حال کار بیاید یا نه. خاموش یعنی یک کارت و یک جواب - کارت همچنان همه ویرایش‌ها را فهرست می‌کند و Mini App هم نمایشگر diff دارد."}
 {"k": "set.text.intro.formatting", "src": "71988826", "v": "وقتی روشن است، جواب‌ها فقط متن ساده و فهرست ساده با خط تیره دارند - بدون جدول، بلوک کد، تیتر یا متن پررنگ و کج."}
 {"k": "set.text.intro.layout", "src": "891af1fd", "v": "کار تمام‌شده در چت چطور نشان داده شود."}
 {"k": "set.text.intro.length", "src": "e64e4857", "v": "جواب‌های Claude چقدر بلند باشد."}
@@ -995,7 +995,7 @@
 {"k": "set.text.ns_applying", "src": "d19c3e4c", "v": {"one": "🔁 در حال عوض کردن {n} سشن در حال اجرا…", "other": "🔁 در حال عوض کردن {n} سشن در حال اجرا…"}}
 {"k": "set.text.ns_effort", "src": "081964bf", "v": "سطح فکر: {effort}"}
 {"k": "set.text.ns_effort_title", "src": "45a9808b", "v": "⚡ <b>سطح فکر سشن‌های جدید</b>"}
-{"k": "set.text.ns_folder_title", "src": "f4eab7d6", "v": "📁 <b>پوشهٔ سشن‌های جدید</b>"}
+{"k": "set.text.ns_folder_title", "src": "f4eab7d6", "v": "📁 <b>پوشه سشن‌های جدید</b>"}
 {"k": "set.text.ns_line_already", "src": "c1be88e9", "v": "✅ {session}: از قبل همین بود"}
 {"k": "set.text.ns_line_kept", "src": "df6581f4", "v": "❔ {session}: Claude Code سطح فکر {now} را نگه داشت"}
 {"k": "set.text.ns_line_skipped", "src": "956727c6", "v": "⏭ {session}: {reason}"}
@@ -1051,19 +1051,19 @@
 {"k": "stop.agents_not_stopped", "src": "0e2fd6c2", "v": "ایجنت‌های پس‌زمینه در {session} متوقف نشدند. دوباره «توقف» را بزنید."}
 {"k": "stop.dialog_open", "src": "5ed4da00", "v": "در ترمینال {session} یک پنجره باز است. همان‌جا جوابش را بدهید، بعد دوباره «توقف» را بزنید."}
 {"k": "toast.already_answered", "src": "3d131a46", "v": "قبلاً جواب داده شده"}
-{"k": "toast.always_degraded", "src": "038f4355", "v": "برای این دستور قاعدهٔ «همیشه اجازه بده» نبود - فقط همین یک بار اجازه داده شد [{session}]"}
+{"k": "toast.always_degraded", "src": "038f4355", "v": "برای این دستور قاعده «همیشه اجازه بده» نبود - فقط همین یک بار اجازه داده شد [{session}]"}
 {"k": "toast.answered", "src": "3834d72e", "v": "✅ {verb}"}
-{"k": "toast.auth.not_listed", "src": "0baa8bbd", "v": "شما اجازهٔ استفاده ندارید"}
+{"k": "toast.auth.not_listed", "src": "0baa8bbd", "v": "شما اجازه استفاده ندارید"}
 {"k": "toast.busy_retry", "src": "cfc92c41", "v": "Telegram فعلاً این چت را محدود کرده - چند لحظه بعد دوباره بزنید"}
 {"k": "toast.cant_resend", "src": "3aa4d727", "v": "این درخواست را نمی‌شود دوباره نشان داد - در ترمینال جوابش را بدهید"}
-{"k": "toast.cant_stop", "src": "2bf57e30", "v": "شما اجازهٔ توقف این سشن را ندارید."}
+{"k": "toast.cant_stop", "src": "2bf57e30", "v": "شما اجازه توقف این سشن را ندارید."}
 {"k": "toast.choice_gone", "src": "54298c73", "v": "این گزینه دیگر در فهرست نیست."}
 {"k": "toast.clear_done", "src": "0e4a4845", "v": {"one": "{n} سشن از /status برداشته شد (هنوز در /resume هست)", "other": "{n} سشن از /status برداشته شد (هنوز در /resume هست)"}}
 {"k": "toast.clear_nothing", "src": "ec219a9c", "v": "چیزی برای پاک کردن نیست"}
 {"k": "toast.compact_failed", "src": "84398886", "v": "/compact ارسال نشد"}
 {"k": "toast.compact_sending", "src": "afcbfe26", "v": "در حال کامپکت کردن گفتگو [{session}]"}
 {"k": "toast.gate_other_chat", "src": "fcc9d88a", "v": "این دکمه مال یک چت دیگر است."}
-{"k": "toast.gate_refused", "src": "c6436f0e", "v": "نقش شما در این چت اجازهٔ این کار را نمی‌دهد."}
+{"k": "toast.gate_refused", "src": "c6436f0e", "v": "نقش شما در این چت اجازه این کار را نمی‌دهد."}
 {"k": "toast.invalid_callback", "src": "19c5c4a4", "v": "این دکمه را نمی‌شناسم"}
 {"k": "toast.invalid_value", "src": "7e5ba817", "v": "این مقدار مجاز نیست"}
 {"k": "toast.kill_stale", "src": "90e64cd6", "v": "این دکمه قدیمی است - دوباره /kill بفرستید"}
@@ -1071,16 +1071,16 @@
 {"k": "toast.model_checking", "src": "022b96f4", "v": "Claude Code هنوز دارد مدل جدید را چک می‌کند؛ کمی بعد دوباره بزنید."}
 {"k": "toast.moved_on_status", "src": "be925157", "v": "{session} سراغ کار جدیدی رفته - برای توقفش دوباره ⏹ توقف را بزنید"}
 {"k": "toast.moved_on_stop", "src": "219c63f0", "v": "{session} سراغ کار جدیدی رفته - دوباره /stop بفرستید"}
-{"k": "toast.new_cant_change", "src": "279d4392", "v": "شما اجازهٔ تغییر این سشن را ندارید."}
-{"k": "toast.new_cant_start_here", "src": "9f749720", "v": "شما اجازهٔ شروع سشن در این چت را ندارید."}
-{"k": "toast.new_cant_start_resume", "src": "25c7e34f", "v": "شما اجازهٔ شروع یا ادامهٔ سشن در این چت را ندارید."}
+{"k": "toast.new_cant_change", "src": "279d4392", "v": "شما اجازه تغییر این سشن را ندارید."}
+{"k": "toast.new_cant_start_here", "src": "9f749720", "v": "شما اجازه شروع سشن در این چت را ندارید."}
+{"k": "toast.new_cant_start_resume", "src": "25c7e34f", "v": "شما اجازه شروع یا ادامه سشن در این چت را ندارید."}
 {"k": "toast.new_card_expired", "src": "c7d3826b", "v": "وقت این کارت تمام شده."}
 {"k": "toast.new_card_replaced", "src": "8e108c47", "v": "یک کارت جدیدتر آمده. از همان استفاده کنید."}
 {"k": "toast.new_expired", "src": "85077001", "v": "وقت این کارت تمام شده. دوباره /new بفرستید."}
 {"k": "toast.new_folder_gone", "src": "4b183fca", "v": "این پوشه دیگر در فهرست نیست."}
 {"k": "toast.new_invalid_model", "src": "ae01cc11", "v": "این مدل را نمی‌شود انتخاب کرد"}
 {"k": "toast.new_model_gone", "src": "0f464c34", "v": "این مدل دیگر در فهرست نیست."}
-{"k": "toast.new_no_folder_yet", "src": "87860358", "v": "هنوز پوشه‌ای نیست - اول یک سشن را از پوشهٔ یک پروژهٔ واقعی شروع کنید."}
+{"k": "toast.new_no_folder_yet", "src": "87860358", "v": "هنوز پوشه‌ای نیست - اول یک سشن را از پوشه یک پروژه واقعی شروع کنید."}
 {"k": "toast.new_not_yours", "src": "393f95a6", "v": "این سشن جدید مال شما نیست."}
 {"k": "toast.new_only_sender", "src": "9e109f78", "v": "فقط کسی که /new را فرستاده می‌تواند با این کارت کار کند."}
 {"k": "toast.new_started_since", "src": "e8602889", "v": "{session} در این فاصله کارش را شروع کرده. برای جایگزین کردنش دوباره /new بفرستید."}
@@ -1133,7 +1133,7 @@
 {"k": "toast.send_failed", "src": "0fbea382", "v": "به {session} ارسال نشد"}
 {"k": "toast.send_keys_failed", "src": "32458da9", "v": "جواب در Claude Code تایپ نشد"}
 {"k": "toast.sendnow_busy", "src": "56b39fd4", "v": "فعلاً مشغول است، چند لحظه بعد دوباره امتحان کنید"}
-{"k": "toast.sendnow_cant_prompt", "src": "bf90455f", "v": "شما اجازهٔ فرستادن پیام به این سشن را ندارید"}
+{"k": "toast.sendnow_cant_prompt", "src": "bf90455f", "v": "شما اجازه فرستادن پیام به این سشن را ندارید"}
 {"k": "toast.sendnow_failed", "src": "57a26c8a", "v": "به Claude نرسید، دوباره امتحان کنید"}
 {"k": "toast.sendnow_interactive", "src": "1b518935", "v": "اول جواب سؤال باز را بدهید"}
 {"k": "toast.sendnow_sending", "src": "d05719f1", "v": "در حال ارسال به Claude"}
@@ -1142,14 +1142,14 @@
 {"k": "toast.sendnow_typing", "src": "84af1903", "v": "aipager دارد پیامی را تایپ می‌کند، چند لحظه بعد دوباره امتحان کنید"}
 {"k": "toast.sess_already_ended", "src": "26dff17c", "v": "این سشن قبلاً بسته شده."}
 {"k": "toast.sess_already_in", "src": "c88c4e2a", "v": "{session} همین حالا در {mode} است."}
-{"k": "toast.sess_cant_clear", "src": "31265c3b", "v": "شما اجازهٔ پاک کردن گفتگوی این سشن را ندارید."}
-{"k": "toast.sess_cant_delete", "src": "0d604e6a", "v": "شما اجازهٔ حذف این سشن را ندارید."}
-{"k": "toast.sess_cant_end", "src": "ab082660", "v": "شما اجازهٔ بستن این سشن را ندارید."}
-{"k": "toast.sess_cant_rename", "src": "143cfb24", "v": "شما اجازهٔ تغییر نام این سشن را ندارید."}
-{"k": "toast.sess_cant_restart", "src": "5e8c842b", "v": "شما اجازهٔ ری‌استارت این سشن را ندارید."}
-{"k": "toast.sess_cant_resume", "src": "d31995ad", "v": "شما اجازهٔ ادامهٔ این سشن را ندارید."}
+{"k": "toast.sess_cant_clear", "src": "31265c3b", "v": "شما اجازه پاک کردن گفتگوی این سشن را ندارید."}
+{"k": "toast.sess_cant_delete", "src": "0d604e6a", "v": "شما اجازه حذف این سشن را ندارید."}
+{"k": "toast.sess_cant_end", "src": "ab082660", "v": "شما اجازه بستن این سشن را ندارید."}
+{"k": "toast.sess_cant_rename", "src": "143cfb24", "v": "شما اجازه تغییر نام این سشن را ندارید."}
+{"k": "toast.sess_cant_restart", "src": "5e8c842b", "v": "شما اجازه ری‌استارت این سشن را ندارید."}
+{"k": "toast.sess_cant_resume", "src": "d31995ad", "v": "شما اجازه ادامه این سشن را ندارید."}
 {"k": "toast.sess_cant_resume_now", "src": "e5acab2d", "v": "الان نمی‌شود آن سشن را ادامه داد."}
-{"k": "toast.sess_cant_send", "src": "a2a222a3", "v": "شما اجازهٔ فرستادن پیام به این سشن را ندارید."}
+{"k": "toast.sess_cant_send", "src": "a2a222a3", "v": "شما اجازه فرستادن پیام به این سشن را ندارید."}
 {"k": "toast.sess_clear_failed", "src": "7790f68b", "v": "گفتگوی {session} پاک نشد - دوباره امتحان کنید."}
 {"k": "toast.sess_did_not_stop", "src": "a2be40d7", "v": "{session} متوقف نشد - دوباره امتحان کنید"}
 {"k": "toast.sess_ended", "src": "394de850", "v": "⏹ {session} بسته شد"}
@@ -1157,7 +1157,7 @@
 {"k": "toast.sess_moved_on_clear", "src": "4cffb10a", "v": "{session} از وقتی این کارت نشان داده شد تغییر کرده - اگر هنوز می‌خواهید، دوباره 🧹 پاک کردن گفتگو را بزنید."}
 {"k": "toast.sess_moved_on_end", "src": "a0c86605", "v": "{session} سراغ کار جدیدی رفته - اگر هنوز می‌خواهید، دوباره ⏹ بستن سشن را بزنید"}
 {"k": "toast.sess_moved_on_restart", "src": "7cfa3533", "v": "{session} سراغ کار جدیدی رفته - اگر هنوز می‌خواهید، دوباره 🔄 ری‌استارت را بزنید"}
-{"k": "toast.sess_moved_on_switch", "src": "50db406b", "v": "{session} سراغ کار جدیدی رفته - اگر هنوز می‌خواهید، دوباره دکمهٔ تغییر را بزنید"}
+{"k": "toast.sess_moved_on_switch", "src": "50db406b", "v": "{session} سراغ کار جدیدی رفته - اگر هنوز می‌خواهید، دوباره دکمه تغییر را بزنید"}
 {"k": "toast.sess_not_found_named", "src": "a71f5ae2", "v": "{session} پیدا نشد"}
 {"k": "toast.sess_not_your_rename", "src": "ed45ef6a", "v": "این تغییر نام مال شما نیست."}
 {"k": "toast.sess_restart_stale", "src": "753fe0fb", "v": "این دکمه قدیمی است - دوباره /restart بفرستید"}
@@ -1174,7 +1174,7 @@
 {"k": "toast.session_not_here", "src": "54eb8580", "v": "این سشن در این چت نیست."}
 {"k": "toast.session_unavailable", "src": "773d1a0f", "v": "این سشن دیگر در دسترس نیست"}
 {"k": "toast.settings_admin_only", "src": "cb92b64a", "v": "در این گروه فقط ادمین‌ها می‌توانند تنظیمات را عوض کنند."}
-{"k": "toast.spref_not_allowed", "src": "9a8fc4c7", "v": "شما اجازهٔ تغییر تنظیمات این سشن را ندارید."}
+{"k": "toast.spref_not_allowed", "src": "9a8fc4c7", "v": "شما اجازه تغییر تنظیمات این سشن را ندارید."}
 {"k": "toast.stop_stale", "src": "51073518", "v": "آن کار قبلاً تمام شده - از کارت فعلی استفاده کنید"}
 {"k": "toast.stopping", "src": "a804eae6", "v": "⏹ {session} در حال توقف است…"}
 {"k": "toast.unknown_action", "src": "967e7e51", "v": "ناشناخته: {action}"}
@@ -1250,7 +1250,7 @@
 {"k": "ui.btn.stop_and_switch", "src": "21c1d7af", "v": "توقف کار و تغییر"}
 {"k": "ui.btn.switch", "src": "3e44c920", "v": "تغییر"}
 {"k": "ui.btn.try_again", "src": "042c862e", "v": "دوباره امتحان کن"}
-{"k": "ui.btn.wait_more", "src": "6ffe3082", "v": "۱۰ دقیقهٔ دیگر صبر کن"}
+{"k": "ui.btn.wait_more", "src": "6ffe3082", "v": "۱۰ دقیقه دیگر صبر کن"}
 {"k": "ui.confirm.clear", "src": "b164a2b8", "v": "گفتگوی {session} پاک شود؟"}
 {"k": "ui.confirm.clear_body", "src": "7d0b8e1b", "v": "Claude گفتگوی جدیدی شروع می‌کند و این یکی را فراموش می‌کند؛ گفتگوی قبلی روی کامپیوتر ذخیره می‌ماند، ولی از اینجا نمی‌شود ادامه‌اش داد."}
 {"k": "ui.confirm.delete", "src": "734db731", "v": "{session} حذف شود؟"}
@@ -1266,12 +1266,12 @@
 {"k": "ui.confirm.perms_full_body", "src": "36f1fb1e", "v": "همه چیز بدون هیچ بررسی اجرا می‌شود. سشن ری‌استارت می‌شود و گفتگو می‌ماند."}
 {"k": "ui.confirm.perms_leave_full_body", "src": "1159bfd9", "v": "سشن ری‌استارت می‌شود و گفتگو می‌ماند."}
 {"k": "ui.confirm.reset", "src": "e13d0ebf", "v": "تنظیمات ریست شود؟"}
-{"k": "ui.confirm.reset_body", "src": "f2fd45cf", "v": "تنظیمات جداگانهٔ این سشن پاک می‌شود و دوباره از پیش‌فرض‌های چت پیروی می‌کند."}
+{"k": "ui.confirm.reset_body", "src": "f2fd45cf", "v": "تنظیمات جداگانه این سشن پاک می‌شود و دوباره از پیش‌فرض‌های چت پیروی می‌کند."}
 {"k": "ui.confirm.restart", "src": "47a0c787", "v": "{session} ری‌استارت شود؟"}
 {"k": "ui.confirm.restart_body", "src": "5ec9d004", "v": "سشن متوقف می‌شود و با همان تاریخچه دوباره بالا می‌آید. هر کاری در جریان باشد نیمه‌کاره می‌ماند."}
 {"k": "ui.conn.expired", "src": "45a6f9ad", "v": "منقضی"}
 {"k": "ui.conn.live", "src": "98aadb37", "v": "وصل"}
-{"k": "ui.conn.no_init", "src": "e2ebd902", "v": "برای ورود، این صفحه را از برنامهٔ Telegram باز کنید."}
+{"k": "ui.conn.no_init", "src": "e2ebd902", "v": "برای ورود، این صفحه را از برنامه Telegram باز کنید."}
 {"k": "ui.conn.offline", "src": "d1ffda5d", "v": "آفلاین"}
 {"k": "ui.conn.reconnecting", "src": "6b160044", "v": "در حال وصل شدن…"}
 {"k": "ui.conn.session_expired", "src": "c1c71ef8", "v": "سشن ورود منقضی شد. صفحه را دوباره از {command} در Telegram باز کنید."}
@@ -1295,18 +1295,18 @@
 {"k": "ui.diff.loading", "src": "c569ad51", "v": "در حال لود diff…"}
 {"k": "ui.diff.no_changes", "src": "9b1fcbda", "v": "تغییری نیست."}
 {"k": "ui.diff.partial", "src": "4aa4772f", "v": "فقط بخشی از فایل‌های تغییرکرده نشان داده می‌شود. diff کامل بزرگ‌تر از چیزی است که اینجا جا شود."}
-{"k": "ui.diff.reason.cwd_missing", "src": "4140481e", "v": "پوشهٔ این سشن دیگر وجود ندارد."}
+{"k": "ui.diff.reason.cwd_missing", "src": "4140481e", "v": "پوشه این سشن دیگر وجود ندارد."}
 {"k": "ui.diff.reason.git_error", "src": "c6f57086", "v": "git نتوانست برای این سشن diff بسازد."}
 {"k": "ui.diff.reason.git_not_installed", "src": "171dd6a9", "v": "git روی این کامپیوتر نصب نیست."}
 {"k": "ui.diff.reason.no_commits_yet", "src": "cc383c84", "v": "این ریپو هنوز commit ندارد."}
-{"k": "ui.diff.reason.not_a_git_repo", "src": "287b446f", "v": "پوشهٔ این سشن ریپوی git نیست."}
+{"k": "ui.diff.reason.not_a_git_repo", "src": "287b446f", "v": "پوشه این سشن ریپوی git نیست."}
 {"k": "ui.diff.title", "src": "fe25abc0", "v": "فایل‌های تغییرکرده"}
 {"k": "ui.diff.title_n", "src": "6222be44", "v": {"one": "فایل‌های تغییرکرده ({n})", "other": "فایل‌های تغییرکرده ({n})"}}
 {"k": "ui.diff.title_none", "src": "447a466c", "v": "فایل‌های تغییرکرده (هیچ)"}
 {"k": "ui.diff.too_large", "src": "7aafaa23", "v": "diff بزرگ‌تر از آن است که نشان داده شود."}
 {"k": "ui.diff.unavailable", "src": "1c577d1a", "v": "diff در دسترس نیست."}
 {"k": "ui.done.already_gone", "src": "9f734fbb", "v": "از قبل بسته شده بود."}
-{"k": "ui.done.bringback", "src": "726d142e", "v": "از پس‌زمینهٔ Claude Code برگشت."}
+{"k": "ui.done.bringback", "src": "726d142e", "v": "از پس‌زمینه Claude Code برگشت."}
 {"k": "ui.done.clear", "src": "4abb3f86", "v": "Claude دارد گفتگوی جدیدی شروع می‌کند."}
 {"k": "ui.done.clearqueue", "src": "c97917b3", "v": "پاک شد."}
 {"k": "ui.done.compact", "src": "399fec37", "v": "در حال کامپکت…"}
@@ -1354,23 +1354,23 @@
 {"k": "ui.new.cli_model", "src": "80e3c49d", "v": "مدل پیش‌فرض خود Claude Code"}
 {"k": "ui.new.create_failed", "src": "c55f566f", "v": "سشن ساخته نشد."}
 {"k": "ui.new.create_folder", "src": "e59f63fa", "v": "ساخت پوشه"}
-{"k": "ui.new.create_forbidden", "src": "e1222f1e", "v": "شما اجازهٔ ساختن سشن در اینجا را ندارید."}
+{"k": "ui.new.create_forbidden", "src": "e1222f1e", "v": "شما اجازه ساختن سشن در اینجا را ندارید."}
 {"k": "ui.new.create_unreachable", "src": "1f344c8c", "v": "به سرور وصل نشد. سشن ساخته نشد."}
 {"k": "ui.new.created", "src": "77ea75b5", "v": "سشن ساخته شد."}
 {"k": "ui.new.creating", "src": "94d7d8ee", "v": "در حال ساختن…"}
 {"k": "ui.new.cwd_title", "src": "e8c598ee", "v": "پوشه"}
-{"k": "ui.new.daemon_dir", "src": "2503c8cf", "v": "پوشهٔ خود aipager"}
+{"k": "ui.new.daemon_dir", "src": "2503c8cf", "v": "پوشه خود aipager"}
 {"k": "ui.new.default", "src": "808d7dca", "v": "پیش‌فرض"}
-{"k": "ui.new.default_dir_help", "src": "6d7d5fbc", "v": "پوشهٔ خود aipager"}
+{"k": "ui.new.default_dir_help", "src": "6d7d5fbc", "v": "پوشه خود aipager"}
 {"k": "ui.new.default_model_help", "src": "17ab4082", "v": "هر مدلی که Claude Code رویش تنظیم شده"}
 {"k": "ui.new.folder_created", "src": "6b6ea299", "v": "پوشه ساخته شد."}
 {"k": "ui.new.folder_existed", "src": "bfe299bc", "v": "این پوشه از قبل بود، برای همین انتخاب شد."}
 {"k": "ui.new.folder_failed", "src": "4d757c2b", "v": "پوشه ساخته نشد."}
-{"k": "ui.new.folder_forbidden", "src": "6d72af9e", "v": "شما اجازهٔ ساختن پوشه در اینجا را ندارید."}
-{"k": "ui.new.folder_name", "src": "85f87fa3", "v": "اسم پوشهٔ جدید"}
+{"k": "ui.new.folder_forbidden", "src": "6d72af9e", "v": "شما اجازه ساختن پوشه در اینجا را ندارید."}
+{"k": "ui.new.folder_name", "src": "85f87fa3", "v": "اسم پوشه جدید"}
 {"k": "ui.new.folder_pattern", "src": "c3b51490", "v": "فقط حروف انگلیسی، عدد، نقطه، خط تیره و زیرخط؛ اولش حرف یا عدد باشد."}
 {"k": "ui.new.folder_too_long", "src": "ae5dc64d", "v": "اسم پوشه حداکثر {max} حرف می‌تواند باشد."}
-{"k": "ui.new.folder_too_many", "src": "468419ea", "v": "تلاش‌ها زیاد بود. یک دقیقهٔ دیگر دوباره امتحان کنید."}
+{"k": "ui.new.folder_too_many", "src": "468419ea", "v": "تلاش‌ها زیاد بود. یک دقیقه دیگر دوباره امتحان کنید."}
 {"k": "ui.new.folder_unreachable", "src": "3ce530b4", "v": "به سرور وصل نشد. پوشه‌ای ساخته نشد."}
 {"k": "ui.new.full_needs_admin", "src": "1a9bee51", "v": "مود دسترسی کامل فقط برای ادمین است."}
 {"k": "ui.new.mode_ask", "src": "3562777b", "v": "پرسش"}
@@ -1385,7 +1385,7 @@
 {"k": "ui.new.model_pattern", "src": "2717b992", "v": "فقط حروف انگلیسی، عدد و نشانه‌های . _ - : / @ ~ , بدون فاصله؛ اولش حرف یا عدد باشد."}
 {"k": "ui.new.more", "src": "86c0a35e", "v": "گزینه‌های بیشتر"}
 {"k": "ui.new.name", "src": "709a2322", "v": "اسم"}
-{"k": "ui.new.new_folder", "src": "a711999b", "v": "پوشهٔ جدید"}
+{"k": "ui.new.new_folder", "src": "a711999b", "v": "پوشه جدید"}
 {"k": "ui.new.new_folder_help", "src": "29aa13d5", "v": "داخل پوشه‌ای که بالا انتخاب کردید"}
 {"k": "ui.new.not_set", "src": "770e48ee", "v": "هنوز تعیین نشده"}
 {"k": "ui.new.other_model", "src": "cc3190e7", "v": "مدل دیگر"}
@@ -1434,7 +1434,7 @@
 {"k": "ui.report.also_through", "src": "1d1b7026", "v": "از این‌ها هم گذشت: {names}"}
 {"k": "ui.report.as_written", "src": "21532af3", "v": "دقیقاً همان‌طور که نوشته‌اید ارسال می‌شود."}
 {"k": "ui.report.bad_note", "src": "c92adef7", "v": "این توضیح اضافه نشد. یک توضیح کوتاه‌تر و ساده‌تر امتحان کنید."}
-{"k": "ui.report.card_text", "src": "45e21208", "v": "به سازندهٔ aipager بگویید چه چیزی خراب شد. پیش از فرستادن، کل گزارش را می‌بینید."}
+{"k": "ui.report.card_text", "src": "45e21208", "v": "به سازنده aipager بگویید چه چیزی خراب شد. پیش از فرستادن، کل گزارش را می‌بینید."}
 {"k": "ui.report.copied", "src": "dd2ce2e2", "v": "کپی شد."}
 {"k": "ui.report.copy_hint", "src": "7d76506f", "v": "برای کپی، کد پیگیری را نگه دارید."}
 {"k": "ui.report.daily_cap_title", "src": "9bdf248a", "v": "به سقف روزانه رسیدید"}
@@ -1459,7 +1459,7 @@
 {"k": "ui.report.feature.tunnel_managed", "src": "61efa69a", "v": "تونل مدیریت‌شده"}
 {"k": "ui.report.feature.tunnel_override", "src": "853d6ef5", "v": "آدرس تونل دلخواه"}
 {"k": "ui.report.feature.voice", "src": "704617a7", "v": "ویس"}
-{"k": "ui.report.foot", "src": "09700e47", "v": "تا «ارسال گزارش» را نزنید چیزی فرستاده نمی‌شود. گزارش بی‌نام به صندوق خطاهای سازندهٔ aipager ارسال می‌شود."}
+{"k": "ui.report.foot", "src": "09700e47", "v": "تا «ارسال گزارش» را نزنید چیزی فرستاده نمی‌شود. گزارش بی‌نام به صندوق خطاهای سازنده aipager ارسال می‌شود."}
 {"k": "ui.report.label.counts", "src": "a7e0a1c5", "v": "شمارش‌ها، ۲۴ ساعت اخیر"}
 {"k": "ui.report.label.features", "src": "fc338f87", "v": "قابلیت‌ها"}
 {"k": "ui.report.label.libraries", "src": "27c968e6", "v": "کتابخانه‌ها"}
@@ -1495,9 +1495,9 @@
 {"k": "ui.report.privacy", "src": "48fa34f1", "v": "فقط نسخه‌ها، شمارش‌ها و جاهایی از کد aipager در آن هست. هیچ‌وقت چت‌ها، پیام‌ها، اسم‌ها یا مسیرهای شما."}
 {"k": "ui.report.sending_wait", "src": "176ed846", "v": "در حال ارسال. یک لحظه."}
 {"k": "ui.report.sent_title", "src": "a7615ceb", "v": "گزارش ارسال شد"}
-{"k": "ui.report.setup.personal", "src": "2ca0506b", "v": "استفادهٔ شخصی"}
-{"k": "ui.report.setup.scope", "src": "d662e796", "v": "استفادهٔ چندچتی"}
-{"k": "ui.report.setup.team", "src": "a857214e", "v": "استفادهٔ تیمی"}
+{"k": "ui.report.setup.personal", "src": "2ca0506b", "v": "استفاده شخصی"}
+{"k": "ui.report.setup.scope", "src": "d662e796", "v": "استفاده چندچتی"}
+{"k": "ui.report.setup.team", "src": "a857214e", "v": "استفاده تیمی"}
 {"k": "ui.report.setup_line", "src": "c52e3d20", "v": "{mode}، {dms}، {groups}، مدت روشن بودن: {uptime}"}
 {"k": "ui.report.setup_line_bare", "src": "60b4d8c7", "v": "{dms}، مدت روشن بودن: {uptime}"}
 {"k": "ui.report.setup_line_no_groups", "src": "f0f3ef45", "v": "{mode}، {dms}، مدت روشن بودن: {uptime}"}
@@ -1512,7 +1512,7 @@
 {"k": "ui.report.times", "src": "766020c6", "v": {"one": "{n} بار", "other": "{n} بار"}}
 {"k": "ui.report.title", "src": "24f3f52d", "v": "گزارش مشکل"}
 {"k": "ui.report.too_long", "src": "f600d1b3", "v": {"one": "{n} حرف بیشتر از حد مجاز.", "other": "{n} حرف بیشتر از حد مجاز."}}
-{"k": "ui.report.too_many", "src": "392589ae", "v": "زیادی زدید. یک دقیقهٔ دیگر دوباره امتحان کنید."}
+{"k": "ui.report.too_many", "src": "392589ae", "v": "زیادی زدید. یک دقیقه دیگر دوباره امتحان کنید."}
 {"k": "ui.report.too_old_title", "src": "2a4d2b45", "v": "باید آپدیت کنید"}
 {"k": "ui.report.try_later", "src": "ab0f2d7c", "v": "الان فرستاده نشد. چیزی از دست نرفته؛ بعداً دوباره امتحان کنید."}
 {"k": "ui.report.uptime.10m_1h", "src": "4db7ea05", "v": "۱۰ دقیقه تا یک ساعت"}
@@ -1526,7 +1526,7 @@
 {"k": "ui.settings.appearance_intro", "src": "4de50754", "v": "دکمه‌های aipager در این چت چه شکلی باشند."}
 {"k": "ui.settings.chat_prefs", "src": "5f76a05b", "v": "تنظیمات چت"}
 {"k": "ui.settings.default_tag", "src": "7505d64a", "v": "پیش‌فرض"}
-{"k": "ui.settings.intro", "src": "f1ea8e24", "v": "این‌ها روی همهٔ سشن‌های این چت اثر دارند."}
+{"k": "ui.settings.intro", "src": "f1ea8e24", "v": "این‌ها روی همه سشن‌های این چت اثر دارند."}
 {"k": "ui.settings.readonly", "src": "57fedd89", "v": "فقط ادمین می‌تواند این‌ها را عوض کند."}
 {"k": "ui.settings.reset_done", "src": "5b3b5541", "v": "به پیش‌فرض برگشت."}
 {"k": "ui.settings.reset_failed", "src": "38256d55", "v": "بعضی تنظیمات ریست نشدند. دوباره باز کنید و امتحان کنید."}
@@ -1545,7 +1545,7 @@
 {"k": "ui.state.tasks_agents", "src": "cdf8fa99", "v": {"one": "منتظر {n} ایجنت", "other": "منتظر {n} ایجنت"}}
 {"k": "ui.state.unknown", "src": "50d8b4a9", "v": "نامعلوم"}
 {"k": "ui.state.waiting", "src": "19622ace", "v": "منتظر شما"}
-{"k": "ui.state_line.background", "src": "cc817ef1", "v": "در پس‌زمینهٔ Claude Code"}
+{"k": "ui.state_line.background", "src": "cc817ef1", "v": "در پس‌زمینه Claude Code"}
 {"k": "ui.state_line.finished", "src": "355bcc57", "v": "بسته‌شده"}
 {"k": "ui.state_line.needs_you", "src": "0d9d0df1", "v": "منتظر شما"}
 {"k": "ui.state_line.needs_you_kind", "src": "28f9a694", "v": "منتظر شما ({kind})"}
@@ -1571,18 +1571,18 @@
 {"k": "ui.update.job.claude_updating", "src": "c587f1e1", "v": "در حال کار… (آپدیت Claude Code)"}
 {"k": "ui.update.job.gate_timeout", "src": "1499ee18", "v": "سشن‌ها هنوز در حال کارند. بیشتر صبر کنیم، همین الان ری‌استارت کنیم، یا لغو؟"}
 {"k": "ui.update.job.starting", "src": "06080d40", "v": "در حال کار… (شروع)"}
-{"k": "ui.update.job.upgrading", "src": "c6e6577f", "v": "در حال کار… (نصب نسخهٔ جدید)"}
-{"k": "ui.update.job.verifying", "src": "189339b0", "v": "در حال کار… (چک کردن نسخهٔ نصب‌شده)"}
-{"k": "ui.update.job.waiting_idle", "src": "2d4b64cc", "v": "منتظر آماده شدن همهٔ سشن‌ها، بعد ری‌استارت."}
+{"k": "ui.update.job.upgrading", "src": "c6e6577f", "v": "در حال کار… (نصب نسخه جدید)"}
+{"k": "ui.update.job.verifying", "src": "189339b0", "v": "در حال کار… (چک کردن نسخه نصب‌شده)"}
+{"k": "ui.update.job.waiting_idle", "src": "2d4b64cc", "v": "منتظر آماده شدن همه سشن‌ها، بعد ری‌استارت."}
 {"k": "ui.update.job.working_phase", "src": "3a93346a", "v": "در حال کار… ({phase})"}
 {"k": "ui.update.not_back", "src": "f6dd1b4f", "v": "برنگشتند: {names}"}
 {"k": "ui.update.offer_confirm", "src": "40d35b1c", "v": "{offer}؟ aipager وقتی هیچ کاری در جریان نباشد ری‌استارت می‌شود."}
-{"k": "ui.update.offer_confirm_manual", "src": "09a771c9", "v": "{offer}؟ بعد از آن «همین حالا ری‌استارت کن» را بزنید تا نسخهٔ جدید اجرا شود."}
+{"k": "ui.update.offer_confirm_manual", "src": "09a771c9", "v": "{offer}؟ بعد از آن «همین حالا ری‌استارت کن» را بزنید تا نسخه جدید اجرا شود."}
 {"k": "ui.update.offer_confirm_steps", "src": "74456c70", "v": "{offer}؟ aipager اینجا نمی‌تواند خودش را ری‌استارت کند، برای همین بعد از نصب آپدیت، مراحل ری‌استارت کردنش را می‌بینید."}
 {"k": "ui.update.other", "src": "7ae4a531", "v": "aipager ری‌استارت شد اما {version} را اجرا می‌کند."}
 {"k": "ui.update.other_not", "src": "20e6cd66", "v": "aipager ری‌استارت شد اما {version} را اجرا می‌کند، نه {expected}."}
-{"k": "ui.update.refused", "src": "651df229", "v": "برای دیدن نتیجهٔ آپدیت، برنامه را دوباره باز کنید."}
-{"k": "ui.update.reopen", "src": "3bf2409f", "v": "aipager ری‌استارت شد. وقتی چت گفت آپدیت شده، برنامه را دوباره باز کنید: آن را ببندید و دوباره از چت باز کنید (دکمهٔ منو یا {command})."}
+{"k": "ui.update.refused", "src": "651df229", "v": "برای دیدن نتیجه آپدیت، برنامه را دوباره باز کنید."}
+{"k": "ui.update.reopen", "src": "3bf2409f", "v": "aipager ری‌استارت شد. وقتی چت گفت آپدیت شده، برنامه را دوباره باز کنید: آن را ببندید و دوباره از چت باز کنید (دکمه منو یا {command})."}
 {"k": "ui.update.restart_confirm", "src": "2c692e25", "v": "aipager همین حالا ری‌استارت شود؟ صبر می‌کند تا هیچ کاری در جریان نباشد و بعد از چند ثانیه برمی‌گردد."}
 {"k": "ui.update.restart_now_confirm", "src": "3f76f590", "v": "«همین حالا ری‌استارت کن» کارهای در جریانِ این فهرست را نیمه‌کاره می‌گذارد."}
 {"k": "ui.update.restarting", "src": "0cfedf00", "v": "در حال ری‌استارت aipager…"}
@@ -1592,7 +1592,7 @@
 {"k": "ui.update.stale", "src": "fa8fd334", "v": "این نتیجه قدیمی شده. دوباره چک کنید."}
 {"k": "ui.update.start_failed", "src": "2f57d419", "v": "شروع نشد. دوباره امتحان کنید."}
 {"k": "ui.update.title", "src": "c76d1807", "v": "آپدیت"}
-{"k": "ui.update.too_many", "src": "9a3f5b9e", "v": "درخواست‌ها زیاد بود. یک دقیقهٔ دیگر دوباره امتحان کنید."}
+{"k": "ui.update.too_many", "src": "9a3f5b9e", "v": "درخواست‌ها زیاد بود. یک دقیقه دیگر دوباره امتحان کنید."}
 {"k": "ui.update.unknown_version", "src": "90246157", "v": "نسخه‌ای نامعلوم"}
 {"k": "ui.update.unreachable", "src": "fc17f70c", "v": "به aipager وصل نشد. دوباره امتحان کنید."}
 {"k": "ui.update.up_to_date", "src": "2772acac", "v": "همه چیز آپدیت است."}
@@ -1604,7 +1604,7 @@
 {"k": "ui.waiting.asking", "src": "36f181a3", "v": "Claude از شما می‌پرسد"}
 {"k": "ui.waiting.peer_message", "src": "1ad7a7e9", "v": "پیامی از یک سشن دیگر"}
 {"k": "ui.waiting.peer_open", "src": "a5faa9b3", "v": "روی کارت آن در چت تحویلش بدهید یا ردش کنید."}
-{"k": "ui.waiting.permission", "src": "c1992204", "v": "Claude اجازهٔ شما را می‌خواهد"}
+{"k": "ui.waiting.permission", "src": "c1992204", "v": "Claude اجازه شما را می‌خواهد"}
 {"k": "ui.waiting.permission_open", "src": "1f475be8", "v": "یک درخواست اجازه در چت باز است."}
 {"k": "ui.waiting.question_open", "src": "3165c4fc", "v": "یک سؤال در چت باز است."}
 {"k": "ui.warn.body", "src": "6a4babc2", "v": "عوض کردن مدل یک گفتگوی در حال اجرا باعث می‌شود Claude کل گفتگو را بدون کش درخواست‌ها دوباره بخواند، یک بار برای هر سشن. این کار توکن و سهمیه‌ی پلن زیادی مصرف می‌کند."}
@@ -1615,16 +1615,16 @@
 {"k": "upd.ap.blocked_here", "src": "cefc4c9b", "v": "🚫 aipager را نمی‌شود از اینجا آپدیت کرد: {reason}"}
 {"k": "upd.ap.cancelled", "src": "6eb974a3", "v": "↩️ آپدیت <b>aipager</b> لغو شد - چیزی نصب نشد."}
 {"k": "upd.ap.current", "src": "fbd921a8", "v": "✅ <b>aipager</b> آپدیت است ({version})."}
-{"k": "upd.ap.current_git", "src": "d645d1e5", "v": "✅ <b>aipager</b> روی {running} است - این نصب {kind} از منبع git خودش آپدیت می‌شود و آنجا نسخهٔ جدیدتری نیست."}
-{"k": "upd.ap.current_index", "src": "86cb566d", "v": "✅ <b>aipager</b> روی {running} است - در PyPI نسخهٔ جدیدتری نیست."}
-{"k": "upd.ap.current_local", "src": "dfdf1e49", "v": "✅ <b>aipager</b> روی {running} است - این نصب {kind} از یک پوشهٔ محلی آپدیت می‌شود که هنوز همین نسخه را دارد. اول آن پوشه را آپدیت کنید."}
-{"k": "upd.ap.current_local_at", "src": "126cee31", "v": "✅ <b>aipager</b> روی {running} است - این نصب {kind} از پوشهٔ محلی {where} آپدیت می‌شود که هنوز همین نسخه را دارد. اول آن پوشه را آپدیت کنید."}
+{"k": "upd.ap.current_git", "src": "d645d1e5", "v": "✅ <b>aipager</b> روی {running} است - این نصب {kind} از منبع git خودش آپدیت می‌شود و آنجا نسخه جدیدتری نیست."}
+{"k": "upd.ap.current_index", "src": "86cb566d", "v": "✅ <b>aipager</b> روی {running} است - در PyPI نسخه جدیدتری نیست."}
+{"k": "upd.ap.current_local", "src": "dfdf1e49", "v": "✅ <b>aipager</b> روی {running} است - این نصب {kind} از یک پوشه محلی آپدیت می‌شود که هنوز همین نسخه را دارد. اول آن پوشه را آپدیت کنید."}
+{"k": "upd.ap.current_local_at", "src": "126cee31", "v": "✅ <b>aipager</b> روی {running} است - این نصب {kind} از پوشه محلی {where} آپدیت می‌شود که هنوز همین نسخه را دارد. اول آن پوشه را آپدیت کنید."}
 {"k": "upd.ap.current_plain", "src": "598c28b0", "v": "✅ <b>aipager</b> روی {running} است."}
 {"k": "upd.ap.failed", "src": "8979f696", "v": "❌ آپدیت <b>aipager</b> انجام نشد (کد خروج {code})؛ چیزی ری‌استارت نشد."}
-{"k": "upd.ap.finished_shutdown", "src": "622303bd", "v": "✅ آپدیت <b>aipager</b> تمام شد؛ aipager دارد خاموش می‌شود، پس چیزی ری‌استارت نشد - دفعهٔ بعد که روشن شود، نسخهٔ نصب‌شده اجرا می‌شود."}
-{"k": "upd.ap.import_failed", "src": "cba04fe9", "v": "❌ نسخهٔ جدید لود نشد؛ همچنان {running} اجرا می‌شود و چیزی ری‌استارت نشد. با <code>{hint}</code> دوباره نصبش کنید"}
+{"k": "upd.ap.finished_shutdown", "src": "622303bd", "v": "✅ آپدیت <b>aipager</b> تمام شد؛ aipager دارد خاموش می‌شود، پس چیزی ری‌استارت نشد - دفعه بعد که روشن شود، نسخه نصب‌شده اجرا می‌شود."}
+{"k": "upd.ap.import_failed", "src": "cba04fe9", "v": "❌ نسخه جدید لود نشد؛ همچنان {running} اجرا می‌شود و چیزی ری‌استارت نشد. با <code>{hint}</code> دوباره نصبش کنید"}
 {"k": "upd.ap.installed", "src": "01a08996", "v": "✅ <b>aipager</b> {frm} ← {to} نصب شد."}
-{"k": "upd.ap.installed_shutdown", "src": "d2a325d6", "v": "✅ <b>aipager</b> {frm} ← {to} نصب شد؛ aipager دارد خاموش می‌شود، پس چیزی ری‌استارت نشد - دفعهٔ بعد {to} اجرا می‌شود."}
+{"k": "upd.ap.installed_shutdown", "src": "d2a325d6", "v": "✅ <b>aipager</b> {frm} ← {to} نصب شد؛ aipager دارد خاموش می‌شود، پس چیزی ری‌استارت نشد - دفعه بعد {to} اجرا می‌شود."}
 {"k": "upd.ap.not_found", "src": "f74b4ba7", "v": "❌ <b>aipager</b>: <code>{kind}</code> پیدا نشد (جست‌وجو در {path})"}
 {"k": "upd.ap.prepare_failed", "src": "65e6b15f", "v": "✅ <b>aipager</b> {frm} ← {to} نصب شد، اما ری‌استارت آماده نشد ({error}). خودتان ری‌استارتش کنید: <code>{cmd}</code>"}
 {"k": "upd.ap.restart_cancelled", "src": "23b8320e", "v": "✅ <b>aipager</b> {frm} ← {to} نصب شد، اما ری‌استارت لغو شد. خودتان ری‌استارتش کنید: <code>{cmd}</code>"}
@@ -1639,7 +1639,7 @@
 {"k": "upd.cancelled", "src": "a85d8e48", "v": "↩️ آپدیت لغو شد - چیزی تغییر نکرد."}
 {"k": "upd.cc.current", "src": "57516cde", "v": "✅ <b>Claude Code</b> آپدیت است ({version})"}
 {"k": "upd.cc.done", "src": "cd97aa9e", "v": "✅ <b>Claude Code</b> {before} ← {after}"}
-{"k": "upd.cc.done_shutdown", "src": "71cb416d", "v": "✅ آپدیت <b>Claude Code</b> تمام شد؛ aipager دارد خاموش می‌شود، وقتی برگشت /update نسخهٔ جدید را نشان می‌دهد"}
+{"k": "upd.cc.done_shutdown", "src": "71cb416d", "v": "✅ آپدیت <b>Claude Code</b> تمام شد؛ aipager دارد خاموش می‌شود، وقتی برگشت /update نسخه جدید را نشان می‌دهد"}
 {"k": "upd.cc.error", "src": "fcf1f441", "v": "❌ <b>Claude Code</b>: {error}"}
 {"k": "upd.cc.failed", "src": "ef865b9a", "v": "❌ آپدیت <b>Claude Code</b> انجام نشد (کد خروج {code})"}
 {"k": "upd.cc.timeout", "src": "c6c8c9ce", "v": "⏱ آپدیت <b>Claude Code</b> بعد از {seconds} ثانیه تمام نشد"}
@@ -1649,17 +1649,17 @@
 {"k": "upd.elapsed.s", "src": "2b434962", "v": "{s} ثانیه"}
 {"k": "upd.fix.claude", "src": "94c58cdc", "v": "دوباره {command} را اجرا کنید"}
 {"k": "upd.fix.reinstall", "src": "ae353907", "v": "با {command} دوباره نصب کنید"}
-{"k": "upd.gate.busy", "src": "a8f53f0e", "v": {"one": "⏰ سشن‌ها بعد از {n} دقیقه هنوز در حال کارند. {wait} دقیقهٔ دیگر صبر کنیم، همین الان ری‌استارت کنیم، یا لغو؟ «همین حالا ری‌استارت کن» همهٔ کارهای فهرست زیر را نیمه‌کاره می‌گذارد.", "other": "⏰ سشن‌ها بعد از {n} دقیقه هنوز در حال کارند. {wait} دقیقهٔ دیگر صبر کنیم، همین الان ری‌استارت کنیم، یا لغو؟ «همین حالا ری‌استارت کن» همهٔ کارهای فهرست زیر را نیمه‌کاره می‌گذارد."}}
-{"k": "upd.gate.busy_held", "src": "cfe2f708", "v": {"one": "⏰ سشن‌ها بعد از {n} دقیقه هنوز در حال کارند. {wait} دقیقهٔ دیگر صبر کنیم، همین الان ری‌استارت کنیم، یا لغو؟ «همین حالا ری‌استارت کن» همهٔ کارهای فهرست زیر را نیمه‌کاره می‌گذارد، از جمله جواب‌های نگه‌داشته‌ای که هنوز ارسال نشده‌اند.", "other": "⏰ سشن‌ها بعد از {n} دقیقه هنوز در حال کارند. {wait} دقیقهٔ دیگر صبر کنیم، همین الان ری‌استارت کنیم، یا لغو؟ «همین حالا ری‌استارت کن» همهٔ کارهای فهرست زیر را نیمه‌کاره می‌گذارد، از جمله جواب‌های نگه‌داشته‌ای که هنوز ارسال نشده‌اند."}}
-{"k": "upd.gate.waiting", "src": "f187eea4", "v": "⏳ <b>aipager</b>: منتظر است همهٔ سشن‌ها آماده شوند، بعد ری‌استارت می‌شود."}
+{"k": "upd.gate.busy", "src": "a8f53f0e", "v": {"one": "⏰ سشن‌ها بعد از {n} دقیقه هنوز در حال کارند. {wait} دقیقه دیگر صبر کنیم، همین الان ری‌استارت کنیم، یا لغو؟ «همین حالا ری‌استارت کن» همه کارهای فهرست زیر را نیمه‌کاره می‌گذارد.", "other": "⏰ سشن‌ها بعد از {n} دقیقه هنوز در حال کارند. {wait} دقیقه دیگر صبر کنیم، همین الان ری‌استارت کنیم، یا لغو؟ «همین حالا ری‌استارت کن» همه کارهای فهرست زیر را نیمه‌کاره می‌گذارد."}}
+{"k": "upd.gate.busy_held", "src": "cfe2f708", "v": {"one": "⏰ سشن‌ها بعد از {n} دقیقه هنوز در حال کارند. {wait} دقیقه دیگر صبر کنیم، همین الان ری‌استارت کنیم، یا لغو؟ «همین حالا ری‌استارت کن» همه کارهای فهرست زیر را نیمه‌کاره می‌گذارد، از جمله جواب‌های نگه‌داشته‌ای که هنوز ارسال نشده‌اند.", "other": "⏰ سشن‌ها بعد از {n} دقیقه هنوز در حال کارند. {wait} دقیقه دیگر صبر کنیم، همین الان ری‌استارت کنیم، یا لغو؟ «همین حالا ری‌استارت کن» همه کارهای فهرست زیر را نیمه‌کاره می‌گذارد، از جمله جواب‌های نگه‌داشته‌ای که هنوز ارسال نشده‌اند."}}
+{"k": "upd.gate.waiting", "src": "f187eea4", "v": "⏳ <b>aipager</b>: منتظر است همه سشن‌ها آماده شوند، بعد ری‌استارت می‌شود."}
 {"k": "upd.heading", "src": "274a6776", "v": "⬆️ <b>آپدیت</b>"}
-{"k": "upd.hooks.finished", "src": "7aa89c72", "v": "✅ آپدیت aipager تمام شد: حالا aipager نسخهٔ {version} است."}
+{"k": "upd.hooks.finished", "src": "7aa89c72", "v": "✅ آپدیت aipager تمام شد: حالا aipager نسخه {version} است."}
 {"k": "upd.hooks.newer", "src": "d8c34918", "v": "⚠️ آپدیت aipager نیمه‌کاره مانده: هوک‌های Claude Code همین حالا {hook} را اجرا می‌کنند، اما خود aipager هنوز {running} است. برای تمام شدنش aipager را ری‌استارت کنید."}
 {"k": "upd.line.ap_current", "src": "6c20b655", "v": "aipager {running} (آپدیت است)"}
 {"k": "upd.line.ap_newer", "src": "a3d9656f", "v": "aipager {running} ← {latest}"}
 {"k": "upd.line.ap_newer_blocked", "src": "6c0b194f", "v": "aipager {running} ← {latest} (از اینجا نمی‌شود آپدیت کرد: {reason})"}
 {"k": "upd.line.ap_unchecked", "src": "6e9c88e2", "v": "aipager {running} (چک نشد)"}
-{"k": "upd.line.ap_waiting", "src": "e9ef2362", "v": "aipager {installed} نصب شده و منتظر ری‌استارت است (نسخهٔ در حال اجرا: {running})."}
+{"k": "upd.line.ap_waiting", "src": "e9ef2362", "v": "aipager {installed} نصب شده و منتظر ری‌استارت است (نسخه در حال اجرا: {running})."}
 {"k": "upd.line.cc_current", "src": "f360deb9", "v": "Claude Code {current} (آپدیت است)"}
 {"k": "upd.line.cc_newer", "src": "f40a4485", "v": "Claude Code {current} ← {latest}"}
 {"k": "upd.line.cc_newer_blocked", "src": "aa86c9e2", "v": "Claude Code {current} ← {latest} (از اینجا نمی‌شود آپدیت کرد: {reason})"}
@@ -1675,7 +1675,7 @@
 {"k": "upd.note.ap_installed", "src": "5616e4b4", "v": "aipager {installed} نصب شده اما هنوز اجرا نشده."}
 {"k": "upd.offer_stale", "src": "a72655cc", "v": "⚠️ این نتیجه قدیمی است. پیش از آپدیت دوباره چک کنید."}
 {"k": "upd.output_in_log", "src": "3c62a9b7", "v": "(خروجی در log خود aipager است)"}
-{"k": "upd.prompt", "src": "8a30cb51", "v": "⬆️ <b>آپدیت</b>\n\nچک کنید aipager یا Claude Code نسخهٔ جدیدتری دارد یا نه."}
+{"k": "upd.prompt", "src": "8a30cb51", "v": "⬆️ <b>آپدیت</b>\n\nچک کنید aipager یا Claude Code نسخه جدیدتری دارد یا نه."}
 {"k": "upd.reason.unknown_install", "src": "0ab6e3a7", "v": "نوع نصب معلوم نیست"}
 {"k": "upd.reason.yourself", "src": "8ebd1480", "v": "خودتان ری‌استارتش کنید"}
 {"k": "upd.restart.auto", "src": "47924d9e", "v": "ری‌استارت: خودکار، وقتی هیچ کاری در جریان نباشد."}
@@ -1685,11 +1685,11 @@
 {"k": "upd.rs.cancelled", "src": "13bbed02", "v": "↩️ ری‌استارت لغو شد. aipager هنوز {running} است."}
 {"k": "upd.rs.checking", "src": "045dcbed", "v": "⏳ در حال چک کردن aipager نصب‌شده…"}
 {"k": "upd.rs.not_possible", "src": "baabe4b6", "v": "⚠️ aipager نتوانست اینجا خودش را ری‌استارت کند."}
-{"k": "upd.rs.nothing", "src": "bb11e3f4", "v": "✅ aipager {running} همان نسخهٔ نصب‌شده است، پس چیزی برای ری‌استارت نیست."}
+{"k": "upd.rs.nothing", "src": "bb11e3f4", "v": "✅ aipager {running} همان نسخه نصب‌شده است، پس چیزی برای ری‌استارت نیست."}
 {"k": "upd.sessions.new_version", "src": "a9ee48dc", "v": "سشن‌های جدید با {version} کار می‌کنند."}
 {"k": "upd.sessions.none", "src": "1fe42f86", "v": "الان هیچ سشنی باز نیست."}
-{"k": "upd.sessions.none_restarted", "src": "5807bbd1", "v": "سشن‌های باز تا وقتی ری‌استارت نشوند، روی نسخهٔ قدیمی می‌مانند - هیچ‌کدام ری‌استارت نشد."}
-{"k": "upd.sessions.old", "src": "2e875cd3", "v": "هنوز روی نسخهٔ قدیمی: {labels}"}
+{"k": "upd.sessions.none_restarted", "src": "5807bbd1", "v": "سشن‌های باز تا وقتی ری‌استارت نشوند، روی نسخه قدیمی می‌مانند - هیچ‌کدام ری‌استارت نشد."}
+{"k": "upd.sessions.old", "src": "2e875cd3", "v": "هنوز روی نسخه قدیمی: {labels}"}
 {"k": "upd.sessions.other_chats", "src": "7b515e23", "v": {"one": "و {n} در چت‌های دیگر", "other": "و {n} در چت‌های دیگر"}}
 {"k": "upd.shutdown.early", "src": "6b7541f0", "v": "⚠️ aipager پیش از تمام شدن آپدیت خاموش شد."}
 {"k": "upd.shutdown.partial", "src": "140c77c5", "v": "⚠️ aipager وسط نصب آپدیت خاموش شد؛ نصب‌کننده متوقف شد، پس شاید نصب کامل نباشد. اگر چیزی درست کار نکرد، {fix}."}
@@ -1700,17 +1700,17 @@
 {"k": "upd.step.started", "src": "cd17f00f", "v": "⏳ {step}…"}
 {"k": "upd.step.still_working", "src": "37b863ed", "v": "⏳ {step} - هنوز در جریان است{elapsed}"}
 {"k": "upd.steps.docker", "src": "6148f391", "v": "روی کامپیوتری که Docker روی آن اجرا می‌شود، {command} را اجرا کنید."}
-{"k": "upd.steps.docker_image", "src": "2c81dbc2", "v": "اگر کانتینر را از نو بسازید، از روی ایمیجش اجرا می‌شود و نسخهٔ aipager همان ایمیج برمی‌گردد."}
+{"k": "upd.steps.docker_image", "src": "2c81dbc2", "v": "اگر کانتینر را از نو بسازید، از روی ایمیجش اجرا می‌شود و نسخه aipager همان ایمیج برمی‌گردد."}
 {"k": "upd.steps.launchd", "src": "c4815de4", "v": "روی مک، {command} را اجرا کنید."}
 {"k": "upd.steps.lead", "src": "0c8cf6bb", "v": "برای اجرای {to}، خودتان aipager را ری‌استارت کنید:"}
-{"k": "upd.steps.terminal", "src": "9f90c52d", "v": "در ترمینال یا پنجرهٔ tmux که aipager در آن اجرا می‌شود، {keys} را بزنید و بعد {command} را اجرا کنید."}
+{"k": "upd.steps.terminal", "src": "9f90c52d", "v": "در ترمینال یا پنجره tmux که aipager در آن اجرا می‌شود، {keys} را بزنید و بعد {command} را اجرا کنید."}
 {"k": "upd.still_running", "src": "c57fe950", "v": "هنوز در حال اجرا:"}
-{"k": "upd.summary.cant_here", "src": "8abb0e4e", "v": "نسخهٔ جدیدی آمده، اما از اینجا نصب نمی‌شود."}
-{"k": "upd.summary.check_failed", "src": "b8579281", "v": "نسخهٔ جدیدتری پیدا نشد، اما یک مورد چک نشد. بعداً دوباره امتحان کنید."}
+{"k": "upd.summary.cant_here", "src": "8abb0e4e", "v": "نسخه جدیدی آمده، اما از اینجا نصب نمی‌شود."}
+{"k": "upd.summary.check_failed", "src": "b8579281", "v": "نسخه جدیدتری پیدا نشد، اما یک مورد چک نشد. بعداً دوباره امتحان کنید."}
 {"k": "upd.summary.up_to_date", "src": "2772acac", "v": "همه چیز آپدیت است."}
 {"k": "upd.summary.waiting", "src": "819e869e", "v": "برای تمام شدن آپدیت، aipager را ری‌استارت کنید."}
 {"k": "upd.unexpected_error", "src": "8507483a", "v": "❌ آپدیت با یک خطای غیرمنتظره متوقف شد (log خود aipager را ببینید)."}
-{"k": "upd.watchdog", "src": "3bcff8f7", "v": "⚠️ ری‌استارت زمان‌بندی‌شده انجام نشد - نسخهٔ جدید نصب شده اما نسخهٔ قدیمی هنوز اجرا می‌شود. خودتان ری‌استارتش کنید: {command}"}
+{"k": "upd.watchdog", "src": "3bcff8f7", "v": "⚠️ ری‌استارت زمان‌بندی‌شده انجام نشد - نسخه جدید نصب شده اما نسخه قدیمی هنوز اجرا می‌شود. خودتان ری‌استارتش کنید: {command}"}
 {"k": "usage.chart.aria", "src": "0dcfca19", "v": "توکن‌های ورودی و خروجی هر کدام از ۷ روز اخیر."}
 {"k": "usage.chart.note", "src": "2c0694a3", "v": "نمودار فقط توکن‌های ورودی و خروجی را می‌شمارد، چون خواندن و نوشتن کش خیلی بزرگ‌ترند."}
 {"k": "usage.check.failed", "src": "db59f006", "v": "الان Claude Code نتوانست محدودیت‌های اشتراک را چک کند."}
@@ -1749,8 +1749,8 @@
 {"k": "usage.plan.none", "src": "dbfa3286", "v": "محدودیت‌های اشتراک وقتی Claude در سشنی که با اشتراک Claude وارد شده جواب بدهد، اینجا نشان داده می‌شوند. کلیدهای API و گیت‌وی‌های بدون سقف هزینه آن‌ها را گزارش نمی‌دهند."}
 {"k": "usage.plan.title", "src": "f65ebee7", "v": "محدودیت‌های اشتراک"}
 {"k": "usage.resets.days", "src": "8ec71dd7", "v": "ریست در {days} روز و {hours} ساعت دیگر"}
-{"k": "usage.resets.hours", "src": "80940941", "v": "ریست در {hours} ساعت و {minutes} دقیقهٔ دیگر، ساعت {time}"}
-{"k": "usage.resets.minutes", "src": "75b3d7ab", "v": "ریست در {minutes} دقیقهٔ دیگر، ساعت {time}"}
+{"k": "usage.resets.hours", "src": "80940941", "v": "ریست در {hours} ساعت و {minutes} دقیقه دیگر، ساعت {time}"}
+{"k": "usage.resets.minutes", "src": "75b3d7ab", "v": "ریست در {minutes} دقیقه دیگر، ساعت {time}"}
 {"k": "usage.row.days_ago", "src": "d912ecf9", "v": {"one": "{n} روز پیش", "other": "{n} روز پیش"}}
 {"k": "usage.row.today", "src": "24345a14", "v": "امروز"}
 {"k": "usage.row.week", "src": "df833fe8", "v": "۷ روز اخیر"}
@@ -1763,10 +1763,10 @@
 {"k": "usage.tokens.title_managed", "src": "3285044d", "v": "توکن‌ها در چت‌هایی که ادمینش هستید"}
 {"k": "usage.tokens.today", "src": "9463a013", "v": "امروز: {input} ورودی، {output} خروجی، {cache_read} خواندن از کش، {cache_write} نوشتن در کش"}
 {"k": "usage.tokens.week", "src": "c70b981a", "v": "۷ روز اخیر: {input} ورودی، {output} خروجی، {cache_read} خواندن از کش، {cache_write} نوشتن در کش"}
-{"k": "usage.window.five_hour", "src": "a0eb1726", "v": "بازهٔ ۵ ساعته: {pct} مصرف شده"}
-{"k": "usage.window.five_hour_reset", "src": "a673c8fd", "v": "بازهٔ ۵ ساعته: از آخرین گزارش تا حالا ریست شده"}
-{"k": "usage.window.seven_day", "src": "9d526d84", "v": "این هفته (همهٔ مدل‌ها): {pct} مصرف شده"}
-{"k": "usage.window.seven_day_reset", "src": "f42ff03c", "v": "این هفته (همهٔ مدل‌ها): از آخرین گزارش تا حالا ریست شده"}
+{"k": "usage.window.five_hour", "src": "a0eb1726", "v": "بازه ۵ ساعته: {pct} مصرف شده"}
+{"k": "usage.window.five_hour_reset", "src": "a673c8fd", "v": "بازه ۵ ساعته: از آخرین گزارش تا حالا ریست شده"}
+{"k": "usage.window.seven_day", "src": "9d526d84", "v": "این هفته (همه مدل‌ها): {pct} مصرف شده"}
+{"k": "usage.window.seven_day_reset", "src": "f42ff03c", "v": "این هفته (همه مدل‌ها): از آخرین گزارش تا حالا ریست شده"}
 {"k": "usage.window.spend_limit", "src": "5de9218d", "v": "سقف هزینه: {pct} مصرف شده"}
 {"k": "usage.window.spend_limit_reset", "src": "6994710b", "v": "سقف هزینه: از آخرین گزارش تا حالا ریست شده"}
 {"k": "whoami.any", "src": "195d97a4", "v": "(همه)"}
@@ -1778,9 +1778,9 @@
 {"k": "whoami.head", "src": "ac5935f7", "v": "🪪 <b>{member}</b> در <b>{scope}</b>"}
 {"k": "whoami.no", "src": "fd128635", "v": "خیر"}
 {"k": "whoami.none", "src": "3c6b183d", "v": "(هیچ)"}
-{"k": "whoami.not_allowed", "src": "c9bfc640", "v": "🪪 شما اجازهٔ استفاده از این ربات را ندارید."}
+{"k": "whoami.not_allowed", "src": "c9bfc640", "v": "🪪 شما اجازه استفاده از این ربات را ندارید."}
 {"k": "whoami.not_member", "src": "d86fddf7", "v": "🪪 شما عضو این چت در تنظیمات aipager نیستید."}
-{"k": "whoami.personal", "src": "10ab5a55", "v": "🪪 استفادهٔ شخصی - کنترل کامل این کامپیوتر از همین چت خصوصی."}
+{"k": "whoami.personal", "src": "10ab5a55", "v": "🪪 استفاده شخصی - کنترل کامل این کامپیوتر از همین چت خصوصی."}
 {"k": "whoami.role", "src": "8ffb44b5", "v": "  نقش: <b>{role}</b>"}
 {"k": "whoami.team_deny", "src": "e88735e1", "v": "  deny_tools: {tools}"}
 {"k": "whoami.team_head", "src": "c413798c", "v": "🪪 <b>{member}</b>"}
