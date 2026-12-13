@@ -2679,8 +2679,10 @@ APP_JS = r"""
     closeOverlay();
     // Back from a sub-page returns to whichever top-level tab was active.
     if (mainTab === "usage") { openUsage(); return; }
-    if (mainTab === "artifacts") { openArtifactsTab(); return; }
-    showView(mainTab === "settings" ? "settings" : "grid");
+    if (mainTab === "artifacts") { openArtifactsTab(); restoreTabScroll("artifacts"); return; }
+    var tab = mainTab === "settings" ? "settings" : "grid";
+    showView(tab);
+    restoreTabScroll(tab);
     pollTick();
   }
 
@@ -2931,9 +2933,39 @@ APP_JS = r"""
     syncSwipes();
   }
 
+  // Where each top-level tab was scrolled when one of its pages opened,
+  // so Back returns there (operator, 2026-12-13). Kept only for Back: a
+  // tab switch or a chat switch forgets it.
+  var tabScroll = Object.create(null);
+
+  function keepTabScroll(toName) {
+    var from = VIEWS[currentView.type];
+    var to = VIEWS[toName];
+    if (from && from.topLevel && to && !to.topLevel) {
+      tabScroll[currentView.type] = window.pageYOffset || 0;
+    }
+  }
+
+  // After the tab's page is drawn (a frame later), back to where it was,
+  // or as near as the page is long now.
+  function restoreTabScroll(name) {
+    var y = tabScroll[name];
+    delete tabScroll[name];
+    if (typeof y !== "number" || y <= 0) { return; }
+    var go = function () {
+      if (currentView.type !== name) { return; }
+      var root = document.documentElement;
+      var max = Math.max(0, root.scrollHeight - window.innerHeight);
+      window.scrollTo(0, Math.min(y, max));
+    };
+    if (typeof window.requestAnimationFrame === "function") { window.requestAnimationFrame(go); }
+    else { go(); }
+  }
+
   function showView(name, extra) {
     var spec = VIEWS[name];
     if (!spec) { return; }            // unknown view: change nothing
+    keepTabScroll(name);
     // Leaving an artifact's page unloads it (a heavy page shares the
     // app's memory on phones).
     if (currentView.type === "artifact" && name !== "artifact") { artClearFrame(); }
@@ -5822,6 +5854,7 @@ APP_JS = r"""
 
   function setMainTab(name) {
     markMainTab(name);
+    tabScroll = Object.create(null);           // a new tab starts fresh
     // Switching tabs from inside a sub-page returns to the top level -
     // the back button is for going back, the tab bar is for switching.
     if (name === "usage") {
@@ -6028,6 +6061,7 @@ APP_JS = r"""
   // Everything the page holds about the chat on screen.
   function resetChatState() {
     chatEpoch += 1;
+    tabScroll = Object.create(null);           // the old chat's places
     // The running-sessions question was the old chat's.
     if (nsOffer) { closeOverlay(); }
     lastStatuses = Object.create(null);

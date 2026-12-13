@@ -63,6 +63,7 @@ function pollTick() { did.polls += 1; }
 function openUsage() { did.usage += 1; currentView = { type: 'usage' }; }
 function loadSettings() { did.settings += 1; }
 function cancelRenameInline() {} function closeOverlay() {}
+function restoreTabScroll() {}   // tests/test_miniapp_back_scroll.py
 function t(k) { return k; } function setText(el, s) { el.text = s; }
 function artReasonKey(r) { return 'reason:' + r; }
 function artRow(it) { return { slug: it.slug }; }
