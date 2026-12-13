@@ -1225,6 +1225,8 @@
 {"k": "ui.artifacts.no_connector", "src": "655b9cfb", "v": "지금은 이 claude.ai 계정에 대한 Claude Code의 아티팩트 커넥터가 없어요."}
 {"k": "ui.artifacts.open_failed", "src": "29f5edf5", "v": "이 아티팩트를 불러오지 못했어요. 다시 시도해 주세요."}
 {"k": "ui.artifacts.open_site", "src": "547cdc93", "v": "claude.ai에서 열기"}
+{"k": "ui.artifacts.opens_outside", "src": "5eed9fff", "v": "claude.ai에서 열려요"}
+{"k": "ui.artifacts.opens_outside_note", "src": "1fa3d8a4", "v": "이 아티팩트는 claude.ai에서만 열 수 있어요."}
 {"k": "ui.artifacts.partial", "src": "8f29b864", "v": "이 아티팩트의 일부 기능은 claude.ai에서만 작동해요."}
 {"k": "ui.artifacts.share", "src": "09ca55ca", "v": "공유"}
 {"k": "ui.artifacts.shared_with", "src": "9e797f0b", "v": {"other": "{n}명에게 공유됨"}}

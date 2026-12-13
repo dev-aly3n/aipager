@@ -81,6 +81,16 @@ class Item:
     #: The owner's own artifact (the connector's "mine"), not one someone
     #: else shared with the owner: only these can be shared onward.
     mine: bool = False
+    #: Made from a claude.ai artifact type (a Slides deck, say): its page
+    #: lives in that type's own viewer on claude.ai, and ``read_artifact``
+    #: does not serve it (it answers with the type's instructions for
+    #: Claude instead), so it is never read or shown here.
+    typed: bool = False
+
+    @property
+    def shareable(self) -> bool:
+        """Only the owner's own artifacts that open here can be shared."""
+        return self.mine and not self.typed
 
 
 @dataclass
@@ -109,12 +119,14 @@ class Listing:
 @dataclass(frozen=True)
 class Opened:
     """``status``: ``ok`` (``ticket``, ``page``), ``not_found``,
-    ``too_big``, ``unavailable`` or ``failed``."""
+    ``too_big``, ``unavailable``, ``failed`` or ``opens_outside`` (made
+    from a type: ``url`` is where it opens)."""
 
     status: str
     ticket: str = ""
     page: Page | None = None
     reason: str = ""
+    url: str = ""
 
 
 # -- reading the connector's answers -------------------------------------------
@@ -189,8 +201,18 @@ def _entries(value: Any, hint: str = "", depth: int = 0) -> list[tuple[list, str
     return []
 
 
-_OWNERSHIP_KEYS = ("ownership", "owner", "relation", "source", "whose", "kind", "access",
-                   "role", "origin")
+_OWNERSHIP_KEYS = ("rel", "ownership", "owner", "relation", "source", "whose", "kind",
+                   "access", "role", "origin")
+
+
+def _is_typed(entry: dict) -> bool:
+    """Whether the connector says *entry* was made from an artifact type
+    (``made_from_type`` true or a type name, or a ``type_slug``)."""
+    made = entry.get("made_from_type")
+    if made is True or (isinstance(made, str) and made.strip()):
+        return True
+    slug = entry.get("type_slug")
+    return isinstance(slug, str) and bool(slug.strip())
 
 
 def _is_mine(entry: dict, hint: str) -> bool:
@@ -278,6 +300,7 @@ def parse_list(text: str) -> tuple[list[Item], str]:
                     updated=_timestamp(entry.get("updated_at") or entry.get("last_changed")
                                        or entry.get("changed_at") or entry.get("updated")),
                     mine=_is_mine(entry, hint),
+                    typed=_is_typed(entry),
                 ))
         break
     return items, cursor
@@ -506,8 +529,9 @@ class ArtifactService:
                 stop()
             self._note_unavailable("tool_error")
             return Listing("unavailable", reason="tool_error")
-        log.info("artifacts: list read (%d items, %d mine, %d pages; %s)",
-                 len(items), sum(1 for i in items if i.mine), pages, shape)
+        log.info("artifacts: list read (%d items, %d mine, %d typed, %d pages; %s)",
+                 len(items), sum(1 for i in items if i.mine),
+                 sum(1 for i in items if i.typed), pages, shape)
         listing = Listing("ok", tuple(items))
         self._listing, self._listed_at = listing, _monotonic()
         return listing
@@ -583,8 +607,9 @@ class ArtifactService:
     async def page(self, slug: str) -> Page | str:
         """The page of *slug* at its current version: the kept one when the
         version matches, else read now. A status string otherwise
-        (``unavailable``, ``failed``, ``too_big``, ``not_found``). Callers
-        at the same time share one read. Never raises."""
+        (``unavailable``, ``failed``, ``too_big``, ``not_found``,
+        ``opens_outside``). Callers at the same time share one read. Never
+        raises."""
         task = self._reads.get(slug)
         if task is None or task.done():
             task = asyncio.get_running_loop().create_task(self._page(slug))
@@ -600,6 +625,11 @@ class ArtifactService:
             return "failed"
 
     async def _page(self, slug: str) -> Page | str:
+        item = self.known(slug)
+        if item is not None and item.typed:
+            # Never read: read_artifact answers an artifact made from a
+            # type with the type's instructions, not its page.
+            return "opens_outside"
         if self._blocked():
             return "unavailable"
         try:
@@ -672,8 +702,9 @@ class ArtifactService:
         if not isinstance(person, int) or isinstance(person, bool):
             return []
         theirs = load_shares().get(person, set())
-        # Only the owner's own artifacts are ever shared onward.
-        return [i for i in items if i.slug in theirs and i.mine]
+        # Only the owner's own artifacts are ever shared onward, and never
+        # one made from a type (it opens only on the owner's claude.ai).
+        return [i for i in items if i.slug in theirs and i.shareable]
 
     def may_view(self, slug: str, *, owner: bool, person: int | None) -> bool:
         if owner:
@@ -684,7 +715,9 @@ class ArtifactService:
 
     async def open(self, slug: str, *, owner: bool, person: int | None) -> Opened:
         """A ticket for *slug*'s page, for someone who may see it. A slug
-        they may not see is ``not_found``, like one that does not exist."""
+        they may not see is ``not_found``, like one that does not exist, and
+        so is one the list lacks (the list's own status when it cannot be
+        read). One made from a type is ``opens_outside`` with its url."""
         if not isinstance(slug, str) or not SLUG_RE.fullmatch(slug):
             return Opened("not_found")
         if not self.may_view(slug, owner=owner, person=person):
@@ -696,9 +729,21 @@ class ArtifactService:
             if listing.status != "ok":
                 return Opened(listing.status, reason=listing.reason)
             item = self.known(slug)
-            if item is None or not item.mine:
+            if item is None or not item.shareable:
+                return Opened("not_found")
+        elif self.known(slug) is None:
+            # Not listed in this process yet (a daemon restart): the list
+            # says whether it is made from a type before anything is read,
+            # and nothing is read while that is unknown.
+            listing = await self.listing()
+            if listing.status != "ok":
+                return Opened(listing.status, reason=listing.reason)
+            if self.known(slug) is None:
                 return Opened("not_found")
         got = await self.page(slug)
+        if got == "opens_outside":
+            item = self.known(slug)
+            return Opened(got, url=item.url if item is not None else "")
         if isinstance(got, str):
             return Opened(got)
         return Opened("ok", ticket=self.issue_ticket(got, owner=owner, person=person), page=got)

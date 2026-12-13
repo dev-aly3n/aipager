@@ -1225,6 +1225,8 @@
 {"k": "ui.artifacts.no_connector", "src": "655b9cfb", "v": "ليس لدى Claude Code الآن موصّل صفحات لحساب claude.ai هذا."}
 {"k": "ui.artifacts.open_failed", "src": "29f5edf5", "v": "تعذّر تحميل هذه الصفحة. حاول مرة أخرى."}
 {"k": "ui.artifacts.open_site", "src": "547cdc93", "v": "فتح في claude.ai"}
+{"k": "ui.artifacts.opens_outside", "src": "5eed9fff", "v": "يُفتح في claude.ai"}
+{"k": "ui.artifacts.opens_outside_note", "src": "1fa3d8a4", "v": "هذه الصفحة تُفتح في claude.ai فقط."}
 {"k": "ui.artifacts.partial", "src": "8f29b864", "v": "بعض أجزاء هذه الصفحة تعمل في claude.ai فقط."}
 {"k": "ui.artifacts.share", "src": "09ca55ca", "v": "مشاركة"}
 {"k": "ui.artifacts.shared_with", "src": "9e797f0b", "v": {"few": "مشاركة مع {n} أشخاص", "many": "مشاركة مع {n} شخصًا", "one": "مشاركة مع {n} شخص", "other": "مشاركة مع {n} شخص", "two": "مشاركة مع {n} شخصين", "zero": "مشاركة مع {n} شخص"}}

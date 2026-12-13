@@ -1225,6 +1225,8 @@
 {"k": "ui.artifacts.no_connector", "src": "655b9cfb", "v": "Зараз у Claude Code немає конектора артефактів для цього акаунта claude.ai."}
 {"k": "ui.artifacts.open_failed", "src": "29f5edf5", "v": "Не вдалося завантажити цей артефакт. Спробуй ще раз."}
 {"k": "ui.artifacts.open_site", "src": "547cdc93", "v": "Відкрити на claude.ai"}
+{"k": "ui.artifacts.opens_outside", "src": "5eed9fff", "v": "Відкривається на claude.ai"}
+{"k": "ui.artifacts.opens_outside_note", "src": "1fa3d8a4", "v": "Цей артефакт відкривається лише на claude.ai."}
 {"k": "ui.artifacts.partial", "src": "8f29b864", "v": "Деякі частини цього артефакту працюють лише на claude.ai."}
 {"k": "ui.artifacts.share", "src": "09ca55ca", "v": "Поділитися"}
 {"k": "ui.artifacts.shared_with", "src": "9e797f0b", "v": {"few": "Доступ у {n} людей", "many": "Доступ у {n} людей", "one": "Доступ у {n} людини", "other": "Доступ у {n} людини"}}

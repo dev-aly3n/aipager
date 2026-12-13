@@ -415,7 +415,7 @@ def test_a_list_read_logs_counts_and_shape(svc, fake, caplog, run_async):
     with caplog.at_level("INFO", logger="aipager.artifacts.service"):
         run_async(svc.listing())
     lines = [r.getMessage() for r in caplog.records if "list read" in r.getMessage()]
-    assert lines == ["artifacts: list read (3 items, 2 mine, 2 pages; "
+    assert lines == ["artifacts: list read (3 items, 2 mine, 0 typed, 2 pages; "
                      "top=artifacts,next_cursor group=artifacts "
                      "entry=ownership,slug,title,url,version marker=ownership)"]
 
@@ -463,3 +463,89 @@ def test_a_slow_fresh_read_answers_the_kept_list(svc, fake, run_async):
         return kept
 
     assert run_async(go()).status == "ok"
+
+
+# ---- the connector's real list shape: rel marks, artifacts made from a type -------------
+# Seen live 2026-12-13: entries carry rel (mine / shared) and, for one made
+# from a type (a Slides deck), made_from_type / type_slug; read_artifact then
+# answers with the type's instructions for Claude, not the deck.
+
+def _live_entry(slug, rel="mine", **extra):
+    return {"slug": slug, "title": slug.upper(), "version": "v1", "rel": rel,
+            "url": f"https://claude.ai/artifact/{slug}", **extra}
+
+
+def test_rel_decides_mine():
+    items, _ = sv.parse_list(_list_answer(_live_entry("a1"), _live_entry("a2", rel="shared"),
+                                          _live_entry("a3", rel="team")))
+    assert {i.slug: i.mine for i in items} == {"a1": True, "a2": False, "a3": False}
+
+
+@pytest.mark.parametrize("extra, typed", [
+    ({"made_from_type": True}, True),
+    ({"made_from_type": "Slides"}, True),
+    ({"type_slug": "slides"}, True),
+    ({"made_from_type": False, "type_slug": None}, False),
+    ({"made_from_type": "", "type_slug": "  "}, False),
+    ({}, False),
+], ids=["flag", "name", "type-slug", "false", "blank", "none"])
+def test_an_artifact_made_from_a_type_is_typed(extra, typed):
+    items, _ = sv.parse_list(_list_answer(_live_entry("a1", **extra)))
+    assert items[0].typed is typed
+    assert items[0].shareable is (not typed)
+
+
+def _typed_fake(fake):
+    fake.lists = [_list_answer(_live_entry("s1"), _live_entry(
+        "s2", made_from_type=True, type_slug="slides"))]
+    fake.pages["s2"] = [_read_answer("--- name: slides description: instructions")]
+
+
+def test_a_typed_artifact_is_never_read_and_opens_outside(svc, fake, run_async):
+    _typed_fake(fake)
+    run_async(svc.listing())
+    fake.calls.clear()
+    opened = run_async(svc.open("s2", owner=True, person=OWNER))
+    assert (opened.status, opened.url, opened.ticket) == (
+        "opens_outside", "https://claude.ai/artifact/s2", "")
+    assert run_async(svc.page("s2")) == "opens_outside"
+    assert fake.calls == []                          # not even get_artifact
+    assert run_async(svc.open("s1", owner=True, person=OWNER)).status == "ok"
+
+
+def test_an_unlisted_open_reads_the_list_before_any_page(svc, fake, run_async):
+    _typed_fake(fake)
+    opened = run_async(svc.open("s2", owner=True, person=OWNER))
+    assert opened.status == "opens_outside"
+    assert [c[0] for c in fake.calls] == ["list_artifacts"]
+
+
+def test_a_typed_artifact_is_never_shared_onward(svc, fake, run_async):
+    _typed_fake(fake)
+    sv.save_shares({BOB: {"s1", "s2"}})
+    items = run_async(svc.listing()).items
+    assert [i.slug for i in svc.visible(items, owner=False, person=BOB)] == ["s1"]
+    assert run_async(svc.open("s2", owner=False, person=BOB)).status == "not_found"
+
+
+def test_the_list_read_log_counts_typed(svc, fake, caplog, run_async):
+    _typed_fake(fake)
+    with caplog.at_level("INFO", logger="aipager.artifacts.service"):
+        run_async(svc.listing())
+    assert any("(2 items, 2 mine, 1 typed, 1 pages;" in r.getMessage() for r in caplog.records)
+
+
+def test_an_unlisted_open_reads_nothing_when_the_list_fails(svc, fake, run_async):
+    _typed_fake(fake)
+    fake.raise_on["list_artifacts"] = RuntimeError("boom")
+    opened = run_async(svc.open("s2", owner=True, person=OWNER))
+    assert opened.status == "failed"
+    assert [c[0] for c in fake.calls] == ["list_artifacts"]
+
+
+def test_an_open_of_a_slug_the_list_lacks_reads_nothing(svc, fake, run_async):
+    _typed_fake(fake)
+    fake.versions["s9"] = "v1"
+    fake.pages["s9"] = [_read_answer("x")]
+    assert run_async(svc.open("s9", owner=True, person=OWNER)).status == "not_found"
+    assert [c[0] for c in fake.calls] == ["list_artifacts"]

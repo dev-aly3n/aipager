@@ -1020,6 +1020,13 @@ ART_TOO_BIG = Msg("ui.artifacts.too_big",
 ART_GONE = Msg("ui.artifacts.gone", "This artifact is no longer available.",
                note="Mini App: the artifact was deleted, or is no longer shared with you")
 ART_OPEN_FAILED = Msg("ui.artifacts.open_failed", "Couldn't load this artifact. Try again.")
+ART_OPENS_OUTSIDE = Msg("ui.artifacts.opens_outside", "Opens on claude.ai",
+                        note="Mini App: under an artifact made from a claude.ai type (a "
+                             "slide deck, say), which a tap opens on the claude.ai website")
+ART_OPENS_OUTSIDE_NOTE = Msg("ui.artifacts.opens_outside_note",
+                             "This artifact opens only on claude.ai.",
+                             note="Mini App: shown instead of an artifact made from a claude.ai "
+                                  "type, above the Open on claude.ai button")
 SHARE_TITLE = Msg("ui.share.title", "Share artifacts", note="Mini App: the share page's title")
 SHARE_SUB = Msg("ui.share.sub", "Only you can see your artifacts until you share them.",
                 note="Mini App: under the share page's title (the owner reads it)")

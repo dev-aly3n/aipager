@@ -153,3 +153,54 @@ def test_the_page_says_it_is_leaving_before_its_own_code_runs():
     assert "addEventListener('beforeunload',bye,true)" in page.SHIM
     assert page.LEAVING_MESSAGE_KEY + ":1" in page.SHIM
     assert 'ART_LEAVING_KEY = "' + page.LEAVING_MESSAGE_KEY + '"' in APP_JS
+
+
+def _run_row(item: dict) -> dict:
+    """Build a list row with artRow in node, tap it, and report its text
+    lines and what the tap did."""
+    script = (
+        "var did = {};"
+        "function El(tag, cls) { this.tag = tag; this.className = cls || ''; this.kids = [];"
+        "  this.textContent = ''; this.on = {}; }"
+        "El.prototype.appendChild = function (k) { this.kids.push(k); };"
+        "El.prototype.setAttribute = function () {};"
+        "El.prototype.addEventListener = function (n, f) { this.on[n] = f; };"
+        "function make(tag, cls) { return new El(tag, cls); }"
+        "function icon() { return ''; } function plain(s) { return s; }"
+        "function t(k) { return k; } function tn(k, n) { return k + ':' + n; }"
+        "function formatAge() { return 'age'; }"
+        "function openExternal(u) { did.external = u; }"
+        "function openArtifact(s) { did.opened = s; }"
+        + _function("artLinkOk") + "\n" + _function("artRow")
+        + f"\nvar row = artRow({json.dumps(item)}, true); row.on.click();"
+        "did.lines = row.kids[1].kids.map(function (k) { return k.textContent; });"
+        "process.stdout.write(JSON.stringify(did));")
+    out = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30)
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="no node")
+def test_a_typed_row_says_where_it_opens_and_a_tap_opens_claude_ai():
+    did = _run_row({"slug": "s2", "title": "Deck", "typed": True,
+                    "url": "https://claude.ai/artifact/s2"})
+    assert did == {"external": "https://claude.ai/artifact/s2",
+                   "lines": ["Deck", "ui.artifacts.opens_outside"]}
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="no node")
+@pytest.mark.parametrize("item", [
+    {"slug": "s1", "title": "Report"},
+    {"slug": "s1", "title": "Report", "typed": True, "url": "javascript:alert(1)"},
+], ids=["plain", "typed-bad-link"])
+def test_other_rows_open_in_the_app(item):
+    did = _run_row(item)
+    assert did["opened"] == "s1" and "external" not in did
+
+
+def test_an_open_answered_opens_outside_shows_the_claude_ai_note():
+    body = _function("openArtifact")
+    assert 'r.status === 409 && d.error === "opens_outside"' in body
+    assert 't("ui.artifacts.opens_outside_note")' in body
+    # The Open on claude.ai button shows from the answer's url, set before.
+    assert body.index('getElementById("art-site").hidden') < body.index("r.status === 409")

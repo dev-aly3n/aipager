@@ -5393,6 +5393,13 @@ APP_JS = r"""
       meta.textContent = tn("ui.artifacts.shared_with", it.shared);
       text.appendChild(meta);
     }
+    // Made from a claude.ai type (a slide deck): it opens only there.
+    var outside = !!it.typed && artLinkOk(it.url);
+    if (it.typed) {
+      var where = make("span", "shelf-meta");
+      where.textContent = t("ui.artifacts.opens_outside");
+      text.appendChild(where);
+    }
     row.appendChild(mark);
     row.appendChild(text);
     if (typeof it.updated === "number") {
@@ -5400,7 +5407,11 @@ APP_JS = r"""
       age.textContent = formatAge(Math.max(0, Date.now() / 1000 - it.updated));
       row.appendChild(age);
     }
-    row.addEventListener("click", function () { openArtifact(it.slug, it.title); });
+    row.addEventListener("click", function () {
+      // Opened in the tap itself: Telegram opens a link only right after one.
+      if (outside) { openExternal(it.url); return; }
+      openArtifact(it.slug, it.title);
+    });
     return row;
   }
 
@@ -5450,6 +5461,13 @@ APP_JS = r"""
         if (d.title) { setText(document.getElementById("art-title"), plain(d.title)); }
         document.getElementById("art-partial").hidden = !d.partial;
         artShowFrame(d.ticket, seq);
+        return;
+      }
+      if (r.status === 409 && d.error === "opens_outside") {
+        // Made from a type (the list was older): the Open on claude.ai
+        // button above takes it there.
+        artWait("error", t("ui.artifacts.opens_outside_note"), false);
+        art.loadedAt = 0;
         return;
       }
       var owner = !!(art.data && art.data.owner);

@@ -1225,6 +1225,8 @@
 {"k": "ui.artifacts.no_connector", "src": "655b9cfb", "v": "Claude Code'un şu an bu claude.ai hesabı için artifact bağlayıcısı yok."}
 {"k": "ui.artifacts.open_failed", "src": "29f5edf5", "v": "Bu artifact yüklenemedi. Tekrar dene."}
 {"k": "ui.artifacts.open_site", "src": "547cdc93", "v": "claude.ai'de aç"}
+{"k": "ui.artifacts.opens_outside", "src": "5eed9fff", "v": "claude.ai'de açılır"}
+{"k": "ui.artifacts.opens_outside_note", "src": "1fa3d8a4", "v": "Bu artifact sadece claude.ai'de açılır."}
 {"k": "ui.artifacts.partial", "src": "8f29b864", "v": "Bu artifact'in bazı bölümleri yalnızca claude.ai'de çalışır."}
 {"k": "ui.artifacts.share", "src": "09ca55ca", "v": "Paylaş"}
 {"k": "ui.artifacts.shared_with", "src": "9e797f0b", "v": {"one": "{n} kişiyle paylaşıldı", "other": "{n} kişiyle paylaşıldı"}}

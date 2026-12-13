@@ -1225,6 +1225,8 @@
 {"k": "ui.artifacts.no_connector", "src": "655b9cfb", "v": "O Claude Code não tem agora um conector de artefatos para esta conta do claude.ai."}
 {"k": "ui.artifacts.open_failed", "src": "29f5edf5", "v": "Não foi possível carregar este artefato. Tente de novo."}
 {"k": "ui.artifacts.open_site", "src": "547cdc93", "v": "Abrir no claude.ai"}
+{"k": "ui.artifacts.opens_outside", "src": "5eed9fff", "v": "Abre no claude.ai"}
+{"k": "ui.artifacts.opens_outside_note", "src": "1fa3d8a4", "v": "Este artefato só abre no claude.ai."}
 {"k": "ui.artifacts.partial", "src": "8f29b864", "v": "Algumas partes deste artefato só funcionam no claude.ai."}
 {"k": "ui.artifacts.share", "src": "09ca55ca", "v": "Compartilhar"}
 {"k": "ui.artifacts.shared_with", "src": "9e797f0b", "v": {"many": "Compartilhado com {n} pessoas", "one": "Compartilhado com {n} pessoa", "other": "Compartilhado com {n} pessoas"}}

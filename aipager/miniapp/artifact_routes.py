@@ -137,11 +137,16 @@ class ArtifactRoutesMixin:
             if owner:
                 row["shared"] = counts.get(item.slug, 0)
                 row["mine"] = item.mine
+                row["shareable"] = item.shareable
+                if item.typed:
+                    # Opens on claude.ai, never in the app.
+                    row["typed"] = True
+                    row["url"] = item.url
             items.append(row)
         if not owner and not items:
             return web.json_response({"state": "hidden", "owner": False, "items": []})
         return web.json_response({"state": "ok", "owner": owner, "items": items,
-                                  "can_share": owner and any(i.get("mine") for i in items)})
+                                  "can_share": owner and any(i.get("shareable") for i in items)})
 
     async def _handle_artifacts_open(self, request):
         from aiohttp import web
@@ -169,9 +174,11 @@ class ArtifactRoutesMixin:
                                       "url": page.url, "partial": page.partial})
         known = svc.known(slug)
         url = known.url if known is not None else ""
-        status = {"not_found": 404, "too_big": 413, "unavailable": 503}.get(opened.status, 502)
+        status = {"not_found": 404, "too_big": 413, "unavailable": 503,
+                  "opens_outside": 409}.get(opened.status, 502)
         log.info("miniapp: artifact open refused (%d) - %s", status, opened.status)
-        body = {"error": opened.status, "url": url if status == 413 else ""}
+        body = {"error": opened.status,
+                "url": opened.url if status == 409 else url if status == 413 else ""}
         if status == 503 and self._art_owner(user_id):
             body["reason"] = svc._blocked() or "error"
         return web.json_response(body, status=status)
@@ -218,8 +225,9 @@ class ArtifactRoutesMixin:
         people = self._share_people(tr)
         valid = {p["id"] for p in people}
         shares = {str(p): sorted(s) for p, s in sv.load_shares().items() if str(p) in valid}
-        # Only the owner's own artifacts can be shared onward.
-        items = [{"slug": i.slug, "title": i.title} for i in listing.items if i.mine] \
+        # Only the owner's own artifacts can be shared onward, and never one
+        # made from a type (it opens only on the owner's claude.ai).
+        items = [{"slug": i.slug, "title": i.title} for i in listing.items if i.shareable] \
             if listing.status == "ok" else []
         return {"state": listing.status, "people": people, "artifacts": items,
                 "shares": shares}
@@ -265,7 +273,7 @@ class ArtifactRoutesMixin:
             listing = await svc.listing()
             if listing.status != "ok":
                 return web.json_response({"error": listing.status}, status=503)
-            listed = {i.slug for i in listing.items if i.mine}
+            listed = {i.slug for i in listing.items if i.shareable}
             if not all(isinstance(s, str) and s in listed for s in slugs):
                 return web.json_response({"error": "bad_request"}, status=400)
 

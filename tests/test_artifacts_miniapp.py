@@ -438,3 +438,55 @@ def test_a_waiting_share_never_brings_back_a_removed_person(mk_bot, run_async, f
             await client.close()
     run_async(_run())
     assert sv.load_shares() == {ADMIN: {"s1"}}
+
+
+# ---- artifacts made from a type open on claude.ai ---------------------------------------
+
+def _typed_list(fake):
+    from tests.test_artifacts_service import _list_answer
+    fake.lists = [_list_answer(
+        {"slug": "s1", "title": "Report", "version": "v1", "rel": "mine",
+         "url": "https://claude.ai/artifact/s1"},
+        {"slug": "s2", "title": "Deck", "version": "v1", "rel": "mine",
+         "made_from_type": True, "type_slug": "slides",
+         "url": "https://claude.ai/artifact/s2"})]
+
+
+def test_a_typed_row_carries_its_link_and_is_not_shareable(mk_bot, run_async, fake):
+    _typed_list(fake)
+    _s, data, _h = _one(run_async, _server(mk_bot), "GET", "/api/artifacts", _hdr(OWNER))
+    rows = {i["slug"]: i for i in data["items"]}
+    assert rows["s2"]["typed"] is True and rows["s2"]["url"] == "https://claude.ai/artifact/s2"
+    assert rows["s2"]["shareable"] is False and rows["s1"]["shareable"] is True
+    assert "typed" not in rows["s1"] and "url" not in rows["s1"]
+    assert data["can_share"] is True
+
+
+def test_only_typed_artifacts_leave_nothing_to_share(mk_bot, run_async, fake):
+    from tests.test_artifacts_service import _list_answer
+    fake.lists = [_list_answer({"slug": "s2", "title": "Deck", "rel": "mine",
+                                "made_from_type": True})]
+    _s, data, _h = _one(run_async, _server(mk_bot), "GET", "/api/artifacts", _hdr(OWNER))
+    assert data["can_share"] is False
+
+
+def test_opening_a_typed_artifact_answers_its_link(mk_bot, run_async, fake):
+    _typed_list(fake)
+    srv = _server(mk_bot)
+    _requests(run_async, srv, [("GET", "/api/artifacts", _hdr(OWNER), None)])
+    status, data, _ = _one(run_async, srv, "POST", "/api/artifacts/open", _hdr(OWNER),
+                           {"slug": "s2"})
+    assert (status, data) == (409, {"error": "opens_outside",
+                                    "url": "https://claude.ai/artifact/s2"})
+    assert not fake.reads()
+
+
+def test_a_typed_artifact_stays_off_the_share_page(mk_bot, run_async, fake):
+    _typed_list(fake)
+    srv = _server(mk_bot)
+    shares, refused = _requests(run_async, srv, [
+        ("GET", "/api/artifacts/shares", _hdr(OWNER), None),
+        ("POST", "/api/artifacts/shares", _hdr(OWNER),
+         {"add": {"people": ["222"], "slugs": ["s2"]}})])
+    assert [a["slug"] for a in shares[1]["artifacts"]] == ["s1"]
+    assert refused[0] == 400 and sv.load_shares() == {}
