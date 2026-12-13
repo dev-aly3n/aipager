@@ -415,7 +415,7 @@ def test_a_list_read_logs_counts_and_shape(svc, fake, caplog, run_async):
     with caplog.at_level("INFO", logger="aipager.artifacts.service"):
         run_async(svc.listing())
     lines = [r.getMessage() for r in caplog.records if "list read" in r.getMessage()]
-    assert lines == ["artifacts: list read (3 items, 2 mine, 0 typed, 2 pages; "
+    assert lines == ["artifacts: list read (3 items, 2 mine, 0 typed, 0 decks, 2 pages; "
                      "top=artifacts,next_cursor group=artifacts "
                      "entry=ownership,slug,title,url,version marker=ownership)"]
 
@@ -532,7 +532,7 @@ def test_the_list_read_log_counts_typed(svc, fake, caplog, run_async):
     _typed_fake(fake)
     with caplog.at_level("INFO", logger="aipager.artifacts.service"):
         run_async(svc.listing())
-    assert any("(2 items, 2 mine, 1 typed, 1 pages;" in r.getMessage() for r in caplog.records)
+    assert any("(2 items, 2 mine, 1 typed, 0 decks, 1 pages;" in r.getMessage() for r in caplog.records)
 
 
 def test_an_unlisted_open_reads_nothing_when_the_list_fails(svc, fake, run_async):

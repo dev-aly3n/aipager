@@ -184,7 +184,7 @@ def _run_row(item: dict) -> dict:
 def test_a_typed_row_says_where_it_opens_and_a_tap_stays_in_the_app():
     # The browser never opens straight from a row: the page in the app
     # offers Open on claude.ai for a deliberate second tap.
-    did = _run_row({"slug": "s2", "title": "Deck", "typed": True,
+    did = _run_row({"slug": "s2", "title": "Deck", "outside": True,
                     "url": "https://claude.ai/artifact/s2"})
     assert did == {"opened": "s2", "lines": ["Deck", "ui.artifacts.opens_outside"]}
 

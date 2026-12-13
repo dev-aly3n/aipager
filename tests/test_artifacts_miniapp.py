@@ -456,9 +456,9 @@ def test_a_typed_row_carries_its_link_and_is_not_shareable(mk_bot, run_async, fa
     _typed_list(fake)
     _s, data, _h = _one(run_async, _server(mk_bot), "GET", "/api/artifacts", _hdr(OWNER))
     rows = {i["slug"]: i for i in data["items"]}
-    assert rows["s2"]["typed"] is True and rows["s2"]["url"] == "https://claude.ai/artifact/s2"
+    assert rows["s2"]["outside"] is True and rows["s2"]["url"] == "https://claude.ai/artifact/s2"
     assert rows["s2"]["shareable"] is False and rows["s1"]["shareable"] is True
-    assert "typed" not in rows["s1"] and "url" not in rows["s1"]
+    assert "outside" not in rows["s1"] and "url" not in rows["s1"]
     assert data["can_share"] is True
 
 
@@ -490,3 +490,15 @@ def test_a_typed_artifact_stays_off_the_share_page(mk_bot, run_async, fake):
          {"add": {"people": ["222"], "slugs": ["s2"]}})])
     assert [a["slug"] for a in shares[1]["artifacts"]] == ["s1"]
     assert refused[0] == 400 and sv.load_shares() == {}
+
+
+def test_the_owners_slides_deck_is_a_plain_row_that_opens_in_the_app(mk_bot, run_async, fake):
+    from aipager.artifacts import deck as dk
+    from tests.test_artifacts_service import _list_answer
+    fake.lists = [_list_answer({"slug": "s2", "title": "Deck", "version": "v1", "rel": "mine",
+                                "made_from_type": True, "type_slug": dk.SLIDES_TYPE,
+                                "url": "https://claude.ai/artifact/s2"})]
+    _s, data, _h = _one(run_async, _server(mk_bot), "GET", "/api/artifacts", _hdr(OWNER))
+    row = data["items"][0]
+    assert "outside" not in row and "url" not in row
+    assert row["shareable"] is True and data["can_share"] is True

@@ -36,6 +36,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any
 
+from aipager.artifacts import deck as _deck
 from aipager.artifacts import helper as _helper
 
 log = logging.getLogger(__name__)
@@ -81,16 +82,31 @@ class Item:
     #: The owner's own artifact (the connector's "mine"), not one someone
     #: else shared with the owner: only these can be shared onward.
     mine: bool = False
-    #: Made from a claude.ai artifact type (a Slides deck, say): its page
+    #: Made from a claude.ai artifact type (a Slides deck, a Doc): its page
     #: lives in that type's own viewer on claude.ai, and ``read_artifact``
     #: does not serve it (it answers with the type's instructions for
-    #: Claude instead), so it is never read or shown here.
+    #: Claude instead), so it is never read that way.
     typed: bool = False
+    #: The type's slug, when the connector names it.
+    type_slug: str = ""
+
+    @property
+    def deck(self) -> bool:
+        """The owner's own Slides deck: read in parts and drawn here
+        (:mod:`aipager.artifacts.deck`). The connector serves a typed
+        artifact's files to its owner only."""
+        return self.typed and self.mine and self.type_slug == _deck.SLIDES_TYPE
+
+    @property
+    def outside(self) -> bool:
+        """Opens only on claude.ai: made from a type, and not a deck drawn
+        here (a Doc, a Sheet, a deck someone shared with the owner)."""
+        return self.typed and not self.deck
 
     @property
     def shareable(self) -> bool:
         """Only the owner's own artifacts that open here can be shared."""
-        return self.mine and not self.typed
+        return self.mine and not self.outside
 
 
 @dataclass
@@ -215,6 +231,11 @@ def _is_typed(entry: dict) -> bool:
     return isinstance(slug, str) and bool(slug.strip())
 
 
+def _type_slug(entry: dict) -> str:
+    slug = entry.get("type_slug")
+    return slug if isinstance(slug, str) and SLUG_RE.fullmatch(slug) else ""
+
+
 def _is_mine(entry: dict, hint: str) -> bool:
     """Whether the connector marks *entry* as the owner's own ("mine").
     Unknown means not: an artifact that cannot be told apart is never
@@ -301,6 +322,7 @@ def parse_list(text: str) -> tuple[list[Item], str]:
                                        or entry.get("changed_at") or entry.get("updated")),
                     mine=_is_mine(entry, hint),
                     typed=_is_typed(entry),
+                    type_slug=_type_slug(entry),
                 ))
         break
     return items, cursor
@@ -529,9 +551,10 @@ class ArtifactService:
                 stop()
             self._note_unavailable("tool_error")
             return Listing("unavailable", reason="tool_error")
-        log.info("artifacts: list read (%d items, %d mine, %d typed, %d pages; %s)",
+        log.info("artifacts: list read (%d items, %d mine, %d typed, %d decks, %d pages; %s)",
                  len(items), sum(1 for i in items if i.mine),
-                 sum(1 for i in items if i.typed), pages, shape)
+                 sum(1 for i in items if i.typed), sum(1 for i in items if i.deck),
+                 pages, shape)
         listing = Listing("ok", tuple(items))
         self._listing, self._listed_at = listing, _monotonic()
         return listing
@@ -596,6 +619,25 @@ class ArtifactService:
                     url=(first.url if first else "") or (item.url if item else ""),
                     partial=bool(first and first.partial))
 
+    async def _read_deck(self, item: Item) -> Page | str:
+        """A deck read in parts and drawn as one page, or a status string:
+        ``too_big``, or ``opens_outside`` when it cannot be drawn here (it
+        then opens on claude.ai, like any other typed artifact)."""
+        try:
+            deck = await _deck.read(self.helper, item.slug, limit=PAGE_LIMIT)
+        except _deck.TooBig:
+            return "too_big"
+        except _deck.DeckError as e:
+            log.info("artifacts: deck not drawn (%s)", e.reason)
+            return "opens_outside"
+        html, partial = _deck.build(deck, title=item.title)
+        if len(html) > PAGE_LIMIT:
+            return "too_big"
+        log.info("artifacts: deck drawn (%d slides, %d pictures, %d bytes)",
+                 len(deck.slides), len(deck.assets), len(html))
+        return Page(slug=item.slug, version=deck.version or item.version, html=html,
+                    title=item.title, url=item.url, partial=partial)
+
     def _keep(self, page: Page) -> None:
         self._pages.pop(page.slug, None)
         self._pages[page.slug] = page
@@ -626,10 +668,11 @@ class ArtifactService:
 
     async def _page(self, slug: str) -> Page | str:
         item = self.known(slug)
-        if item is not None and item.typed:
+        if item is not None and item.outside:
             # Never read: read_artifact answers an artifact made from a
             # type with the type's instructions, not its page.
             return "opens_outside"
+        deck = item is not None and item.deck
         if self._blocked():
             return "unavailable"
         try:
@@ -639,7 +682,8 @@ class ArtifactService:
                 kept.used = _monotonic()
                 self._pages.move_to_end(slug)
                 return kept
-            got = await self._read_page(slug)
+            got = await (self._read_deck(item) if deck and item is not None
+                         else self._read_page(slug))
         except _helper.Unavailable as e:
             log.info("artifacts: page unavailable (%s)", e.reason)
             self._note_unavailable(e.reason)

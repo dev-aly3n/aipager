@@ -199,6 +199,18 @@ def result_text(body: Any) -> str:
     return text
 
 
+def result_blocks(body: Any) -> tuple[str, list[dict]]:
+    """An ``mcp_call`` answer's text (as :func:`result_text`) and its other
+    content blocks as they came (a file read with ``paths`` answers one
+    ``resource`` block per file). Raises :class:`ToolError` for an error
+    result."""
+    text = result_text(body)
+    content = body.get("content")
+    blocks = [b for b in content if isinstance(b, dict) and b.get("type") != "text"] \
+        if isinstance(content, list) else []
+    return text, blocks
+
+
 class Helper:
     """One headless Claude Code serving ``mcp_call`` requests. Every
     public method is a coroutine on the daemon's loop; none blocks it."""
@@ -412,16 +424,24 @@ class Helper:
         """Call the artifacts tool *tool* (``list_artifacts``,
         ``get_artifact``, ``read_artifact``) with *arguments*; its text.
         Raises :class:`Unavailable` or :class:`ToolError`."""
+        return result_text(await self._call(tool, arguments))
+
+    async def call_blocks(self, tool: str, arguments: dict) -> tuple[str, list[dict]]:
+        """As :meth:`call`, with the answer's other content blocks too
+        (:func:`result_blocks`): ``list_files``, ``read_file``,
+        ``read_asset`` for a deck."""
+        return result_blocks(await self._call(tool, arguments))
+
+    async def _call(self, tool: str, arguments: dict) -> Any:
         prefix = await self.ensure()
         self._touch()
         try:
-            body = await self._control(
+            return await self._control(
                 {"subtype": "mcp_call", "tool": prefix + tool, "arguments": arguments,
                  "result_not_for_model": True},
                 CALL_TIMEOUT)
         finally:
             self._touch()
-        return result_text(body)
 
     def _touch(self) -> None:
         self._last_used = _monotonic()

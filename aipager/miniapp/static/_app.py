@@ -5396,7 +5396,7 @@ APP_JS = r"""
     // Made from a claude.ai type (a slide deck): it opens only there. A tap
     // shows its page in the app with Open on claude.ai (the browser opens
     // only on that second, deliberate tap).
-    if (it.typed) {
+    if (it.outside) {
       var where = make("span", "shelf-meta");
       where.textContent = t("ui.artifacts.opens_outside");
       text.appendChild(where);

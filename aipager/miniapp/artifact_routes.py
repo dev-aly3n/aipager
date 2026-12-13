@@ -138,9 +138,9 @@ class ArtifactRoutesMixin:
                 row["shared"] = counts.get(item.slug, 0)
                 row["mine"] = item.mine
                 row["shareable"] = item.shareable
-                if item.typed:
+                if item.outside:
                     # Opens on claude.ai, never in the app.
-                    row["typed"] = True
+                    row["outside"] = True
                     row["url"] = item.url
             items.append(row)
         if not owner and not items:
