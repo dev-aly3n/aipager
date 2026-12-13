@@ -181,21 +181,18 @@ def _run_row(item: dict) -> dict:
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="no node")
-def test_a_typed_row_says_where_it_opens_and_a_tap_opens_claude_ai():
+def test_a_typed_row_says_where_it_opens_and_a_tap_stays_in_the_app():
+    # The browser never opens straight from a row: the page in the app
+    # offers Open on claude.ai for a deliberate second tap.
     did = _run_row({"slug": "s2", "title": "Deck", "typed": True,
                     "url": "https://claude.ai/artifact/s2"})
-    assert did == {"external": "https://claude.ai/artifact/s2",
-                   "lines": ["Deck", "ui.artifacts.opens_outside"]}
+    assert did == {"opened": "s2", "lines": ["Deck", "ui.artifacts.opens_outside"]}
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="no node")
-@pytest.mark.parametrize("item", [
-    {"slug": "s1", "title": "Report"},
-    {"slug": "s1", "title": "Report", "typed": True, "url": "javascript:alert(1)"},
-], ids=["plain", "typed-bad-link"])
-def test_other_rows_open_in_the_app(item):
-    did = _run_row(item)
-    assert did["opened"] == "s1" and "external" not in did
+def test_a_plain_row_opens_in_the_app():
+    did = _run_row({"slug": "s1", "title": "Report"})
+    assert did == {"opened": "s1", "lines": ["Report"]}
 
 
 def test_an_open_answered_opens_outside_shows_the_claude_ai_note():

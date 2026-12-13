@@ -5393,8 +5393,9 @@ APP_JS = r"""
       meta.textContent = tn("ui.artifacts.shared_with", it.shared);
       text.appendChild(meta);
     }
-    // Made from a claude.ai type (a slide deck): it opens only there.
-    var outside = !!it.typed && artLinkOk(it.url);
+    // Made from a claude.ai type (a slide deck): it opens only there. A tap
+    // shows its page in the app with Open on claude.ai (the browser opens
+    // only on that second, deliberate tap).
     if (it.typed) {
       var where = make("span", "shelf-meta");
       where.textContent = t("ui.artifacts.opens_outside");
@@ -5407,11 +5408,7 @@ APP_JS = r"""
       age.textContent = formatAge(Math.max(0, Date.now() / 1000 - it.updated));
       row.appendChild(age);
     }
-    row.addEventListener("click", function () {
-      // Opened in the tap itself: Telegram opens a link only right after one.
-      if (outside) { openExternal(it.url); return; }
-      openArtifact(it.slug, it.title);
-    });
+    row.addEventListener("click", function () { openArtifact(it.slug, it.title); });
     return row;
   }
 
