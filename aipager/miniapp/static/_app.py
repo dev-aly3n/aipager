@@ -5334,8 +5334,16 @@ APP_JS = r"""
   var ART_SLOW_MS = 15000;
   var ART_LINK_KEY = "aipagerOpenLink";
   var ART_LEAVING_KEY = "aipagerLeaving";
+  var ART_OWN_PAGE_KEY = "aipagerOwnPage";
+  // When the app moves a site to another of its pages, the old frame is
+  // removed first and the new one made only this much later: the old
+  // page's last message (it has no sender once the page is gone) arrives
+  // while there is no frame and is dropped, so the new frame keeps the
+  // strict rule (any leaving closes it) from its very first moment.
+  var ART_SWAP_MS = 250;
   var art = { data: null, sig: "", loadedAt: 0, loading: 0, seq: 0, slug: "",
-              title: "", url: "", frame: null, slowTimer: null };
+              title: "", url: "", frame: null, slowTimer: null, site: false,
+              ticket: "", pages: [] };
 
   // No timer of its own: the server always answers (its helper gives up
   // after a minute), the page's "taking longer" line offers Try again, and
@@ -5507,6 +5515,8 @@ APP_JS = r"""
     art.slug = slug;
     art.title = title || "";
     art.url = "";
+    art.ticket = "";
+    art.pages = [];
     setText(document.getElementById("art-title"), plain(art.title));
     document.getElementById("art-site").hidden = true;
     document.getElementById("art-partial").hidden = true;
@@ -5525,7 +5535,11 @@ APP_JS = r"""
       if (r.status === 200 && d.ticket) {
         if (d.title) { setText(document.getElementById("art-title"), plain(d.title)); }
         document.getElementById("art-partial").hidden = !d.partial;
-        artShowFrame(d.ticket, seq);
+        art.ticket = d.ticket;
+        art.pages = Array.isArray(d.pages) ? d.pages.filter(function (p) {
+          return typeof p === "string";
+        }) : [];
+        artShowFrame(d.ticket, seq, typeof d.entry === "string" ? d.entry : "");
         return;
       }
       if (r.status === 409 && d.error === "opens_outside") {
@@ -5546,7 +5560,17 @@ APP_JS = r"""
     });
   }
 
-  function artShowFrame(ticket, seq) {
+  // The frame's address: a page's ticket, or for an artifact of several
+  // files its first page under the ticket (its files load beside it).
+  function artFrameSrc(ticket, entry) {
+    var base = "/artifact-view/" + encodeURIComponent(ticket);
+    if (!entry || !/^[A-Za-z0-9_][A-Za-z0-9._@+-]*(\/[A-Za-z0-9_][A-Za-z0-9._@+-]*)*$/.test(entry)) {
+      return base;
+    }
+    return base + "/" + entry.split("/").map(encodeURIComponent).join("/");
+  }
+
+  function artShowFrame(ticket, seq, entry) {
     var f = document.createElement("iframe");
     f.className = "art-frame";
     // Its own opaque origin: no sign-in, storage, page or API of the app.
@@ -5555,7 +5579,10 @@ APP_JS = r"""
     f.setAttribute("title", document.getElementById("art-title").textContent);
     // The first load is the page; a second means it navigated its own
     // frame to another address: it is closed, never shown in the app.
+    // (A site's other pages are opened by the app in a new frame:
+    // artOpenOwnPage.)
     var loads = 0;
+    art.site = !!entry;
     f.addEventListener("load", function () {
       if (seq !== art.seq) { return; }
       loads += 1;
@@ -5563,9 +5590,25 @@ APP_JS = r"""
       artClearFrame();
       artWait("error", t("ui.artifacts.navigated"), false);
     });
-    f.src = "/artifact-view/" + encodeURIComponent(ticket);
+    f.src = artFrameSrc(ticket, entry);
     art.frame = f;
     document.getElementById("art-stage").appendChild(f);
+  }
+
+  // A site's page asks for another of its own pages: only one the site's
+  // list has, opened by the app in a new frame (the page itself never
+  // moves its frame; when it does, the frame is closed).
+  function artOpenOwnPage(path) {
+    if (!art.site || !art.ticket || typeof path !== "string"
+        || art.pages.indexOf(path) < 0) { return; }
+    var ticket = art.ticket;
+    if (overlayCloser) { overlayCloser(); }   // a link question of the old page goes with it
+    artClearFrame();
+    artWait("loading");
+    var seq = art.seq;
+    setTimeout(function () {
+      if (seq === art.seq) { artShowFrame(ticket, seq, path); }
+    }, ART_SWAP_MS);
   }
 
   // A link tapped in the page: only https, only from our own frame, opened
@@ -5603,6 +5646,10 @@ APP_JS = r"""
       return;
     }
     if (!own) { return; }
+    if (data && typeof data === "object" && ART_OWN_PAGE_KEY in data) {
+      artOpenOwnPage(data[ART_OWN_PAGE_KEY]);
+      return;
+    }
     var url = data && typeof data === "object" ? data[ART_LINK_KEY] : null;
     if (!artLinkOk(url) || overlayCloser) { return; }
     openConfirm({

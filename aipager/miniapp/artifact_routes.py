@@ -11,6 +11,12 @@
   page). No initData: a frame cannot send it. The ticket is the gate:
   unguessable, one use, ``service.TICKET_TTL`` seconds, given only to a
   viewer who may see that artifact.
+- ``GET /artifact-view/{ticket}/{path}``: a file of an artifact made of
+  several files (a built site): its first page turns the ticket into a
+  view that serves only that artifact's files (``service.site_file``).
+  Its pages get the shims and a CSP that lets them load from that ticket's
+  path only; its other files carry the CORS and CORP headers a sandboxed
+  frame needs.
 - ``GET`` / ``POST /api/artifacts/shares``: the owner's share page: who
   can be picked, the artifacts, who sees which; add and remove.
 
@@ -29,8 +35,24 @@ used (a share taken back meanwhile serves nothing).
 from __future__ import annotations
 
 import logging
+import re
 
 log = logging.getLogger(__name__)
+
+#: The Mini App's own origin as a browser sends it with the open request.
+_ORIGIN_RE = re.compile(r"https?://[A-Za-z0-9.-]{1,253}(?::[0-9]{1,5})?")
+
+
+def _app_origin(request) -> str:
+    """The Mini App's own origin (scheme://host[:port]): the open request's
+    Origin header (a browser sets it; a page's script cannot), else the
+    request's own scheme and host. A site's pages may load their files
+    from this origin's ticket path only."""
+    origin = request.headers.get("Origin", "")
+    if _ORIGIN_RE.fullmatch(origin):
+        return origin
+    fallback = f"{request.scheme}://{request.host}"
+    return fallback if _ORIGIN_RE.fullmatch(fallback) else ""
 
 #: How many ids or slugs one share request may name.
 SHARE_REQUEST_MAX = 500
@@ -172,12 +194,20 @@ class ArtifactRoutesMixin:
         if not isinstance(slug, str):
             return web.json_response({"error": "bad_request"}, status=400)
         svc = _service()
-        opened = await svc.open(slug, owner=self._art_owner(user_id), person=user_id)
+        opened = await svc.open(slug, owner=self._art_owner(user_id), person=user_id,
+                                origin=_app_origin(request))
         if opened.status == "ok" and opened.page is not None:
             page = opened.page
-            log.info("miniapp: artifact opened (%d bytes)", len(page.html))
-            return web.json_response({"ticket": opened.ticket, "title": page.title,
-                                      "url": page.url, "partial": page.partial})
+            log.info("miniapp: artifact opened (%d bytes, %d files)", page.size,
+                     len(page.files) or 1)
+            body = {"ticket": opened.ticket, "title": page.title, "url": page.url,
+                    "partial": page.partial}
+            if page.entry:
+                # Several files: the frame opens this one, and may be sent
+                # to these (the site's own pages) only.
+                body["entry"] = page.entry
+                body["pages"] = page.pages[:500]
+            return web.json_response(body)
         known = svc.known(slug)
         url = known.url if known is not None else ""
         status = {"not_found": 404, "too_big": 413, "unavailable": 503,
@@ -200,6 +230,29 @@ class ArtifactRoutesMixin:
                                 headers={"Cache-Control": "no-store"})
         return web.Response(body=art_page.build(page.html), content_type="text/html",
                             charset="utf-8", headers=dict(art_page.HEADERS))
+
+    async def _handle_artifact_site_file(self, request):
+        from aiohttp import web
+
+        from aipager.artifacts import page as art_page
+
+        ticket = request.match_info.get("ticket", "")
+        got = _service().site_file(ticket, request.match_info.get("path", ""))
+        if got is None or not got[2]:
+            return web.Response(status=404, text="gone",
+                                headers={"Cache-Control": "no-store"})
+        ctype, data, origin, _first = got
+        base = f"{origin}/artifact-view/{ticket}/"
+        if ctype == "text/html":
+            headers = dict(art_page.HEADERS)
+            headers["Content-Security-Policy"] = art_page.site_csp(base)
+            return web.Response(body=art_page.build(data), content_type="text/html",
+                                charset="utf-8", headers=headers)
+        headers = dict(art_page.FILE_HEADERS)
+        headers["Content-Type"] = (ctype + ";charset=utf-8"
+                                   if ctype.startswith("text/") or ctype in (
+                                       "application/json", "image/svg+xml") else ctype)
+        return web.Response(body=data, headers=headers)
 
     async def _share_gate(self, request, route_name: str, *, write: bool):
         from aiohttp import web

@@ -12,7 +12,12 @@
   ``MEMORY_BUDGET`` bytes in all (the least recently opened go first) and
   ``PAGE_LIMIT`` per page.
 - **Tickets**: opening a page gives a one-use ticket (``TICKET_TTL``) the
-  page's frame loads it with (``/artifact-view/<ticket>``).
+  page's frame loads it with (``/artifact-view/<ticket>``). An artifact
+  of several files (a built site) is loaded at
+  ``/artifact-view/<ticket>/<its first page>``: that first use turns the
+  ticket into a *view* (``VIEW_TTL``, renewed by every file it serves)
+  that serves only that artifact's own files, at that version, to that
+  person (:mod:`aipager.artifacts.site`).
 - **Shares**: the owner sees every artifact. Anyone else sees only what
   the owner shared with them, kept per person (Telegram user id) in
   ``config.ARTIFACT_SHARES_FILE``. Nothing is ever shared by itself:
@@ -38,6 +43,7 @@ from typing import Any
 
 from aipager.artifacts import deck as _deck
 from aipager.artifacts import helper as _helper
+from aipager.artifacts import site as _site
 
 log = logging.getLogger(__name__)
 
@@ -48,6 +54,11 @@ PAGE_LIMIT = 8 * 1024 * 1024
 READ_PARTS_LIMIT = 40              # read_artifact parts per page at most
 TICKET_TTL = 60.0
 TICKETS_MAX = 64
+#: A site's view lives this long after the last file it served, and never
+#: longer than VIEW_MAX_AGE in all (a ticket kept busy still ends).
+VIEW_TTL = 1800.0
+VIEW_MAX_AGE = 4 * 3600.0
+VIEWS_MAX = 16
 SHARES_VERSION = 1
 #: A forced list read (the owner's "fresh") at most this often.
 FRESH_EVERY = 30.0
@@ -135,6 +146,19 @@ class Page:
     url: str
     partial: bool = False          # interactive or several files: some parts need claude.ai
     used: float = field(default_factory=lambda: _monotonic())
+    #: A site (several files): path -> (content type, bytes), and the page
+    #: the frame opens first (``html`` is that page's bytes).
+    files: dict[str, tuple[str, bytes]] = field(default_factory=dict)
+    entry: str = ""
+
+    @property
+    def pages(self) -> list[str]:
+        """A site's HTML pages (its frame may be sent to these only)."""
+        return [p for p in sorted(self.files) if p.lower().endswith((".html", ".htm"))]
+
+    @property
+    def size(self) -> int:
+        return len(self.html) + sum(len(data) for _ct, data in self.files.values())
 
 
 @dataclass(frozen=True)
@@ -398,6 +422,8 @@ class Part:
     partial: bool
     title: str
     url: str
+    several: bool = False         # the artifact has more than one file
+    capabilities: bool = False    # it declares a store, Claude or connectors
 
 
 def parse_read(text: str) -> Part | None:
@@ -418,13 +444,14 @@ def parse_read(text: str) -> Part | None:
     nxt = summary.get("next_offset")
     files = summary.get("files")
     contract = summary.get("contract")
-    partial = (isinstance(files, list) and len(files) > 1) or (
-        isinstance(contract, str) and contract not in ("", "0.0.0"))
+    several = isinstance(files, list) and len(files) > 1
+    capabilities = isinstance(contract, str) and contract not in ("", "0.0.0")
+    partial = several or capabilities
     return Part(version=_version(summary.get("version")), body=rest[m.end():close],
                 next_offset=nxt if isinstance(nxt, int) and not isinstance(nxt, bool)
                 and nxt > 0 else None,
                 partial=partial, title=clean_title(summary.get("title")),
-                url=_url(summary.get("url")))
+                url=_url(summary.get("url")), several=several, capabilities=capabilities)
 
 
 # -- shares ----------------------------------------------------------------------
@@ -477,9 +504,13 @@ class ArtifactService:
         self._listed_at = 0.0
         self._list_task: asyncio.Task | None = None
         self._pages: collections.OrderedDict[str, Page] = collections.OrderedDict()
-        #: ticket -> (slug, version, expires, owner, person): no page copy
-        #: (a page is looked up in memory when the ticket is used).
-        self._tickets: dict[str, tuple[str, str, float, bool, int | None]] = {}
+        #: ticket -> (slug, version, expires, owner, person, origin): no page
+        #: copy (a page is looked up in memory when the ticket is used).
+        self._tickets: dict[str, tuple[str, str, float, bool, int | None, str]] = {}
+        #: A site's live views, by ticket: the same fields, the expiry
+        #: renewed by every file served, and when the view must end anyway.
+        self._views: collections.OrderedDict[
+            str, tuple[str, str, float, bool, int | None, str, float]] = collections.OrderedDict()
         self._reads: dict[str, asyncio.Task] = {}
         #: The last time the helper could not serve: until then no helper
         #: starts (``BACKOFF``), and the reason it gave.
@@ -648,10 +679,34 @@ class ArtifactService:
             joined += body if not joined or joined.endswith("\n") else "\n" + body
         html = joined.encode("utf-8")
         item = self.known(slug)
-        return Page(slug=slug, version=version or "", html=html,
+        page = Page(slug=slug, version=version or "", html=html,
                     title=(first.title if first else "") or (item.title if item else ""),
                     url=(first.url if first else "") or (item.url if item else ""),
                     partial=bool(first and first.partial))
+        if first is not None and first.several:
+            return await self._read_site(page, capabilities=first.capabilities)
+        return page
+
+    async def _read_site(self, page: Page, *, capabilities: bool) -> Page | str:
+        """*page* (its first file only) with all of the artifact's files,
+        served to its frame under its ticket; *page* as it is (the note that
+        some parts only work on claude.ai) when they cannot be read here, or
+        ``failed`` when the artifact changed while being read."""
+        try:
+            site = await _site.read(self.helper, page.slug, limit=PAGE_LIMIT)
+        except _site.SiteError as e:
+            log.info("artifacts: site not read (%s)", e.reason)
+            return page
+        if site.version and page.version and site.version != page.version:
+            return "failed"       # changed while being read: the next open reads again
+        page.html = site.files[site.entry][1]
+        page.files = site.files
+        page.entry = site.entry
+        # Its files are all here now; only what it declares (its own store,
+        # Claude, connectors) or a file it could not be given still needs
+        # claude.ai.
+        page.partial = capabilities or site.skipped > 0
+        return page
 
     async def _read_deck(self, item: Item) -> Page | str:
         """A deck read in parts and drawn as one page, or a status string:
@@ -675,10 +730,10 @@ class ArtifactService:
     def _keep(self, page: Page) -> None:
         self._pages.pop(page.slug, None)
         self._pages[page.slug] = page
-        total = sum(len(p.html) for p in self._pages.values())
+        total = sum(p.size for p in self._pages.values())
         while total > MEMORY_BUDGET and len(self._pages) > 1:
             _, old = self._pages.popitem(last=False)
-            total -= len(old.html)
+            total -= old.size
 
     async def page(self, slug: str) -> Page | str:
         """The page of *slug* at its current version: the kept one when the
@@ -739,15 +794,18 @@ class ArtifactService:
             if entry[2] <= now:
                 del self._tickets[key]
 
-    def issue_ticket(self, page: Page, *, owner: bool, person: int | None) -> str:
+    def issue_ticket(self, page: Page, *, owner: bool, person: int | None,
+                     origin: str = "") -> str:
         """A one-use ticket for *page*, for *person*. It holds no copy of
-        the page: the page is looked up in memory when it is used."""
+        the page: the page is looked up in memory when it is used.
+        *origin*: the Mini App's own (scheme://host[:port]), which a site's
+        pages may load their files from."""
         self._purge_tickets()
         while len(self._tickets) >= TICKETS_MAX:
             self._tickets.pop(next(iter(self._tickets)))
         ticket = secrets.token_urlsafe(24)
         self._tickets[ticket] = (page.slug, page.version, _monotonic() + TICKET_TTL,
-                                 owner, person)
+                                 owner, person, origin)
         return ticket
 
     def redeem(self, ticket: str) -> Page | None:
@@ -763,12 +821,62 @@ class ArtifactService:
         entry = self._tickets.pop(ticket, None)
         if entry is None:
             return None
-        slug, _version, _expires, owner, person = entry
+        slug, _version, _expires, owner, person, _origin = entry
         if not self.may_view(slug, owner=owner, person=person):
             return None
         # The copy kept now (a newer version than the one opened is fine);
         # none when it left memory meanwhile: the page offers Try again.
         return self._pages.get(slug)
+
+    def site_file(self, ticket: str, path: str) -> tuple[str, bytes, str, bool] | None:
+        """A file of a site for its frame: (content type, bytes, origin,
+        whether it is the site's first page). The ticket's first use, for
+        the site's first page only, turns it into a view; a view then
+        serves that artifact's own files, at the version it was opened at,
+        while its person may still see it, for ``VIEW_TTL`` after the last
+        file. None for anything else (unknown, expired, another path, a
+        share taken back, the copy gone or replaced by a newer version)."""
+        # Only paths the site's own list gave are ever served (site.ok_path
+        # checked each when the list was read).
+        if not (isinstance(ticket, str) and isinstance(path, str)):
+            return None
+        now = _monotonic()
+        for key, entry in list(self._views.items()):
+            if entry[2] <= now or entry[6] <= now:
+                del self._views[key]
+        view = self._views.get(ticket)
+        first = False
+        if view is None:
+            self._purge_tickets()
+            entry = self._tickets.get(ticket)
+            if entry is None:
+                return None
+            page = self._pages.get(entry[0])
+            # Only a site's first page opens a view (a single page has no
+            # first page here and keeps its one-use ticket:
+            # /artifact-view/<ticket>).
+            if page is None or path != page.entry:
+                return None
+            del self._tickets[ticket]
+            slug, _version, _expires, owner, person, origin = entry
+            view = (slug, page.version, now + VIEW_TTL, owner, person, origin,
+                    now + VIEW_MAX_AGE)
+            while len(self._views) >= VIEWS_MAX:
+                self._views.popitem(last=False)
+            first = True
+        slug, version, _expires, owner, person, origin, end = view
+        if not self.may_view(slug, owner=owner, person=person):
+            self._views.pop(ticket, None)
+            return None
+        page = self._pages.get(slug)
+        if page is None or page.version != version or path not in page.files:
+            if page is None or page.version != version:
+                self._views.pop(ticket, None)
+            return None
+        self._views[ticket] = (slug, version, now + VIEW_TTL, owner, person, origin, end)
+        self._views.move_to_end(ticket)
+        ctype, data = page.files[path]
+        return ctype, data, origin, first
 
     # -- who sees what -----------------------------------------------------------------
 
@@ -791,7 +899,8 @@ class ArtifactService:
             return False
         return slug in load_shares().get(person, set())
 
-    async def open(self, slug: str, *, owner: bool, person: int | None) -> Opened:
+    async def open(self, slug: str, *, owner: bool, person: int | None,
+                   origin: str = "") -> Opened:
         """A ticket for *slug*'s page, for someone who may see it. A slug
         they may not see is ``not_found``, like one that does not exist, and
         so is one the list lacks (the list's own status when it cannot be
@@ -824,7 +933,8 @@ class ArtifactService:
             return Opened(got, url=item.url if item is not None else "")
         if isinstance(got, str):
             return Opened(got)
-        return Opened("ok", ticket=self.issue_ticket(got, owner=owner, person=person), page=got)
+        return Opened("ok", ticket=self.issue_ticket(got, owner=owner, person=person,
+                                                     origin=origin), page=got)
 
 
 #: The daemon's one service.

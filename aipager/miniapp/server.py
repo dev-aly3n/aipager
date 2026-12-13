@@ -624,6 +624,8 @@ class MiniAppServer(ArtifactRoutesMixin):
         app.router.add_post("/api/artifacts/open", self._handle_artifacts_open)
         app.router.add_get("/api/artifacts/shares", self._handle_artifact_shares_get)
         app.router.add_post("/api/artifacts/shares", self._handle_artifact_shares_post)
+        app.router.add_get("/artifact-view/{ticket}/{path:.+}", self._handle_artifact_site_file,
+                           allow_head=False)
         app.router.add_get("/artifact-view/{ticket}", self._handle_artifact_view,
                            allow_head=False)
         # /settings → 🎨 Appearance (button colours), chat-wide: the same

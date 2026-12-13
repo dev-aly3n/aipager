@@ -47,6 +47,7 @@ def _run_handler(source: str, data: dict, *, frame: str = "{contentWindow: FRAME
         f"var art = {{frame: {frame}}}, did = {{}};"
         f"var overlayCloser = {overlay};"
         "var ART_LEAVING_KEY = 'aipagerLeaving', ART_LINK_KEY = 'aipagerOpenLink';"
+        "var ART_OWN_PAGE_KEY = 'aipagerOwnPage';"
         "function artClearFrame() { did.closed = true; art.frame = null; }"
         "function artWait() {} function t(k) { return k; } function openExternal() {}"
         "function artLinkOk(u) { return typeof u === 'string' && u.indexOf('https://') === 0; }"

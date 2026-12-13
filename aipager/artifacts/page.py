@@ -21,6 +21,21 @@ Small scripts go in first:
   address in its own frame, which no CSP can stop, and can put data in that
   address), it tells the Mini App, which removes the frame.
 
+An artifact of several files (a built site) is served at
+``/artifact-view/<ticket>/<path>`` (aipager.artifacts.service's views):
+each of its pages gets the shims and :func:`site_csp`, which lets it load
+its own files from exactly that ticket's path and nothing else (checked in
+Chromium, Firefox and WebKit: with ``'self'`` the page could reach the
+Mini App's API; with the path it cannot). Its other files carry
+``Access-Control-Allow-Origin: *`` and ``Cross-Origin-Resource-Policy:
+cross-origin``, which a sandboxed frame (an opaque origin) needs for module
+scripts, ``crossorigin`` stylesheets and ``fetch``; nothing else the
+daemon serves carries them. A tap on a link to another of the site's own
+pages only asks the Mini App (``NAV_MESSAGE_KEY``, with the page's path):
+the Mini App checks the path is one of the site's pages and loads it in a
+new frame itself. The page never moves its own frame; when it does (a
+script, a form), it is closed as before.
+
 No framing header: Telegram Web runs the Mini App itself in a frame.
 """
 
@@ -46,6 +61,24 @@ _DIRECTIVES = (
 )
 CSP = "; ".join(" ".join(d) for d in _DIRECTIVES)
 
+#: The directives a site's page may also load its own files with.
+_SITE_SOURCES = ("script-src", "style-src", "font-src", "img-src", "media-src")
+
+
+def site_csp(base: str) -> str:
+    """The CSP of a site's page: :data:`CSP` with *base* (the ticket's own
+    path, ``scheme://host[:port]/artifact-view/<ticket>/``) added where the
+    page loads files, and as the only place it may connect to."""
+    rows = []
+    for d in _DIRECTIVES:
+        if d[0] in _SITE_SOURCES:
+            rows.append(" ".join(d + (base,)))
+        elif d[0] == "connect-src":
+            rows.append(" ".join((d[0], base)))
+        else:
+            rows.append(" ".join(d))
+    return "; ".join(rows)
+
 HEADERS = {
     "Content-Security-Policy": CSP,
     "Cache-Control": "no-store",
@@ -54,8 +87,24 @@ HEADERS = {
     "Cross-Origin-Resource-Policy": "same-origin",
 }
 
+#: A site's files other than its pages (scripts, stylesheets, pictures,
+#: data): what a sandboxed frame needs to load them (its requests come from
+#: an opaque origin, "null"), and nothing that would let them run as a page.
+FILE_HEADERS = {
+    "Cache-Control": "no-store",
+    "Referrer-Policy": "no-referrer",
+    "X-Content-Type-Options": "nosniff",
+    "Access-Control-Allow-Origin": "*",
+    "Cross-Origin-Resource-Policy": "cross-origin",
+    "Content-Security-Policy": "; ".join(" ".join(d) for d in (("default-src", "'none'"),
+                                                                ("sandbox",))),
+}
+
 #: The message the link relay posts; the Mini App reads only this key.
 LINK_MESSAGE_KEY = "aipagerOpenLink"
+#: The message a site's page posts to ask for another of its own pages
+#: (its path under the ticket); the Mini App decides.
+NAV_MESSAGE_KEY = "aipagerOwnPage"
 #: The message the page's first script posts when the page is leaving (it
 #: is about to load another address in its frame): the Mini App removes the
 #: frame. Registered before the artifact's own code runs.
@@ -78,9 +127,23 @@ SHIM = (
     "['localStorage','sessionStorage'].forEach(function(n){"
     "try{window[n].length}catch(e){"
     "try{Object.defineProperty(window,n,{value:mk(),configurable:true})}catch(e2){}}});"
-    "document.addEventListener('click',function(e,a,h){"
+    "document.addEventListener('click',function(e,a,h,b,u,f,r){"
     "a=e.target&&e.target.closest?e.target.closest('a[href]'):null;"
     "if(!a){return}h=a.getAttribute('href')||'';if(h.charAt(0)==='#'){return}"
+    # A site's page (served at /artifact-view/<ticket>/...): a link to
+    # another of its own HTML pages only asks the Mini App, which checks
+    # the page is one of the site's and loads it in a new frame itself;
+    # the page never moves its own frame (that still closes it). The same
+    # page with another #part moves within it.
+    "b=/^\\/artifact-view\\/[A-Za-z0-9_-]+\\//.exec(location.pathname);"
+    "u=String(a.href);f=u.split(/[?#]/)[0];"
+    "if(b&&!a.target&&!a.hasAttribute('download')&&f.indexOf(location.origin+b[0])===0"
+    "&&/\\.html?$/i.test(f)){"
+    "if(u.indexOf('#')>=0&&u.split('#')[0]===location.href.split('#')[0]){return}"
+    "e.preventDefault();r=f.slice((location.origin+b[0]).length);"
+    "try{r=decodeURIComponent(r)}catch(x){return}"
+    "try{P.postMessage({" + NAV_MESSAGE_KEY + ":r},'*')}catch(x){}"
+    "return}"
     "e.preventDefault();"
     "try{parent.postMessage({" + LINK_MESSAGE_KEY + ":String(a.href)},'*')}catch(x){}"
     "},true);"
