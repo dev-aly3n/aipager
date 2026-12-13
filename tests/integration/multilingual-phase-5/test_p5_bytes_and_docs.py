@@ -151,16 +151,18 @@ CREATE_FOLDER_PAGE_SCREENS = {"new.folder", "new.folder_busy", "new.folder_faile
 
 
 def without_usage_tab(items: list) -> list:
-    """*items* without the tab bar's "Usage": the tab shows to everyone
-    from the first paint since 2026-11-30, between Sessions (and its
-    count) and Settings, so every screen with the tab bar gained it."""
+    """*items* without the tab bar's "Usage" and "Artifacts": Usage shows
+    to everyone from the first paint since 2026-11-30, between Sessions
+    (and its count) and Settings, and Artifacts since 2026-12-13, between
+    Sessions and Usage, so every screen with the tab bar gained both."""
     out = list(items)
-    if "@aria-label=Sections" in out:
-        start = out.index("@aria-label=Sections")
-        for i in range(start, min(start + 5, len(out))):
-            if out[i] == "Usage":
-                del out[i]
-                break
+    for tab in ("Artifacts", "Usage"):
+        if "@aria-label=Sections" in out:
+            start = out.index("@aria-label=Sections")
+            for i in range(start, min(start + 6, len(out))):
+                if out[i] == tab:
+                    del out[i]
+                    break
     return out
 
 
