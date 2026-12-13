@@ -468,7 +468,8 @@ _FONTS_ADDED = {
 # their rules, read from the stylesheet as it is now, after their anchors.
 _ARTIFACTS_ADDED = {
     ('', '.updates-again'): [
-        ["", ".art-head", [["align-items", "center"], ["display", "flex"], ["gap", "var(--s2)"], ["margin-top", "var(--s5)"]]],
+        ["", ".art-wrap", [["margin-top", "0"]]],
+        ["", ".art-head", [["align-items", "center"], ["display", "flex"], ["gap", "var(--s2)"]]],
         ["", ".art-head .sect-title", [["flex", "1 1 auto"], ["margin-bottom", "0"], ["margin-left", "var(--s1)"], ["margin-right", "var(--s1)"], ["margin-top", "0"]]],
         ["", ".art-heading .ic", [["height", "16px"], ["width", "16px"]]],
         ["", ".art-share-btn", [["min-height", "36px"]]],
@@ -534,7 +535,40 @@ def _expected_now(golden: list) -> list:
         out.extend(_FONTS_ADDED.get((ctx, sel), []))
         out.extend(_NARROW_ADDED.get((ctx, sel), []))
         out.extend(_EFFORT_ADDED.get((ctx, sel), []))
-    return _artifacts(_session_page(out))
+    return _four_tabs(_artifacts(_session_page(out)))
+
+
+#: The Artifacts tab (2026-12-13): four tabs, so the bar scrolls sideways
+#: instead of breaking a label or putting a count under it. The bar's own
+#: rule gains these; each _FOUR_TABS entry is (selector, the rule's
+#: properties before, after), None after dropping the rule.
+_TABBAR_GAINS = [["overflow-x", "auto"], ["overscroll-behavior-x", "contain"],
+                 ["scrollbar-width", "none"]]
+_FOUR_TABS = [
+    (".tabbar-btn", _USAGE_TAB_ADDED[("", ".tabbar-btn")][0][2],
+     [["min-width", "max-content"], ["padding-bottom", "0"], ["padding-left", "6px"],
+      ["padding-right", "6px"], ["padding-top", "0"]]),
+    (".tabbar-label", _USAGE_TAB_ADDED[("", ".tabbar-btn")][1][2],
+     [["line-height", "18px"], ["text-align", "center"], ["white-space", "nowrap"]]),
+    (".tabbar-btn", _NARROW_ADDED[("", ".tabbar-btn")][0][2], None),
+]
+
+
+def _four_tabs(rules: list) -> list:
+    out = []
+    for ctx, sel, props in rules:
+        if ctx == "" and sel == ".tabbar":
+            props = sorted(props + _TABBAR_GAINS)
+        for want_sel, before, after in _FOUR_TABS:
+            if ctx == "" and sel == want_sel and props == before:
+                props = after
+                break
+        if props is None:
+            continue
+        out.append([ctx, sel, props])
+        if ctx == "" and sel == ".tabbar":
+            out.append(["", ".tabbar::-webkit-scrollbar", [["display", "none"]]])
+    return out
 
 
 def _artifacts(rules: list) -> list:

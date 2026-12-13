@@ -2679,6 +2679,7 @@ APP_JS = r"""
     closeOverlay();
     // Back from a sub-page returns to whichever top-level tab was active.
     if (mainTab === "usage") { openUsage(); return; }
+    if (mainTab === "artifacts") { openArtifactsTab(); return; }
     showView(mainTab === "settings" ? "settings" : "grid");
     pollTick();
   }
@@ -2832,10 +2833,13 @@ APP_JS = r"""
   // not render at all.
   //
   //   section  - the DOM section this view shows
-  //   topLevel - true if the Sessions|Usage|Settings tab bar belongs on screen
+  //   topLevel - true if the tab bar (Sessions|Artifacts|Usage|Settings) belongs on screen
   //              (it is top-level navigation; on a sub-page it competes
   //              with Telegram's BackButton and makes the page feel lost)
-  //   polls    - "grid" | "detail" | null (no polling at all)
+  //   polls    - "grid" | "detail" | null (no polling at all); the Artifacts
+  //              tab polls as the grid does: the sessions read keeps the
+  //              waiting badge live and notices an expired sign-in, and the
+  //              list is read after it
   var VIEWS = {
     grid:     { section: "view-grid",     topLevel: true,  polls: "grid" },
     settings: { section: "view-settings", topLevel: true,  polls: null },
@@ -2843,6 +2847,7 @@ APP_JS = r"""
     "new":    { section: "view-new",      topLevel: false, polls: null },
     report:   { section: "view-report",   topLevel: false, polls: null },
     usage:    { section: "view-usage",    topLevel: true,  polls: null },
+    artifacts: { section: "view-artifacts", topLevel: true, polls: "grid" },
     artifact: { section: "view-artifact", topLevel: false, polls: null },
     share:    { section: "view-share",    topLevel: false, polls: null }
   };
@@ -5289,8 +5294,8 @@ APP_JS = r"""
   document.getElementById("empty-new").addEventListener("click", openNewSession);
 
   // ---- artifacts ------------------------------------------------------
-  // Claude's claude.ai pages, under the sessions. The owner sees every one;
-  // anyone else only what the owner shared with them (the section stays
+  // Claude's claude.ai pages, on their own tab. The owner sees every one;
+  // anyone else only what the owner shared with them (the tab stays
   // hidden when that is nothing). Every request goes through artFetch,
   // never apiFetch: a refusal here must not end the app.
   var ART_LIST_EVERY_MS = 30000;
@@ -5317,7 +5322,7 @@ APP_JS = r"""
     });
   }
 
-  // The list, at most every 30 s while the sessions are on screen; the
+  // The list, at most every 30 s while Sessions or Artifacts is on screen; the
   // first time (and after a change) read fresh from claude.ai.
   function artLoad(force) {
     // After the chat list: every request names the chosen chat.
@@ -5347,7 +5352,14 @@ APP_JS = r"""
   function renderArtifacts() {
     var d = art.data;
     var wrap = document.getElementById("art-wrap");
-    if (!d || !ART_SHOWN[d.state]) { wrap.hidden = true; return; }
+    var shown = !!(d && ART_SHOWN[d.state]);
+    // The Artifacts tab is there exactly when the list is.
+    document.getElementById("maintab-artifacts").hidden = !shown;
+    if (!shown) {
+      wrap.hidden = true;
+      if (mainTab === "artifacts") { leaveArtifactsTab(); }
+      return;
+    }
     var items = d.items || [];
     var sig = JSON.stringify([d.state, d.owner, d.can_share, items, L.code,
                               Math.floor(Date.now() / 60000)]);
@@ -5766,14 +5778,26 @@ APP_JS = r"""
 
   var mainTab = "sessions";
 
-  function setMainTab(name) {
+  var MAIN_TABS = ["sessions", "artifacts", "usage", "settings"];
+
+  function markMainTab(name) {
     mainTab = name;
-    document.getElementById("maintab-sessions")
-      .classList.toggle("is-active", name === "sessions");
-    document.getElementById("maintab-usage")
-      .classList.toggle("is-active", name === "usage");
-    document.getElementById("maintab-settings")
-      .classList.toggle("is-active", name === "settings");
+    MAIN_TABS.forEach(function (n) {
+      document.getElementById("maintab-" + n).classList.toggle("is-active", n === name);
+    });
+    // The bar scrolls sideways when the tabs do not fit: keep the chosen
+    // one in sight (the bar only; the page itself never moves).
+    var bar = document.getElementById("tabbar");
+    var btn = document.getElementById("maintab-" + name);
+    if (!bar || !btn || typeof btn.getBoundingClientRect !== "function") { return; }
+    var b = bar.getBoundingClientRect();
+    var r = btn.getBoundingClientRect();
+    if (r.left < b.left) { bar.scrollLeft -= b.left - r.left; }
+    else if (r.right > b.right) { bar.scrollLeft += r.right - b.right; }
+  }
+
+  function setMainTab(name) {
+    markMainTab(name);
     // Switching tabs from inside a sub-page returns to the top level -
     // the back button is for going back, the tab bar is for switching.
     if (name === "usage") {
@@ -5782,10 +5806,28 @@ APP_JS = r"""
       showView("settings");
       updatesAutoWanted = true;                 // opening Settings checks for updates
       loadSettings();
+    } else if (name === "artifacts") {
+      openArtifactsTab();
     } else {
       showView("grid");
       pollTick();
     }
+  }
+
+  // The Artifacts tab: the list as last read, and a fresh read when it is
+  // due (the sessions' poll reads it too, so the tab can appear).
+  function openArtifactsTab() {
+    showView("artifacts");
+    renderArtifacts();
+    artLoad(false);
+  }
+
+  // The list went away (nothing shared any more, the chat changed): the
+  // tab goes, and whoever was on it is taken to Sessions. On a page
+  // opened from it, Back goes to Sessions instead.
+  function leaveArtifactsTab() {
+    if (currentView.type === "artifacts") { setMainTab("sessions"); }
+    else { markMainTab("sessions"); }
   }
 
   if (tg && tg.BackButton) {
@@ -5850,6 +5892,8 @@ APP_JS = r"""
   });
   document.getElementById("maintab-sessions")
     .addEventListener("click", function () { setMainTab("sessions"); });
+  document.getElementById("maintab-artifacts")
+    .addEventListener("click", function () { setMainTab("artifacts"); });
   document.getElementById("maintab-usage")
     .addEventListener("click", function () { setMainTab("usage"); });
   document.getElementById("maintab-settings")
@@ -6000,6 +6044,9 @@ APP_JS = r"""
     } else if (mainTab === "usage") {
       showGridSkeleton();   // the old chat's tiles go before Sessions is opened
       openUsage();          // the new chat's numbers, or its own line
+    } else if (mainTab === "artifacts") {
+      showGridSkeleton();
+      openArtifactsTab();
     } else {
       showView("grid");
       showGridSkeleton();

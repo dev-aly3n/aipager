@@ -962,10 +962,10 @@ NEW_FOLDER_TOO_MANY = Msg("ui.new.folder_too_many",
                           note="Mini App: folder creation was rate limited")
 
 # Artifacts: pages Claude publishes on claude.ai with its artifacts tools.
-# The list sits under the sessions; tapping one shows it inside the app.
+# The list has its own tab; tapping one shows it inside the app.
 ART_TITLE = Msg("ui.artifacts.title", "Artifacts",
-                note="Mini App: the heading of the list of pages Claude published on "
-                     "claude.ai (Claude's own word for them)")
+                note="Mini App: the label of the tab that lists the pages Claude published "
+                     "on claude.ai, and the heading of that list (Claude's own word for them)")
 ART_SHARE = Msg("ui.artifacts.share", "Share",
                 note="Mini App button: share artifacts with other people (opens the share "
                      "page, and on that page, saves the choice)")

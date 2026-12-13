@@ -26,11 +26,13 @@ from aipager.miniapp.static import SDK_SRC_TELEGRAM, SOURCE_INDEX_HTML, index_ht
 # 237,623 / 56,810 on 2026-10-13). Re-based 2026-12-07 when the session
 # page's Settings card (inline rename, model sheet, effort stops, mode
 # control and their confirm) pushed Russian to 304,001 bytes built,
-# 71,427 sent (it was 286,973 / 67,659).
-SENT_BUDGET_BYTES = 78_500
+# 71,427 sent (it was 286,973 / 67,659). Re-based 2026-12-13 when the
+# Artifacts tab (the list, an artifact's page, sharing, the deck viewer)
+# pushed Russian to 334,058 bytes built, 78,647 sent.
+SENT_BUDGET_BYTES = 86_500
 # A ceiling on the page as built: what a client that takes no gzip gets,
 # and a stop for an accidental embed (an image, a data file).
-PAGE_BUDGET_BYTES = 334_000
+PAGE_BUDGET_BYTES = 367_000
 
 SELF = index_html(sdk_from_self=True)
 FALLBACK = index_html(sdk_from_self=False)

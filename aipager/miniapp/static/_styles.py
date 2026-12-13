@@ -314,6 +314,9 @@ CSS = """
   .ns-name { font-weight: 600; }
 
   /* ---- top-level tabs: a segmented control ------------------------------ */
+  /* Four tabs (Artifacts, 2026-12-13): equal widths when they fit; when
+     they do not (a narrow phone, a long language), the bar scrolls
+     sideways inside itself and no label breaks. */
   .tabbar {
     display: flex;
     gap: 4px;
@@ -321,7 +324,11 @@ CSS = """
     padding: 4px;
     border-radius: 17px;
     background: var(--track);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
   }
+  .tabbar::-webkit-scrollbar { display: none; }
   .tabbar-btn {
     flex: 1 1 0;
     display: inline-flex;
@@ -335,13 +342,10 @@ CSS = """
     color: var(--ink-2);
     transition: background var(--t-base) var(--ease), color var(--t-base) var(--ease);
   }
-  /* Three tabs at 320px: long labels (ru, uk) may break onto a second
-     line, never past the bar. */
-  .tabbar-btn { min-width: 0; padding: 0 2px; }
-  .tabbar-label { min-width: 0; line-height: 18px; text-align: center; overflow-wrap: anywhere; hyphens: auto; }
-  /* A count on a narrow tab ("Sessions 12" at 320px) goes under the
-     label rather than breaking the word. */
-  .tabbar-btn { flex-wrap: wrap; column-gap: var(--s2); row-gap: 0; }
+  /* A tab is never narrower than its label (and its count): past the
+     bar's width the bar scrolls. */
+  .tabbar-btn { min-width: max-content; padding: 0 6px; }
+  .tabbar-label { line-height: 18px; text-align: center; white-space: nowrap; }
   .tabbar-btn.is-active {
     color: var(--ink);
     background: var(--surface);
@@ -1565,7 +1569,9 @@ CSS = """
   }
 
   /* ---- artifacts: the list, the page, sharing ------------------------- */
-  .art-head { display: flex; align-items: center; gap: var(--s2); margin-top: var(--s5); }
+  /* The list is the Artifacts tab's whole page: no gap above it. */
+  .art-wrap { margin-top: 0; }
+  .art-head { display: flex; align-items: center; gap: var(--s2); }
   .art-head .sect-title { flex: 1 1 auto; margin: 0 var(--s1); }
   .art-heading .ic { width: 16px; height: 16px; }
   .art-share-btn { min-height: 36px; }
