@@ -576,7 +576,7 @@ def test_the_page_has_its_own_magnifier_on_top_of_the_fit():
     assert "else{tx=0;ty=0;r.style.height=h+'px';" in page
     assert "if(z===1){scrollTo(x*s-cx,y*s-cy)}" in page
     # The browser leaves pinching and double taps to the page.
-    assert "touch-action: pan-x pan-y" in page
+    assert "touch-action: pan-x pan-y;" in page
     # A phone's browser never shrinks the page to fit the magnified slides
     # (Chromium widened its window to them without this).
     assert '<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1">' in page
@@ -619,3 +619,11 @@ def test_animations_end_at_once_as_in_the_types_preview():
             "try{a.finish()}catch(e){a.cancel()}})}") in page
     # Inside fix(), which runs once the page is parsed.
     assert page.index("function fix(){") < page.index("document.getAnimations()") < page.index("function fit(){")
+
+
+def test_the_page_has_no_overscroll_effect():
+    # Android's stretch at the top or bottom of a fling made the slides
+    # flash while it redrew them (operator, 2026-12-13: "only when I snap
+    # scroll and reach the top or bottom").
+    page = dk.build(_read(FakeDeckHelper()), title="t")[0].decode()
+    assert "touch-action: pan-x pan-y; overscroll-behavior: none }" in page

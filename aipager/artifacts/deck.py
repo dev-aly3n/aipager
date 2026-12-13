@@ -402,9 +402,11 @@ _BASE_CSS = _code(
 
 #: aipager's own: a gap and an edge between slides, which stack one under
 #: another.
+#: No overscroll effect: Android's stretch at the top and the bottom made
+#: the slides flash while it redrew them (live 2026-12-13).
 _STACK_CSS = _code(
     "html~{~overflow-x:~hidden;~-webkit-text-size-adjust:~100%;~text-size-adjust:~100%;"
-    "~touch-action:~pan-x~pan-y~}\n"
+    "~touch-action:~pan-x~pan-y;~overscroll-behavior:~none~}\n"
     "body~>~section~{~margin-bottom:~48px~!important;"
     "~box-shadow:~0~0~0~3px~rgba(128,128,128,.45)~}\n"
     "body~>~section:last-of-type~{~margin-bottom:~0~!important~}\n"
