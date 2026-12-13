@@ -536,3 +536,18 @@ def test_stale_order_entries_never_push_real_slides_past_the_cap(monkeypatch):
     monkeypatch.setattr(dk, "SLIDES_MAX", 2)
     deck = _read(FakeDeckHelper(_files(_index(order=["gone1", "gone2", "one", "two"]))))
     assert [s for s, _h in deck.slides] == ["one", "two"]
+
+
+def test_slides_are_scaled_with_a_transform_never_css_zoom():
+    # CSS zoom computes a slide's text at its shrunk size, which a browser's
+    # minimum font size then floors (Telegram's WebKit did, live 2026-12-13:
+    # card text too big, slides cut off); a transform scales the finished
+    # layout instead.
+    page = dk.build(_read(FakeDeckHelper()), title="t")[0].decode()
+    assert "b.transform='scale('+s+')'" in page and "b.transformOrigin='0 0'" in page
+    # Out of the flow, so the page scrolls by the scaled slides, not the
+    # full-size ones; the root takes the scaled height for the background.
+    assert "b.position='absolute'" in page
+    assert "document.documentElement.style.height=(document.body.scrollHeight*s)+'px'" in page
+    assert "zoom" not in page
+    assert "html { overflow-x: hidden; -webkit-text-size-adjust: 100%" in page

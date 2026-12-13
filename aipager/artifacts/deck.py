@@ -403,13 +403,21 @@ _BASE_CSS = _code(
 #: aipager's own: a gap and an edge between slides, which stack one under
 #: another.
 _STACK_CSS = _code(
+    "html~{~overflow-x:~hidden;~-webkit-text-size-adjust:~100%;~text-size-adjust:~100%~}\n"
     "body~>~section~{~margin-bottom:~48px~!important;"
     "~box-shadow:~0~0~0~3px~rgba(128,128,128,.45)~}\n"
     "body~>~section:last-of-type~{~margin-bottom:~0~!important~}\n"
 )
 
-# The preview's fixes, then the fit: every slide scaled to the frame's
-# width (CSS zoom on the body, again on a resize). Code, not text.
+# The preview's fixes, then the fit: the body (out of the flow, so the
+# page scrolls by its scaled size) scaled to the frame's width with a
+# transform, again on a resize, on load and once the fonts are in; the root
+# gets the scaled height (a body background image or gradient is sized
+# against it). Not CSS zoom: zoom computes text at its shrunk size, which a
+# browser's minimum font size then floors (Telegram's WebKit did, live
+# 2026-12-13: card text too big for its slide; reproduced in Firefox with a
+# 16px minimum); a transform lays the slide out at its full size and only
+# then scales the picture. Code, not text.
 _SCRIPT = _code(
     "<script>(function(W){"
     "function~fix(){"
@@ -423,10 +431,15 @@ _SCRIPT = _code(
     "var~p=e.parentElement,ps=p&&getComputedStyle(p);"
     "if(ps&&ps.display.indexOf('flex')>=0&&ps.flexDirection.indexOf('column')===0"
     "&&parseFloat(getComputedStyle(e).flexGrow)>0){e.style.minHeight='0'}});}"
-    "function~fit(){document.body.style.zoom=String(Math.max(0.05,"
-    "document.documentElement.clientWidth/W))}"
-    "addEventListener('DOMContentLoaded',function(){fix();fit()});"
-    "addEventListener('resize',fit);"
+    "function~fit(){var~b=document.body.style;"
+    "b.position='absolute';b.left='0';b.top='0';b.width=W+'px';"
+    "b.transformOrigin='0~0';"
+    "var~s=Math.max(0.05,document.documentElement.clientWidth/W);"
+    "b.transform='scale('+s+')';"
+    "document.documentElement.style.height=(document.body.scrollHeight*s)+'px'}"
+    "addEventListener('DOMContentLoaded',function(){fix();fit();"
+    "if(document.fonts&&document.fonts.ready){document.fonts.ready.then(fit)}});"
+    "addEventListener('resize',fit);addEventListener('load',fit);"
     "})(%(w)d);</script>"
 )
 
