@@ -171,6 +171,7 @@ def _run_row(item: dict) -> dict:
         "function formatAge() { return 'age'; }"
         "function openExternal(u) { did.external = u; }"
         "function openArtifact(s) { did.opened = s; }"
+        + re.search(r"var ART_KIND_ICONS = \{[^}]*\};", APP_JS).group(0) + "\n"
         + _function("artLinkOk") + "\n" + _function("artRow")
         + f"\nvar row = artRow({json.dumps(item)}, true); row.on.click();"
         "did.lines = row.kids[1].kids.map(function (k) { return k.textContent; });"

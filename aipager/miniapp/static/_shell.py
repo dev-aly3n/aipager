@@ -83,6 +83,10 @@ HTML_BODY = """\
   <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 0 1 13-5.1L19.5 9M19.5 4.5V9H15M19.5 12a7.5 7.5 0 0 1-13 5.1L4.5 15M4.5 19.5V15H9"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+  <symbol id="i-web" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 9h17"/><circle cx="6.6" cy="6.8" r=".8" fill="currentColor" stroke="none"/><circle cx="9.2" cy="6.8" r=".8" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-deck" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="11.5" rx="2"/><path d="M12 16v3.5M8.5 19.5h7M7.5 12.5l3-3 2.5 2 3.5-3.5"/></symbol>
+  <symbol id="i-sheet" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M4 9.5h16M4 14.8h16M9.8 9.5V20"/></symbol>
+  <symbol id="i-design" viewBox="0 0 24 24"><path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.9-.8 1.9-1.8 0-1.2-1.1-1.5-1.1-2.5 0-.9.7-1.6 1.7-1.6h2.2a3.8 3.8 0 0 0 3.8-3.8c0-4.1-3.8-7.3-8.5-7.3z"/><circle cx="7.8" cy="11.2" r="1.1" fill="currentColor" stroke="none"/><circle cx="10.4" cy="7.6" r="1.1" fill="currentColor" stroke="none"/><circle cx="14.8" cy="7.9" r="1.1" fill="currentColor" stroke="none"/></symbol>
   <symbol id="i-page" viewBox="0 0 24 24"><path d="M7 3.5h7l4 4v13H7z"/><path d="M14 3.5v4h4M9.5 12.5h5M9.5 16h5"/></symbol>
   <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4.5 16.5a7.5 7.5 0 1 1 15 0"/><path d="M12 16.5l3.5-4.5"/></symbol>
 </svg>
@@ -102,7 +106,7 @@ HTML_BODY = """\
 
 <nav class="tabbar" id="tabbar" aria-label="Sections" data-i18n-label="ui.shell.sections_aria">
   <button type="button" class="tabbar-btn is-active" id="maintab-sessions"><span class="tabbar-label" data-i18n="ui.tab.sessions">Sessions</span><span id="waiting-badge" class="badge" hidden></span></button>
-  <button type="button" class="tabbar-btn" id="maintab-artifacts" hidden><span class="tabbar-label" data-i18n="ui.artifacts.title">Artifacts</span></button>
+  <button type="button" class="tabbar-btn" id="maintab-artifacts"><span class="tabbar-label" data-i18n="ui.artifacts.title">Artifacts</span></button>
   <button type="button" class="tabbar-btn" id="maintab-usage"><span class="tabbar-label" data-i18n="ui.tab.usage">Usage</span></button>
   <button type="button" class="tabbar-btn" id="maintab-settings"><span class="tabbar-label" data-i18n="ui.tab.settings">Settings</span></button>
 </nav>
@@ -133,14 +137,14 @@ HTML_BODY = """\
 </section>
 
 <section id="view-artifacts" hidden>
-  <div id="art-wrap" class="shelf art-wrap" hidden>
+  <div id="art-wrap" class="shelf art-wrap">
     <div class="art-head">
       <h2 class="sect-title art-heading"><svg class="ic" aria-hidden="true"><use href="#i-page"></use></svg><span data-i18n="ui.artifacts.title">Artifacts</span></h2>
       <button type="button" id="art-share-btn" class="updates-again art-share-btn" data-i18n="ui.artifacts.share" hidden>Share</button>
     </div>
     <p id="art-note" class="sect-note" hidden></p>
     <button type="button" id="art-list-retry" class="updates-again" data-i18n="ui.btn.try_again" hidden>Try again</button>
-    <div id="art-list" class="shelf-list" hidden></div>
+    <div id="art-list" class="art-grid" hidden></div>
   </div>
 </section>
 

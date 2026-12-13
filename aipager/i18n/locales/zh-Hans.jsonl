@@ -1223,6 +1223,7 @@
 {"k": "ui.artifacts.loading", "src": "e4c5727b", "v": "请稍等，正在加载工件。"}
 {"k": "ui.artifacts.navigated", "src": "b347b301", "v": "这个页面试图打开其他地址，所以已被关闭。请在 claude.ai 打开。"}
 {"k": "ui.artifacts.no_connector", "src": "655b9cfb", "v": "Claude Code 目前没有这个 claude.ai 账号的工件连接器。"}
+{"k": "ui.artifacts.none_shared", "src": "3e65d083", "v": "还没有人与你分享任何内容。"}
 {"k": "ui.artifacts.open_failed", "src": "29f5edf5", "v": "无法加载这个工件。请重试。"}
 {"k": "ui.artifacts.open_site", "src": "547cdc93", "v": "在 claude.ai 打开"}
 {"k": "ui.artifacts.opens_outside", "src": "5eed9fff", "v": "在 claude.ai 打开"}

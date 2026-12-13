@@ -141,7 +141,46 @@ def test_an_unavailable_helper_shows_the_owner_why_and_hides_from_others(
     owner, bob = _requests(run_async, srv, [("GET", "/api/artifacts", _hdr(OWNER), None),
                                             ("GET", "/api/artifacts", _hdr(BOB), None)])
     assert (owner[1]["state"], owner[1]["reason"]) == ("unavailable", "no_login")
-    assert bob[1]["state"] == "hidden" and "reason" not in bob[1]
+    # Something is shared with Bob: "hidden" would tell him nothing was
+    # (review, 2026-12-13); he is told it could not be loaded, without why.
+    assert bob[1] == {"state": "failed", "owner": False, "items": []}
+
+
+def test_a_member_with_shares_waits_while_the_list_is_read(mk_bot, run_async, fake,
+                                                           monkeypatch):
+    import asyncio
+
+    from aipager.miniapp import artifact_routes
+    monkeypatch.setattr(artifact_routes, "LIST_WAIT", 0.0)
+    sv.save_shares({BOB: {"s1"}})
+    srv = _server(mk_bot)
+    real_call = fake.call
+    gate = {}
+
+    async def slow_call(tool, arguments):
+        if tool == "list_artifacts":
+            await gate["release"].wait()
+        return await real_call(tool, arguments)
+    fake.call = slow_call
+
+    async def _run():
+        gate["release"] = asyncio.Event()
+        client = TestClient(TestServer(srv._build_app()))
+        await client.start_server()
+        try:
+            got = await client.get("/api/artifacts", headers=_hdr(BOB))
+            first = await got.json()
+            gate["release"].set()
+            return first
+        finally:
+            await client.close()
+    first = run_async(_run())
+    assert first == {"state": "loading", "owner": False, "items": []}
+
+
+def test_a_member_with_nothing_shared_still_gets_hidden(mk_bot, run_async, fake):
+    _s, data, _h = _one(run_async, _server(mk_bot), "GET", "/api/artifacts", _hdr(BOB))
+    assert data == {"state": "hidden", "owner": False, "items": []}
 
 
 def test_the_list_needs_a_signed_in_member(mk_bot, run_async, fake):
@@ -460,6 +499,19 @@ def test_a_typed_row_carries_its_link_and_is_not_shareable(mk_bot, run_async, fa
     assert rows["s2"]["shareable"] is False and rows["s1"]["shareable"] is True
     assert "outside" not in rows["s1"] and "url" not in rows["s1"]
     assert data["can_share"] is True
+
+
+def test_each_row_says_its_kind_for_its_card(mk_bot, run_async, fake):
+    from tests.test_artifacts_service import _list_answer
+    fake.lists = [_list_answer(
+        {"slug": "s1", "title": "Report", "version": "v1", "rel": "mine"},
+        {"slug": "s2", "title": "Plan", "version": "v1", "rel": "mine",
+         "made_from_type": True, "type_title": "Docs"},
+        {"slug": "s3", "title": "Odd", "version": "v1", "rel": "mine",
+         "made_from_type": True, "type_title": "Whiteboards"})]
+    _s, data, _h = _one(run_async, _server(mk_bot), "GET", "/api/artifacts", _hdr(OWNER))
+    kinds = {i["slug"]: i["kind"] for i in data["items"]}
+    assert kinds == {"s1": "page", "s2": "doc", "s3": "typed"}
 
 
 def test_only_typed_artifacts_leave_nothing_to_share(mk_bot, run_async, fake):

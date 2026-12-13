@@ -119,7 +119,12 @@ class ArtifactRoutesMixin:
                                     wait=LIST_WAIT)
         if listing.status != "ok":
             if not owner:
-                return web.json_response({"state": "hidden", "owner": False, "items": []})
+                # Something is shared with this person, but the owner's list
+                # is still being read or cannot be read now: say that (never
+                # "hidden", which the page reads as nothing shared), with no
+                # reason (the owner's sign-in is the owner's) and no titles.
+                state = "loading" if listing.status == "loading" else "failed"
+                return web.json_response({"state": state, "owner": False, "items": []})
             return web.json_response({"state": listing.status, "reason": listing.reason,
                                       "owner": True, "items": []})
         shares = sv.load_shares() if owner else {}
@@ -133,7 +138,8 @@ class ArtifactRoutesMixin:
                     counts[slug] = counts.get(slug, 0) + 1
         items = []
         for item in svc.visible(listing.items, owner=owner, person=user_id):
-            row = {"slug": item.slug, "title": item.title, "updated": item.updated}
+            row = {"slug": item.slug, "title": item.title, "updated": item.updated,
+                   "kind": item.kind}
             if owner:
                 row["shared"] = counts.get(item.slug, 0)
                 row["mine"] = item.mine

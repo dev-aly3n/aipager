@@ -1223,6 +1223,7 @@
 {"k": "ui.artifacts.loading", "src": "e4c5727b", "v": "Un instant, nous chargeons l'artefact."}
 {"k": "ui.artifacts.navigated", "src": "b347b301", "v": "Cette page a voulu ouvrir une autre adresse, elle a donc été fermée. Ouvrez-la sur claude.ai."}
 {"k": "ui.artifacts.no_connector", "src": "655b9cfb", "v": "Claude Code n'a pas de connecteur d'artefacts pour ce compte claude.ai pour le moment."}
+{"k": "ui.artifacts.none_shared", "src": "3e65d083", "v": "Rien n'a encore été partagé avec vous."}
 {"k": "ui.artifacts.open_failed", "src": "29f5edf5", "v": "Impossible de charger cet artefact. Réessayez."}
 {"k": "ui.artifacts.open_site", "src": "547cdc93", "v": "Ouvrir sur claude.ai"}
 {"k": "ui.artifacts.opens_outside", "src": "5eed9fff", "v": "S'ouvre sur claude.ai"}

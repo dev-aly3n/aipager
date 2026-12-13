@@ -89,6 +89,9 @@ class Item:
     typed: bool = False
     #: The type's slug, when the connector names it.
     type_slug: str = ""
+    #: The type's name as the connector gives it ("Docs"), for ``kind``
+    #: when the slug is not one this module knows.
+    type_title: str = ""
 
     @property
     def deck(self) -> bool:
@@ -102,6 +105,18 @@ class Item:
         """Opens only on claude.ai: made from a type, and not a deck drawn
         here (a Doc, a Sheet, a deck someone shared with the owner)."""
         return self.typed and not self.deck
+
+    @property
+    def kind(self) -> str:
+        """What the list card shows it as: ``page`` (a page of its own),
+        ``deck``, ``doc``, ``sheet``, ``design`` (a design system) or
+        ``typed`` (made from another type)."""
+        if not self.typed:
+            return "page"
+        known = _TYPE_KINDS.get(self.type_slug)
+        if known:
+            return known
+        return _TYPE_TITLE_KINDS.get("".join(self.type_title.lower().split()), "typed")
 
     @property
     def shareable(self) -> bool:
@@ -217,6 +232,19 @@ def _entries(value: Any, hint: str = "", depth: int = 0) -> list[tuple[list, str
     return []
 
 
+#: claude.ai's own artifact types, by the slugs its list gives them
+#: (``type_slug``, read from the owner's list on 2026-12-13; a type is
+#: one artifact, so its slug is the same for every account) and, when a
+#: slug is new, by their names (lower case, no spaces).
+_TYPE_KINDS = {
+    _deck.SLIDES_TYPE: "deck",
+    "c8f0b311-af6a-4d22-a07b-61eb818fc35d": "doc",
+    "c8d96734-5e32-4d19-8f44-7bfb7f01b7e0": "sheet",
+    "23336be2-ea67-47fa-abc1-ead8c645a326": "design",
+}
+_TYPE_TITLE_KINDS = {"slides": "deck", "docs": "doc", "sheets": "sheet",
+                     "designsystem": "design"}
+
 _OWNERSHIP_KEYS = ("rel", "ownership", "owner", "relation", "source", "whose", "kind",
                    "access", "role", "origin")
 
@@ -229,6 +257,11 @@ def _is_typed(entry: dict) -> bool:
         return True
     slug = entry.get("type_slug")
     return isinstance(slug, str) and bool(slug.strip())
+
+
+def _type_title(entry: dict) -> str:
+    title = entry.get("type_title")
+    return title[:60] if isinstance(title, str) else ""
 
 
 def _type_slug(entry: dict) -> str:
@@ -323,6 +356,7 @@ def parse_list(text: str) -> tuple[list[Item], str]:
                     mine=_is_mine(entry, hint),
                     typed=_is_typed(entry),
                     type_slug=_type_slug(entry),
+                    type_title=_type_title(entry),
                 ))
         break
     return items, cursor

@@ -5335,6 +5335,7 @@ APP_JS = r"""
       art.loading = 0;
       art.loadedAt = Date.now();
       if (r.status === 200) { art.data = r.data; }
+      else if (!art.data || art.data.retrying) { art.data = ART_UNANSWERED; }   // never stuck on "loading"
       renderArtifacts();
       // Still being read: ask again soon instead of in 30 s.
       if (r.status === 200 && r.data && r.data.state === "loading") {
@@ -5343,32 +5344,34 @@ APP_JS = r"""
     }, function () {
       art.loading = 0;
       art.loadedAt = Date.now();
+      if (!art.data || art.data.retrying) { art.data = ART_UNANSWERED; renderArtifacts(); }
     });
   }
+
+  // The list was never answered (the server or the network failed): the
+  // tab says so and offers Try again, instead of loading for ever.
+  var ART_UNANSWERED = { state: "failed", owner: false, unanswered: true, items: [] };
 
   var ART_SHOWN = { ok: true, unavailable: true, failed: true, loading: true };
   var ART_LOADING_POLL_MS = 2000;
 
   function renderArtifacts() {
-    var d = art.data;
     var wrap = document.getElementById("art-wrap");
-    var shown = !!(d && ART_SHOWN[d.state]);
-    // The Artifacts tab is there exactly when the list is.
-    document.getElementById("maintab-artifacts").hidden = !shown;
-    if (!shown) {
-      wrap.hidden = true;
-      if (mainTab === "artifacts") { leaveArtifactsTab(); }
-      return;
-    }
-    var items = d.items || [];
+    // The tab is always there (like Usage): before the first answer it
+    // says the list is loading, and someone with nothing shared (the
+    // server's "hidden", or any state the page does not know) is told so,
+    // with no list.
+    var d = art.data || { state: "loading", owner: false, items: [] };
+    var known = !!ART_SHOWN[d.state];
+    var items = known ? (d.items || []) : [];
     var sig = JSON.stringify([d.state, d.owner, d.can_share, items, L.code,
                               Math.floor(Date.now() / 60000)]);
-    if (sig === art.sig && !wrap.hidden) { return; }
+    if (sig === art.sig) { return; }
     art.sig = sig;
-    wrap.hidden = false;
-    document.getElementById("art-share-btn").hidden = !d.can_share;
+    document.getElementById("art-share-btn").hidden = !(known && d.can_share);
     var msg = "";
-    if (d.state === "loading") { msg = t("ui.artifacts.list_loading"); }
+    if (!known) { msg = t("ui.artifacts.none_shared"); }
+    else if (d.state === "loading") { msg = t("ui.artifacts.list_loading"); }
     else if (d.state === "unavailable") { msg = t(artReasonKey(d.reason)); }
     else if (d.state === "failed") { msg = t("ui.artifacts.failed"); }
     else if (!items.length) { msg = t("ui.artifacts.empty"); }
@@ -5377,7 +5380,7 @@ APP_JS = r"""
     setText(note, msg);
     note.classList.toggle("is-loading", d.state === "loading");
     document.getElementById("art-list-retry").hidden =
-      !(d.owner && (d.state === "unavailable" || d.state === "failed"));
+      !((d.owner || d.unanswered) && (d.state === "unavailable" || d.state === "failed"));
     var list = document.getElementById("art-list");
     list.hidden = !items.length;
     list.innerHTML = "";
@@ -5394,37 +5397,55 @@ APP_JS = r"""
     return "ui.artifacts.unreachable";
   }
 
+  // What a card shows for each kind the server names (its icon); an
+  // unknown kind is drawn as a page.
+  var ART_KIND_ICONS = { page: "web", deck: "deck", doc: "page", sheet: "sheet",
+                         design: "design", typed: "spark" };
+
+  // One card, as claude.ai's gallery shows them: a preview panel for the
+  // artifact's kind (claude.ai gives no picture of the page), then the
+  // title and when it changed.
   function artRow(it, owner) {
-    var row = make("button", "shelf-row art-row");
-    var mark = make("span", "art-icon");
-    mark.innerHTML = icon("page");
-    var text = make("span", "shelf-text");
-    var label = make("span", "shelf-label");
+    var card = make("button", "art-card");
+    card.type = "button";
+    var kind = Object.prototype.hasOwnProperty.call(ART_KIND_ICONS, it.kind) ? it.kind : "page";
+    // The panel is a picture: what it says (the kind, opens on claude.ai)
+    // is in the card's text too, so screen readers skip it.
+    var thumb = make("span", "art-thumb art-k-" + kind);
+    thumb.setAttribute("aria-hidden", "true");
+    thumb.innerHTML = icon(ART_KIND_ICONS[kind], "art-kind");
+    // Made from a claude.ai type (a Doc, a Sheet): it opens only there.
+    // The badge says so at a glance; a tap shows its page in the app with
+    // Open on claude.ai (the browser opens only on that second tap).
+    if (it.outside) {
+      var badge = make("span", "art-out");
+      badge.innerHTML = icon("open");
+      thumb.appendChild(badge);
+    }
+    var text = make("span", "art-text");
+    var label = make("span", "art-name");
     label.setAttribute("dir", "auto");      // someone's title, any script
     label.textContent = plain(it.title);
     text.appendChild(label);
     if (owner && it.shared) {
-      var meta = make("span", "shelf-meta");
+      var meta = make("span", "art-meta");
       meta.textContent = tn("ui.artifacts.shared_with", it.shared);
       text.appendChild(meta);
     }
-    // Made from a claude.ai type (a slide deck): it opens only there. A tap
-    // shows its page in the app with Open on claude.ai (the browser opens
-    // only on that second, deliberate tap).
     if (it.outside) {
-      var where = make("span", "shelf-meta");
+      var where = make("span", "art-meta art-where");
       where.textContent = t("ui.artifacts.opens_outside");
       text.appendChild(where);
     }
-    row.appendChild(mark);
-    row.appendChild(text);
     if (typeof it.updated === "number") {
-      var age = make("span", "shelf-age");
+      var age = make("span", "art-meta");
       age.textContent = formatAge(Math.max(0, Date.now() / 1000 - it.updated));
-      row.appendChild(age);
+      text.appendChild(age);
     }
-    row.addEventListener("click", function () { openArtifact(it.slug, it.title); });
-    return row;
+    card.appendChild(thumb);
+    card.appendChild(text);
+    card.addEventListener("click", function () { openArtifact(it.slug, it.title); });
+    return card;
   }
 
   // The page: "sit tight" at once, the frame when the ticket is there.
@@ -5761,7 +5782,10 @@ APP_JS = r"""
   }
 
   document.getElementById("art-list-retry").addEventListener("click", function () {
-    art.data = { state: "loading", owner: true, items: [] };
+    // A placeholder until the answer: if Try again fails too, the tab
+    // says so again (it is not a list to keep).
+    art.data = { state: "loading", owner: !!(art.data && art.data.owner), items: [],
+                 retrying: true };
     art.sig = "";
     renderArtifacts();
     artLoad(true);
@@ -5815,19 +5839,11 @@ APP_JS = r"""
   }
 
   // The Artifacts tab: the list as last read, and a fresh read when it is
-  // due (the sessions' poll reads it too, so the tab can appear).
+  // due (the sessions' poll reads it too, after the sessions).
   function openArtifactsTab() {
     showView("artifacts");
     renderArtifacts();
     artLoad(false);
-  }
-
-  // The list went away (nothing shared any more, the chat changed): the
-  // tab goes, and whoever was on it is taken to Sessions. On a page
-  // opened from it, Back goes to Sessions instead.
-  function leaveArtifactsTab() {
-    if (currentView.type === "artifacts") { setMainTab("sessions"); }
-    else { markMainTab("sessions"); }
   }
 
   if (tg && tg.BackButton) {

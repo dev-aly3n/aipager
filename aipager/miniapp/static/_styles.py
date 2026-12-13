@@ -1575,8 +1575,86 @@ CSS = """
   .art-head .sect-title { flex: 1 1 auto; margin: 0 var(--s1); }
   .art-heading .ic { width: 16px; height: 16px; }
   .art-share-btn { min-height: 36px; }
-  .art-icon { flex: 0 0 auto; display: flex; color: var(--ink-3); }
-  .art-row .shelf-label { color: var(--ink); }
+  /* The list: cards in a grid, as in claude.ai's gallery (two across on a
+     phone). claude.ai gives no picture of a page, so the preview panel
+     shows the artifact's kind, each in its own tint. */
+  .art-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+    gap: var(--s3);
+    margin-top: var(--s3);
+  }
+  .art-card {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 0;
+    text-align: start;
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--r-ctl);
+    overflow: hidden;
+    transition: transform var(--t-base) var(--ease);
+  }
+  .art-card:active { transform: scale(0.98); }
+  .art-thumb {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 16 / 10;
+    min-height: 84px;
+    color: var(--k);
+    background: var(--fill);
+  }
+  .art-thumb .art-kind { width: 34px; height: 34px; }
+  .art-k-page { --k: var(--accent); }
+  .art-k-deck { --k: var(--lamp-need); }
+  .art-k-doc { --k: #3b6fd9; }
+  .art-k-sheet { --k: #1f9d55; }
+  .art-k-design { --k: #8b5cf6; }
+  .art-k-typed { --k: var(--ink-3); }
+  html[data-scheme="dark"] .art-k-doc { --k: #7fa3f5; }
+  html[data-scheme="dark"] .art-k-sheet { --k: #4cc488; }
+  html[data-scheme="dark"] .art-k-design { --k: #b39dff; }
+  @supports (color: color-mix(in srgb, red 50%, blue)) {
+    .art-thumb { background: color-mix(in srgb, var(--k) 13%, var(--surface)); }
+  }
+  /* Opens only on claude.ai: a badge in the preview's corner. */
+  .art-out {
+    position: absolute;
+    top: var(--s2);
+    inset-inline-end: var(--s2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    color: var(--ink-2);
+    background: var(--surface);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
+  }
+  .art-out .ic { width: 15px; height: 15px; }
+  .art-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: var(--s2) var(--s3) var(--s3); }
+  .art-name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    font-size: 14px;
+    line-height: 19px;
+    font-weight: 600;
+  }
+  .art-meta {
+    overflow-wrap: anywhere;
+    font-size: var(--fs-cap);
+    line-height: var(--lh-cap);
+    color: var(--ink-3);
+  }
+  .art-where { color: var(--ink-2); }
   .art-bar { display: flex; align-items: center; gap: var(--s2); margin-bottom: var(--s2); }
   .art-title { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 15px; line-height: 20px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .art-site { flex: 0 0 auto; min-height: 32px; padding: 0 var(--s3); font-size: var(--fs-cap); }

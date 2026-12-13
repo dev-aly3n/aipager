@@ -1223,6 +1223,7 @@
 {"k": "ui.artifacts.loading", "src": "e4c5727b", "v": "Подожди немного, загружаем артефакт."}
 {"k": "ui.artifacts.navigated", "src": "b347b301", "v": "Эта страница попыталась открыть другой адрес, поэтому её закрыли. Открой её на claude.ai."}
 {"k": "ui.artifacts.no_connector", "src": "655b9cfb", "v": "Сейчас у Claude Code нет коннектора артефактов для этого аккаунта claude.ai."}
+{"k": "ui.artifacts.none_shared", "src": "3e65d083", "v": "С тобой пока ничем не поделились."}
 {"k": "ui.artifacts.open_failed", "src": "29f5edf5", "v": "Не удалось загрузить этот артефакт. Попробуй ещё раз."}
 {"k": "ui.artifacts.open_site", "src": "547cdc93", "v": "Открыть на claude.ai"}
 {"k": "ui.artifacts.opens_outside", "src": "5eed9fff", "v": "Открывается на claude.ai"}

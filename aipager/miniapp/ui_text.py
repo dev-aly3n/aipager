@@ -972,14 +972,18 @@ ART_SHARE = Msg("ui.artifacts.share", "Share",
 ART_EMPTY = Msg("ui.artifacts.empty",
                 "No artifacts yet. When Claude publishes a page, it shows up here.",
                 note="Mini App: the owner has no artifacts")
+ART_NONE_SHARED = Msg("ui.artifacts.none_shared", "Nothing has been shared with you yet.",
+                      note="Mini App: the Artifacts tab of someone the owner has not shared "
+                           "any artifact with")
 ART_UNAVAILABLE = Msg("ui.artifacts.unavailable",
                       "Artifacts need Claude Code signed in with a claude.ai account.",
                       note="Mini App, owner only: artifacts cannot be listed with an API key, "
                            "a gateway or another provider")
 ART_FAILED = Msg("ui.artifacts.failed", "Couldn't load the artifacts. Try again in a moment.")
 ART_LIST_LOADING = Msg("ui.artifacts.list_loading", "Loading your artifacts...",
-                       note="Mini App, owner only: the list of artifacts is being fetched; "
-                            "the first time takes up to half a minute")
+                       note="Mini App: the list of artifacts is being fetched (for "
+                            "someone the owner shared with, the owner's list); the first time "
+                            "takes up to half a minute")
 ART_TOO_OLD = Msg("ui.artifacts.too_old",
                   "Artifacts need a newer Claude Code. Update it, then try again.",
                   note="Mini App, owner only: the installed Claude Code cannot fetch artifacts")

@@ -1223,6 +1223,7 @@
 {"k": "ui.artifacts.loading", "src": "e4c5727b", "v": "잠시만 기다려 주세요. 아티팩트를 불러오는 중이에요."}
 {"k": "ui.artifacts.navigated", "src": "b347b301", "v": "이 페이지가 다른 주소를 열려고 해서 닫았어요. claude.ai에서 열어 주세요."}
 {"k": "ui.artifacts.no_connector", "src": "655b9cfb", "v": "지금은 이 claude.ai 계정에 대한 Claude Code의 아티팩트 커넥터가 없어요."}
+{"k": "ui.artifacts.none_shared", "src": "3e65d083", "v": "아직 나에게 공유된 항목이 없어요."}
 {"k": "ui.artifacts.open_failed", "src": "29f5edf5", "v": "이 아티팩트를 불러오지 못했어요. 다시 시도해 주세요."}
 {"k": "ui.artifacts.open_site", "src": "547cdc93", "v": "claude.ai에서 열기"}
 {"k": "ui.artifacts.opens_outside", "src": "5eed9fff", "v": "claude.ai에서 열려요"}

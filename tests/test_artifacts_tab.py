@@ -53,7 +53,6 @@ El.prototype.appendChild = function (k) { this.kids.push(k); };
 El.prototype.getBoundingClientRect = function () { return this.rect || { left: 0, right: 10 }; };
 var document = { getElementById: function (id) { return els[id] || (els[id] = new El(id)); } };
 els['maintab-artifacts'] = new El('maintab-artifacts');
-els['maintab-artifacts'].hidden = true;
 // The bar shows 0-100; the Artifacts tab sticks out past its end by 50.
 els.tabbar = new El('tabbar'); els.tabbar.rect = { left: 0, right: 100 }; els.tabbar.scrollLeft = 0;
 els['maintab-artifacts'].rect = { left: 90, right: 150 };
@@ -73,8 +72,7 @@ var art = { data: null, sig: '' };
 var mainTab = 'sessions';
 """
 
-_FUNCS = ("markMainTab", "setMainTab", "openArtifactsTab", "leaveArtifactsTab",
-          "renderArtifacts", "showGrid")
+_FUNCS = ("markMainTab", "setMainTab", "openArtifactsTab", "renderArtifacts", "showGrid")
 
 
 def _run(steps: str) -> dict:
@@ -85,6 +83,11 @@ def _run(steps: str) -> dict:
     script = (_SHIM + tabs + "\n" + shown + "\n" + "\n".join(_function(f) for f in _FUNCS) + "\n" + steps
               + "\ndid.mainTab = mainTab; did.view = currentView.type;"
               "did.tabHidden = els['maintab-artifacts'].hidden; did.barScroll = els.tabbar.scrollLeft;"
+              "did.note = els['art-note'] ? { hidden: els['art-note'].hidden, text: els['art-note'].text } : null;"
+              "did.list = els['art-list'] ? { hidden: els['art-list'].hidden, n: els['art-list'].kids.length } : null;"
+              "did.share = els['art-share-btn'] ? els['art-share-btn'].hidden : null;"
+              "did.retry = els['art-list-retry'] ? els['art-list-retry'].hidden : null;"
+              "did.artData = art.data;"
               "did.active = {}; ['sessions','artifacts','usage','settings'].forEach(function (n) {"
               "  did.active[n] = !!document.getElementById('maintab-' + n).cls['is-active']; });"
               "process.stdout.write(JSON.stringify(did));")
@@ -98,13 +101,19 @@ _OK = "art.data = { state: 'ok', owner: true, can_share: true, items: [{ slug: '
 
 # -- the page's markup ------------------------------------------------------------
 
-def test_four_tabs_in_order_and_the_artifacts_one_starts_hidden():
+def test_four_tabs_in_order_all_in_the_first_paint():
+    # Operator, 2026-12-13: "the first look 3 tabs and then after a few
+    # sec 4th tab coming into the page". Every tab is in the markup, none
+    # waits for an answer, and the script never hides one.
     bar = SHELL_HTML[SHELL_HTML.index('<nav class="tabbar"'):SHELL_HTML.index("</nav>")]
     ids = re.findall(r'id="maintab-(\w+)"', bar)
     assert ids == ["sessions", "artifacts", "usage", "settings"]
-    tab = re.search(r'<button[^>]*id="maintab-artifacts"[^>]*>', bar).group(0)
-    assert " hidden" in tab, "the tab waits for the list"
+    for tab in re.findall(r'<button[^>]*id="maintab-\w+"[^>]*>', bar):
+        assert not re.search(r"\shidden(\s|>|=)", tab), tab
     assert 'data-i18n="ui.artifacts.title"' in bar
+    assert not re.search(r'getElementById\("maintab-[a-z]+"\)\s*\.hidden\s*=', APP_JS)
+    # The list's own box is shown from the start too (its page decides).
+    assert re.search(r'<div id="art-wrap" class="shelf art-wrap">', SHELL_HTML)
 
 
 def test_the_list_lives_on_its_own_page_not_under_the_sessions():
@@ -141,18 +150,119 @@ def test_the_tab_bar_scrolls_sideways_instead_of_breaking_a_label():
 
 @needs_node
 @pytest.mark.parametrize("state", ["hidden", "none", "", "weird"])
-def test_no_tab_for_a_list_that_is_not_shown(state):
-    # "hidden" is what the server sends a member with nothing shared.
-    did = _run(f"art.data = {{ state: '{state}', items: [{{ slug: 's1' }}] }}; renderArtifacts();")
-    assert did["tabHidden"] is True
+def test_nothing_shared_says_so_and_shows_no_list(state):
+    # "hidden" is what the server sends a member with nothing shared; any
+    # state the page does not know reads the same (no titles, no Share).
+    did = _run(f"art.data = {{ state: '{state}', owner: true, can_share: true,"
+               f" items: [{{ slug: 's1' }}] }}; setMainTab('artifacts');")
+    assert did["tabHidden"] is False and did["view"] == "artifacts"
+    assert did["note"] == {"hidden": False, "text": "ui.artifacts.none_shared"}
+    assert did["list"] == {"hidden": True, "n": 0}
+    assert did["share"] is True and did["retry"] is True
 
 
 @needs_node
-def test_the_tab_shows_exactly_when_the_list_does():
-    assert _run("renderArtifacts();")["tabHidden"] is True
-    assert _run(_OK + "renderArtifacts();")["tabHidden"] is False
-    gone = _run(_OK + "renderArtifacts(); art.data = { state: 'hidden', items: [] }; renderArtifacts();")
-    assert gone["tabHidden"] is True
+def test_before_the_first_answer_the_tab_says_it_is_loading():
+    did = _run("setMainTab('artifacts');")
+    assert did["view"] == "artifacts" and did["tabHidden"] is False
+    assert did["note"] == {"hidden": False, "text": "ui.artifacts.list_loading"}
+    assert did["list"]["hidden"] is True and did["share"] is True
+
+
+@needs_node
+def test_a_member_whose_list_is_not_ready_is_not_told_nothing_was_shared():
+    for state, line in (("loading", "ui.artifacts.list_loading"), ("failed", "ui.artifacts.failed")):
+        did = _run(f"art.data = {{ state: '{state}', owner: false, items: [] }}; setMainTab('artifacts');")
+        assert did["note"] == {"hidden": False, "text": line}
+        assert did["retry"] is True and did["share"] is True
+
+
+def _load(answer: str, before: str = "") -> dict:
+    """artLoad in node with the list request answering *answer* (a JS
+    promise expression), after *before* (JavaScript; nothing read yet by
+    default)."""
+    script = (_SHIM + "var chatList = [];"
+              + "function artFetch() { return " + answer + "; }"
+              "var ART_LOADING_POLL_MS = 2000, ART_LIST_EVERY_MS = 30000;"
+              + re.search(r"var ART_SHOWN = \{[^}]*\};", APP_JS).group(0)
+              + re.search(r"var ART_UNANSWERED = \{[^}]*\};", APP_JS).group(0)
+              + "\n" + _function("renderArtifacts") + "\n" + _function("artLoad")
+              + "\n" + before + "\nartLoad(false); setTimeout(function () {"
+              "did.data = art.data; did.note = document.getElementById('art-note').text;"
+              "did.retry = document.getElementById('art-list-retry').hidden;"
+              "process.stdout.write(JSON.stringify(did)); }, 20);")
+    out = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30)
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout)
+
+
+@needs_node
+@pytest.mark.parametrize("answer", ["Promise.resolve({ status: 500, data: {} })",
+                                    "Promise.reject(new Error('offline'))"],
+                         ids=["server-error", "network-error"])
+def test_a_list_never_answered_says_so_with_try_again(answer):
+    # Review, 2026-12-13: the tab must not say "loading" for ever.
+    did = _load(answer)
+    assert did["data"]["state"] == "failed" and did["data"]["unanswered"] is True
+    assert did["note"] == "ui.artifacts.failed" and did["retry"] is False
+
+
+def _retry_handler() -> str:
+    """The body of the Try again button's click handler."""
+    start = APP_JS.index('getElementById("art-list-retry").addEventListener("click", function () {')
+    body = APP_JS[APP_JS.index("{", APP_JS.index("function ()", start)) + 1:]
+    return body[:body.index("\n  });")]
+
+
+@needs_node
+@pytest.mark.parametrize("answer", ["Promise.resolve({ status: 500, data: {} })",
+                                    "Promise.reject(new Error('offline'))"],
+                         ids=["server-error", "network-error"])
+@pytest.mark.parametrize("owner", [True, False])
+def test_a_failed_try_again_says_so_again(answer, owner):
+    # Review 2: Try again's placeholder must not turn a second failure
+    # into "loading" for ever.
+    before = (f"art.data = {{ state: 'failed', owner: {json.dumps(owner)}, items: [] }};"
+              + _retry_handler().replace("artLoad(true);", ""))
+    did = _load(answer, before=before)
+    assert did["data"]["state"] == "failed" and did["data"]["unanswered"] is True
+    assert did["note"] == "ui.artifacts.failed" and did["retry"] is False
+
+
+@needs_node
+@pytest.mark.parametrize("owner", [True, False])
+def test_try_again_keeps_whose_list_it_is(owner):
+    did = _run(f"art.data = {{ state: 'failed', owner: {json.dumps(owner)}, items: [] }};"
+               "function artLoad() {}" + _retry_handler())
+    assert did["note"]["text"] == "ui.artifacts.list_loading"
+    # The owner flag decides Try again and Share; it is not invented.
+    assert did["artData"]["owner"] is owner and did["artData"]["retrying"] is True
+    assert did["retry"] is True
+
+
+@needs_node
+@pytest.mark.parametrize("answer", ["Promise.resolve({ status: 500, data: {} })",
+                                    "Promise.reject(new Error('offline'))"],
+                         ids=["server-error", "network-error"])
+def test_a_later_failure_keeps_the_list_it_had(answer):
+    did = _load(answer, before="art.data = { state: 'ok', owner: true, items: [{ slug: 's1' }] };")
+    assert did["data"]["state"] == "ok" and did["data"]["items"] == [{"slug": "s1"}]
+
+
+@needs_node
+def test_the_owners_list_shows_with_share():
+    did = _run(_OK + "setMainTab('artifacts');")
+    assert did["note"]["hidden"] is True
+    assert did["list"] == {"hidden": False, "n": 1} and did["share"] is False
+
+
+@needs_node
+def test_the_list_going_away_leaves_the_tab_and_the_viewer_where_they_are():
+    did = _run(_OK + "setMainTab('artifacts');"
+                     "art.data = { state: 'hidden', items: [] }; renderArtifacts();")
+    assert did["tabHidden"] is False
+    assert did["mainTab"] == "artifacts" and did["view"] == "artifacts"
+    assert did["note"]["text"] == "ui.artifacts.none_shared" and did["list"]["hidden"] is True
 
 
 @needs_node
@@ -181,35 +291,106 @@ def test_back_from_a_session_still_returns_to_sessions():
     assert did["view"] == "grid" and did["mainTab"] == "sessions"
 
 
-@needs_node
-def test_on_the_tab_when_the_list_goes_the_viewer_lands_on_sessions():
-    did = _run(_OK + "renderArtifacts(); setMainTab('artifacts');"
-                     "art.data = { state: 'hidden', items: [] }; renderArtifacts();")
-    assert did["mainTab"] == "sessions" and did["view"] == "grid"
-    assert did["active"]["sessions"] is True and did["active"]["artifacts"] is False
-    assert did["tabHidden"] is True
-
-
-@needs_node
-def test_on_an_artifact_when_the_list_goes_back_lands_on_sessions():
-    # The page on screen stays; only where Back goes changes.
-    did = _run(_OK + "renderArtifacts(); setMainTab('artifacts'); showView('artifact');"
-                     "art.data = { state: 'hidden', items: [] }; renderArtifacts();")
-    assert did["view"] == "artifact" and did["mainTab"] == "sessions"
-    back = _run(_OK + "renderArtifacts(); setMainTab('artifacts'); showView('artifact');"
-                      "art.data = { state: 'hidden', items: [] }; renderArtifacts(); showGrid();")
-    assert back["view"] == "grid"
-
-
-@needs_node
-def test_a_hidden_list_off_the_tab_changes_no_tab():
-    did = _run(_OK + "renderArtifacts(); setMainTab('usage');"
-                     "art.data = { state: 'hidden', items: [] }; renderArtifacts();")
-    assert did["mainTab"] == "usage" and did["view"] == "usage"
-
-
 def test_a_chat_switch_on_the_tab_stays_on_it():
     body = _function("refreshChatView")
     assert '} else if (mainTab === "artifacts") {' in body
     branch = body[body.index('mainTab === "artifacts"'):]
     assert branch.index("openArtifactsTab();") < branch.index("} else {")
+
+
+# -- the cards ---------------------------------------------------------------------
+
+def _card(item: dict, owner: bool = True) -> dict:
+    """Build a card with artRow in node and report its parts."""
+    script = (
+        "var did = {};"
+        "function El(tag, cls) { this.tag = tag; this.className = cls || ''; this.kids = [];"
+        "  this.textContent = ''; this.innerHTML = ''; this.on = {}; this.attrs = {}; }"
+        "El.prototype.appendChild = function (k) { this.kids.push(k); };"
+        "El.prototype.setAttribute = function (k, v) { this.attrs[k] = v; };"
+        "El.prototype.addEventListener = function (n, f) { this.on[n] = f; };"
+        "function make(tag, cls) { return new El(tag, cls); }"
+        "function icon(n, cls) { return '[' + n + (cls ? ' ' + cls : '') + ']'; }"
+        "function plain(s) { return s; } function t(k) { return k; }"
+        "function tn(k, n) { return k + ':' + n; } function formatAge() { return 'age'; }"
+        "function openArtifact(s) { did.opened = s; }"
+        + re.search(r"var ART_KIND_ICONS = \{[^}]*\};", APP_JS).group(0) + "\n"
+        + _function("artRow")
+        + f"\nvar c = artRow({json.dumps(item)}, {json.dumps(owner)}); c.on.click();"
+        "var th = c.kids[0], tx = c.kids[1];"
+        "did.cls = c.className; did.thumb = th.className; did.icon = th.innerHTML;"
+        "did.thumbHidden = th.attrs['aria-hidden'];"
+        "did.badge = th.kids.map(function (k) { return k.className + ' ' + k.innerHTML; });"
+        "did.lines = tx.kids.map(function (k) { return k.textContent; });"
+        "did.dir = tx.kids[0].attrs.dir;"
+        "process.stdout.write(JSON.stringify(did));")
+    out = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30)
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout)
+
+
+@needs_node
+@pytest.mark.parametrize("kind,icon", [("page", "web"), ("deck", "deck"), ("doc", "page"),
+                                       ("sheet", "sheet"), ("design", "design"),
+                                       ("typed", "spark"), ("unknown", "web"), (None, "web")])
+def test_a_card_shows_its_kind(kind, icon):
+    item = {"slug": "s1", "title": "Report"}
+    if kind is not None:
+        item["kind"] = kind
+    did = _card(item)
+    shown = kind if kind in ("page", "deck", "doc", "sheet", "design", "typed") else "page"
+    assert did["thumb"] == "art-thumb art-k-" + shown
+    assert did["icon"] == f"[{icon} art-kind]"
+    assert did["opened"] == "s1" and did["cls"] == "art-card"
+
+
+@needs_node
+def test_a_card_that_opens_only_on_claude_ai_carries_the_badge():
+    # Operator: "those that we wont open have an icon showing that".
+    did = _card({"slug": "s2", "title": "Plan", "kind": "doc", "outside": True,
+                 "updated": 1797000000, "shared": 0})
+    assert did["badge"] == ["art-out [open]"]
+    # The badge is a picture; its meaning is in the card's text.
+    assert did["thumbHidden"] == "true"
+    assert did["lines"] == ["Plan", "ui.artifacts.opens_outside", "age"]
+    assert did["opened"] == "s2", "a tap still opens the page in the app first"
+    plain = _card({"slug": "s3", "title": "Map", "kind": "page", "updated": 1797000000})
+    assert plain["badge"] == [] and plain["lines"] == ["Map", "age"]
+
+
+@needs_node
+def test_a_card_says_how_many_it_is_shared_with_to_the_owner_only():
+    item = {"slug": "s1", "title": "Report", "shared": 2}
+    assert _card(item)["lines"] == ["Report", "ui.artifacts.shared_with:2"]
+    assert _card(item, owner=False)["lines"] == ["Report"]
+    assert _card(item)["dir"] == "auto"
+
+
+def test_the_cards_are_a_grid_with_two_line_titles():
+    grid = re.search(r"\n  \.art-grid \{([^}]*)\}", CSS).group(1)
+    assert "display: grid;" in grid and "repeat(auto-fill, minmax(128px, 1fr))" in grid
+    name = re.search(r"\n  \.art-name \{([^}]*)\}", CSS).group(1)
+    assert "-webkit-line-clamp: 2;" in name and "overflow: hidden;" in name
+    out = re.search(r"\n  \.art-out \{([^}]*)\}", CSS).group(1)
+    assert "inset-inline-end:" in out, "the badge sits at the end corner in both directions"
+    assert '<div id="art-list" class="art-grid" hidden></div>' in SHELL_HTML
+    for sym in ("web", "deck", "page", "sheet", "design", "spark", "open"):
+        assert f'<symbol id="i-{sym}"' in SHELL_HTML, sym
+
+
+def test_the_server_names_each_kind():
+    from aipager.artifacts.deck import SLIDES_TYPE
+    from aipager.artifacts.service import Item
+
+    def item(**kw):
+        return Item(slug="s", title="t", version="v", url="u", **kw)
+    assert item().kind == "page"
+    assert item(typed=True, mine=True, type_slug=SLIDES_TYPE).kind == "deck"
+    assert item(typed=True, type_slug=SLIDES_TYPE).kind == "deck"   # shared to the owner
+    assert item(typed=True, type_slug="c8f0b311-af6a-4d22-a07b-61eb818fc35d").kind == "doc"
+    assert item(typed=True, type_slug="c8d96734-5e32-4d19-8f44-7bfb7f01b7e0").kind == "sheet"
+    assert item(typed=True, type_slug="23336be2-ea67-47fa-abc1-ead8c645a326").kind == "design"
+    assert item(typed=True, type_title="Design  System").kind == "design"
+    assert item(typed=True, type_title="Docs").kind == "doc"
+    assert item(typed=True, type_title="Whiteboards").kind == "typed"
+    assert item(typed=True).kind == "typed"
