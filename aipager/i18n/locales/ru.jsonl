@@ -1197,6 +1197,8 @@
 {"k": "tx.needs_owner", "src": "98f126bf", "v": "Эту команду может отправить только владелец."}
 {"k": "tx.retry_others", "src": "4ad540c7", "v": "Повторить эту команду может только тот, кто её отправил."}
 {"k": "tx.truncated", "src": "27710457", "v": "…[обрезано]"}
+{"k": "ui.access.sub", "src": "aced832a", "v": "Включи человека, и он увидит это во вкладке «Артефакты» своего Mini App. Изменения применяются сразу."}
+{"k": "ui.access.title", "src": "4af655a3", "v": "Кто может видеть?"}
 {"k": "ui.action.failed", "src": "1bd1baa4", "v": "Не получилось."}
 {"k": "ui.action.unreachable", "src": "209155a8", "v": "Нет связи с сервером. Ничего не изменилось."}
 {"k": "ui.activity.aria", "src": "649780e8", "v": {"few": "Недавняя активность: использовано {n} инструмента. Открой хронологию.", "many": "Недавняя активность: использовано {n} инструментов. Открой хронологию.", "one": "Недавняя активность: использован {n} инструмент. Открой хронологию.", "other": "Недавняя активность: использовано {n} инструмента. Открой хронологию."}}
@@ -1214,8 +1216,19 @@
 {"k": "ui.answer.send_failed", "src": "9a2e8fac", "v": "Не удалось отправить запрос в чат."}
 {"k": "ui.answer.sent", "src": "ba35b7cb", "v": "Отправлено в чат. Ответь там."}
 {"k": "ui.answer.unreachable", "src": "f159beba", "v": "Нет связи с сервером. Ничего не отправлено."}
+{"k": "ui.artifacts.actions_aria", "src": "52c4142e", "v": "Действия с артефактом"}
+{"k": "ui.artifacts.actions_for", "src": "be793dda", "v": "Действия: {title}"}
+{"k": "ui.artifacts.delete", "src": "f6fdbe48", "v": "Удалить"}
+{"k": "ui.artifacts.delete_body", "src": "e6fcf640", "v": "Он удалится и на claude.ai, со всеми версиями и файлами, а его ссылка перестанет работать для всех. Это нельзя отменить."}
+{"k": "ui.artifacts.delete_failed", "src": "db6f9ae7", "v": "Не получилось удалить. Попробуй ещё раз или удали на claude.ai."}
+{"k": "ui.artifacts.delete_refused", "src": "34946226", "v": "Настройки разрешений Claude Code этого не позволили. Удалить можно на claude.ai."}
+{"k": "ui.artifacts.delete_title", "src": "4bd3a1e8", "v": "Удалить «{title}»?"}
+{"k": "ui.artifacts.delete_too_old", "src": "fc5f10dc", "v": "Чтобы удалять отсюда, нужна более новая версия Claude Code. Обнови его или удали на claude.ai."}
+{"k": "ui.artifacts.deleted", "src": "ea99e949", "v": "«{title}» удалён."}
+{"k": "ui.artifacts.deleting", "src": "c7ac551e", "v": "Удаляем…"}
 {"k": "ui.artifacts.empty", "src": "bfff49a2", "v": "Артефактов пока нет. Когда Claude опубликует страницу, она появится здесь."}
 {"k": "ui.artifacts.failed", "src": "39af03a3", "v": "Не удалось загрузить артефакты. Попробуй ещё раз чуть позже."}
+{"k": "ui.artifacts.give_access", "src": "aaea6abc", "v": "Открыть доступ…"}
 {"k": "ui.artifacts.gone", "src": "f52af180", "v": "Этот артефакт больше недоступен."}
 {"k": "ui.artifacts.link_open", "src": "cf9b7706", "v": "Открыть"}
 {"k": "ui.artifacts.link_title", "src": "6c558380", "v": "Открыть эту ссылку в браузере?"}
@@ -1224,11 +1237,13 @@
 {"k": "ui.artifacts.navigated", "src": "b347b301", "v": "Эта страница попыталась открыть другой адрес, поэтому её закрыли. Открой её на claude.ai."}
 {"k": "ui.artifacts.no_connector", "src": "655b9cfb", "v": "Сейчас у Claude Code нет коннектора артефактов для этого аккаунта claude.ai."}
 {"k": "ui.artifacts.none_shared", "src": "3e65d083", "v": "С тобой пока ничем не поделились."}
+{"k": "ui.artifacts.only_you", "src": "178eca6c", "v": "Видишь только ты"}
 {"k": "ui.artifacts.open_failed", "src": "29f5edf5", "v": "Не удалось загрузить этот артефакт. Попробуй ещё раз."}
 {"k": "ui.artifacts.open_site", "src": "547cdc93", "v": "Открыть на claude.ai"}
 {"k": "ui.artifacts.opens_outside", "src": "5eed9fff", "v": "Открывается на claude.ai"}
 {"k": "ui.artifacts.opens_outside_note", "src": "1fa3d8a4", "v": "Этот артефакт открывается только на claude.ai."}
 {"k": "ui.artifacts.partial", "src": "8f29b864", "v": "Некоторые части этого артефакта работают только на claude.ai."}
+{"k": "ui.artifacts.private_only", "src": "ae35ecd7", "v": "Чтобы менять свои артефакты, открой Mini App из личного чата с ботом."}
 {"k": "ui.artifacts.share", "src": "09ca55ca", "v": "Поделиться"}
 {"k": "ui.artifacts.shared_with", "src": "9e797f0b", "v": {"few": "Доступ у {n} человек", "many": "Доступ у {n} человек", "one": "Доступ у {n} человека", "other": "Доступ у {n} человека"}}
 {"k": "ui.artifacts.slow", "src": "2f91e20f", "v": "Это занимает больше времени, чем обычно."}

@@ -560,8 +560,9 @@ def test_en_requests_equal_the_base_page(en):
 #: whose visible text is its name (2026-10-12).
 REMOVED_ARIAS = {"Create this folder"}
 #: Labels a later change added on purpose: the session page's ✎ and its
-#: inline field's Save and Cancel (2026-12-07), read out by name.
-ADDED_ARIAS = {"Rename", "Save", "Cancel"}
+#: inline field's Save and Cancel (2026-12-07), read out by name, and the
+#: artifact page's ⋯ (2026-12-13).
+ADDED_ARIAS = {"Rename", "Save", "Cancel", "Artifact actions"}
 
 
 def test_en_dynamic_aria_labels_equal_the_base_page(en):

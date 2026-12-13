@@ -1197,6 +1197,8 @@
 {"k": "tx.needs_owner", "src": "98f126bf", "v": "Solo il proprietario può inviare questo comando."}
 {"k": "tx.retry_others", "src": "4ad540c7", "v": "Solo chi ha inviato quel comando può riprovarlo."}
 {"k": "tx.truncated", "src": "27710457", "v": "…[troncato]"}
+{"k": "ui.access.sub", "src": "aced832a", "v": "Attiva qualcuno e lo vedrà nella scheda Artefatti della sua Mini App. Le modifiche valgono subito."}
+{"k": "ui.access.title", "src": "4af655a3", "v": "Chi può vederlo?"}
 {"k": "ui.action.failed", "src": "1bd1baa4", "v": "Non è stato possibile farlo."}
 {"k": "ui.action.unreachable", "src": "209155a8", "v": "Non è stato possibile collegarsi al server. Non è cambiato nulla."}
 {"k": "ui.activity.aria", "src": "649780e8", "v": {"many": "Attività recente: {n} strumenti usati. Apri la cronologia.", "one": "Attività recente: {n} strumento usato. Apri la cronologia.", "other": "Attività recente: {n} strumenti usati. Apri la cronologia."}}
@@ -1214,8 +1216,19 @@
 {"k": "ui.answer.send_failed", "src": "9a2e8fac", "v": "Non è stato possibile inviare la richiesta alla chat."}
 {"k": "ui.answer.sent", "src": "ba35b7cb", "v": "Inviata alla chat. Rispondi lì."}
 {"k": "ui.answer.unreachable", "src": "f159beba", "v": "Non è stato possibile collegarsi al server. Non è stato inviato nulla."}
+{"k": "ui.artifacts.actions_aria", "src": "52c4142e", "v": "Azioni sull'artefatto"}
+{"k": "ui.artifacts.actions_for", "src": "be793dda", "v": "Azioni su {title}"}
+{"k": "ui.artifacts.delete", "src": "f6fdbe48", "v": "Elimina"}
+{"k": "ui.artifacts.delete_body", "src": "e6fcf640", "v": "Viene eliminato anche su claude.ai, con tutte le versioni e i file, e il suo link smette di funzionare per tutti. Non si può annullare."}
+{"k": "ui.artifacts.delete_failed", "src": "db6f9ae7", "v": "Non è stato possibile eliminarlo. Riprova, oppure eliminalo su claude.ai."}
+{"k": "ui.artifacts.delete_refused", "src": "34946226", "v": "Le impostazioni dei permessi di Claude Code non lo hanno consentito. Puoi eliminarlo su claude.ai."}
+{"k": "ui.artifacts.delete_title", "src": "4bd3a1e8", "v": "Eliminare «{title}»?"}
+{"k": "ui.artifacts.delete_too_old", "src": "fc5f10dc", "v": "Per eliminare da qui serve una versione più recente di Claude Code. Aggiornalo, oppure eliminalo su claude.ai."}
+{"k": "ui.artifacts.deleted", "src": "ea99e949", "v": "«{title}» eliminato."}
+{"k": "ui.artifacts.deleting", "src": "c7ac551e", "v": "Eliminazione…"}
 {"k": "ui.artifacts.empty", "src": "bfff49a2", "v": "Ancora nessun artefatto. Quando Claude pubblica una pagina, compare qui."}
 {"k": "ui.artifacts.failed", "src": "39af03a3", "v": "Impossibile caricare gli artefatti. Riprova tra un momento."}
+{"k": "ui.artifacts.give_access", "src": "aaea6abc", "v": "Dai accesso a…"}
 {"k": "ui.artifacts.gone", "src": "f52af180", "v": "Questo artefatto non è più disponibile."}
 {"k": "ui.artifacts.link_open", "src": "cf9b7706", "v": "Apri"}
 {"k": "ui.artifacts.link_title", "src": "6c558380", "v": "Aprire questo link nel browser?"}
@@ -1224,11 +1237,13 @@
 {"k": "ui.artifacts.navigated", "src": "b347b301", "v": "Questa pagina ha provato ad aprire un altro indirizzo, quindi è stata chiusa. Aprila su claude.ai."}
 {"k": "ui.artifacts.no_connector", "src": "655b9cfb", "v": "Claude Code al momento non ha un connettore per gli artefatti per questo account claude.ai."}
 {"k": "ui.artifacts.none_shared", "src": "3e65d083", "v": "Non è stato ancora condiviso niente con te."}
+{"k": "ui.artifacts.only_you", "src": "178eca6c", "v": "Solo tu puoi vederlo"}
 {"k": "ui.artifacts.open_failed", "src": "29f5edf5", "v": "Impossibile caricare questo artefatto. Riprova."}
 {"k": "ui.artifacts.open_site", "src": "547cdc93", "v": "Apri su claude.ai"}
 {"k": "ui.artifacts.opens_outside", "src": "5eed9fff", "v": "Si apre su claude.ai"}
 {"k": "ui.artifacts.opens_outside_note", "src": "1fa3d8a4", "v": "Questo artefatto si apre solo su claude.ai."}
 {"k": "ui.artifacts.partial", "src": "8f29b864", "v": "Alcune parti di questo artefatto funzionano solo su claude.ai."}
+{"k": "ui.artifacts.private_only", "src": "ae35ecd7", "v": "Apri la Mini App dalla tua chat privata con il bot per modificare i tuoi artefatti."}
 {"k": "ui.artifacts.share", "src": "09ca55ca", "v": "Condividi"}
 {"k": "ui.artifacts.shared_with", "src": "9e797f0b", "v": {"many": "Condiviso con {n} persone", "one": "Condiviso con {n} persona", "other": "Condiviso con {n} persone"}}
 {"k": "ui.artifacts.slow", "src": "2f91e20f", "v": "Ci sta mettendo più del solito."}

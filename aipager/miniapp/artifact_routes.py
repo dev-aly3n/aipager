@@ -19,11 +19,14 @@
   frame needs.
 - ``GET`` / ``POST /api/artifacts/shares``: the owner's share page: who
   can be picked, the artifacts, who sees which; add and remove.
+- ``POST /api/artifacts/delete``: the owner deletes one of their own
+  artifacts on claude.ai (Claude Code's permission check decides; see
+  :meth:`aipager.artifacts.helper.Helper.call_checked`).
 
 Owner = ``report_flow.is_owner`` (one person). Every refusal of the share
-routes follows ``_report_gate``'s order: 401, 403 (not a member), 409 (no
-single owner), 403 (not the owner), 403 (not the private chat), 429
-(writes). Only the owner's own artifacts ("mine") can be shared onward;
+and delete routes follows ``_report_gate``'s order: 401, 403 (not a
+member), 409 (no single owner), 403 (not the owner), 403 (not the private
+chat), 429 (writes). Only the owner's own artifacts ("mine") can be shared onward;
 ones others shared with the owner are the owner's to see only.
 
 The view route's ticket is the only gate a frame request can carry (no
@@ -166,6 +169,9 @@ class ArtifactRoutesMixin:
                 row["shared"] = counts.get(item.slug, 0)
                 row["mine"] = item.mine
                 row["shareable"] = item.shareable
+                if item.mine and item.url:
+                    # The owner's ⋯ menu: Open on claude.ai.
+                    row["link"] = item.url
                 if item.outside:
                     # Opens on claude.ai, never in the app.
                     row["outside"] = True
@@ -277,6 +283,51 @@ class ArtifactRoutesMixin:
             log.info("miniapp: %s refused (429) - rate limited", route_name)
             return web.json_response({"error": "too_many_requests"}, status=429)
         return user_id
+
+    async def _handle_artifact_delete(self, request):
+        """``POST /api/artifacts/delete`` ``{slug}``: the owner deletes one
+        of their own artifacts on claude.ai, after confirming it in the
+        app. The share gate's checks (owner, private chat, rate), then the
+        service's (listed as the owner's own, Claude Code's permission
+        check). After it: nobody keeps access to it."""
+        from aiohttp import web
+
+        from aipager.artifacts import service as sv
+
+        result = await self._share_gate(request, "/api/artifacts/delete", write=True)
+        if isinstance(result, web.Response):
+            return result
+        try:
+            body = await request.json()
+        except Exception:  # noqa: BLE001 - any unreadable body is a bad request
+            body = None
+        slug = body.get("slug") if isinstance(body, dict) else None
+        if not isinstance(slug, str) or not sv.SLUG_RE.fullmatch(slug):
+            return web.json_response({"error": "bad_request"}, status=400)
+        status = await _service().delete(slug)
+        if status != "ok":
+            log.info("miniapp: artifact delete not done (%s)", status)
+            code = {"not_found": 404, "unsupported": 409, "refused": 403}.get(status, 503)
+            return web.json_response({"error": status}, status=code)
+        # Nobody keeps access to what is gone (one read-change-write under
+        # the share file's lock).
+        async with self._shares_lock():
+            shares = sv.load_shares()
+            changed = False
+            for person in list(shares):
+                if slug in shares[person]:
+                    shares[person].discard(slug)
+                    changed = True
+                    if not shares[person]:
+                        del shares[person]
+            if changed:
+                try:
+                    sv.save_shares(shares)
+                except OSError:
+                    # The artifact is gone: a share left behind opens nothing
+                    # (the list no longer has it).
+                    log.warning("miniapp: artifact shares not saved", exc_info=True)
+        return web.json_response({"ok": True})
 
     def _shares_body(self, request, user_id, listing) -> dict:
         from aipager.artifacts import service as sv

@@ -1197,6 +1197,8 @@
 {"k": "tx.needs_owner", "src": "98f126bf", "v": "هذا الأمر يرسله المالك فقط."}
 {"k": "tx.retry_others", "src": "4ad540c7", "v": "لا يعيد محاولة ذلك الأمر إلا من أرسله."}
 {"k": "tx.truncated", "src": "27710457", "v": "…[مقتطع]"}
+{"k": "ui.access.sub", "src": "aced832a", "v": "فعّل شخصًا وسيراها في تبويب صفحات Claude في Mini App الخاص به. تُطبَّق التغييرات فورًا."}
+{"k": "ui.access.title", "src": "4af655a3", "v": "من يمكنه رؤيتها؟"}
 {"k": "ui.action.failed", "src": "1bd1baa4", "v": "تعذّر إتمام ذلك."}
 {"k": "ui.action.unreachable", "src": "209155a8", "v": "تعذّر الاتصال بالخادم. لم يتغير شيء."}
 {"k": "ui.activity.aria", "src": "649780e8", "v": {"few": "النشاط الأخير: استُخدمت {n} أدوات. فتح الخط الزمني.", "many": "النشاط الأخير: استُخدمت {n} أداة. فتح الخط الزمني.", "one": "النشاط الأخير: استُخدمت أداة واحدة. فتح الخط الزمني.", "other": "النشاط الأخير: استُخدمت {n} أداة. فتح الخط الزمني.", "two": "النشاط الأخير: استُخدمت أداتان. فتح الخط الزمني.", "zero": "النشاط الأخير: لم تُستخدم أي أداة. فتح الخط الزمني."}}
@@ -1214,8 +1216,19 @@
 {"k": "ui.answer.send_failed", "src": "9a2e8fac", "v": "تعذّر إرسال الطلب إلى الدردشة."}
 {"k": "ui.answer.sent", "src": "ba35b7cb", "v": "أُرسل إلى الدردشة. يمكنك الرد هناك."}
 {"k": "ui.answer.unreachable", "src": "f159beba", "v": "تعذّر الاتصال بالخادم. لم يُرسل شيء."}
+{"k": "ui.artifacts.actions_aria", "src": "52c4142e", "v": "إجراءات الصفحة"}
+{"k": "ui.artifacts.actions_for", "src": "be793dda", "v": "إجراءات {title}"}
+{"k": "ui.artifacts.delete", "src": "f6fdbe48", "v": "حذف"}
+{"k": "ui.artifacts.delete_body", "src": "e6fcf640", "v": "ستُحذف من claude.ai أيضًا مع كل نسخها وملفاتها، ولن يعمل رابطها مع أحد بعد الآن. لا يمكن التراجع عن ذلك."}
+{"k": "ui.artifacts.delete_failed", "src": "db6f9ae7", "v": "تعذّر الحذف. حاول مرة أخرى، أو احذفها في claude.ai."}
+{"k": "ui.artifacts.delete_refused", "src": "34946226", "v": "لم تسمح إعدادات الأذونات في Claude Code بذلك. يمكنك حذفها في claude.ai."}
+{"k": "ui.artifacts.delete_title", "src": "4bd3a1e8", "v": "هل تريد حذف «{title}»؟"}
+{"k": "ui.artifacts.delete_too_old", "src": "fc5f10dc", "v": "الحذف من هنا يحتاج إلى نسخة أحدث من Claude Code. حدّثه، أو احذفها في claude.ai."}
+{"k": "ui.artifacts.deleted", "src": "ea99e949", "v": "حُذفت «{title}»."}
+{"k": "ui.artifacts.deleting", "src": "c7ac551e", "v": "جارٍ الحذف…"}
 {"k": "ui.artifacts.empty", "src": "bfff49a2", "v": "لا توجد صفحات بعد. عندما ينشر Claude صفحة، تظهر هنا."}
 {"k": "ui.artifacts.failed", "src": "39af03a3", "v": "تعذّر تحميل الصفحات. حاول مرة أخرى بعد قليل."}
+{"k": "ui.artifacts.give_access", "src": "aaea6abc", "v": "منح الوصول إلى…"}
 {"k": "ui.artifacts.gone", "src": "f52af180", "v": "هذه الصفحة لم تعد متاحة."}
 {"k": "ui.artifacts.link_open", "src": "cf9b7706", "v": "فتح"}
 {"k": "ui.artifacts.link_title", "src": "6c558380", "v": "هل تريد فتح هذا الرابط في متصفحك؟"}
@@ -1224,11 +1237,13 @@
 {"k": "ui.artifacts.navigated", "src": "b347b301", "v": "حاولت هذه الصفحة فتح عنوان آخر، لذا أُغلقت. افتحها في claude.ai."}
 {"k": "ui.artifacts.no_connector", "src": "655b9cfb", "v": "ليس لدى Claude Code الآن موصّل صفحات لحساب claude.ai هذا."}
 {"k": "ui.artifacts.none_shared", "src": "3e65d083", "v": "لم يشارك أحد معك أي صفحة بعد."}
+{"k": "ui.artifacts.only_you", "src": "178eca6c", "v": "أنت فقط من يمكنه رؤيتها"}
 {"k": "ui.artifacts.open_failed", "src": "29f5edf5", "v": "تعذّر تحميل هذه الصفحة. حاول مرة أخرى."}
 {"k": "ui.artifacts.open_site", "src": "547cdc93", "v": "فتح في claude.ai"}
 {"k": "ui.artifacts.opens_outside", "src": "5eed9fff", "v": "يُفتح في claude.ai"}
 {"k": "ui.artifacts.opens_outside_note", "src": "1fa3d8a4", "v": "هذه الصفحة تُفتح في claude.ai فقط."}
 {"k": "ui.artifacts.partial", "src": "8f29b864", "v": "بعض أجزاء هذه الصفحة تعمل في claude.ai فقط."}
+{"k": "ui.artifacts.private_only", "src": "ae35ecd7", "v": "افتح Mini App من دردشتك الخاصة مع البوت لتغيير صفحاتك."}
 {"k": "ui.artifacts.share", "src": "09ca55ca", "v": "مشاركة"}
 {"k": "ui.artifacts.shared_with", "src": "9e797f0b", "v": {"few": "مشاركة مع {n} أشخاص", "many": "مشاركة مع {n} شخصًا", "one": "مشاركة مع {n} شخص", "other": "مشاركة مع {n} شخص", "two": "مشاركة مع {n} شخصين", "zero": "مشاركة مع {n} شخص"}}
 {"k": "ui.artifacts.slow", "src": "2f91e20f", "v": "يستغرق هذا وقتًا أطول من المعتاد."}

@@ -1197,6 +1197,8 @@
 {"k": "tx.needs_owner", "src": "98f126bf", "v": "只有所有者可以发送这个命令。"}
 {"k": "tx.retry_others", "src": "4ad540c7", "v": "只有发送这个命令的人才能重试。"}
 {"k": "tx.truncated", "src": "27710457", "v": "…［已截断］"}
+{"k": "ui.access.sub", "src": "aced832a", "v": "打开某人的开关，对方就能在自己 Mini App 的“工件”标签页看到它。更改立即生效。"}
+{"k": "ui.access.title", "src": "4af655a3", "v": "谁可以查看？"}
 {"k": "ui.action.failed", "src": "1bd1baa4", "v": "无法完成。"}
 {"k": "ui.action.unreachable", "src": "209155a8", "v": "无法连接服务器。没有任何更改。"}
 {"k": "ui.activity.aria", "src": "649780e8", "v": {"other": "最近活动：用了 {n} 次工具。打开时间线。"}}
@@ -1214,8 +1216,19 @@
 {"k": "ui.answer.send_failed", "src": "9a2e8fac", "v": "无法把请求发到聊天中。"}
 {"k": "ui.answer.sent", "src": "ba35b7cb", "v": "已发到聊天中。请在那里回答。"}
 {"k": "ui.answer.unreachable", "src": "f159beba", "v": "无法连接服务器。没有发送任何内容。"}
+{"k": "ui.artifacts.actions_aria", "src": "52c4142e", "v": "工件操作"}
+{"k": "ui.artifacts.actions_for", "src": "be793dda", "v": "{title} 的操作"}
+{"k": "ui.artifacts.delete", "src": "f6fdbe48", "v": "删除"}
+{"k": "ui.artifacts.delete_body", "src": "e6fcf640", "v": "它也会在 claude.ai 上连同所有版本和文件一起删除，链接对任何人都将失效。此操作无法撤销。"}
+{"k": "ui.artifacts.delete_failed", "src": "db6f9ae7", "v": "删除失败。请再试一次，或在 claude.ai 上删除。"}
+{"k": "ui.artifacts.delete_refused", "src": "34946226", "v": "Claude Code 的权限设置不允许这样做。你可以在 claude.ai 上删除。"}
+{"k": "ui.artifacts.delete_title", "src": "4bd3a1e8", "v": "删除“{title}”？"}
+{"k": "ui.artifacts.delete_too_old", "src": "fc5f10dc", "v": "要在这里删除，需要更新版本的 Claude Code。请更新，或在 claude.ai 上删除。"}
+{"k": "ui.artifacts.deleted", "src": "ea99e949", "v": "已删除“{title}”。"}
+{"k": "ui.artifacts.deleting", "src": "c7ac551e", "v": "正在删除…"}
 {"k": "ui.artifacts.empty", "src": "bfff49a2", "v": "还没有工件。Claude 发布页面后会显示在这里。"}
 {"k": "ui.artifacts.failed", "src": "39af03a3", "v": "无法加载工件。请稍后再试。"}
+{"k": "ui.artifacts.give_access", "src": "aaea6abc", "v": "授予访问权限…"}
 {"k": "ui.artifacts.gone", "src": "f52af180", "v": "这个工件已不可用。"}
 {"k": "ui.artifacts.link_open", "src": "cf9b7706", "v": "打开"}
 {"k": "ui.artifacts.link_title", "src": "6c558380", "v": "在浏览器中打开这个链接？"}
@@ -1224,11 +1237,13 @@
 {"k": "ui.artifacts.navigated", "src": "b347b301", "v": "这个页面试图打开其他地址，所以已被关闭。请在 claude.ai 打开。"}
 {"k": "ui.artifacts.no_connector", "src": "655b9cfb", "v": "Claude Code 目前没有这个 claude.ai 账号的工件连接器。"}
 {"k": "ui.artifacts.none_shared", "src": "3e65d083", "v": "还没有人与你分享任何内容。"}
+{"k": "ui.artifacts.only_you", "src": "178eca6c", "v": "只有你能看到"}
 {"k": "ui.artifacts.open_failed", "src": "29f5edf5", "v": "无法加载这个工件。请重试。"}
 {"k": "ui.artifacts.open_site", "src": "547cdc93", "v": "在 claude.ai 打开"}
 {"k": "ui.artifacts.opens_outside", "src": "5eed9fff", "v": "在 claude.ai 打开"}
 {"k": "ui.artifacts.opens_outside_note", "src": "1fa3d8a4", "v": "这个工件只能在 claude.ai 打开。"}
 {"k": "ui.artifacts.partial", "src": "8f29b864", "v": "这个工件的部分功能只能在 claude.ai 使用。"}
+{"k": "ui.artifacts.private_only", "src": "ae35ecd7", "v": "请从你和机器人的私聊中打开 Mini App 来修改你的工件。"}
 {"k": "ui.artifacts.share", "src": "09ca55ca", "v": "分享"}
 {"k": "ui.artifacts.shared_with", "src": "9e797f0b", "v": {"other": "已分享给 {n} 人"}}
 {"k": "ui.artifacts.slow", "src": "2f91e20f", "v": "这次比平时慢一些。"}

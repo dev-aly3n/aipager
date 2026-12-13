@@ -1058,6 +1058,60 @@ SHARE_STOP_ALL = Msg("ui.share.stop_all", "Remove all access",
                      note="Mini App button under a person's list: that person no longer sees "
                           "any artifact (the artifacts themselves stay)")
 
+# The owner's actions on one of their own artifacts (the ⋯ on its card and
+# on its page): give access to it, open it on claude.ai, delete it.
+ART_ACTIONS_ARIA = Msg("ui.artifacts.actions_aria", "Artifact actions",
+                       note="Mini App: screen-reader name of the ⋯ button on an artifact's "
+                            "page")
+ART_ACTIONS_FOR = Msg("ui.artifacts.actions_for", "Actions for {title}",
+                      note="Mini App: screen-reader name of the ⋯ button on an artifact's "
+                           "card; {title} is the artifact's title")
+ART_GIVE_ACCESS = Msg("ui.artifacts.give_access", "Give access to…",
+                      note="Mini App menu item: choose who else can see this artifact (opens "
+                           "a page with a switch per person)")
+ART_ONLY_YOU = Msg("ui.artifacts.only_you", "Only you can see it",
+                   note="Mini App: under Give access to…, when the artifact is shared with "
+                        "nobody")
+ART_DELETE = Msg("ui.artifacts.delete", "Delete",
+                 note="Mini App menu item and confirm button: delete the artifact on "
+                      "claude.ai for good")
+ART_DELETE_TITLE = Msg("ui.artifacts.delete_title", "Delete “{title}”?",
+                       note="Mini App: the question before an artifact is deleted; {title} is "
+                            "its title (use your language's quotation marks)")
+ART_DELETE_BODY = Msg("ui.artifacts.delete_body",
+                      "It's deleted on claude.ai too, with every version and file, and its "
+                      "link no longer works for anyone. This can't be undone.",
+                      note="Mini App: under the question before an artifact is deleted")
+ART_DELETING = Msg("ui.artifacts.deleting", "Deleting…",
+                   note="Mini App: the confirm button while the artifact is being deleted")
+ART_DELETED = Msg("ui.artifacts.deleted", "Deleted “{title}”.",
+                  note="Mini App: a short notice after an artifact was deleted; {title} is "
+                       "its title")
+ART_DELETE_FAILED = Msg("ui.artifacts.delete_failed",
+                        "Couldn't delete it. Try again, or delete it on claude.ai.")
+ART_DELETE_REFUSED = Msg("ui.artifacts.delete_refused",
+                         "Claude Code's permission settings said no to this. You can delete "
+                         "it on claude.ai.",
+                         note="Mini App: Claude Code's own permission rules refused the delete")
+ART_DELETE_TOO_OLD = Msg("ui.artifacts.delete_too_old",
+                         "Deleting from here needs a newer Claude Code. Update it, or delete "
+                         "it on claude.ai.",
+                         note="Mini App: the installed Claude Code cannot check a delete's "
+                              "permissions, so aipager does not delete")
+ART_PRIVATE_ONLY = Msg("ui.artifacts.private_only",
+                       "Open the Mini App from your private chat with the bot to change your "
+                       "artifacts.",
+                       note="Mini App: the owner opened the Mini App from a group chat, where "
+                            "sharing and deleting are not allowed")
+ACCESS_TITLE = Msg("ui.access.title", "Who can see it?",
+                   note="Mini App: the title of one artifact's access page; the artifact's "
+                        "title is shown under it")
+ACCESS_SUB = Msg("ui.access.sub",
+                 "Switch someone on and they see it on the Artifacts tab of their Mini "
+                 "App. Changes apply right away.",
+                 note="Mini App: on one artifact's access page, above the list of people, "
+                      "each with a switch")
+
 
 #: Everything the page may ask for, in a stable order.
 PAGE_STRINGS: tuple = tuple(

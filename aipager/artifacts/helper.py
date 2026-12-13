@@ -18,6 +18,15 @@ there is no model turn, no token is spent and no transcript is kept.
   real name gives the tool names (``mcp__<server>__<tool>``).
 - ``mcp_call`` with ``result_not_for_model: true``: the tool's raw result,
   whole (no truncation, nothing written to disk).
+- A change (deleting an artifact) is an ``mcp_call`` with
+  ``check_permissions: true`` (:meth:`Helper.call_checked`): Claude Code
+  decides it as it would the model's own call (permission rules, mode,
+  managed settings). Its question comes back as a ``can_use_tool`` control
+  request (``--permission-prompt-tool stdio``), answered yes only for the
+  one call the owner confirmed in the Mini App, and no to anything else.
+  It needs ``mcp_call_check_permissions_v1`` in the initialize answer (an
+  older Claude Code ignores the flag and would run the tool unchecked).
+  Read from the real Claude Code 2.1.346 in a sandbox, 2026-12-13.
 
 The process runs with the sessions' environment and the launch rules
 (``usage_refresh._check_env``), from the private folder
@@ -75,8 +84,16 @@ LINE_LIMIT = 32 * 1024 * 1024
 HELPER_DIR_MODE = 0o700
 
 CAPABILITY = "mcp_call_result_not_for_model_v1"
+#: The initialize capability that says ``check_permissions`` is honoured.
+CHECK_CAPABILITY = "mcp_call_check_permissions_v1"
+#: What Claude Code is told when the helper says no to a question (it
+#: answers the checked call with "The tool did not run: " and this).
+DENY_MESSAGE = "refused-by-aipager:not-the-confirmed-call"
 _BASE_ARGS = ("-p", "--input-format", "stream-json", "--output-format", "stream-json",
               "--verbose", "--no-session-persistence",
+              # A checked call's question comes to us (can_use_tool); with
+              # nobody to ask, Claude Code refuses every checked call.
+              "--permission-prompt-tool", "stdio",
               "--settings", '{"disableAllHooks":true,"enableArtifact":true}')
 #: mcp_status values that mean the server is there and usable now or on
 #: the first call (Claude Code brings a pending server up on demand).
@@ -109,7 +126,9 @@ class Unavailable(Exception):
     - ``no_login``: not a claude.ai sign-in (an API key, a token, a gateway,
       a cloud provider), or nonessential traffic is switched off;
     - ``no_claude``: no claude binary could be started;
-    - ``unsupported``: this Claude Code cannot call a tool without a turn;
+    - ``unsupported``: this Claude Code cannot call a tool without a turn
+      (or, for :meth:`Helper.call_checked`, cannot check a call's
+      permissions);
     - ``not_found``: no artifacts connector showed up;
     - ``needs_auth`` / ``failed``: the connector is listed but not usable;
     - ``timeout``, ``eof``, ``error``: the helper did not answer;
@@ -127,6 +146,13 @@ class ToolError(Exception):
     def __init__(self, text: str):
         super().__init__(text)
         self.text = text
+
+
+def _capabilities(init: Any) -> list:
+    """The ``capabilities`` list of an initialize answer (only that field:
+    the rest holds commands' and agents' own words)."""
+    caps = init.get("capabilities") if isinstance(init, dict) else None
+    return [c for c in caps if isinstance(c, str)] if isinstance(caps, list) else []
 
 
 def tool_prefix(server_name: str) -> str:
@@ -227,6 +253,13 @@ class Helper:
         self._reapers: set[asyncio.Task] = set()
         self._err_lines: list[str] = []
         self._last_servers = "-"
+        #: Whether the running Claude Code checks a call's permissions.
+        self._can_check = False
+        #: The one checked call the helper may say yes to: (full tool name,
+        #: arguments), while that call is waiting; None otherwise. Used up
+        #: by the first yes.
+        self._armed: tuple[str, dict] | None = None
+        self._checked_lock: asyncio.Lock | None = None
 
     # -- lifecycle -----------------------------------------------------------
 
@@ -280,8 +313,10 @@ class Helper:
             raise Unavailable("stopping")
         try:
             init = await self._control({"subtype": "initialize"}, CONTROL_TIMEOUT)
-            if CAPABILITY not in json.dumps(init):
+            caps = _capabilities(init)
+            if CAPABILITY not in caps:
                 raise Unavailable("unsupported")
+            self._can_check = CHECK_CAPABILITY in caps
             row = await self._wait_for_server()
             name = row["name"]
             status = row.get("status")
@@ -369,6 +404,9 @@ class Helper:
                     message = json.loads(raw)
                 except (ValueError, RecursionError):
                     continue
+                if isinstance(message, dict) and message.get("type") == "control_request":
+                    await self._answer(proc, message)
+                    continue
                 if not isinstance(message, dict) or message.get("type") != "control_response":
                     continue
                 response = message.get("response")
@@ -432,16 +470,84 @@ class Helper:
         ``read_asset`` for a deck."""
         return result_blocks(await self._call(tool, arguments))
 
-    async def _call(self, tool: str, arguments: dict) -> Any:
+    async def call_checked(self, tool: str, arguments: dict) -> str:
+        """Call the artifacts tool *tool* as a change the owner confirmed
+        (``delete_artifact``): Claude Code checks its permissions, and its
+        question is answered yes for this one call only (:meth:`_decide`).
+        One at a time. Raises :class:`Unavailable` (``unsupported``: this
+        Claude Code cannot check) or :class:`ToolError` (refused, by the
+        tool or by Claude Code's permission check)."""
+        if self._checked_lock is None:
+            self._checked_lock = asyncio.Lock()
+        async with self._checked_lock:
+            prefix = await self.ensure()
+            if not self._can_check:
+                raise Unavailable("unsupported")
+            self._armed = (prefix + tool, dict(arguments))
+            try:
+                return result_text(await self._call(tool, arguments, checked=True))
+            finally:
+                self._armed = None
+
+    async def _call(self, tool: str, arguments: dict, *, checked: bool = False) -> Any:
         prefix = await self.ensure()
         self._touch()
+        request = {"subtype": "mcp_call", "tool": prefix + tool, "arguments": arguments,
+                   "result_not_for_model": True}
+        if checked:
+            if not self._can_check:
+                raise Unavailable("unsupported")
+            request["check_permissions"] = True
         try:
-            return await self._control(
-                {"subtype": "mcp_call", "tool": prefix + tool, "arguments": arguments,
-                 "result_not_for_model": True},
-                CALL_TIMEOUT)
+            return await self._control(request, CALL_TIMEOUT)
         finally:
             self._touch()
+
+    def _decide(self, request: Any) -> bool:
+        """Whether to say yes to Claude Code's question *request* (a
+        ``can_use_tool`` body): only for the armed call (the same full tool
+        name and the very same arguments), only when nothing but the
+        default prompt asked (``checked_call_ask_only``: no ask rule, hook
+        or policy wants a person of its own), and only once."""
+        armed = self._armed
+        if armed is None or not isinstance(request, dict):
+            return False
+        if request.get("subtype") != "can_use_tool":
+            return False
+        if request.get("checked_call_ask_only") is not True:
+            return False
+        tool, arguments = armed
+        if request.get("tool_name") != tool or request.get("input") != arguments:
+            return False
+        self._armed = None
+        return True
+
+    async def _answer(self, proc: Any, message: dict) -> None:
+        """Answer a control request from Claude Code: a ``can_use_tool``
+        with yes (:meth:`_decide`) or no; anything else with an error.
+        Never raises."""
+        request_id = message.get("request_id")
+        if not isinstance(request_id, str):
+            return
+        request = message.get("request")
+        if isinstance(request, dict) and request.get("subtype") == "can_use_tool":
+            tool = request.get("tool_name")
+            if self._decide(request):
+                body = {"behavior": "allow", "updatedInput": request.get("input")}
+                log.info("artifacts helper: allowed the confirmed %s", tool)
+            else:
+                body = {"behavior": "deny", "message": DENY_MESSAGE}
+                log.info("artifacts helper: refused a permission question for %s", tool)
+            answer = {"subtype": "success", "request_id": request_id, "response": body}
+        else:
+            answer = {"subtype": "error", "request_id": request_id,
+                      "error": "unsupported"}
+        try:
+            proc.stdin.write((json.dumps({"type": "control_response",
+                                          "response": answer}) + "\n").encode("utf-8"))
+            await proc.stdin.drain()
+        except Exception:  # noqa: BLE001 - the reader never raises
+            log.debug("artifacts helper: answer not sent", exc_info=True)
 
     def _touch(self) -> None:
         self._last_used = _monotonic()
@@ -463,6 +569,7 @@ class Helper:
         """Let the helper go (in the background). Never raises."""
         proc, self._proc = self._proc, None
         self._prefix = ""
+        self._can_check = False
         if proc is not None:
             self._release(proc)
 

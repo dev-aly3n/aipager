@@ -1197,6 +1197,8 @@
 {"k": "tx.needs_owner", "src": "98f126bf", "v": "Hanya pemilik yang bisa mengirim perintah itu."}
 {"k": "tx.retry_others", "src": "4ad540c7", "v": "Hanya orang yang mengirim perintah itu yang bisa mencobanya lagi."}
 {"k": "tx.truncated", "src": "27710457", "v": "…[dipotong]"}
+{"k": "ui.access.sub", "src": "aced832a", "v": "Nyalakan seseorang, dan dia akan melihatnya di tab Artifact di Mini App-nya. Perubahan langsung berlaku."}
+{"k": "ui.access.title", "src": "4af655a3", "v": "Siapa yang bisa melihatnya?"}
 {"k": "ui.action.failed", "src": "1bd1baa4", "v": "Tidak berhasil."}
 {"k": "ui.action.unreachable", "src": "209155a8", "v": "Tidak bisa terhubung ke server. Tidak ada yang berubah."}
 {"k": "ui.activity.aria", "src": "649780e8", "v": {"other": "Aktivitas terbaru: {n} alat dipakai. Buka linimasa."}}
@@ -1214,8 +1216,19 @@
 {"k": "ui.answer.send_failed", "src": "9a2e8fac", "v": "Permintaan tidak bisa dikirim ke chat."}
 {"k": "ui.answer.sent", "src": "ba35b7cb", "v": "Dikirim ke chat. Jawab di sana."}
 {"k": "ui.answer.unreachable", "src": "f159beba", "v": "Tidak bisa terhubung ke server. Tidak ada yang dikirim."}
+{"k": "ui.artifacts.actions_aria", "src": "52c4142e", "v": "Aksi artifact"}
+{"k": "ui.artifacts.actions_for", "src": "be793dda", "v": "Aksi untuk {title}"}
+{"k": "ui.artifacts.delete", "src": "f6fdbe48", "v": "Hapus"}
+{"k": "ui.artifacts.delete_body", "src": "e6fcf640", "v": "Artifact ini juga dihapus di claude.ai, beserta semua versi dan filenya, dan tautannya tidak lagi berfungsi untuk siapa pun. Ini tidak bisa dibatalkan."}
+{"k": "ui.artifacts.delete_failed", "src": "db6f9ae7", "v": "Gagal menghapus. Coba lagi, atau hapus di claude.ai."}
+{"k": "ui.artifacts.delete_refused", "src": "34946226", "v": "Pengaturan izin Claude Code tidak mengizinkannya. Kamu bisa menghapusnya di claude.ai."}
+{"k": "ui.artifacts.delete_title", "src": "4bd3a1e8", "v": "Hapus “{title}”?"}
+{"k": "ui.artifacts.delete_too_old", "src": "fc5f10dc", "v": "Menghapus dari sini butuh Claude Code versi yang lebih baru. Perbarui, atau hapus di claude.ai."}
+{"k": "ui.artifacts.deleted", "src": "ea99e949", "v": "“{title}” sudah dihapus."}
+{"k": "ui.artifacts.deleting", "src": "c7ac551e", "v": "Menghapus…"}
 {"k": "ui.artifacts.empty", "src": "bfff49a2", "v": "Belum ada artifact. Saat Claude menerbitkan halaman, halamannya muncul di sini."}
 {"k": "ui.artifacts.failed", "src": "39af03a3", "v": "Gagal memuat artifact. Coba lagi sebentar lagi."}
+{"k": "ui.artifacts.give_access", "src": "aaea6abc", "v": "Beri akses ke…"}
 {"k": "ui.artifacts.gone", "src": "f52af180", "v": "Artifact ini sudah tidak tersedia."}
 {"k": "ui.artifacts.link_open", "src": "cf9b7706", "v": "Buka"}
 {"k": "ui.artifacts.link_title", "src": "6c558380", "v": "Buka link ini di browser-mu?"}
@@ -1224,11 +1237,13 @@
 {"k": "ui.artifacts.navigated", "src": "b347b301", "v": "Halaman ini mencoba membuka alamat lain, jadi ditutup. Buka di claude.ai."}
 {"k": "ui.artifacts.no_connector", "src": "655b9cfb", "v": "Saat ini Claude Code tidak punya konektor artifact untuk akun claude.ai ini."}
 {"k": "ui.artifacts.none_shared", "src": "3e65d083", "v": "Belum ada yang dibagikan denganmu."}
+{"k": "ui.artifacts.only_you", "src": "178eca6c", "v": "Hanya kamu yang bisa melihatnya"}
 {"k": "ui.artifacts.open_failed", "src": "29f5edf5", "v": "Gagal memuat artifact ini. Coba lagi."}
 {"k": "ui.artifacts.open_site", "src": "547cdc93", "v": "Buka di claude.ai"}
 {"k": "ui.artifacts.opens_outside", "src": "5eed9fff", "v": "Dibuka di claude.ai"}
 {"k": "ui.artifacts.opens_outside_note", "src": "1fa3d8a4", "v": "Artifact ini hanya bisa dibuka di claude.ai."}
 {"k": "ui.artifacts.partial", "src": "8f29b864", "v": "Beberapa bagian artifact ini hanya berfungsi di claude.ai."}
+{"k": "ui.artifacts.private_only", "src": "ae35ecd7", "v": "Buka Mini App dari chat pribadimu dengan bot untuk mengubah artifact-mu."}
 {"k": "ui.artifacts.share", "src": "09ca55ca", "v": "Bagikan"}
 {"k": "ui.artifacts.shared_with", "src": "9e797f0b", "v": {"other": "Dibagikan ke {n} orang"}}
 {"k": "ui.artifacts.slow", "src": "2f91e20f", "v": "Ini lebih lama dari biasanya."}

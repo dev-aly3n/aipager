@@ -1598,6 +1598,37 @@ CSS = """
     transition: transform var(--t-base) var(--ease);
   }
   .art-card:active { transform: scale(0.98); }
+  /* A card and, for the owner's own artifact, its ⋯ over the preview's
+     top corner (the opens-on-claude.ai badge moves to the other one). */
+  .art-cell { position: relative; display: flex; min-width: 0; }
+  .art-cell > .art-card { flex: 1 1 auto; }
+  .art-more {
+    position: absolute;
+    top: 0;
+    inset-inline-end: 0;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    color: var(--ink-2);
+  }
+  .art-more::before {
+    content: "";
+    position: absolute;
+    inset: 8px;
+    border-radius: 50%;
+    background: var(--surface);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
+  }
+  .art-more .ic { position: relative; width: 18px; height: 18px; }
+  .art-more:active::before { background: var(--fill); }
+  .art-cell.has-more .art-out { inset-inline-end: auto; inset-inline-start: var(--s2); }
+  .art-more-bar { flex: 0 0 auto; width: 36px; min-height: 36px; }
+  .sheet-choice.art-act { flex-direction: row; align-items: center; justify-content: flex-start; gap: var(--s3); }
+  .art-act > .ic { width: 20px; height: 20px; color: var(--accent); }
+  .art-act-text { display: flex; flex-direction: column; min-width: 0; }
+  .art-act.is-danger .sheet-name, .art-act.is-danger > .ic { color: var(--danger-ink); }
+  .sheet-choice.art-act.is-danger { background: var(--danger-soft); }
   .art-thumb {
     position: relative;
     display: flex;
@@ -1683,6 +1714,38 @@ CSS = """
   .pick-text { flex: 1 1 auto; min-width: 0; }
   .pick-all .shelf-label { color: var(--accent); }
   .share-go { margin-top: var(--s4); }
+  .access-what { font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+  .access-row { gap: var(--s3); }
+  /* A switch: on is the accent, the knob slides to the end (scoped to the
+     row, so the list's checkbox size does not apply). */
+  .access-row .access-switch {
+    position: relative;
+    flex: 0 0 auto;
+    width: 46px;
+    height: 28px;
+    margin: 0;
+    border-radius: 14px;
+    background: var(--line);
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+    transition: background var(--t-base) var(--ease);
+  }
+  .access-row .access-switch::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    inset-inline-start: 3px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+    transition: left var(--t-base) var(--ease), right var(--t-base) var(--ease);
+  }
+  .access-row .access-switch:checked { background: var(--accent); }
+  .access-row .access-switch:checked::after { inset-inline-start: 21px; }
+  .access-row .access-switch:disabled { opacity: 0.55; cursor: default; }
   .share-now { display: flex; flex-direction: column; gap: var(--s2); }
   .share-person { border-radius: var(--r-card); background: var(--surface); border: 1px solid var(--line); overflow: hidden; }
   .share-person .gone-toggle { padding: 0 14px; color: var(--ink); }

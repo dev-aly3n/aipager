@@ -1197,6 +1197,8 @@
 {"k": "tx.needs_owner", "src": "98f126bf", "v": "Solo el propietario puede enviar ese comando."}
 {"k": "tx.retry_others", "src": "4ad540c7", "v": "Solo quien envió ese comando puede volver a intentarlo."}
 {"k": "tx.truncated", "src": "27710457", "v": "…[truncado]"}
+{"k": "ui.access.sub", "src": "aced832a", "v": "Activa a alguien y lo verá en la pestaña Artefactos de su Mini App. Los cambios se aplican al momento."}
+{"k": "ui.access.title", "src": "4af655a3", "v": "¿Quién puede verlo?"}
 {"k": "ui.action.failed", "src": "1bd1baa4", "v": "No se pudo hacer."}
 {"k": "ui.action.unreachable", "src": "209155a8", "v": "No se pudo conectar con el servidor. No cambió nada."}
 {"k": "ui.activity.aria", "src": "649780e8", "v": {"many": "Actividad reciente: {n} herramientas usadas. Abre la cronología.", "one": "Actividad reciente: {n} herramienta usada. Abre la cronología.", "other": "Actividad reciente: {n} herramientas usadas. Abre la cronología."}}
@@ -1214,8 +1216,19 @@
 {"k": "ui.answer.send_failed", "src": "9a2e8fac", "v": "No se pudo enviar la solicitud al chat."}
 {"k": "ui.answer.sent", "src": "ba35b7cb", "v": "Enviada al chat. Respóndela allí."}
 {"k": "ui.answer.unreachable", "src": "f159beba", "v": "No se pudo conectar con el servidor. No se envió nada."}
+{"k": "ui.artifacts.actions_aria", "src": "52c4142e", "v": "Acciones del artefacto"}
+{"k": "ui.artifacts.actions_for", "src": "be793dda", "v": "Acciones de {title}"}
+{"k": "ui.artifacts.delete", "src": "f6fdbe48", "v": "Eliminar"}
+{"k": "ui.artifacts.delete_body", "src": "e6fcf640", "v": "También se elimina en claude.ai, con todas sus versiones y archivos, y su enlace deja de funcionar para todos. No se puede deshacer."}
+{"k": "ui.artifacts.delete_failed", "src": "db6f9ae7", "v": "No se pudo eliminar. Vuelve a intentarlo o elimínalo en claude.ai."}
+{"k": "ui.artifacts.delete_refused", "src": "34946226", "v": "Los ajustes de permisos de Claude Code dijeron que no. Puedes eliminarlo en claude.ai."}
+{"k": "ui.artifacts.delete_title", "src": "4bd3a1e8", "v": "¿Eliminar «{title}»?"}
+{"k": "ui.artifacts.delete_too_old", "src": "fc5f10dc", "v": "Para eliminar desde aquí necesitas una versión más nueva de Claude Code. Actualízalo o elimínalo en claude.ai."}
+{"k": "ui.artifacts.deleted", "src": "ea99e949", "v": "Se eliminó «{title}»."}
+{"k": "ui.artifacts.deleting", "src": "c7ac551e", "v": "Eliminando…"}
 {"k": "ui.artifacts.empty", "src": "bfff49a2", "v": "Todavía no hay artefactos. Cuando Claude publique una página, aparecerá aquí."}
 {"k": "ui.artifacts.failed", "src": "39af03a3", "v": "No se pudieron cargar los artefactos. Vuelve a intentarlo en un momento."}
+{"k": "ui.artifacts.give_access", "src": "aaea6abc", "v": "Dar acceso a…"}
 {"k": "ui.artifacts.gone", "src": "f52af180", "v": "Este artefacto ya no está disponible."}
 {"k": "ui.artifacts.link_open", "src": "cf9b7706", "v": "Abrir"}
 {"k": "ui.artifacts.link_title", "src": "6c558380", "v": "¿Abrir este enlace en tu navegador?"}
@@ -1224,11 +1237,13 @@
 {"k": "ui.artifacts.navigated", "src": "b347b301", "v": "Esta página intentó abrir otra dirección, así que se cerró. Ábrela en claude.ai."}
 {"k": "ui.artifacts.no_connector", "src": "655b9cfb", "v": "Claude Code no tiene ahora un conector de artefactos para esta cuenta de claude.ai."}
 {"k": "ui.artifacts.none_shared", "src": "3e65d083", "v": "Todavía no han compartido nada contigo."}
+{"k": "ui.artifacts.only_you", "src": "178eca6c", "v": "Solo tú puedes verlo"}
 {"k": "ui.artifacts.open_failed", "src": "29f5edf5", "v": "No se pudo cargar este artefacto. Vuelve a intentarlo."}
 {"k": "ui.artifacts.open_site", "src": "547cdc93", "v": "Abrir en claude.ai"}
 {"k": "ui.artifacts.opens_outside", "src": "5eed9fff", "v": "Se abre en claude.ai"}
 {"k": "ui.artifacts.opens_outside_note", "src": "1fa3d8a4", "v": "Este artefacto solo se abre en claude.ai."}
 {"k": "ui.artifacts.partial", "src": "8f29b864", "v": "Algunas partes de este artefacto solo funcionan en claude.ai."}
+{"k": "ui.artifacts.private_only", "src": "ae35ecd7", "v": "Abre la Mini App desde tu chat privado con el bot para cambiar tus artefactos."}
 {"k": "ui.artifacts.share", "src": "09ca55ca", "v": "Compartir"}
 {"k": "ui.artifacts.shared_with", "src": "9e797f0b", "v": {"many": "Compartido con {n} personas", "one": "Compartido con {n} persona", "other": "Compartido con {n} personas"}}
 {"k": "ui.artifacts.slow", "src": "2f91e20f", "v": "Esto está tardando más de lo normal."}

@@ -306,7 +306,8 @@ def _card(item: dict, owner: bool = True) -> dict:
     script = (
         "var did = {};"
         "function El(tag, cls) { this.tag = tag; this.className = cls || ''; this.kids = [];"
-        "  this.textContent = ''; this.innerHTML = ''; this.on = {}; this.attrs = {}; }"
+        "  this.textContent = ''; this.innerHTML = ''; this.on = {}; this.attrs = {};"
+        "  var self = this; this.classList = { add: function (c) { self.className += ' ' + c; } }; }"
         "El.prototype.appendChild = function (k) { this.kids.push(k); };"
         "El.prototype.setAttribute = function (k, v) { this.attrs[k] = v; };"
         "El.prototype.addEventListener = function (n, f) { this.on[n] = f; };"
@@ -315,9 +316,14 @@ def _card(item: dict, owner: bool = True) -> dict:
         "function plain(s) { return s; } function t(k) { return k; }"
         "function tn(k, n) { return k + ':' + n; } function formatAge() { return 'age'; }"
         "function openArtifact(s) { did.opened = s; }"
+        "function openArtActions(s, from, onPage) { did.menu = [s, from.className, onPage]; }"
         + re.search(r"var ART_KIND_ICONS = \{[^}]*\};", APP_JS).group(0) + "\n"
-        + _function("artRow")
-        + f"\nvar c = artRow({json.dumps(item)}, {json.dumps(owner)}); c.on.click();"
+        + _function("artRow") + "\n" + _function("artOwnerActs")
+        + f"\nvar cell = artRow({json.dumps(item)}, {json.dumps(owner)});"
+        "var c = cell.kids[0]; c.on.click();"
+        "did.cell = cell.className;"
+        "did.more = cell.kids.length > 1 ? cell.kids[1].attrs['aria-label'] : null;"
+        "if (cell.kids.length > 1) { cell.kids[1].on.click(); }"
         "var th = c.kids[0], tx = c.kids[1];"
         "did.cls = c.className; did.thumb = th.className; did.icon = th.innerHTML;"
         "did.thumbHidden = th.attrs['aria-hidden'];"

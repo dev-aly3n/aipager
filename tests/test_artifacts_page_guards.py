@@ -162,7 +162,8 @@ def _run_row(item: dict) -> dict:
     script = (
         "var did = {};"
         "function El(tag, cls) { this.tag = tag; this.className = cls || ''; this.kids = [];"
-        "  this.textContent = ''; this.on = {}; }"
+        "  this.textContent = ''; this.on = {};"
+        "  var self = this; this.classList = { add: function (c) { self.className += ' ' + c; } }; }"
         "El.prototype.appendChild = function (k) { this.kids.push(k); };"
         "El.prototype.setAttribute = function () {};"
         "El.prototype.addEventListener = function (n, f) { this.on[n] = f; };"
@@ -173,8 +174,8 @@ def _run_row(item: dict) -> dict:
         "function openExternal(u) { did.external = u; }"
         "function openArtifact(s) { did.opened = s; }"
         + re.search(r"var ART_KIND_ICONS = \{[^}]*\};", APP_JS).group(0) + "\n"
-        + _function("artLinkOk") + "\n" + _function("artRow")
-        + f"\nvar row = artRow({json.dumps(item)}, true); row.on.click();"
+        + _function("artLinkOk") + "\n" + _function("artRow") + "\n" + _function("artOwnerActs")
+        + f"\nvar row = artRow({json.dumps(item)}, true).kids[0]; row.on.click();"
         "did.lines = row.kids[1].kids.map(function (k) { return k.textContent; });"
         "process.stdout.write(JSON.stringify(did));")
     out = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30)

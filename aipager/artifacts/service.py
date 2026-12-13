@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import asyncio
 import collections
+import dataclasses
 import datetime as _dt
 import json
 import logging
@@ -70,6 +71,12 @@ BACKOFF = {"no_login": 600.0, "unsupported": 600.0, "not_found": 600.0,
            "needs_auth": 600.0, "failed": 600.0}
 BACKOFF_OTHER = 60.0
 
+#: How Claude Code begins its answer when its permission check refused a
+#: checked call ("The tool did not run: ..."; the tool never ran).
+REFUSED_RE = re.compile(r"The\stool\sdid\snot\srun:")
+#: After a delete, how long reads that were already under way may not put
+#: the artifact back (a list or a page read before it went).
+GONE_TTL = 600.0
 #: A slug: the connector's id (a UUID today). Anything else is refused
 #: before it reaches the connector or the share file.
 SLUG_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")
@@ -103,6 +110,9 @@ class Item:
     #: The type's name as the connector gives it ("Docs"), for ``kind``
     #: when the slug is not one this module knows.
     type_title: str = ""
+    #: The title exactly as the connector gave it (its wrapper tags
+    #: removed, nothing else): ``delete_artifact`` refuses any other.
+    exact_title: str = ""
 
     @property
     def deck(self) -> bool:
@@ -193,6 +203,12 @@ def clean_title(value: Any) -> str:
         return ""
     text = " ".join(_TAG_RE.sub("", value).split())
     return text[:_TITLE_MAX]
+
+
+def _exact_title(value: Any) -> str:
+    """A title as the connector gave it, its wrapper tags removed (they are
+    not part of it); ``""`` for anything else."""
+    return _TAG_RE.sub("", value) if isinstance(value, str) else ""
 
 
 def _url(value: Any) -> str:
@@ -381,6 +397,7 @@ def parse_list(text: str) -> tuple[list[Item], str]:
                     typed=_is_typed(entry),
                     type_slug=_type_slug(entry),
                     type_title=_type_title(entry),
+                    exact_title=_exact_title(entry.get("title")),
                 ))
         break
     return items, cursor
@@ -517,6 +534,9 @@ class ArtifactService:
         self._blocked_until = 0.0
         self._blocked_reason = ""
         self._last_fresh = -FRESH_EVERY
+        #: Deleted slugs, until when: a read that was under way when one
+        #: was deleted cannot bring it back (its list row, its page).
+        self._gone: dict[str, float] = {}
 
     # -- the list --------------------------------------------------------------
 
@@ -620,7 +640,7 @@ class ArtifactService:
                  len(items), sum(1 for i in items if i.mine),
                  sum(1 for i in items if i.typed), sum(1 for i in items if i.deck),
                  pages, shape)
-        listing = Listing("ok", tuple(items))
+        listing = Listing("ok", tuple(i for i in items if not self.is_gone(i.slug)))
         self._listing, self._listed_at = listing, _monotonic()
         return listing
 
@@ -728,6 +748,8 @@ class ArtifactService:
                     title=item.title, url=item.url, partial=partial)
 
     def _keep(self, page: Page) -> None:
+        if self.is_gone(page.slug):
+            return                  # deleted while it was being read
         self._pages.pop(page.slug, None)
         self._pages[page.slug] = page
         total = sum(p.size for p in self._pages.values())
@@ -878,6 +900,79 @@ class ArtifactService:
         ctype, data = page.files[path]
         return ctype, data, origin, first
 
+    # -- changes -------------------------------------------------------------------
+
+    def is_gone(self, slug: str) -> bool:
+        """Whether *slug* was deleted here in the last ``GONE_TTL``."""
+        now = _monotonic()
+        for key, until in list(self._gone.items()):
+            if until <= now:
+                del self._gone[key]
+        return slug in self._gone
+
+    def drop(self, slug: str) -> None:
+        """Forget everything kept of *slug* (a deleted artifact): its page,
+        tickets and open views, and the list that still shows it; reads
+        already under way cannot bring it back (``GONE_TTL``)."""
+        self._gone[slug] = _monotonic() + GONE_TTL
+        self._pages.pop(slug, None)
+        for key, entry in list(self._tickets.items()):
+            if entry[0] == slug:
+                del self._tickets[key]
+        for key, entry in list(self._views.items()):
+            if entry[0] == slug:
+                del self._views[key]
+        kept = self._listing
+        if kept is not None and kept.status == "ok":
+            # Gone from the list at once; the next list is read again.
+            self._listing = dataclasses.replace(
+                kept, items=tuple(i for i in kept.items if i.slug != slug))
+        self._listed_at = 0.0
+
+    async def delete(self, slug: str) -> str:
+        """Delete the owner's own artifact *slug* on claude.ai, as the owner
+        confirmed in the Mini App (the caller checks it is the owner). The
+        list is read again first: only an artifact it shows as the owner's
+        own is deleted, with the title it gives. Claude Code checks the
+        call's permissions (:meth:`Helper.call_checked`). One of ``ok``,
+        ``not_found`` (not listed, or not the owner's own), ``unsupported``
+        (this Claude Code cannot check permissions), ``refused`` (Claude
+        Code's permission check said no), ``unavailable`` / ``loading`` /
+        ``failed`` (the list cannot be read now) or ``failed`` (the
+        connector refused, or no answer came). Never raises."""
+        if not isinstance(slug, str) or not SLUG_RE.fullmatch(slug):
+            return "not_found"
+        self._listed_at = 0.0
+        listing = await self.listing()
+        if listing.status != "ok":
+            return listing.status
+        item = self.known(slug)
+        if item is None or not item.mine or not item.exact_title:
+            return "not_found"
+        try:
+            await self.helper.call_checked(
+                "delete_artifact", {"slug": slug, "artifact_title": item.exact_title})
+        except _helper.Unavailable as e:
+            # No answer came: whether it was deleted is unknown, so the
+            # list is read again either way.
+            self._listed_at = 0.0
+            log.info("artifacts: delete not done (%s)", e.reason)
+            return "unsupported" if e.reason == "unsupported" else "failed"
+        except _helper.ToolError as e:
+            refused = REFUSED_RE.match(e.text) is not None
+            log.info("artifacts: delete %s", "refused by Claude Code's permission check"
+                     if refused else "refused by the connector")
+            return "refused" if refused else "failed"
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001 - never raises
+            self._listed_at = 0.0
+            log.debug("artifacts: delete failed", exc_info=True)
+            return "failed"
+        self.drop(slug)
+        log.info("artifacts: deleted an artifact")
+        return "ok"
+
     # -- who sees what -----------------------------------------------------------------
 
     def visible(self, items, *, owner: bool, person: int | None) -> list[Item]:
@@ -933,6 +1028,9 @@ class ArtifactService:
             return Opened(got, url=item.url if item is not None else "")
         if isinstance(got, str):
             return Opened(got)
+        if self.is_gone(slug):
+            # Deleted while this open was reading it.
+            return Opened("not_found")
         return Opened("ok", ticket=self.issue_ticket(got, owner=owner, person=person,
                                                      origin=origin), page=got)
 

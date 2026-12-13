@@ -1197,6 +1197,8 @@
 {"k": "tx.needs_owner", "src": "98f126bf", "v": "Цю команду може надіслати лише власник."}
 {"k": "tx.retry_others", "src": "4ad540c7", "v": "Повторити цю команду може лише той, хто її надіслав."}
 {"k": "tx.truncated", "src": "27710457", "v": "…[обрізано]"}
+{"k": "ui.access.sub", "src": "aced832a", "v": "Увімкни людину, і вона побачить це у вкладці «Артефакти» свого Mini App. Зміни діють одразу."}
+{"k": "ui.access.title", "src": "4af655a3", "v": "Хто може бачити?"}
 {"k": "ui.action.failed", "src": "1bd1baa4", "v": "Не вдалося."}
 {"k": "ui.action.unreachable", "src": "209155a8", "v": "Немає зв'язку із сервером. Нічого не змінилося."}
 {"k": "ui.activity.aria", "src": "649780e8", "v": {"few": "Нещодавня активність: використано {n} інструменти. Відкрий хронологію.", "many": "Нещодавня активність: використано {n} інструментів. Відкрий хронологію.", "one": "Нещодавня активність: використано {n} інструмент. Відкрий хронологію.", "other": "Нещодавня активність: використано {n} інструменти. Відкрий хронологію."}}
@@ -1214,8 +1216,19 @@
 {"k": "ui.answer.send_failed", "src": "9a2e8fac", "v": "Не вдалося надіслати запит у чат."}
 {"k": "ui.answer.sent", "src": "ba35b7cb", "v": "Надіслано в чат. Дай відповідь там."}
 {"k": "ui.answer.unreachable", "src": "f159beba", "v": "Немає зв'язку із сервером. Нічого не надіслано."}
+{"k": "ui.artifacts.actions_aria", "src": "52c4142e", "v": "Дії з артефактом"}
+{"k": "ui.artifacts.actions_for", "src": "be793dda", "v": "Дії: {title}"}
+{"k": "ui.artifacts.delete", "src": "f6fdbe48", "v": "Видалити"}
+{"k": "ui.artifacts.delete_body", "src": "e6fcf640", "v": "Його буде видалено й на claude.ai, з усіма версіями та файлами, а посилання перестане працювати для всіх. Це не можна скасувати."}
+{"k": "ui.artifacts.delete_failed", "src": "db6f9ae7", "v": "Не вдалося видалити. Спробуй ще раз або видали на claude.ai."}
+{"k": "ui.artifacts.delete_refused", "src": "34946226", "v": "Налаштування дозволів Claude Code цього не дозволили. Видалити можна на claude.ai."}
+{"k": "ui.artifacts.delete_title", "src": "4bd3a1e8", "v": "Видалити «{title}»?"}
+{"k": "ui.artifacts.delete_too_old", "src": "fc5f10dc", "v": "Щоб видаляти звідси, потрібна новіша версія Claude Code. Онови його або видали на claude.ai."}
+{"k": "ui.artifacts.deleted", "src": "ea99e949", "v": "«{title}» видалено."}
+{"k": "ui.artifacts.deleting", "src": "c7ac551e", "v": "Видаляємо…"}
 {"k": "ui.artifacts.empty", "src": "bfff49a2", "v": "Артефактів поки немає. Коли Claude опублікує сторінку, вона з’явиться тут."}
 {"k": "ui.artifacts.failed", "src": "39af03a3", "v": "Не вдалося завантажити артефакти. Спробуй ще раз трохи згодом."}
+{"k": "ui.artifacts.give_access", "src": "aaea6abc", "v": "Надати доступ…"}
 {"k": "ui.artifacts.gone", "src": "f52af180", "v": "Цей артефакт більше недоступний."}
 {"k": "ui.artifacts.link_open", "src": "cf9b7706", "v": "Відкрити"}
 {"k": "ui.artifacts.link_title", "src": "6c558380", "v": "Відкрити це посилання в браузері?"}
@@ -1224,11 +1237,13 @@
 {"k": "ui.artifacts.navigated", "src": "b347b301", "v": "Ця сторінка спробувала відкрити іншу адресу, тому її закрито. Відкрий її на claude.ai."}
 {"k": "ui.artifacts.no_connector", "src": "655b9cfb", "v": "Зараз у Claude Code немає конектора артефактів для цього акаунта claude.ai."}
 {"k": "ui.artifacts.none_shared", "src": "3e65d083", "v": "З тобою поки нічим не поділилися."}
+{"k": "ui.artifacts.only_you", "src": "178eca6c", "v": "Бачиш лише ти"}
 {"k": "ui.artifacts.open_failed", "src": "29f5edf5", "v": "Не вдалося завантажити цей артефакт. Спробуй ще раз."}
 {"k": "ui.artifacts.open_site", "src": "547cdc93", "v": "Відкрити на claude.ai"}
 {"k": "ui.artifacts.opens_outside", "src": "5eed9fff", "v": "Відкривається на claude.ai"}
 {"k": "ui.artifacts.opens_outside_note", "src": "1fa3d8a4", "v": "Цей артефакт відкривається лише на claude.ai."}
 {"k": "ui.artifacts.partial", "src": "8f29b864", "v": "Деякі частини цього артефакту працюють лише на claude.ai."}
+{"k": "ui.artifacts.private_only", "src": "ae35ecd7", "v": "Щоб змінювати свої артефакти, відкрий Mini App з особистого чату з ботом."}
 {"k": "ui.artifacts.share", "src": "09ca55ca", "v": "Поділитися"}
 {"k": "ui.artifacts.shared_with", "src": "9e797f0b", "v": {"few": "Доступ у {n} людей", "many": "Доступ у {n} людей", "one": "Доступ у {n} людини", "other": "Доступ у {n} людини"}}
 {"k": "ui.artifacts.slow", "src": "2f91e20f", "v": "Це триває довше, ніж зазвичай."}

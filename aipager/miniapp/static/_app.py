@@ -2851,7 +2851,8 @@ APP_JS = r"""
     usage:    { section: "view-usage",    topLevel: true,  polls: null },
     artifacts: { section: "view-artifacts", topLevel: true, polls: "grid" },
     artifact: { section: "view-artifact", topLevel: false, polls: null },
-    share:    { section: "view-share",    topLevel: false, polls: null }
+    share:    { section: "view-share",    topLevel: false, polls: null },
+    access:   { section: "view-access",   topLevel: false, polls: null }
   };
 
   // ---- Telegram chrome: MainButton and vertical swipes ------------------
@@ -5485,7 +5486,318 @@ APP_JS = r"""
     card.appendChild(thumb);
     card.appendChild(text);
     card.addEventListener("click", function () { openArtifact(it.slug, it.title); });
-    return card;
+    // The owner's own artifact has a ⋯ over the preview's corner: Give
+    // access, Open on claude.ai, Delete. A sibling of the card (a button
+    // never holds another).
+    var cell = make("div", "art-cell");
+    cell.appendChild(card);
+    if (artOwnerActs(it, owner)) {
+      var more = make("button", "art-more");
+      more.type = "button";
+      more.setAttribute("aria-haspopup", "dialog");
+      more.setAttribute("aria-label", t("ui.artifacts.actions_for", { title: plain(it.title) }));
+      more.innerHTML = icon("dots");
+      more.addEventListener("click", function () { openArtActions(it.slug, more, false); });
+      cell.appendChild(more);
+      cell.classList.add("has-more");
+    }
+    return cell;
+  }
+
+  // ---- the owner's actions on one artifact (the server checks every one) --
+
+  // The artifact page's ⋯: the owner's own only.
+  function artSyncPageMore(slug) {
+    document.getElementById("art-more").hidden =
+      !artOwnerActs(artItem(slug), !!(art.data && art.data.owner));
+  }
+
+  // Only the owner, and only on their own artifacts (not one someone
+  // shared with them).
+  function artOwnerActs(it, owner) {
+    return owner === true && !!it && it.mine === true;
+  }
+
+  // The list's row for *slug*, or null.
+  function artItem(slug) {
+    var items = (art.data && art.data.items) || [];
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].slug === slug) { return items[i]; }
+    }
+    return null;
+  }
+
+  function artActRow(name, label, hint, danger, onTap) {
+    var row = make("button", "sheet-choice art-act" + (danger ? " is-danger" : ""));
+    row.type = "button";
+    row.innerHTML = icon(name);
+    var text = make("span", "art-act-text");
+    var head = make("span", "sheet-name");
+    head.textContent = label;
+    text.appendChild(head);
+    if (hint) {
+      var sub = make("span", "sheet-hint");
+      sub.textContent = hint;
+      text.appendChild(sub);
+    }
+    row.appendChild(text);
+    row.addEventListener("click", onTap);
+    return row;
+  }
+
+  // The ⋯ sheet. *onPage*: opened on the artifact's own page, which has
+  // its Open on claude.ai button already.
+  function openArtActions(slug, from, onPage) {
+    var it = artItem(slug);
+    if (!artOwnerActs(it, !!(art.data && art.data.owner))) { return; }
+    var box = make("div", "sheet-body");
+    var list = make("div", "sheet-list");
+    if (it.shareable) {
+      list.appendChild(artActRow("people", t("ui.artifacts.give_access"),
+        it.shared ? tn("ui.artifacts.shared_with", it.shared) : t("ui.artifacts.only_you"),
+        false, function () { closeOverlay(); openAccess(slug); }));
+    }
+    var link = typeof it.link === "string" && /^https:\/\/claude\.ai\//.test(it.link) ? it.link : "";
+    if (!onPage && link) {
+      list.appendChild(artActRow("open", t("ui.artifacts.open_site"), "", false,
+        function () { closeOverlay(); openExternal(link); }));
+    }
+    list.appendChild(artActRow("delete", t("ui.artifacts.delete"), "", true,
+      function () { askDeleteArtifact(slug, from); }));
+    box.appendChild(list);
+    openConfirm({ sheet: true, noOk: true, returnFocus: from, title: plain(it.title), node: box });
+  }
+
+  // What a refused delete says, by the server's error.
+  var ART_DELETE_ERRORS = {
+    unsupported: "ui.artifacts.delete_too_old", refused: "ui.artifacts.delete_refused",
+    not_found: "ui.artifacts.gone", private_only: "ui.artifacts.private_only"
+  };
+
+  // Delete asks first, in red, and says what it means; while it runs the
+  // dialog stays (its buttons off) and Back or the backdrop do nothing.
+  function askDeleteArtifact(slug, from) {
+    var it = artItem(slug);
+    if (!artOwnerActs(it, !!(art.data && art.data.owner))) { closeOverlay(); return; }
+    var title = plain(it.title);
+    var busy = false;
+    var run = function () {
+      if (busy) { return; }
+      busy = true;
+      var ok = document.getElementById("confirm-ok");
+      var cancel = document.getElementById("confirm-cancel");
+      ok.disabled = true;
+      cancel.disabled = true;
+      ok.textContent = t("ui.artifacts.deleting");
+      artFetch("/api/artifacts/delete", "POST", { slug: slug }).then(function (r) {
+        busy = false;
+        if (confirmRun === run) { closeOverlay(); }
+        if (r.status === 200 && r.data && r.data.ok === true) {
+          artDeleted(slug, title);
+          return;
+        }
+        if (r.status === 401) { handleFetchError({ authFailed: true }); return; }
+        var err = r.data && r.data.error;
+        var key = Object.prototype.hasOwnProperty.call(ART_DELETE_ERRORS, err)
+          ? ART_DELETE_ERRORS[err] : "ui.artifacts.delete_failed";
+        showNotice(t(key), "err");
+        // Whether it went is unknown (no answer), or the list was wrong.
+        art.loadedAt = 0;
+        artLoad(true);
+      }, function () {
+        busy = false;
+        if (confirmRun === run) { closeOverlay(); }
+        showNotice(t("ui.artifacts.delete_failed"), "err");
+        // No answer: whether it went is unknown, so the list is read again.
+        art.loadedAt = 0;
+        artLoad(true);
+      });
+    };
+    openConfirm({
+      title: t("ui.artifacts.delete_title", { title: title }),
+      body: t("ui.artifacts.delete_body"),
+      confirmLabel: t("ui.artifacts.delete"),
+      returnFocus: from && from.isConnected !== false ? from : null,
+      stays: true,
+      onCancel: function () { if (!busy) { closeOverlay(); } },
+      onConfirm: run
+    });
+  }
+
+  // Gone: off the list at once, its page or access page closed, and the
+  // list read again.
+  function artDeleted(slug, title) {
+    var d = art.data;
+    if (d && d.items) {
+      d.items = d.items.filter(function (i) { return i.slug !== slug; });
+      d.can_share = !!d.owner && d.items.some(function (i) { return i.shareable; });
+    }
+    art.sig = "";
+    if ((currentView.type === "artifact" && art.slug === slug) ||
+        (currentView.type === "access" && acc.slug === slug)) {
+      showGrid();
+    } else {
+      renderArtifacts();
+    }
+    showNotice(t("ui.artifacts.deleted", { title: title }), "ok");
+    haptic("notify", "success");
+    art.loadedAt = 0;
+  }
+
+  // ---- Give access: who can see one artifact, a switch per person --------
+  var acc = { slug: "", data: null, seq: 0, busy: false };
+
+  function accessStatus(text, err) {
+    var el = document.getElementById("access-status");
+    el.textContent = text || "";
+    el.className = "rp-status" + (err ? " is-err" : "");
+    el.hidden = !text;
+    if (text && err) { haptic("notify", "error"); }
+  }
+
+  function openAccess(slug) {
+    var it = artItem(slug);
+    if (!artOwnerActs(it, !!(art.data && art.data.owner)) || !it.shareable) { return; }
+    acc.slug = slug;
+    acc.data = null;
+    acc.busy = false;
+    acc.seq += 1;
+    var seq = acc.seq;
+    setText(document.getElementById("access-what"), plain(it.title));
+    document.getElementById("access-wait").hidden = false;
+    document.getElementById("access-body").hidden = true;
+    accessStatus("");
+    showView("access");
+    artFetch("/api/artifacts/shares").then(function (r) {
+      if (seq !== acc.seq) { return; }
+      if (r.status === 200) { acc.data = r.data; renderAccess(); return; }
+      if (r.status === 401) { handleFetchError({ authFailed: true }); }
+      accessFailed(r.data && r.data.error === "private_only"
+        ? "ui.artifacts.private_only" : "ui.share.failed");
+    }, function () {
+      if (seq !== acc.seq) { return; }
+      accessFailed("ui.share.failed");
+    });
+  }
+
+  // The page could not be read: say why, and nothing else (not "nobody to
+  // share with", which it does not know).
+  function accessFailed(key) {
+    acc.data = null;
+    document.getElementById("access-wait").hidden = true;
+    document.getElementById("access-body").hidden = false;
+    document.getElementById("access-nobody").hidden = true;
+    var host = document.getElementById("access-list");
+    host.innerHTML = "";
+    host.hidden = true;
+    accessStatus(t(key), true);
+  }
+
+  // Whether *person* sees the artifact now, by the server's last answer.
+  function accessOn(personId) {
+    var mine = ((acc.data && acc.data.shares) || {})[personId] || [];
+    return mine.indexOf(acc.slug) >= 0;
+  }
+
+  function renderAccess() {
+    var d = acc.data || {};
+    var people = d.people || [];
+    // Still one the owner can share (not deleted meanwhile).
+    var listed = (d.artifacts || []).some(function (a) { return a.slug === acc.slug; });
+    document.getElementById("access-wait").hidden = true;
+    document.getElementById("access-body").hidden = false;
+    document.getElementById("access-nobody").hidden = people.length > 0 || !listed;
+    var host = document.getElementById("access-list");
+    host.innerHTML = "";
+    host.hidden = !people.length || !listed;
+    if (!listed) {
+      // Gone from the list (deleted), or the list cannot be read now.
+      accessStatus(t(d.state === "ok" ? "ui.artifacts.gone" : "ui.artifacts.failed"), true);
+      return;
+    }
+    people.forEach(function (p) {
+      var row = make("label", "pick access-row");
+      var text = make("span", "pick-text");
+      var name = make("span", "shelf-label");
+      name.setAttribute("dir", "auto");
+      name.textContent = plain(personName(p));
+      text.appendChild(name);
+      if (p.chats && p.chats.length) {
+        var meta = make("span", "shelf-meta");
+        meta.setAttribute("dir", "auto");
+        meta.textContent = plain(joinList(p.chats));
+        text.appendChild(meta);
+      }
+      var sw = document.createElement("input");
+      sw.type = "checkbox";
+      sw.className = "access-switch";
+      sw.setAttribute("role", "switch");
+      sw.setAttribute("data-person", String(p.id));
+      var on = accessOn(p.id);
+      sw.checked = on;
+      sw.setAttribute("aria-checked", on ? "true" : "false");
+      sw.disabled = acc.busy;
+      sw.addEventListener("change", function () { accessFlip(p, sw); });
+      row.appendChild(text);
+      row.appendChild(sw);
+      host.appendChild(row);
+    });
+  }
+
+  // A flip applies at once: the switch moves now, the others wait for the
+  // answer (one change at a time, so answers cannot cross), and a failure
+  // puts it back as the server last said.
+  function accessFlip(p, sw) {
+    if (acc.busy) { sw.checked = accessOn(p.id); return; }
+    var on = sw.checked;
+    acc.busy = true;
+    sw.setAttribute("aria-checked", on ? "true" : "false");
+    var all = document.querySelectorAll ? document.querySelectorAll("#access-list .access-switch") : [];
+    for (var i = 0; i < all.length; i++) { all[i].disabled = true; }
+    accessStatus("");
+    var seq = acc.seq;
+    var body = on ? { add: { people: [String(p.id)], slugs: [acc.slug] } }
+                  : { remove: { person: String(p.id), slugs: [acc.slug] } };
+    artFetch("/api/artifacts/shares", "POST", body).then(function (r) {
+      acc.busy = false;
+      if (seq !== acc.seq) { return; }
+      if (r.status === 200 && r.data && r.data.shares) {
+        var next = r.data;
+        if (next.state !== "ok" && acc.data) {
+          // A removal answers from the kept list, which may be unreadable
+          // now: the artifacts are still the ones this page knew.
+          next = { state: acc.data.state, artifacts: acc.data.artifacts,
+                   people: next.people || acc.data.people, shares: next.shares };
+        }
+        acc.data = next;
+        renderAccess();
+        haptic("select");
+        artSharedCount(acc.slug, r.data);
+        return;
+      }
+      if (r.status === 401) { handleFetchError({ authFailed: true }); }
+      renderAccess();
+      accessStatus(t(r.data && r.data.error === "private_only"
+        ? "ui.artifacts.private_only" : "ui.share.failed"), true);
+    }, function () {
+      acc.busy = false;
+      if (seq !== acc.seq) { return; }
+      renderAccess();
+      accessStatus(t("ui.share.failed"), true);
+    });
+  }
+
+  // The card's "Shared with N people" follows a change made here.
+  function artSharedCount(slug, body) {
+    var valid = {};
+    (body.people || []).forEach(function (p) { valid[String(p.id)] = true; });
+    var n = 0;
+    Object.keys(body.shares || {}).forEach(function (pid) {
+      if (valid[pid] && (body.shares[pid] || []).indexOf(slug) >= 0) { n += 1; }
+    });
+    var it = artItem(slug);
+    if (it) { it.shared = n; art.sig = ""; }
+    art.loadedAt = 0;
   }
 
   // The page: "sit tight" at once, the frame when the ticket is there.
@@ -5518,6 +5830,7 @@ APP_JS = r"""
     art.ticket = "";
     art.pages = [];
     setText(document.getElementById("art-title"), plain(art.title));
+    artSyncPageMore(slug);
     document.getElementById("art-site").hidden = true;
     document.getElementById("art-partial").hidden = true;
     artWait("loading");
@@ -5667,6 +5980,9 @@ APP_JS = r"""
   });
   document.getElementById("art-retry").addEventListener("click", function () {
     openArtifact(art.slug, art.title);
+  });
+  document.getElementById("art-more").addEventListener("click", function () {
+    openArtActions(art.slug, document.getElementById("art-more"), true);
   });
 
   // ---- sharing (the owner only; the server checks it on every call) ----

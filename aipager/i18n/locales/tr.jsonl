@@ -1197,6 +1197,8 @@
 {"k": "tx.needs_owner", "src": "98f126bf", "v": "Bu komutu yalnızca sahip gönderebilir."}
 {"k": "tx.retry_others", "src": "4ad540c7", "v": "Bu komutu yalnızca onu gönderen kişi tekrar gönderebilir."}
 {"k": "tx.truncated", "src": "27710457", "v": "…[kısaltıldı]"}
+{"k": "ui.access.sub", "src": "aced832a", "v": "Birini açarsan, kendi Mini App'indeki Artifact'ler sekmesinde görür. Değişiklikler hemen uygulanır."}
+{"k": "ui.access.title", "src": "4af655a3", "v": "Kimler görebilir?"}
 {"k": "ui.action.failed", "src": "1bd1baa4", "v": "Bu yapılamadı."}
 {"k": "ui.action.unreachable", "src": "209155a8", "v": "Sunucuya bağlanılamadı. Hiçbir şey değişmedi."}
 {"k": "ui.activity.aria", "src": "649780e8", "v": {"one": "Son etkinlik: {n} araç kullanıldı. Zaman çizelgesini aç.", "other": "Son etkinlik: {n} araç kullanıldı. Zaman çizelgesini aç."}}
@@ -1214,8 +1216,19 @@
 {"k": "ui.answer.send_failed", "src": "9a2e8fac", "v": "İstek sohbete gönderilemedi."}
 {"k": "ui.answer.sent", "src": "ba35b7cb", "v": "Sohbete gönderildi. Orada yanıtla."}
 {"k": "ui.answer.unreachable", "src": "f159beba", "v": "Sunucuya bağlanılamadı. Hiçbir şey gönderilmedi."}
+{"k": "ui.artifacts.actions_aria", "src": "52c4142e", "v": "Artifact işlemleri"}
+{"k": "ui.artifacts.actions_for", "src": "be793dda", "v": "{title} için işlemler"}
+{"k": "ui.artifacts.delete", "src": "f6fdbe48", "v": "Sil"}
+{"k": "ui.artifacts.delete_body", "src": "e6fcf640", "v": "claude.ai'den de tüm sürümleri ve dosyalarıyla silinir, bağlantısı da artık kimse için çalışmaz. Bu geri alınamaz."}
+{"k": "ui.artifacts.delete_failed", "src": "db6f9ae7", "v": "Silinemedi. Tekrar dene ya da claude.ai'de sil."}
+{"k": "ui.artifacts.delete_refused", "src": "34946226", "v": "Claude Code'un izin ayarları buna izin vermedi. claude.ai'de silebilirsin."}
+{"k": "ui.artifacts.delete_title", "src": "4bd3a1e8", "v": "“{title}” silinsin mi?"}
+{"k": "ui.artifacts.delete_too_old", "src": "fc5f10dc", "v": "Buradan silmek için daha yeni bir Claude Code gerekiyor. Güncelle ya da claude.ai'de sil."}
+{"k": "ui.artifacts.deleted", "src": "ea99e949", "v": "“{title}” silindi."}
+{"k": "ui.artifacts.deleting", "src": "c7ac551e", "v": "Siliniyor…"}
 {"k": "ui.artifacts.empty", "src": "bfff49a2", "v": "Henüz artifact yok. Claude bir sayfa yayınladığında burada görünür."}
 {"k": "ui.artifacts.failed", "src": "39af03a3", "v": "Artifact'ler yüklenemedi. Biraz sonra tekrar dene."}
+{"k": "ui.artifacts.give_access", "src": "aaea6abc", "v": "Erişim ver…"}
 {"k": "ui.artifacts.gone", "src": "f52af180", "v": "Bu artifact artık kullanılamıyor."}
 {"k": "ui.artifacts.link_open", "src": "cf9b7706", "v": "Aç"}
 {"k": "ui.artifacts.link_title", "src": "6c558380", "v": "Bu bağlantı tarayıcında açılsın mı?"}
@@ -1224,11 +1237,13 @@
 {"k": "ui.artifacts.navigated", "src": "b347b301", "v": "Bu sayfa başka bir adresi açmaya çalıştı, bu yüzden kapatıldı. claude.ai'de aç."}
 {"k": "ui.artifacts.no_connector", "src": "655b9cfb", "v": "Claude Code'un şu an bu claude.ai hesabı için artifact bağlayıcısı yok."}
 {"k": "ui.artifacts.none_shared", "src": "3e65d083", "v": "Henüz seninle hiçbir şey paylaşılmadı."}
+{"k": "ui.artifacts.only_you", "src": "178eca6c", "v": "Sadece sen görebilirsin"}
 {"k": "ui.artifacts.open_failed", "src": "29f5edf5", "v": "Bu artifact yüklenemedi. Tekrar dene."}
 {"k": "ui.artifacts.open_site", "src": "547cdc93", "v": "claude.ai'de aç"}
 {"k": "ui.artifacts.opens_outside", "src": "5eed9fff", "v": "claude.ai'de açılır"}
 {"k": "ui.artifacts.opens_outside_note", "src": "1fa3d8a4", "v": "Bu artifact sadece claude.ai'de açılır."}
 {"k": "ui.artifacts.partial", "src": "8f29b864", "v": "Bu artifact'in bazı bölümleri yalnızca claude.ai'de çalışır."}
+{"k": "ui.artifacts.private_only", "src": "ae35ecd7", "v": "Artifact'lerini değiştirmek için Mini App'i botla olan özel sohbetinden aç."}
 {"k": "ui.artifacts.share", "src": "09ca55ca", "v": "Paylaş"}
 {"k": "ui.artifacts.shared_with", "src": "9e797f0b", "v": {"one": "{n} kişiyle paylaşıldı", "other": "{n} kişiyle paylaşıldı"}}
 {"k": "ui.artifacts.slow", "src": "2f91e20f", "v": "Bu, her zamankinden uzun sürüyor."}

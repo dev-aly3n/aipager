@@ -1197,6 +1197,8 @@
 {"k": "tx.needs_owner", "src": "98f126bf", "v": "Chỉ chủ sở hữu mới gửi được lệnh đó."}
 {"k": "tx.retry_others", "src": "4ad540c7", "v": "Chỉ người đã gửi lệnh đó mới thử lại được."}
 {"k": "tx.truncated", "src": "27710457", "v": "…[đã cắt bớt]"}
+{"k": "ui.access.sub", "src": "aced832a", "v": "Bật cho ai đó thì họ sẽ thấy trong thẻ Artifact của Mini App. Thay đổi có hiệu lực ngay."}
+{"k": "ui.access.title", "src": "4af655a3", "v": "Ai xem được?"}
 {"k": "ui.action.failed", "src": "1bd1baa4", "v": "Không thực hiện được."}
 {"k": "ui.action.unreachable", "src": "209155a8", "v": "Không kết nối được máy chủ. Không có gì thay đổi."}
 {"k": "ui.activity.aria", "src": "649780e8", "v": {"one": "Hoạt động gần đây: {n} công cụ đã chạy. Mở dòng thời gian.", "other": "Hoạt động gần đây: {n} công cụ đã chạy. Mở dòng thời gian."}}
@@ -1214,8 +1216,19 @@
 {"k": "ui.answer.send_failed", "src": "9a2e8fac", "v": "Không gửi được yêu cầu vào chat."}
 {"k": "ui.answer.sent", "src": "ba35b7cb", "v": "Đã gửi vào chat. Hãy trả lời ở đó."}
 {"k": "ui.answer.unreachable", "src": "f159beba", "v": "Không kết nối được máy chủ. Không có gì được gửi."}
+{"k": "ui.artifacts.actions_aria", "src": "52c4142e", "v": "Thao tác với artifact"}
+{"k": "ui.artifacts.actions_for", "src": "be793dda", "v": "Thao tác với {title}"}
+{"k": "ui.artifacts.delete", "src": "f6fdbe48", "v": "Xóa"}
+{"k": "ui.artifacts.delete_body", "src": "e6fcf640", "v": "Nó cũng bị xóa trên claude.ai, cùng mọi phiên bản và tệp, và liên kết sẽ không mở được với bất kỳ ai nữa. Không thể hoàn tác."}
+{"k": "ui.artifacts.delete_failed", "src": "db6f9ae7", "v": "Không xóa được. Hãy thử lại, hoặc xóa trên claude.ai."}
+{"k": "ui.artifacts.delete_refused", "src": "34946226", "v": "Cài đặt quyền của Claude Code không cho phép việc này. Bạn có thể xóa trên claude.ai."}
+{"k": "ui.artifacts.delete_title", "src": "4bd3a1e8", "v": "Xóa “{title}”?"}
+{"k": "ui.artifacts.delete_too_old", "src": "fc5f10dc", "v": "Muốn xóa từ đây cần Claude Code phiên bản mới hơn. Hãy cập nhật, hoặc xóa trên claude.ai."}
+{"k": "ui.artifacts.deleted", "src": "ea99e949", "v": "Đã xóa “{title}”."}
+{"k": "ui.artifacts.deleting", "src": "c7ac551e", "v": "Đang xóa…"}
 {"k": "ui.artifacts.empty", "src": "bfff49a2", "v": "Chưa có artifact nào. Khi Claude đăng một trang, trang đó sẽ hiện ở đây."}
 {"k": "ui.artifacts.failed", "src": "39af03a3", "v": "Không tải được artifact. Hãy thử lại sau giây lát."}
+{"k": "ui.artifacts.give_access", "src": "aaea6abc", "v": "Cho quyền xem…"}
 {"k": "ui.artifacts.gone", "src": "f52af180", "v": "Artifact này không còn nữa."}
 {"k": "ui.artifacts.link_open", "src": "cf9b7706", "v": "Mở"}
 {"k": "ui.artifacts.link_title", "src": "6c558380", "v": "Mở liên kết này trong trình duyệt?"}
@@ -1224,11 +1237,13 @@
 {"k": "ui.artifacts.navigated", "src": "b347b301", "v": "Trang này đã cố mở một địa chỉ khác nên đã bị đóng. Hãy mở trên claude.ai."}
 {"k": "ui.artifacts.no_connector", "src": "655b9cfb", "v": "Hiện Claude Code không có trình kết nối artifact cho tài khoản claude.ai này."}
 {"k": "ui.artifacts.none_shared", "src": "3e65d083", "v": "Chưa có gì được chia sẻ với bạn."}
+{"k": "ui.artifacts.only_you", "src": "178eca6c", "v": "Chỉ bạn xem được"}
 {"k": "ui.artifacts.open_failed", "src": "29f5edf5", "v": "Không tải được artifact này. Hãy thử lại."}
 {"k": "ui.artifacts.open_site", "src": "547cdc93", "v": "Mở trên claude.ai"}
 {"k": "ui.artifacts.opens_outside", "src": "5eed9fff", "v": "Mở trên claude.ai"}
 {"k": "ui.artifacts.opens_outside_note", "src": "1fa3d8a4", "v": "Artifact này chỉ mở được trên claude.ai."}
 {"k": "ui.artifacts.partial", "src": "8f29b864", "v": "Một số phần của artifact này chỉ hoạt động trên claude.ai."}
+{"k": "ui.artifacts.private_only", "src": "ae35ecd7", "v": "Hãy mở Mini App từ chat riêng của bạn với bot để thay đổi artifact."}
 {"k": "ui.artifacts.share", "src": "09ca55ca", "v": "Chia sẻ"}
 {"k": "ui.artifacts.shared_with", "src": "9e797f0b", "v": {"one": "Đã chia sẻ với {n} người", "other": "Đã chia sẻ với {n} người"}}
 {"k": "ui.artifacts.slow", "src": "2f91e20f", "v": "Việc này lâu hơn bình thường."}

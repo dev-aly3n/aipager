@@ -65,6 +65,7 @@ HTML_BODY = """\
   <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="12" cy="5.5" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="18.5" r="1.7" fill="currentColor" stroke="none"/></symbol>
   <symbol id="i-chat" viewBox="0 0 24 24"><path d="M20.5 11.5a8.5 8.5 0 0 1-12.4 7.6L3.5 20.5l1.4-4.4A8.5 8.5 0 1 1 20.5 11.5z"/><path d="M8.5 10.5h7M8.5 13.5h4.5"/></symbol>
   <symbol id="i-open" viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8"/></symbol>
+  <symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.2A6.5 6.5 0 0 1 21.5 20"/></symbol>
   <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5M12 14.5v2"/></symbol>
   <symbol id="i-question" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 0 1 4.8 1c0 1.7-2.4 2.1-2.4 3.6"/><circle cx="12" cy="17.2" r="1" fill="currentColor" stroke="none"/></symbol>
   <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5"/></symbol>
@@ -152,6 +153,8 @@ HTML_BODY = """\
   <div class="art-bar">
     <h2 id="art-title" class="art-title" dir="auto"></h2>
     <button type="button" id="art-site" class="updates-again art-site" data-i18n="ui.artifacts.open_site" hidden>Open on claude.ai</button>
+    <button type="button" id="art-more" class="kebab art-more-bar" aria-haspopup="dialog"
+            aria-label="Artifact actions" data-i18n-label="ui.artifacts.actions_aria" hidden><svg class="ic" aria-hidden="true"><use href="#i-dots"></use></svg></button>
   </div>
   <p id="art-partial" class="note art-partial" data-i18n="ui.artifacts.partial" hidden>Some parts of this artifact only work on claude.ai.</p>
   <div id="art-stage" class="art-stage">
@@ -185,6 +188,22 @@ HTML_BODY = """\
       <h3 class="sect-title" data-i18n="ui.share.now">Shared now</h3>
       <div id="share-now" class="share-now"></div>
     </div>
+  </div>
+</section>
+
+<section id="view-access" hidden>
+  <div class="view-hero">
+    <div>
+      <h2 class="view-title" data-i18n="ui.access.title">Who can see it?</h2>
+      <p id="access-what" class="view-sub access-what" dir="auto"></p>
+    </div>
+  </div>
+  <p class="sect-note" data-i18n="ui.access.sub">Switch someone on and they see it on the Artifacts tab of their Mini App. Changes apply right away.</p>
+  <p id="access-wait" class="sect-note" data-i18n="ui.shell.loading">Loading…</p>
+  <div id="access-body" hidden>
+    <div id="access-list" class="shelf-list pick-list"></div>
+    <p id="access-nobody" class="sect-note" data-i18n="ui.share.nobody" hidden>There's nobody to share with yet. People you add to your chats with aipager config show up here.</p>
+    <div id="access-status" class="rp-status" role="status" hidden></div>
   </div>
 </section>
 

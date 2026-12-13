@@ -1197,6 +1197,8 @@
 {"k": "tx.needs_owner", "src": "98f126bf", "v": "이 명령은 소유자만 보낼 수 있어요."}
 {"k": "tx.retry_others", "src": "4ad540c7", "v": "그 명령은 보낸 사람만 다시 시도할 수 있어요."}
 {"k": "tx.truncated", "src": "27710457", "v": "…[잘림]"}
+{"k": "ui.access.sub", "src": "aced832a", "v": "켜면 그 사람의 Mini App 아티팩트 탭에 보여요. 바꾸면 바로 적용돼요."}
+{"k": "ui.access.title", "src": "4af655a3", "v": "누가 볼 수 있나요?"}
 {"k": "ui.action.failed", "src": "1bd1baa4", "v": "완료할 수 없어요."}
 {"k": "ui.action.unreachable", "src": "209155a8", "v": "서버에 연결할 수 없어요. 바뀐 건 없어요."}
 {"k": "ui.activity.aria", "src": "649780e8", "v": {"other": "최근 활동: 도구 {n}번 사용. 타임라인 열기."}}
@@ -1214,8 +1216,19 @@
 {"k": "ui.answer.send_failed", "src": "9a2e8fac", "v": "요청을 채팅에 보내지 못했어요."}
 {"k": "ui.answer.sent", "src": "ba35b7cb", "v": "채팅에 보냈어요. 거기서 답하세요."}
 {"k": "ui.answer.unreachable", "src": "f159beba", "v": "서버에 연결할 수 없어요. 아무것도 보내지 않았어요."}
+{"k": "ui.artifacts.actions_aria", "src": "52c4142e", "v": "아티팩트 작업"}
+{"k": "ui.artifacts.actions_for", "src": "be793dda", "v": "{title} 작업"}
+{"k": "ui.artifacts.delete", "src": "f6fdbe48", "v": "삭제"}
+{"k": "ui.artifacts.delete_body", "src": "e6fcf640", "v": "claude.ai에서도 모든 버전과 파일이 함께 삭제되고, 링크도 누구에게나 더 이상 열리지 않아요. 되돌릴 수 없어요."}
+{"k": "ui.artifacts.delete_failed", "src": "db6f9ae7", "v": "삭제하지 못했어요. 다시 시도하거나 claude.ai에서 삭제해 주세요."}
+{"k": "ui.artifacts.delete_refused", "src": "34946226", "v": "Claude Code의 권한 설정이 허용하지 않았어요. claude.ai에서 삭제할 수 있어요."}
+{"k": "ui.artifacts.delete_title", "src": "4bd3a1e8", "v": "‘{title}’을(를) 삭제할까요?"}
+{"k": "ui.artifacts.delete_too_old", "src": "fc5f10dc", "v": "여기서 삭제하려면 더 새로운 Claude Code가 필요해요. 업데이트하거나 claude.ai에서 삭제해 주세요."}
+{"k": "ui.artifacts.deleted", "src": "ea99e949", "v": "‘{title}’을(를) 삭제했어요."}
+{"k": "ui.artifacts.deleting", "src": "c7ac551e", "v": "삭제하는 중…"}
 {"k": "ui.artifacts.empty", "src": "bfff49a2", "v": "아직 아티팩트가 없어요. Claude가 페이지를 게시하면 여기에 나타나요."}
 {"k": "ui.artifacts.failed", "src": "39af03a3", "v": "아티팩트를 불러오지 못했어요. 잠시 후 다시 시도해 주세요."}
+{"k": "ui.artifacts.give_access", "src": "aaea6abc", "v": "접근 권한 주기…"}
 {"k": "ui.artifacts.gone", "src": "f52af180", "v": "이 아티팩트는 더 이상 볼 수 없어요."}
 {"k": "ui.artifacts.link_open", "src": "cf9b7706", "v": "열기"}
 {"k": "ui.artifacts.link_title", "src": "6c558380", "v": "이 링크를 브라우저에서 열까요?"}
@@ -1224,11 +1237,13 @@
 {"k": "ui.artifacts.navigated", "src": "b347b301", "v": "이 페이지가 다른 주소를 열려고 해서 닫았어요. claude.ai에서 열어 주세요."}
 {"k": "ui.artifacts.no_connector", "src": "655b9cfb", "v": "지금은 이 claude.ai 계정에 대한 Claude Code의 아티팩트 커넥터가 없어요."}
 {"k": "ui.artifacts.none_shared", "src": "3e65d083", "v": "아직 나에게 공유된 항목이 없어요."}
+{"k": "ui.artifacts.only_you", "src": "178eca6c", "v": "나만 볼 수 있어요"}
 {"k": "ui.artifacts.open_failed", "src": "29f5edf5", "v": "이 아티팩트를 불러오지 못했어요. 다시 시도해 주세요."}
 {"k": "ui.artifacts.open_site", "src": "547cdc93", "v": "claude.ai에서 열기"}
 {"k": "ui.artifacts.opens_outside", "src": "5eed9fff", "v": "claude.ai에서 열려요"}
 {"k": "ui.artifacts.opens_outside_note", "src": "1fa3d8a4", "v": "이 아티팩트는 claude.ai에서만 열 수 있어요."}
 {"k": "ui.artifacts.partial", "src": "8f29b864", "v": "이 아티팩트의 일부 기능은 claude.ai에서만 작동해요."}
+{"k": "ui.artifacts.private_only", "src": "ae35ecd7", "v": "아티팩트를 바꾸려면 봇과의 개인 채팅에서 Mini App을 열어 주세요."}
 {"k": "ui.artifacts.share", "src": "09ca55ca", "v": "공유"}
 {"k": "ui.artifacts.shared_with", "src": "9e797f0b", "v": {"other": "{n}명에게 공유됨"}}
 {"k": "ui.artifacts.slow", "src": "2f91e20f", "v": "평소보다 오래 걸리고 있어요."}
