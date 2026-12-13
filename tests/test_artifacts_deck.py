@@ -10,6 +10,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import re
 
 import pytest
 
@@ -574,17 +575,25 @@ def test_the_page_has_its_own_magnifier_on_top_of_the_fit():
     # Back at 1 the page scrolls again, from where the person was.
     assert "else{tx=0;ty=0;r.style.height=h+'px';" in page
     assert "if(z===1){scrollTo(x*s-cx,y*s-cy)}" in page
-    # The browser leaves pinching to the page (and a pinch that moves keeps
-    # its own preventDefault, which needs a listener that is not passive).
+    # The browser leaves pinching and double taps to the page.
     assert "touch-action: pan-x pan-y" in page
     # A phone's browser never shrinks the page to fit the magnified slides
     # (Chromium widened its window to them without this).
     assert '<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1">' in page
-    assert ("addEventListener('touchmove',function(e){var t=e.touches;"
-            "if(pin&&t.length===2){e.preventDefault();") in page
-    assert "{passive:false});addEventListener('touchend'" in page
+    # At 1 no touch listener blocks scrolling: the browser never waits for
+    # the script to start a scroll (suspected in the slides drawing late
+    # while scrolling on an Android phone, live 2026-12-13).
+    for kind in ("touchstart", "touchmove", "touchend"):
+        regs = re.findall(r"addEventListener\('" + kind + r"',function\(e\)\{.*?\}\},\{passive:(\w+)\}\)", page)
+        assert regs == ["true"], (kind, regs)
+    assert "addEventListener('touchcancel',function(){pin=null;pan=null;tap=null;moved=true},{passive:true});" in page
+    # Magnified, one blocking listener keeps a drag on the slides only, and
+    # it goes again at 1.
+    assert ("if(z>1!==lk){lk=z>1;if(lk){addEventListener('touchmove',hold,{passive:false})}"
+            "else{removeEventListener('touchmove',hold,{passive:false})}}") in page
+    assert "function hold(e){if(z>1&&e.cancelable){e.preventDefault()}}" in page
     # One finger moves the slides only while magnified; at 1 it scrolls.
-    assert "if(pan&&z>1){e.preventDefault();" in page
+    assert "if(pan&&z>1){var q=t[0]," in page
     assert "pan=z>1?(grab(t[0]),pan):null" in page
     # iOS sends gesture events beside the touches: one pinch, not two.
     assert "addEventListener('gesturechange',function(e){e.preventDefault();if(pin){return}" in page
@@ -592,7 +601,7 @@ def test_the_page_has_its_own_magnifier_on_top_of_the_fit():
     # A touch double tap is not followed by a second flip from its dblclick
     # (and two quick double clicks with a mouse both count).
     assert "addEventListener('dblclick',function(e){if(Date.now()-tz>600){" in page
-    assert "e.preventDefault();tap=null;tz=now;flip(" in page
+    assert "tap=null;tz=now;flip(" in page
     assert "function flip(cx,cy){magnify(" in page
     # A drag or a pinch is not a tap.
     assert "if(t.length||moved||e.changedTouches.length!==1){return}" in page
@@ -600,3 +609,13 @@ def test_the_page_has_its_own_magnifier_on_top_of_the_fit():
     # at 1 and moves the slides while magnified.
     assert "if(e.ctrlKey){e.preventDefault();" in page
     assert "if(z>1){e.preventDefault();v=null;tx+=e.deltaX*u;ty+=e.deltaY*u;fit()}" in page
+
+
+def test_animations_end_at_once_as_in_the_types_preview():
+    # The Slides type's own preview finishes CSS animations and cancels
+    # endless ones (reference/viewer.md): slides that scroll by are still.
+    page = dk.build(_read(FakeDeckHelper()), title="t")[0].decode()
+    assert ("if(document.getAnimations){document.getAnimations().forEach(function(a){"
+            "try{a.finish()}catch(e){a.cancel()}})}") in page
+    # Inside fix(), which runs once the page is parsed.
+    assert page.index("function fix(){") < page.index("document.getAnimations()") < page.index("function fit(){")

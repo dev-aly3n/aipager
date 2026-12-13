@@ -432,7 +432,7 @@ _STACK_CSS = _code(
 # the page scrolls as before. Code, not text.
 _SCRIPT = _code(
     "<script>(function(W){"
-    "var~z=1,s=1,tx=0,ty=0,pin=null,pan=null,v=null,g0=1,tap=null,st=null,moved=false,tz=0;"
+    "var~z=1,s=1,tx=0,ty=0,pin=null,pan=null,v=null,g0=1,tap=null,st=null,moved=false,tz=0,lk=false;"
     "function~fix(){"
     "[].forEach.call(document.querySelectorAll('x-embed'),function(e){e.innerHTML=''});"
     "[].forEach.call(document.querySelectorAll('.fragment'),function(e){e.classList.add('visible')});"
@@ -443,7 +443,11 @@ _SCRIPT = _code(
     "[].forEach.call(document.querySelectorAll('body~>~section~*'),function(e){"
     "var~p=e.parentElement,ps=p&&getComputedStyle(p);"
     "if(ps&&ps.display.indexOf('flex')>=0&&ps.flexDirection.indexOf('column')===0"
-    "&&parseFloat(getComputedStyle(e).flexGrow)>0){e.style.minHeight='0'}});}"
+    "&&parseFloat(getComputedStyle(e).flexGrow)>0){e.style.minHeight='0'}});"
+    # Animations end at once, as in the type's own preview (it finishes
+    # them and cancels endless ones): slides that scroll by are still.
+    "if(document.getAnimations){document.getAnimations().forEach(function(a){"
+    "try{a.finish()}catch(e){a.cancel()}})}}"
     "function~fit(){var~r=document.documentElement,b=document.body.style;"
     "b.position='absolute';b.left='0';b.top='0';b.width=W+'px';"
     "b.transformOrigin='0~0';"
@@ -458,7 +462,15 @@ _SCRIPT = _code(
     "r.style.height='100%%';if(scrollX||scrollY){scrollTo(0,0)}"
     "b.transform='translate('+(-tx)+'px,'+(-ty)+'px)~scale('+k+')'}"
     "else{tx=0;ty=0;r.style.height=h+'px';"
-    "b.transform='scale('+k+')'}}"
+    "b.transform='scale('+k+')'}"
+    # At 1 every touch listener is passive, so the browser never waits for
+    # this script to start a scroll (suspected, not proven, in the slides
+    # drawing late while scrolling on an Android phone, live 2026-12-13);
+    # touch-action already keeps its own pinch and double tap away.
+    # Magnified, one blocking listener keeps a drag on the slides.
+    "if(z>1!==lk){lk=z>1;if(lk){addEventListener('touchmove',hold,{passive:false})}"
+    "else{removeEventListener('touchmove',hold,{passive:false})}}}"
+    "function~hold(e){if(z>1&&e.cancelable){e.preventDefault()}}"
     # n: the new factor; (cx, cy): where on the screen; (x, y): the page
     # point (unscaled) that lands there, by default the one under it now.
     "function~magnify(n,cx,cy,x,y){var~ox=z>1?tx:scrollX,oy=z>1?ty:scrollY,k=s*z;v=null;"
@@ -473,16 +485,16 @@ _SCRIPT = _code(
     "requestAnimationFrame(glide)}"
     "addEventListener('touchstart',function(e){var~t=e.touches;v=null;"
     "if(t.length===2){var~m=mid(t),k=s*z,ox=z>1?tx:scrollX,oy=z>1?ty:scrollY;"
-    "pin={d:gap(t),z:z,x:(ox+m[0])/k,y:(oy+m[1])/k};pan=null;moved=true;tap=null;e.preventDefault()}"
+    "pin={d:gap(t),z:z,x:(ox+m[0])/k,y:(oy+m[1])/k};pan=null;moved=true;tap=null}"
     "else~if(t.length===1){moved=false;st=[t[0].clientX,t[0].clientY];pan=z>1?(grab(t[0]),pan):null}"
-    "else{pin=null;pan=null;moved=true}},{passive:false});"
+    "else{pin=null;pan=null;moved=true}},{passive:true});"
     "addEventListener('touchmove',function(e){var~t=e.touches;"
-    "if(pin&&t.length===2){e.preventDefault();var~m=mid(t);magnify(pin.z*gap(t)/pin.d,m[0],m[1],pin.x,pin.y);return}"
+    "if(pin&&t.length===2){var~m=mid(t);magnify(pin.z*gap(t)/pin.d,m[0],m[1],pin.x,pin.y);return}"
     "if(t.length!==1){return}"
     "if(st&&Math.hypot(t[0].clientX-st[0],t[0].clientY-st[1])>10){moved=true}"
-    "if(pan&&z>1){e.preventDefault();var~q=t[0],now=Date.now(),dt=Math.max(1,now-pan.t),"
+    "if(pan&&z>1){var~q=t[0],now=Date.now(),dt=Math.max(1,now-pan.t),"
     "nx=pan.tx-(q.clientX-pan.x),ny=pan.ty-(q.clientY-pan.y);"
-    "pan.vx=(nx-tx)/dt;pan.vy=(ny-ty)/dt;pan.t=now;tx=nx;ty=ny;fit()}},{passive:false});"
+    "pan.vx=(nx-tx)/dt;pan.vy=(ny-ty)/dt;pan.t=now;tx=nx;ty=ny;fit()}},{passive:true});"
     "addEventListener('touchend',function(e){var~t=e.touches;if(t.length<2){pin=null}"
     "if(t.length===1&&z>1){grab(t[0]);return}"
     "if(pan&&!t.length){if(Date.now()-pan.t<80&&Math.abs(pan.vx)+Math.abs(pan.vy)>0.2){"
@@ -490,9 +502,9 @@ _SCRIPT = _code(
     "if(t.length||moved||e.changedTouches.length!==1){return}"
     "var~c=e.changedTouches[0],now=Date.now();"
     "if(tap&&now-tap.t<350&&Math.hypot(c.clientX-tap.x,c.clientY-tap.y)<40){"
-    "e.preventDefault();tap=null;tz=now;flip(c.clientX,c.clientY);return}"
-    "tap={t:now,x:c.clientX,y:c.clientY}},{passive:false});"
-    "addEventListener('touchcancel',function(){pin=null;pan=null;tap=null;moved=true});"
+    "tap=null;tz=now;flip(c.clientX,c.clientY);return}"
+    "tap={t:now,x:c.clientX,y:c.clientY}},{passive:true});"
+    "addEventListener('touchcancel',function(){pin=null;pan=null;tap=null;moved=true},{passive:true});"
     "function~flip(cx,cy){magnify(z>1?1:2.5,cx,cy)}"
     "addEventListener('dblclick',function(e){if(Date.now()-tz>600){flip(e.clientX,e.clientY)}});"
     "addEventListener('wheel',function(e){var~u=e.deltaMode===1?33:e.deltaMode===2?400:1;"
