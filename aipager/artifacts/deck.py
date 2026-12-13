@@ -403,7 +403,8 @@ _BASE_CSS = _code(
 #: aipager's own: a gap and an edge between slides, which stack one under
 #: another.
 _STACK_CSS = _code(
-    "html~{~overflow-x:~hidden;~-webkit-text-size-adjust:~100%;~text-size-adjust:~100%~}\n"
+    "html~{~overflow-x:~hidden;~-webkit-text-size-adjust:~100%;~text-size-adjust:~100%;"
+    "~touch-action:~pan-x~pan-y~}\n"
     "body~>~section~{~margin-bottom:~48px~!important;"
     "~box-shadow:~0~0~0~3px~rgba(128,128,128,.45)~}\n"
     "body~>~section:last-of-type~{~margin-bottom:~0~!important~}\n"
@@ -412,14 +413,26 @@ _STACK_CSS = _code(
 # The preview's fixes, then the fit: the body (out of the flow, so the
 # page scrolls by its scaled size) scaled to the frame's width with a
 # transform, again on a resize, on load and once the fonts are in; the root
-# gets the scaled height (a body background image or gradient is sized
+# gets the scaled size (a body background image or gradient is sized
 # against it). Not CSS zoom: zoom computes text at its shrunk size, which a
 # browser's minimum font size then floors (Telegram's WebKit did, live
 # 2026-12-13: card text too big for its slide; reproduced in Firefox with a
 # 16px minimum); a transform lays the slide out at its full size and only
-# then scales the picture. Code, not text.
+# then scales the picture.
+#
+# Then the page's own magnifier (Telegram's Mini App window does not pinch
+# to zoom on phones): a factor z (1 to 5) on top of the fit. Two fingers
+# pinch around their midpoint and the point under it follows them; a
+# double tap (a double click with a mouse) goes to 2.5 and back; ctrl and
+# the wheel, or a trackpad pinch, on a computer; Safari's gesture events
+# only when no touch pinch runs (iOS sends both). While magnified the page
+# does not scroll: the body moves (tx, ty) under a finger, with a glide, or
+# the wheel. A phone's browser widens its own window to a page wider than
+# the screen (Chromium did), so it would never scroll sideways. Back at 1,
+# the page scrolls as before. Code, not text.
 _SCRIPT = _code(
     "<script>(function(W){"
+    "var~z=1,s=1,tx=0,ty=0,pin=null,pan=null,v=null,g0=1,tap=null,st=null,moved=false,tz=0;"
     "function~fix(){"
     "[].forEach.call(document.querySelectorAll('x-embed'),function(e){e.innerHTML=''});"
     "[].forEach.call(document.querySelectorAll('.fragment'),function(e){e.classList.add('visible')});"
@@ -431,12 +444,65 @@ _SCRIPT = _code(
     "var~p=e.parentElement,ps=p&&getComputedStyle(p);"
     "if(ps&&ps.display.indexOf('flex')>=0&&ps.flexDirection.indexOf('column')===0"
     "&&parseFloat(getComputedStyle(e).flexGrow)>0){e.style.minHeight='0'}});}"
-    "function~fit(){var~b=document.body.style;"
+    "function~fit(){var~r=document.documentElement,b=document.body.style;"
     "b.position='absolute';b.left='0';b.top='0';b.width=W+'px';"
     "b.transformOrigin='0~0';"
-    "var~s=Math.max(0.05,document.documentElement.clientWidth/W);"
-    "b.transform='scale('+s+')';"
-    "document.documentElement.style.height=(document.body.scrollHeight*s)+'px'}"
+    # The overflow first: a classic scrollbar it hides or shows changes
+    # the width the scale is read from.
+    "r.style.overflow=z>1?'hidden':'';"
+    "s=Math.max(0.05,r.clientWidth/W);var~k=s*z,h=document.body.scrollHeight*k;"
+    # Magnified, the window's own scroll goes to 0 (a hidden overflow still
+    # keeps it, and it would add to the offset): tx and ty are the place.
+    "if(z>1){tx=Math.max(0,Math.min(tx,W*k-r.clientWidth));"
+    "ty=Math.max(0,Math.min(ty,h-r.clientHeight));"
+    "r.style.height='100%%';if(scrollX||scrollY){scrollTo(0,0)}"
+    "b.transform='translate('+(-tx)+'px,'+(-ty)+'px)~scale('+k+')'}"
+    "else{tx=0;ty=0;r.style.height=h+'px';"
+    "b.transform='scale('+k+')'}}"
+    # n: the new factor; (cx, cy): where on the screen; (x, y): the page
+    # point (unscaled) that lands there, by default the one under it now.
+    "function~magnify(n,cx,cy,x,y){var~ox=z>1?tx:scrollX,oy=z>1?ty:scrollY,k=s*z;v=null;"
+    "if(x===undefined){x=(ox+cx)/k;y=(oy+cy)/k}"
+    "z=Math.min(5,Math.max(1,n));k=s*z;tx=x*k-cx;ty=y*k-cy;fit();"
+    "if(z===1){scrollTo(x*s-cx,y*s-cy)}}"
+    "function~mid(t){return[(t[0].clientX+t[1].clientX)/2,(t[0].clientY+t[1].clientY)/2]}"
+    "function~gap(t){return~Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY)||1}"
+    "function~grab(q){pan={x:q.clientX,y:q.clientY,tx:tx,ty:ty,t:Date.now(),vx:0,vy:0}}"
+    "function~glide(){if(!v||z===1){v=null;return}tx+=v[0]*16;ty+=v[1]*16;fit();"
+    "v=[v[0]*0.94,v[1]*0.94];if(Math.abs(v[0])+Math.abs(v[1])<0.02){v=null;return}"
+    "requestAnimationFrame(glide)}"
+    "addEventListener('touchstart',function(e){var~t=e.touches;v=null;"
+    "if(t.length===2){var~m=mid(t),k=s*z,ox=z>1?tx:scrollX,oy=z>1?ty:scrollY;"
+    "pin={d:gap(t),z:z,x:(ox+m[0])/k,y:(oy+m[1])/k};pan=null;moved=true;tap=null;e.preventDefault()}"
+    "else~if(t.length===1){moved=false;st=[t[0].clientX,t[0].clientY];pan=z>1?(grab(t[0]),pan):null}"
+    "else{pin=null;pan=null;moved=true}},{passive:false});"
+    "addEventListener('touchmove',function(e){var~t=e.touches;"
+    "if(pin&&t.length===2){e.preventDefault();var~m=mid(t);magnify(pin.z*gap(t)/pin.d,m[0],m[1],pin.x,pin.y);return}"
+    "if(t.length!==1){return}"
+    "if(st&&Math.hypot(t[0].clientX-st[0],t[0].clientY-st[1])>10){moved=true}"
+    "if(pan&&z>1){e.preventDefault();var~q=t[0],now=Date.now(),dt=Math.max(1,now-pan.t),"
+    "nx=pan.tx-(q.clientX-pan.x),ny=pan.ty-(q.clientY-pan.y);"
+    "pan.vx=(nx-tx)/dt;pan.vy=(ny-ty)/dt;pan.t=now;tx=nx;ty=ny;fit()}},{passive:false});"
+    "addEventListener('touchend',function(e){var~t=e.touches;if(t.length<2){pin=null}"
+    "if(t.length===1&&z>1){grab(t[0]);return}"
+    "if(pan&&!t.length){if(Date.now()-pan.t<80&&Math.abs(pan.vx)+Math.abs(pan.vy)>0.2){"
+    "v=[pan.vx,pan.vy];requestAnimationFrame(glide)}pan=null}"
+    "if(t.length||moved||e.changedTouches.length!==1){return}"
+    "var~c=e.changedTouches[0],now=Date.now();"
+    "if(tap&&now-tap.t<350&&Math.hypot(c.clientX-tap.x,c.clientY-tap.y)<40){"
+    "e.preventDefault();tap=null;tz=now;flip(c.clientX,c.clientY);return}"
+    "tap={t:now,x:c.clientX,y:c.clientY}},{passive:false});"
+    "addEventListener('touchcancel',function(){pin=null;pan=null;tap=null;moved=true});"
+    "function~flip(cx,cy){magnify(z>1?1:2.5,cx,cy)}"
+    "addEventListener('dblclick',function(e){if(Date.now()-tz>600){flip(e.clientX,e.clientY)}});"
+    "addEventListener('wheel',function(e){var~u=e.deltaMode===1?33:e.deltaMode===2?400:1;"
+    "if(e.ctrlKey){e.preventDefault();"
+    "magnify(z*Math.exp(-Math.max(-100,Math.min(100,e.deltaY*u))/200),e.clientX,e.clientY);return}"
+    "if(z>1){e.preventDefault();v=null;tx+=e.deltaX*u;ty+=e.deltaY*u;fit()}},{passive:false});"
+    "addEventListener('gesturestart',function(e){e.preventDefault();g0=z},{passive:false});"
+    "addEventListener('gesturechange',function(e){e.preventDefault();if(pin){return}"
+    "magnify(g0*e.scale,e.clientX||innerWidth/2,e.clientY||innerHeight/2)},{passive:false});"
+    "addEventListener('gestureend',function(e){e.preventDefault()},{passive:false});"
     "addEventListener('DOMContentLoaded',function(){fix();fit();"
     "if(document.fonts&&document.fonts.ready){document.fonts.ready.then(fit)}});"
     "addEventListener('resize',fit);addEventListener('load',fit);"
@@ -504,7 +570,7 @@ def build(deck: Deck, *, title: str) -> tuple[bytes, bool]:
                    or _DS_RE.search(body))
     page = (
         _code('<!doctype~html>\n<html><head><meta~charset="utf-8">'
-              '<meta~name="viewport"~content="width=device-width,~initial-scale=1">')
+              '<meta~name="viewport"~content="width=device-width,~initial-scale=1,~minimum-scale=1">')
         + "<title>" + _html.escape(title) + "</title>"
         + "".join(links)
         + "<style>" + (_BASE_CSS % {"w": width}) + _STACK_CSS + inline_css + "</style>"

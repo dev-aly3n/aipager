@@ -2946,6 +2946,9 @@ APP_JS = r"""
       }
     }
     document.getElementById("tabbar").hidden = !spec.topLevel;
+    // An artifact's page takes the whole window (the app's header goes).
+    var root = document.documentElement;
+    if (root && root.classList) { root.classList.toggle("is-art", name === "artifact"); }
     // The chat switcher is top-level navigation too.
     document.getElementById("chat-switch").hidden = !spec.topLevel || !chatSwitcherShown();
     if (tg && tg.BackButton) {

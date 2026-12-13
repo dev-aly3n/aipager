@@ -544,10 +544,59 @@ def test_slides_are_scaled_with_a_transform_never_css_zoom():
     # card text too big, slides cut off); a transform scales the finished
     # layout instead.
     page = dk.build(_read(FakeDeckHelper()), title="t")[0].decode()
-    assert "b.transform='scale('+s+')'" in page and "b.transformOrigin='0 0'" in page
+    assert "b.transform='scale('+k+')'" in page and "b.transformOrigin='0 0'" in page
     # Out of the flow, so the page scrolls by the scaled slides, not the
     # full-size ones; the root takes the scaled height for the background.
     assert "b.position='absolute'" in page
-    assert "document.documentElement.style.height=(document.body.scrollHeight*s)+'px'" in page
+    assert "var k=s*z,h=document.body.scrollHeight*k;" in page
+    assert "r.style.height=h+'px';" in page
     assert "zoom" not in page
     assert "html { overflow-x: hidden; -webkit-text-size-adjust: 100%" in page
+
+
+def test_the_page_has_its_own_magnifier_on_top_of_the_fit():
+    # Telegram's Mini App window does not pinch to zoom on phones (operator,
+    # 2026-12-13: "I like people can zoom"): the page magnifies itself.
+    page = dk.build(_read(FakeDeckHelper()), title="t")[0].decode()
+    # The scale is the fit times the person's factor, so a refit (a resize,
+    # the fonts arriving) keeps the factor.
+    assert "s=Math.max(0.05,r.clientWidth/W);var k=s*z,h=document.body.scrollHeight*k;" in page
+    # The factor stays between 1 and 5.
+    assert "z=Math.min(5,Math.max(1,n));" in page
+    # Magnified, the page does not scroll (a phone's browser widens its
+    # window to a page wider than the screen): the body moves, never past
+    # the slides' edges.
+    assert "r.style.overflow=z>1?'hidden':'';s=Math.max(0.05,r.clientWidth/W);" in page
+    assert "r.style.height='100%';if(scrollX||scrollY){scrollTo(0,0)}" in page
+    assert "tx=Math.max(0,Math.min(tx,W*k-r.clientWidth));" in page
+    assert "ty=Math.max(0,Math.min(ty,h-r.clientHeight));" in page
+    assert "b.transform='translate('+(-tx)+'px,'+(-ty)+'px) scale('+k+')'" in page
+    # Back at 1 the page scrolls again, from where the person was.
+    assert "else{tx=0;ty=0;r.style.height=h+'px';" in page
+    assert "if(z===1){scrollTo(x*s-cx,y*s-cy)}" in page
+    # The browser leaves pinching to the page (and a pinch that moves keeps
+    # its own preventDefault, which needs a listener that is not passive).
+    assert "touch-action: pan-x pan-y" in page
+    # A phone's browser never shrinks the page to fit the magnified slides
+    # (Chromium widened its window to them without this).
+    assert '<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1">' in page
+    assert ("addEventListener('touchmove',function(e){var t=e.touches;"
+            "if(pin&&t.length===2){e.preventDefault();") in page
+    assert "{passive:false});addEventListener('touchend'" in page
+    # One finger moves the slides only while magnified; at 1 it scrolls.
+    assert "if(pan&&z>1){e.preventDefault();" in page
+    assert "pan=z>1?(grab(t[0]),pan):null" in page
+    # iOS sends gesture events beside the touches: one pinch, not two.
+    assert "addEventListener('gesturechange',function(e){e.preventDefault();if(pin){return}" in page
+    assert "addEventListener('gesturestart',function(e){e.preventDefault();g0=z}" in page
+    # A touch double tap is not followed by a second flip from its dblclick
+    # (and two quick double clicks with a mouse both count).
+    assert "addEventListener('dblclick',function(e){if(Date.now()-tz>600){" in page
+    assert "e.preventDefault();tap=null;tz=now;flip(" in page
+    assert "function flip(cx,cy){magnify(" in page
+    # A drag or a pinch is not a tap.
+    assert "if(t.length||moved||e.changedTouches.length!==1){return}" in page
+    # ctrl and the wheel (a trackpad pinch) magnifies; a plain wheel scrolls
+    # at 1 and moves the slides while magnified.
+    assert "if(e.ctrlKey){e.preventDefault();" in page
+    assert "if(z>1){e.preventDefault();v=null;tx+=e.deltaX*u;ty+=e.deltaY*u;fit()}" in page

@@ -201,3 +201,30 @@ def test_an_open_answered_opens_outside_shows_the_claude_ai_note():
     assert 't("ui.artifacts.opens_outside_note")' in body
     # The Open on claude.ai button shows from the answer's url, set before.
     assert body.index('getElementById("art-site").hidden') < body.index("r.status === 409")
+
+
+def test_an_artifacts_page_takes_the_whole_window():
+    # Operator, 2026-12-13: "the header is too large and don't let people
+    # see properly". The app's header goes on the artifact's page only.
+    from aipager.miniapp.static._styles import CSS
+    show_view = _function("showView")
+    assert 'root.classList.toggle("is-art", name === "artifact");' in show_view
+    assert "html.is-art .app-head { display: none; }" in CSS
+    rule = re.search(r"html\.is-art #view-artifact:not\(\[hidden\]\) \{([^}]*)\}", CSS)
+    assert rule, "the artifact view's full-window rule"
+    body = rule.group(1)
+    assert "position: fixed; inset: 0;" in body and "display: flex; flex-direction: column;" in body
+    assert "var(--safe-top)" in body and "var(--safe-bottom)" in body
+    # Under the dialogs (a link's question opens over the page).
+    own = int(re.search(r"z-index: (\d+)", body).group(1))
+    overlay = re.search(r"\n  \.overlay \{([^}]*)\}", CSS).group(1)
+    assert own < int(re.search(r"z-index: (\d+)", overlay).group(1))
+    assert "html.is-art .art-stage { flex: 1 1 auto; height: auto; min-height: 0; }" in CSS
+    # The title is one line.
+    title = re.search(r"\n  \.art-title \{([^}]*)\}", CSS).group(1)
+    assert "white-space: nowrap" in title and "text-overflow: ellipsis" in title
+    # The app's own problem (the sign-in expired: reopen from /app) shows
+    # over the page, not under it.
+    err = re.search(r"html\.is-art #error \{([^}]*)\}", CSS)
+    assert err and "position: fixed" in err.group(1)
+    assert own < int(re.search(r"z-index: (\d+)", err.group(1)).group(1))

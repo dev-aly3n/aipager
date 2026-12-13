@@ -1572,10 +1572,21 @@ CSS = """
   .art-icon { flex: 0 0 auto; display: flex; color: var(--ink-3); }
   .art-row .shelf-label { color: var(--ink); }
   .art-bar { display: flex; align-items: center; gap: var(--s2); margin-bottom: var(--s2); }
-  .art-title { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 17px; line-height: 22px; font-weight: 700; overflow-wrap: anywhere; }
-  .art-site { flex: 0 0 auto; min-height: 36px; }
-  .art-partial { margin: 0 var(--s1) var(--s2); }
+  .art-title { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 15px; line-height: 20px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .art-site { flex: 0 0 auto; min-height: 32px; padding: 0 var(--s3); font-size: var(--fs-cap); }
+  .art-partial { margin: 0 var(--s1) var(--s2); font-size: var(--fs-cap); line-height: var(--lh-cap); }
   .art-stage { position: relative; height: calc(var(--tg-viewport-stable-height, 100vh) - 132px); min-height: 320px; border-radius: var(--r-card); overflow: hidden; background: var(--surface); border: 1px solid var(--line); }
+  /* An artifact's page takes the whole window: the app's header goes, the
+     bar above the page is one short line and the page fills the rest.
+     Under the dialogs (50 and up), which open over it. */
+  html.is-art .app-head { display: none; }
+  html.is-art #view-artifact:not([hidden]) { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; padding-block: calc(var(--s2) + var(--safe-top)) calc(var(--s2) + var(--safe-bottom)); padding-inline: max(var(--s2), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)); background: var(--canvas); }
+  html.is-art .art-bar { flex: 0 0 auto; }
+  html.is-art .art-partial { flex: 0 0 auto; }
+  html.is-art .art-stage { flex: 1 1 auto; height: auto; min-height: 0; }
+  /* The app's own problem (offline, the sign-in expired) stays in sight
+     over the page, whose header is gone. */
+  html.is-art #error { position: fixed; z-index: 11; top: calc(var(--s2) + var(--safe-top)); inset-inline: var(--s3); margin: 0; }
   .art-frame { display: block; width: 100%; height: 100%; border: 0; background: #fff; }
   .art-wait { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s3); padding: var(--s5); text-align: center; background: var(--surface); }
   .art-wait-text { margin: 0; font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--ink-2); }
