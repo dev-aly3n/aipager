@@ -1006,3 +1006,22 @@ def test_a_removal_answered_without_a_list_keeps_the_switches():
                   + "did.status = els['access-status'].hidden;", f"[{after}]")
     assert [s[:2] for s in did["sw"]] == [["222", False], ["555", False]]
     assert did["status"] is True
+
+
+
+@pytest.mark.parametrize("question,why", [
+    (CheckingClaude.question(TOOL, ARGS, checked_call_ask_only=False), "why=not_ask_only"),
+    (CheckingClaude.question("Bash", ARGS), "why=other_tool"),
+    (CheckingClaude.question(TOOL, ARGS | {"artifact_title": "Secret plan"}),
+     "why=other_input;same=artifact_title:0,slug:1"),
+], ids=["ask-only", "tool", "input"])
+def test_a_refusal_says_which_check_failed_and_never_a_value(question, why):
+    helper = h.Helper()
+    helper._armed = (TOOL, dict(ARGS))
+    note = helper._refusal_note(question)
+    assert note.startswith(why)
+    assert "Report" not in note and "Secret" not in note and "s1" not in note
+    assert "input_keys=['artifact_title','slug']" in note
+    helper._armed = None
+    assert helper._refusal_note(CheckingClaude.question(TOOL, ARGS)).startswith(
+        "why=no_call_waiting")

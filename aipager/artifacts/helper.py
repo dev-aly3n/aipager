@@ -522,6 +522,29 @@ class Helper:
         self._armed = None
         return True
 
+    def _refusal_note(self, request: dict) -> str:
+        """Why :meth:`_decide` said no, for the log: which check failed and
+        the question's field names and flags, never a value (a title, a
+        slug)."""
+        armed = self._armed
+        given = request.get("input")
+        keys = sorted(given) if isinstance(given, dict) else type(given).__name__
+        flags = {k: request.get(k) for k in ("checked_call_ask_only", "server_policy_ask_only")
+                 if isinstance(request.get(k), bool) or request.get(k) is None}
+        if armed is None:
+            why = "no_call_waiting"
+        elif request.get("checked_call_ask_only") is not True:
+            why = "not_ask_only"
+        elif request.get("tool_name") != armed[0]:
+            why = "other_tool"
+        elif given != armed[1]:
+            same = {k: isinstance(given, dict) and given.get(k) == v for k, v in armed[1].items()}
+            why = "other_input;same=" + ",".join(f"{k}:{int(v)}" for k, v in sorted(same.items()))
+        else:
+            why = "other"
+        fields = sorted(k for k in request if isinstance(k, str))
+        return f"why={why};flags={flags};input_keys={keys};fields={fields}".replace(", ", ",")
+
     async def _answer(self, proc: Any, message: dict) -> None:
         """Answer a control request from Claude Code: a ``can_use_tool``
         with yes (:meth:`_decide`) or no; anything else with an error.
@@ -537,7 +560,8 @@ class Helper:
                 log.info("artifacts helper: allowed the confirmed %s", tool)
             else:
                 body = {"behavior": "deny", "message": DENY_MESSAGE}
-                log.info("artifacts helper: refused a permission question for %s", tool)
+                log.info("artifacts helper: refused a permission question for %s (%s)", tool,
+                         self._refusal_note(request))
             answer = {"subtype": "success", "request_id": request_id, "response": body}
         else:
             answer = {"subtype": "error", "request_id": request_id,
