@@ -314,6 +314,9 @@ CSS = """
   .ns-name { font-weight: 600; }
 
   /* ---- top-level tabs: a segmented control ------------------------------ */
+  /* Four tabs (Artifacts, 2026-12-13): equal widths when they fit; when
+     they do not (a narrow phone, a long language), the bar scrolls
+     sideways inside itself and no label breaks. */
   .tabbar {
     display: flex;
     gap: 4px;
@@ -321,7 +324,11 @@ CSS = """
     padding: 4px;
     border-radius: 17px;
     background: var(--track);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
   }
+  .tabbar::-webkit-scrollbar { display: none; }
   .tabbar-btn {
     flex: 1 1 0;
     display: inline-flex;
@@ -335,13 +342,10 @@ CSS = """
     color: var(--ink-2);
     transition: background var(--t-base) var(--ease), color var(--t-base) var(--ease);
   }
-  /* Three tabs at 320px: long labels (ru, uk) may break onto a second
-     line, never past the bar. */
-  .tabbar-btn { min-width: 0; padding: 0 2px; }
-  .tabbar-label { min-width: 0; line-height: 18px; text-align: center; overflow-wrap: anywhere; hyphens: auto; }
-  /* A count on a narrow tab ("Sessions 12" at 320px) goes under the
-     label rather than breaking the word. */
-  .tabbar-btn { flex-wrap: wrap; column-gap: var(--s2); row-gap: 0; }
+  /* A tab is never narrower than its label (and its count): past the
+     bar's width the bar scrolls. */
+  .tabbar-btn { min-width: max-content; padding: 0 6px; }
+  .tabbar-label { line-height: 18px; text-align: center; white-space: nowrap; }
   .tabbar-btn.is-active {
     color: var(--ink);
     background: var(--surface);
@@ -1564,6 +1568,229 @@ CSS = """
     background: var(--fill);
   }
 
+  /* ---- artifacts: the list, the page, sharing ------------------------- */
+  /* The list is the Artifacts tab's whole page: no gap above it. */
+  .art-wrap { margin-top: 0; }
+  .art-head { display: flex; align-items: center; gap: var(--s2); }
+  .art-head .sect-title { flex: 1 1 auto; margin: 0 var(--s1); }
+  .art-heading .ic { width: 16px; height: 16px; }
+  /* Share: a filled button (the app's main button, small), with its icon. */
+  .art-share-btn { flex: 0 0 auto; min-height: 36px; padding: 0 var(--s4); gap: 6px; border-radius: var(--r-pill); font-size: var(--fs-sm); }
+  .art-share-btn .ic { width: 18px; height: 18px; }
+  /* The list: cards in a grid, as in claude.ai's gallery (two across on a
+     phone). claude.ai gives no picture of a page, so the preview panel
+     shows the artifact's kind, each in its own tint. */
+  .art-grid {
+    position: relative;
+    margin-top: var(--s3);
+  }
+  /* A row of cards, placed by the page (only rows near the screen are
+     drawn); the gap is ART_GAP in the script. */
+  .art-vrow {
+    position: absolute;
+    inset-inline: 0;
+    display: grid;
+    gap: var(--s3);
+  }
+  .art-card {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 0;
+    text-align: start;
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--r-ctl);
+    overflow: hidden;
+    transition: transform var(--t-base) var(--ease);
+  }
+  .art-card:active { transform: scale(0.98); }
+  /* A card and, for the owner's own artifact, its ⋯ over the preview's
+     top corner (the opens-on-claude.ai badge moves to the other one). */
+  .art-cell { position: relative; display: flex; min-width: 0; }
+  .art-cell > .art-card { flex: 1 1 auto; }
+  .art-more {
+    position: absolute;
+    top: 0;
+    inset-inline-end: 0;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    color: var(--ink-2);
+  }
+  .art-more::before {
+    content: "";
+    position: absolute;
+    inset: 8px;
+    border-radius: 50%;
+    background: var(--surface);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
+  }
+  .art-more .ic { position: relative; width: 18px; height: 18px; }
+  .art-more:active::before { background: var(--fill); }
+  .art-cell.has-more .art-out { inset-inline-end: auto; inset-inline-start: var(--s2); }
+  .art-more-bar { flex: 0 0 auto; width: 36px; min-height: 36px; }
+  .sheet-choice.art-act { flex-direction: row; align-items: center; justify-content: flex-start; gap: var(--s3); }
+  .art-act > .ic { width: 20px; height: 20px; color: var(--accent); }
+  .art-act-text { display: flex; flex-direction: column; min-width: 0; }
+  .art-act.is-danger .sheet-name, .art-act.is-danger > .ic { color: var(--danger-ink); }
+  .sheet-choice.art-act.is-danger { background: var(--danger-soft); }
+  .art-thumb {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 16 / 10;
+    min-height: 84px;
+    color: var(--k);
+    background: var(--fill);
+  }
+  .art-thumb .art-kind { width: 34px; height: 34px; }
+  .art-k-page { --k: var(--accent); }
+  .art-k-deck { --k: var(--lamp-need); }
+  .art-k-doc { --k: #3b6fd9; }
+  .art-k-sheet { --k: #1f9d55; }
+  .art-k-design { --k: #8b5cf6; }
+  .art-k-typed { --k: var(--ink-3); }
+  html[data-scheme="dark"] .art-k-doc { --k: #7fa3f5; }
+  html[data-scheme="dark"] .art-k-sheet { --k: #4cc488; }
+  html[data-scheme="dark"] .art-k-design { --k: #b39dff; }
+  @supports (color: color-mix(in srgb, red 50%, blue)) {
+    .art-thumb { background: color-mix(in srgb, var(--k) 13%, var(--surface)); }
+  }
+  /* Opens only on claude.ai: a badge in the preview's corner. */
+  .art-out {
+    position: absolute;
+    top: var(--s2);
+    inset-inline-end: var(--s2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    color: var(--ink-2);
+    background: var(--surface);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
+  }
+  .art-out .ic { width: 15px; height: 15px; }
+  .art-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: var(--s2) var(--s3) var(--s3); }
+  .art-name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    font-size: 14px;
+    line-height: 19px;
+    font-weight: 600;
+  }
+  .art-meta {
+    overflow-wrap: anywhere;
+    font-size: var(--fs-cap);
+    line-height: var(--lh-cap);
+    color: var(--ink-3);
+  }
+  .art-where { color: var(--ink-2); }
+  .art-bar { display: flex; align-items: center; gap: var(--s2); margin-bottom: var(--s2); }
+  .art-title { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 15px; line-height: 20px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .art-site { flex: 0 0 auto; min-height: 32px; padding: 0 var(--s3); font-size: var(--fs-cap); }
+  .art-partial { margin: 0 var(--s1) var(--s2); font-size: var(--fs-cap); line-height: var(--lh-cap); }
+  .art-stage { position: relative; height: calc(var(--tg-viewport-stable-height, 100vh) - 132px); min-height: 320px; border-radius: var(--r-card); overflow: hidden; background: var(--surface); border: 1px solid var(--line); }
+  /* An artifact's page takes the whole window: the app's header goes, the
+     bar above the page is one short line and the page fills the rest.
+     Under the dialogs (50 and up), which open over it. */
+  html.is-art .app-head { display: none; }
+  html.is-art #view-artifact:not([hidden]) { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; padding-block: calc(var(--s2) + var(--safe-top)) calc(var(--s2) + var(--safe-bottom)); padding-inline: max(var(--s2), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)); background: var(--canvas); }
+  html.is-art .art-bar { flex: 0 0 auto; }
+  html.is-art .art-partial { flex: 0 0 auto; }
+  html.is-art .art-stage { flex: 1 1 auto; height: auto; min-height: 0; }
+  /* The app's own problem (offline, the sign-in expired) stays in sight
+     over the page, whose header is gone. */
+  html.is-art #error { position: fixed; z-index: 11; top: calc(var(--s2) + var(--safe-top)); inset-inline: var(--s3); margin: 0; }
+  .art-frame { display: block; width: 100%; height: 100%; border: 0; background: #fff; }
+  .art-wait { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s3); padding: var(--s5); text-align: center; background: var(--surface); }
+  .art-wait-text { margin: 0; font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--ink-2); }
+  .art-spin { width: 32px; height: 32px; border-radius: 50%; border: 3px solid var(--fill); border-top-color: var(--accent); animation: spin 0.9s linear infinite; }
+  .art-wait.is-error .art-spin { display: none; }
+  #art-note.is-loading::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-inline-end: 8px; vertical-align: -1px; border-radius: 50%; border: 2px solid var(--fill); border-top-color: var(--accent); animation: spin 0.9s linear infinite; }
+  .pick { display: flex; align-items: center; gap: var(--s3); min-height: 52px; padding: var(--s2) 14px; cursor: pointer; }
+  .pick + .pick { border-top: 1px solid var(--line); }
+  .pick input { flex: 0 0 auto; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+  .pick-text { flex: 1 1 auto; min-width: 0; }
+  .pick-all .shelf-label { color: var(--accent); }
+  /* A long checklist: a search field, then a box of its own that scrolls
+     (rows drawn only near sight, each PICK_ROW_H tall). */
+  .pick-search {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    padding: 0 14px;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    font: 400 15px/20px var(--font);
+    color: var(--ink);
+    background: var(--surface);
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  .pick-search:focus { outline: none; box-shadow: inset 0 0 0 2px var(--accent); }
+  .pick-search::placeholder { color: var(--ink-3); }
+  .pick-all { border-bottom: 1px solid var(--line); }
+  /* At either end of the box, the scroll goes on to the page (as a
+     browser does), so no overscroll-behavior here. */
+  .pick-box { position: relative; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .pick-box .pick-v { position: absolute; inset-inline: 0; height: 52px; min-height: 0; box-sizing: border-box; }
+  .pick-box .pick-v + .pick-v { border-top: 0; }
+  .pick-box .pick-v:not([aria-posinset="1"]) { box-shadow: inset 0 1px 0 var(--line); }
+  .pick-spacer { width: 1px; }
+  .pick-none, .pick-count { margin: 0; padding: var(--s2) 14px; font-size: var(--fs-cap); line-height: var(--lh-cap); color: var(--ink-3); }
+  .pick-count { border-top: 1px solid var(--line); color: var(--accent); font-weight: 600; }
+  .share-go { margin-top: var(--s4); }
+  .access-what { font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+  .access-row { gap: var(--s3); }
+  /* A switch: on is the accent, the knob slides to the end (scoped to the
+     row, so the list's checkbox size does not apply). */
+  .access-row .access-switch {
+    position: relative;
+    flex: 0 0 auto;
+    width: 46px;
+    height: 28px;
+    margin: 0;
+    border-radius: 14px;
+    background: var(--line);
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+    transition: background var(--t-base) var(--ease);
+  }
+  .access-row .access-switch::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    inset-inline-start: 3px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+    transition: left var(--t-base) var(--ease), right var(--t-base) var(--ease);
+  }
+  .access-row .access-switch:checked { background: var(--accent); }
+  .access-row .access-switch:checked::after { inset-inline-start: 21px; }
+  .access-row .access-switch:disabled { opacity: 0.55; cursor: default; }
+  .share-now { display: flex; flex-direction: column; gap: var(--s2); }
+  .share-person { border-radius: var(--r-card); background: var(--surface); border: 1px solid var(--line); overflow: hidden; }
+  .share-person .gone-toggle { padding: 0 14px; color: var(--ink); }
+  .share-items { padding: 0 14px var(--s3); border-top: 1px solid var(--line); }
+  .share-item { display: flex; align-items: center; gap: var(--s2); min-height: 44px; }
+  .share-item + .share-item { border-top: 1px solid var(--line); }
+  .share-item-title { flex: 1 1 auto; min-width: 0; font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .share-stop { flex: 0 0 auto; min-height: 32px; padding: 0 var(--s3); border-radius: var(--r-pill); font-size: var(--fs-cap); font-weight: 600; color: var(--danger-ink); background: var(--danger-soft); }
+  .share-stop-all { margin-top: var(--s3); }
+
   /* ---- the usage page (roadmap 8.131) --------------------------------- */
   .usage-card { margin: 0 0 var(--s3); padding: var(--s3) var(--s4); border-radius: var(--r-card); background: var(--surface); border: 1px solid var(--line); }
   .usage-name { margin: 0 0 var(--s2); font-weight: 600; }
@@ -1736,6 +1963,7 @@ CSS = """
     .skel::after { animation: none; display: none; }
     .lamp-spin::before { animation: none; }
     .updates-check.is-checking .ic { animation: none; }
+    .art-spin, #art-note.is-loading::before { animation: none; }
     section:not([hidden]), .is-new, .menu, .modal, .modal.is-sheet, .overlay, .grp-body { animation: none; }
     #notice, .tile, .fab, .primary, .chip, .grp-caret::before, .chev { transition: none; }
     .tile:active, .primary:active, .fab:active, .pill:active, .chip:active,

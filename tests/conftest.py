@@ -320,6 +320,12 @@ def _isolate_home_paths(tmp_path, monkeypatch):
         # read LATE.
         "aipager.config.USAGE_CHECK_DIR":
             home / ".local" / "state" / "aipager" / "usage-check",
+        # Artifacts (aipager.artifacts): the share list and the helper's
+        # private folder, both read LATE.
+        "aipager.config.ARTIFACT_SHARES_FILE":
+            home / ".local" / "state" / "aipager" / "artifact-shares.json",
+        "aipager.config.ARTIFACT_HELPER_DIR":
+            home / ".local" / "state" / "aipager" / "artifacts-helper",
         "aipager.config._KEYBOARD_CONFIG_PATH": cfg / "keyboard.json",
         # migrate.upgrade_to_v3() reads this (and its .retired.* siblings)
         # to recover Mini App settings — without a redirect it would read
@@ -1418,6 +1424,7 @@ SPAWN_SEAMS = (
     "aipager.claude_jobs._create_subprocess_exec",
     "aipager.dtach.inject._create_subprocess_exec",
     "aipager.usage_refresh._create_subprocess_exec",
+    "aipager.artifacts.helper._create_subprocess_exec",
 )
 
 
@@ -1519,6 +1526,39 @@ def _never_run_real_usage_check(monkeypatch):
     yield
     assert not refused, (f"usage_refresh tried {refused} with no fake set: use the "
                          "fake_usage_check fixture")
+
+
+@pytest.fixture(autouse=True)
+def _never_run_real_artifacts_helper(monkeypatch):
+    """``aipager.artifacts.helper`` runs the real ``claude`` (a headless
+    Claude Code serving the artifacts connector) and signals its process
+    group. Both seams refuse in every test, the sign-in is never worked
+    out from the real environment, and every test starts with a new
+    helper and service (no list, page or ticket carried over). A test that
+    runs the helper sets its own fakes (a later setattr wins)."""
+    from aipager.artifacts import helper, service
+    refused: list[str] = []
+
+    async def _refuse_exec(*_args, **_kwargs):
+        refused.append("spawn")
+        raise AssertionError("a test ran a real claude (artifacts helper)")
+
+    def _refuse_killpg(*_args, **_kwargs):
+        refused.append("killpg")
+        raise AssertionError("a test signalled a real process group (artifacts helper)")
+
+    def _refuse_env():
+        refused.append("env")
+        raise AssertionError("a test read the real sign-in (artifacts helper)")
+
+    monkeypatch.setattr(helper, "_create_subprocess_exec", _refuse_exec)
+    monkeypatch.setattr(helper, "_killpg", _refuse_killpg)
+    monkeypatch.setattr(helper, "_launch_env", _refuse_env)
+    fresh = helper.Helper()
+    monkeypatch.setattr(helper, "HELPER", fresh)
+    monkeypatch.setattr(service, "SERVICE", service.ArtifactService(fresh))
+    yield
+    assert not refused, (f"the artifacts helper tried {refused} with no fake set")
 
 
 class FakeUsageStream:

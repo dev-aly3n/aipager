@@ -228,10 +228,15 @@ def test_unsupported_reuse_returns_unsupported_again(fake_usage_check, run_async
     assert run_async(usage_refresh.refresh_for_view()).status == "unsupported"
 
 
-def test_unavailable_is_retried_after_a_minute(fake_usage_check, run_async, clock):
+def test_unavailable_is_retried_after_an_hour(fake_usage_check, run_async, clock):
+    """A sign-in Claude Code gives no numbers for stays so: no new
+    process every minute."""
     fake_usage_check.unavailable()
     run_async(usage_refresh.refresh_for_view())
     clock[0] += usage_refresh.MIN_CHECK_INTERVAL + 1
+    run_async(usage_refresh.refresh_for_view())
+    assert len(fake_usage_check.spawns) == 1
+    clock[0] += usage_refresh.UNSUPPORTED_RETRY
     run_async(usage_refresh.refresh_for_view())
     assert len(fake_usage_check.spawns) == 2
 
@@ -245,10 +250,10 @@ def test_a_failed_check_is_retried_after_a_minute(fake_usage_check, run_async, c
 
 
 def test_skipped_when_no_sign_in_is_checkable(fake_usage_check, run_async, monkeypatch):
-    monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "tok-test")
+    monkeypatch.setenv("ANTHROPIC_AUTH_TOKEN", "tok-test")
     assert run_async(usage_refresh.refresh_for_view()).status == "skipped"
 
 
 def test_skipped_result_has_an_empty_key(fake_usage_check, run_async, monkeypatch):
-    monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "tok-test")
+    monkeypatch.setenv("ANTHROPIC_AUTH_TOKEN", "tok-test")
     assert run_async(usage_refresh.refresh_for_view()).key == ""

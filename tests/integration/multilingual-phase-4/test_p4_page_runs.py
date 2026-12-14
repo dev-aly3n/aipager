@@ -547,8 +547,12 @@ def test_en_script_built_text_equals_the_base_page(en):
 
 
 def test_en_requests_equal_the_base_page(en):
+    """The same requests, but for the artifacts list a later change added
+    after the sessions (aipager.artifacts)."""
     base = json.loads(BASE_PAGE.read_text(encoding="utf-8"))
-    assert [list(c) for c in _dynamic(en["detail"])["calls"]] == base["detail"]["calls"]
+    calls = [list(c) for c in _dynamic(en["detail"])["calls"]
+             if not c[1].startswith("/api/artifacts")]
+    assert calls == base["detail"]["calls"]
 
 
 #: Labels a later change removed on purpose: the folder picker's "+" (read
@@ -556,8 +560,9 @@ def test_en_requests_equal_the_base_page(en):
 #: whose visible text is its name (2026-10-12).
 REMOVED_ARIAS = {"Create this folder"}
 #: Labels a later change added on purpose: the session page's ✎ and its
-#: inline field's Save and Cancel (2026-12-07), read out by name.
-ADDED_ARIAS = {"Rename", "Save", "Cancel"}
+#: inline field's Save and Cancel (2026-12-07), read out by name, and the
+#: artifact page's ⋯ (2026-12-13).
+ADDED_ARIAS = {"Rename", "Save", "Cancel", "Artifact actions"}
 
 
 def test_en_dynamic_aria_labels_equal_the_base_page(en):

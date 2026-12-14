@@ -168,7 +168,8 @@ def test_non_admin_private_usage_starts_no_check(bot, fake_usage_check, run_asyn
 
 
 SKIPPING_ENV = [
-    pytest.param({"CLAUDE_CODE_OAUTH_TOKEN": "tok-test"}, id="token"),
+    pytest.param({"CLAUDE_CODE_OAUTH_TOKEN": "tok-test", "ANTHROPIC_AUTH_TOKEN": "tok2"},
+                 id="token"),
     pytest.param({"ANTHROPIC_BASE_URL": "https://gateway.example"}, id="gateway"),
     pytest.param({"CLAUDE_CODE_USE_BEDROCK": "1"}, id="cloud-bedrock"),
     pytest.param({"CLAUDE_CODE_USE_VERTEX": "1"}, id="cloud-vertex"),

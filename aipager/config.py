@@ -366,6 +366,15 @@ USAGE_STATE_FILE = Path.home() / ".local" / "state" / "aipager" / "usage.json"
 # tests/conftest.py::_isolate_home_paths redirects it.
 USAGE_CHECK_DIR = Path.home() / ".local" / "state" / "aipager" / "usage-check"
 
+# Claude's artifacts in the Mini App (aipager.artifacts): who the owner
+# shared which artifact with, written only when the owner changes it, and
+# the empty private folder the artifacts helper (a headless Claude Code
+# that never takes a turn) runs in. The pages themselves are kept in the
+# daemon's memory only, never on disk. Read LATE, so ONE entry each in
+# tests/conftest.py::_isolate_home_paths redirects them.
+ARTIFACT_SHARES_FILE = Path.home() / ".local" / "state" / "aipager" / "artifact-shares.json"
+ARTIFACT_HELPER_DIR = Path.home() / ".local" / "state" / "aipager" / "artifacts-helper"
+
 # Copies of the files Claude sends to a chat (SendUserFile), one private
 # folder per chat, until they are sent (aipager.bot.outbox). Under the
 # state folder, which every restricted turn's floor already covers. Read

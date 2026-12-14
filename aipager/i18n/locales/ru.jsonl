@@ -794,6 +794,7 @@
 {"k": "route.which_stop", "src": "aba80827", "v": "Какую остановить?"}
 {"k": "safety.notice", "src": "d9e4c4b5", "v": "🛑 <b>{session}</b> · Заблокировано правилом безопасности: {reason} (остановлена)"}
 {"k": "safety.notice_not_stopped", "src": "e5c1a7f7", "v": "🛑 <b>{session}</b> · Заблокировано правилом безопасности: {reason}"}
+{"k": "safety.reason.artifacts_owner_only", "src": "8f9fd787", "v": "{tool} читает или меняет артефакты claude.ai владельца, поэтому его могут использовать только сообщения самого владельца"}
 {"k": "safety.reason.bash", "src": "f380389e", "v": "Правило безопасности заблокировало команду Bash"}
 {"k": "safety.reason.bash_search", "src": "74dafe28", "v": "Правило безопасности заблокировало команду Bash: искать или просматривать всю домашнюю папку или / не разрешено; ищи внутри папки проекта"}
 {"k": "safety.reason.glob_climbs", "src": "a10bc4b6", "v": "{tool} с glob, который выходит наружу через .."}
@@ -1193,8 +1194,11 @@
 {"k": "tx.api.rate_limit_wait", "src": "a2053ce3", "v": "Слишком много запросов. Подожди {seconds} с и попробуй снова."}
 {"k": "tx.full_needs_admin", "src": "20f8f3e6", "v": "Режим «Полный доступ» только для админов."}
 {"k": "tx.needs_admin", "src": "a2f55b85", "v": "Эта команда только для админов."}
+{"k": "tx.needs_owner", "src": "98f126bf", "v": "Эту команду может отправить только владелец."}
 {"k": "tx.retry_others", "src": "4ad540c7", "v": "Повторить эту команду может только тот, кто её отправил."}
 {"k": "tx.truncated", "src": "27710457", "v": "…[обрезано]"}
+{"k": "ui.access.sub", "src": "aced832a", "v": "Включи человека, и он увидит это во вкладке «Артефакты» своего Mini App. Изменения применяются сразу."}
+{"k": "ui.access.title", "src": "4af655a3", "v": "Кто может видеть?"}
 {"k": "ui.action.failed", "src": "1bd1baa4", "v": "Не получилось."}
 {"k": "ui.action.unreachable", "src": "209155a8", "v": "Нет связи с сервером. Ничего не изменилось."}
 {"k": "ui.activity.aria", "src": "649780e8", "v": {"few": "Недавняя активность: использовано {n} инструмента. Открой хронологию.", "many": "Недавняя активность: использовано {n} инструментов. Открой хронологию.", "one": "Недавняя активность: использован {n} инструмент. Открой хронологию.", "other": "Недавняя активность: использовано {n} инструмента. Открой хронологию."}}
@@ -1212,6 +1216,45 @@
 {"k": "ui.answer.send_failed", "src": "9a2e8fac", "v": "Не удалось отправить запрос в чат."}
 {"k": "ui.answer.sent", "src": "ba35b7cb", "v": "Отправлено в чат. Ответь там."}
 {"k": "ui.answer.unreachable", "src": "f159beba", "v": "Нет связи с сервером. Ничего не отправлено."}
+{"k": "ui.artifacts.actions_aria", "src": "52c4142e", "v": "Действия с артефактом"}
+{"k": "ui.artifacts.actions_for", "src": "be793dda", "v": "Действия: {title}"}
+{"k": "ui.artifacts.delete", "src": "f6fdbe48", "v": "Удалить"}
+{"k": "ui.artifacts.delete_body", "src": "e6fcf640", "v": "Он удалится и на claude.ai, со всеми версиями и файлами, а его ссылка перестанет работать для всех. Это нельзя отменить."}
+{"k": "ui.artifacts.delete_busy", "src": "104437b3", "v": "Другое удаление ещё ждёт ответа. Попробуй ещё раз чуть позже."}
+{"k": "ui.artifacts.delete_checking", "src": "9c1a2dd7", "v": "Спрашиваем Claude Code…"}
+{"k": "ui.artifacts.delete_expired", "src": "00fb0b4f", "v": "Это заняло слишком много времени, поэтому ничего не удалено. Попробуй ещё раз."}
+{"k": "ui.artifacts.delete_failed", "src": "db6f9ae7", "v": "Не получилось удалить. Попробуй ещё раз или удали на claude.ai."}
+{"k": "ui.artifacts.delete_refused", "src": "34946226", "v": "Настройки разрешений Claude Code этого не позволили. Удалить можно на claude.ai."}
+{"k": "ui.artifacts.delete_title", "src": "4bd3a1e8", "v": "Удалить «{title}»?"}
+{"k": "ui.artifacts.delete_too_old", "src": "fc5f10dc", "v": "Чтобы удалять отсюда, нужна более новая версия Claude Code. Обнови его или удали на claude.ai."}
+{"k": "ui.artifacts.deleted", "src": "ea99e949", "v": "«{title}» удалён."}
+{"k": "ui.artifacts.deleting", "src": "c7ac551e", "v": "Удаляем…"}
+{"k": "ui.artifacts.empty", "src": "bfff49a2", "v": "Артефактов пока нет. Когда Claude опубликует страницу, она появится здесь."}
+{"k": "ui.artifacts.failed", "src": "39af03a3", "v": "Не удалось загрузить артефакты. Попробуй ещё раз чуть позже."}
+{"k": "ui.artifacts.give_access", "src": "aaea6abc", "v": "Открыть доступ…"}
+{"k": "ui.artifacts.gone", "src": "f52af180", "v": "Этот артефакт больше недоступен."}
+{"k": "ui.artifacts.link_open", "src": "cf9b7706", "v": "Открыть"}
+{"k": "ui.artifacts.link_title", "src": "6c558380", "v": "Открыть эту ссылку в браузере?"}
+{"k": "ui.artifacts.list_loading", "src": "c8b6145e", "v": "Загружаем ваши артефакты..."}
+{"k": "ui.artifacts.loading", "src": "e4c5727b", "v": "Подожди немного, загружаем артефакт."}
+{"k": "ui.artifacts.navigated", "src": "b347b301", "v": "Эта страница попыталась открыть другой адрес, поэтому её закрыли. Открой её на claude.ai."}
+{"k": "ui.artifacts.no_connector", "src": "655b9cfb", "v": "Сейчас у Claude Code нет коннектора артефактов для этого аккаунта claude.ai."}
+{"k": "ui.artifacts.none_shared", "src": "3e65d083", "v": "С тобой пока ничем не поделились."}
+{"k": "ui.artifacts.only_you", "src": "178eca6c", "v": "Видишь только ты"}
+{"k": "ui.artifacts.open_failed", "src": "29f5edf5", "v": "Не удалось загрузить этот артефакт. Попробуй ещё раз."}
+{"k": "ui.artifacts.open_site", "src": "547cdc93", "v": "Открыть на claude.ai"}
+{"k": "ui.artifacts.opens_outside", "src": "5eed9fff", "v": "Открывается на claude.ai"}
+{"k": "ui.artifacts.opens_outside_note", "src": "1fa3d8a4", "v": "Этот артефакт открывается только на claude.ai."}
+{"k": "ui.artifacts.partial", "src": "8f29b864", "v": "Некоторые части этого артефакта работают только на claude.ai."}
+{"k": "ui.artifacts.private_only", "src": "ae35ecd7", "v": "Чтобы менять свои артефакты, открой Mini App из личного чата с ботом."}
+{"k": "ui.artifacts.share", "src": "09ca55ca", "v": "Поделиться"}
+{"k": "ui.artifacts.shared_with", "src": "9e797f0b", "v": {"few": "Доступ у {n} человек", "many": "Доступ у {n} человек", "one": "Доступ у {n} человека", "other": "Доступ у {n} человека"}}
+{"k": "ui.artifacts.slow", "src": "2f91e20f", "v": "Это занимает больше времени, чем обычно."}
+{"k": "ui.artifacts.title", "src": "a5b79f59", "v": "Артефакты"}
+{"k": "ui.artifacts.too_big", "src": "f93f366a", "v": "Этот артефакт слишком большой, чтобы показать его здесь. Открой его на claude.ai."}
+{"k": "ui.artifacts.too_old", "src": "1c856482", "v": "Для артефактов нужна более новая версия Claude Code. Обнови его и попробуй ещё раз."}
+{"k": "ui.artifacts.unavailable", "src": "29088c45", "v": "Для артефактов нужен вход в Claude Code через аккаунт claude.ai."}
+{"k": "ui.artifacts.unreachable", "src": "8e6d87db", "v": "Не удалось связаться с Claude Code для артефактов. Попробуй ещё раз чуть позже."}
 {"k": "ui.beacon.asking", "src": "a9aba81f", "v": "Claude тебя о чём-то спрашивает."}
 {"k": "ui.beacon.open_aria", "src": "6aebd26f", "v": "Открыть {session}"}
 {"k": "ui.beacon.peer_message", "src": "2d88ee65", "v": "Другая сессия прислала сообщение, которому нужно твоё одобрение."}
@@ -1532,6 +1575,21 @@
 {"k": "ui.settings.reset_failed", "src": "38256d55", "v": "Некоторые настройки не удалось вернуть. Открой снова и попробуй ещё раз."}
 {"k": "ui.settings.save_failed", "src": "cdb1d51d", "v": "Не удалось сохранить. На экране то, что сохранено."}
 {"k": "ui.settings.saved", "src": "9d4af690", "v": "Сохранено."}
+{"k": "ui.share.count", "src": "648760c3", "v": {"few": "{n} артефакта", "many": "{n} артефактов", "one": "{n} артефакт", "other": "{n} артефакта"}}
+{"k": "ui.share.done", "src": "14ee70de", "v": "Готово. Теперь они видят это в своём Mini App."}
+{"k": "ui.share.failed", "src": "e4e7bf30", "v": "Не удалось сохранить. Попробуй ещё раз."}
+{"k": "ui.share.no_match", "src": "e8c306cd", "v": "Ничего не найдено."}
+{"k": "ui.share.nobody", "src": "0adf44b2", "v": "Пока не с кем поделиться. Здесь появятся люди, которых ты добавишь в свои чаты через aipager config."}
+{"k": "ui.share.now", "src": "10e05e6e", "v": "Сейчас есть доступ"}
+{"k": "ui.share.search", "src": "bce06414", "v": "Поиск"}
+{"k": "ui.share.select_all", "src": "913afff1", "v": "Выбрать все"}
+{"k": "ui.share.selected", "src": "d1279fe7", "v": {"few": "Выбрано {n}", "many": "Выбрано {n}", "one": "Выбран {n}", "other": "Выбрано {n}"}}
+{"k": "ui.share.stop", "src": "a13a9514", "v": "Закрыть доступ"}
+{"k": "ui.share.stop_all", "src": "03db141b", "v": "Закрыть доступ ко всем"}
+{"k": "ui.share.sub", "src": "180586f7", "v": "Пока ты не поделишься артефактами, их видишь только ты."}
+{"k": "ui.share.title", "src": "5f31ca19", "v": "Поделиться артефактами"}
+{"k": "ui.share.what", "src": "bdd06fb7", "v": "Чем ты хочешь поделиться?"}
+{"k": "ui.share.who", "src": "fde90e84", "v": "Кто сможет их видеть?"}
 {"k": "ui.shell.actions_aria", "src": "b086cae4", "v": "Действия с сессией"}
 {"k": "ui.shell.chat_aria", "src": "2ced57f1", "v": "Чат"}
 {"k": "ui.shell.loading", "src": "33ce4174", "v": "Загрузка…"}

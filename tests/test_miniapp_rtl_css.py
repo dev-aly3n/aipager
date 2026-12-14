@@ -464,6 +464,107 @@ _FONTS_ADDED = {
 }
 
 
+# The Mini App's Artifacts section, page and share page (aipager.artifacts):
+# their rules, read from the stylesheet as it is now, after their anchors.
+_ARTIFACTS_ADDED = {
+    ('', '.updates-again'): [
+        ["", ".art-wrap", [["margin-top", "0"]]],
+        ["", ".art-head", [["align-items", "center"], ["display", "flex"], ["gap", "var(--s2)"]]],
+        ["", ".art-head .sect-title", [["flex", "1 1 auto"], ["margin-bottom", "0"], ["margin-left", "var(--s1)"], ["margin-right", "var(--s1)"], ["margin-top", "0"]]],
+        ["", ".art-heading .ic", [["height", "16px"], ["width", "16px"]]],
+        ["", ".art-share-btn", [["border-radius", "var(--r-pill)"], ["flex", "0 0 auto"], ["font-size", "var(--fs-sm)"], ["gap", "6px"], ["min-height", "36px"], ["padding-bottom", "0"], ["padding-left", "var(--s4)"], ["padding-right", "var(--s4)"], ["padding-top", "0"]]],
+        ["", ".art-share-btn .ic", [["height", "18px"], ["width", "18px"]]],
+        ["", ".art-grid", [["margin-top", "var(--s3)"], ["position", "relative"]]],
+        ["", ".art-vrow", [["display", "grid"], ["gap", "var(--s3)"], ["inset-inline", "0"], ["position", "absolute"]]],
+        ["", ".art-card", [["background", "var(--surface)"], ["border", "1px solid var(--line)"], ["border-radius", "var(--r-ctl)"], ["color", "var(--ink)"], ["display", "flex"], ["flex-direction", "column"], ["min-width", "0"], ["overflow", "hidden"], ["padding-bottom", "0"], ["padding-left", "0"], ["padding-right", "0"], ["padding-top", "0"], ["text-align", "left"], ["transition", "transform var(--t-base) var(--ease)"]]],
+        ["", ".art-card:active", [["transform", "scale(0.98)"]]],
+        ["", ".art-cell", [["display", "flex"], ["min-width", "0"], ["position", "relative"]]],
+        ["", ".art-cell > .art-card", [["flex", "1 1 auto"]]],
+        ["", ".art-more", [["color", "var(--ink-2)"], ["display", "grid"], ["height", "44px"], ["place-items", "center"], ["position", "absolute"], ["right", "0"], ["top", "0"], ["width", "44px"]]],
+        ["", ".art-more::before", [["background", "var(--surface)"], ["border-radius", "50%"], ["box-shadow", "0 1px 3px rgba(0, 0, 0, 0.14)"], ["content", "\"\""], ["inset", "8px"], ["position", "absolute"]]],
+        ["", ".art-more .ic", [["height", "18px"], ["position", "relative"], ["width", "18px"]]],
+        ["", ".art-more:active::before", [["background", "var(--fill)"]]],
+        ["", ".art-cell.has-more .art-out", [["left", "var(--s2)"], ["right", "auto"]]],
+        ["", ".art-more-bar", [["flex", "0 0 auto"], ["min-height", "36px"], ["width", "36px"]]],
+        ["", ".sheet-choice.art-act", [["align-items", "center"], ["flex-direction", "row"], ["gap", "var(--s3)"], ["justify-content", "flex-start"]]],
+        ["", ".art-act > .ic", [["color", "var(--accent)"], ["height", "20px"], ["width", "20px"]]],
+        ["", ".art-act-text", [["display", "flex"], ["flex-direction", "column"], ["min-width", "0"]]],
+        ["", ".art-act.is-danger .sheet-name, .art-act.is-danger > .ic", [["color", "var(--danger-ink)"]]],
+        ["", ".sheet-choice.art-act.is-danger", [["background", "var(--danger-soft)"]]],
+        ["", ".art-thumb", [["align-items", "center"], ["aspect-ratio", "16 / 10"], ["background", "var(--fill)"], ["color", "var(--k)"], ["display", "flex"], ["justify-content", "center"], ["min-height", "84px"], ["position", "relative"]]],
+        ["", ".art-thumb .art-kind", [["height", "34px"], ["width", "34px"]]],
+        ["", ".art-k-page", [["--k", "var(--accent)"]]],
+        ["", ".art-k-deck", [["--k", "var(--lamp-need)"]]],
+        ["", ".art-k-doc", [["--k", "#3b6fd9"]]],
+        ["", ".art-k-sheet", [["--k", "#1f9d55"]]],
+        ["", ".art-k-design", [["--k", "#8b5cf6"]]],
+        ["", ".art-k-typed", [["--k", "var(--ink-3)"]]],
+        ["", "html[data-scheme=\"dark\"] .art-k-doc", [["--k", "#7fa3f5"]]],
+        ["", "html[data-scheme=\"dark\"] .art-k-sheet", [["--k", "#4cc488"]]],
+        ["", "html[data-scheme=\"dark\"] .art-k-design", [["--k", "#b39dff"]]],
+        ["@supports (color: color-mix(in srgb, red 50%, blue))", ".art-thumb", [["background", "color-mix(in srgb, var(--k) 13%, var(--surface))"]]],
+        ["", ".art-out", [["align-items", "center"], ["background", "var(--surface)"], ["border-radius", "50%"], ["box-shadow", "0 1px 3px rgba(0, 0, 0, 0.14)"], ["color", "var(--ink-2)"], ["display", "flex"], ["height", "26px"], ["justify-content", "center"], ["position", "absolute"], ["right", "var(--s2)"], ["top", "var(--s2)"], ["width", "26px"]]],
+        ["", ".art-out .ic", [["height", "15px"], ["width", "15px"]]],
+        ["", ".art-text", [["display", "flex"], ["flex-direction", "column"], ["gap", "2px"], ["min-width", "0"], ["padding-bottom", "var(--s3)"], ["padding-left", "var(--s3)"], ["padding-right", "var(--s3)"], ["padding-top", "var(--s2)"]]],
+        ["", ".art-name", [["-webkit-box-orient", "vertical"], ["-webkit-line-clamp", "2"], ["display", "-webkit-box"], ["font-size", "14px"], ["font-weight", "600"], ["line-height", "19px"], ["overflow", "hidden"], ["overflow-wrap", "anywhere"]]],
+        ["", ".art-meta", [["color", "var(--ink-3)"], ["font-size", "var(--fs-cap)"], ["line-height", "var(--lh-cap)"], ["overflow-wrap", "anywhere"]]],
+        ["", ".art-where", [["color", "var(--ink-2)"]]],
+        ["", ".art-bar", [["align-items", "center"], ["display", "flex"], ["gap", "var(--s2)"], ["margin-bottom", "var(--s2)"]]],
+        ["", ".art-title", [["flex", "1 1 auto"], ["font-size", "15px"], ["font-weight", "700"], ["line-height", "20px"], ["margin-bottom", "0"], ["margin-left", "0"], ["margin-right", "0"], ["margin-top", "0"], ["min-width", "0"], ["overflow", "hidden"], ["text-overflow", "ellipsis"], ["white-space", "nowrap"]]],
+        ["", ".art-site", [["flex", "0 0 auto"], ["font-size", "var(--fs-cap)"], ["min-height", "32px"], ["padding-bottom", "0"], ["padding-left", "var(--s3)"], ["padding-right", "var(--s3)"], ["padding-top", "0"]]],
+        ["", ".art-partial", [["font-size", "var(--fs-cap)"], ["line-height", "var(--lh-cap)"], ["margin-bottom", "var(--s2)"], ["margin-left", "var(--s1)"], ["margin-right", "var(--s1)"], ["margin-top", "0"]]],
+        ["", ".art-stage", [["background", "var(--surface)"], ["border", "1px solid var(--line)"], ["border-radius", "var(--r-card)"], ["height", "calc(var(--tg-viewport-stable-height, 100vh) - 132px)"], ["min-height", "320px"], ["overflow", "hidden"], ["position", "relative"]]],
+        ["", "html.is-art .app-head", [["display", "none"]]],
+        ["", "html.is-art #view-artifact:not([hidden])", [["background", "var(--canvas)"], ["display", "flex"], ["flex-direction", "column"], ["inset", "0"], ["padding-bottom", "calc(var(--s2) + var(--safe-bottom))"], ["padding-left", "max(var(--s2), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px))"], ["padding-right", "max(var(--s2), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px))"], ["padding-top", "calc(var(--s2) + var(--safe-top))"], ["position", "fixed"], ["z-index", "10"]]],
+        ["", "html.is-art .art-bar", [["flex", "0 0 auto"]]],
+        ["", "html.is-art .art-partial", [["flex", "0 0 auto"]]],
+        ["", "html.is-art .art-stage", [["flex", "1 1 auto"], ["height", "auto"], ["min-height", "0"]]],
+        ["", "html.is-art #error", [["inset-inline", "var(--s3)"], ["margin-bottom", "0"], ["margin-left", "0"], ["margin-right", "0"], ["margin-top", "0"], ["position", "fixed"], ["top", "calc(var(--s2) + var(--safe-top))"], ["z-index", "11"]]],
+        ["", ".art-frame", [["background", "#fff"], ["border", "0"], ["display", "block"], ["height", "100%"], ["width", "100%"]]],
+        ["", ".art-wait", [["align-items", "center"], ["background", "var(--surface)"], ["display", "flex"], ["flex-direction", "column"], ["gap", "var(--s3)"], ["inset", "0"], ["justify-content", "center"], ["padding-bottom", "var(--s5)"], ["padding-left", "var(--s5)"], ["padding-right", "var(--s5)"], ["padding-top", "var(--s5)"], ["position", "absolute"], ["text-align", "center"]]],
+        ["", ".art-wait-text", [["color", "var(--ink-2)"], ["font-size", "var(--fs-sm)"], ["line-height", "var(--lh-sm)"], ["margin-bottom", "0"], ["margin-left", "0"], ["margin-right", "0"], ["margin-top", "0"]]],
+        ["", ".art-spin", [["animation", "spin 0.9s linear infinite"], ["border", "3px solid var(--fill)"], ["border-radius", "50%"], ["border-top-color", "var(--accent)"], ["height", "32px"], ["width", "32px"]]],
+        ["", ".art-wait.is-error .art-spin", [["display", "none"]]],
+        ["", "#art-note.is-loading::before", [["animation", "spin 0.9s linear infinite"], ["border", "2px solid var(--fill)"], ["border-radius", "50%"], ["border-top-color", "var(--accent)"], ["content", "\"\""], ["display", "inline-block"], ["height", "12px"], ["margin-right", "8px"], ["vertical-align", "-1px"], ["width", "12px"]]],
+        ["", ".pick", [["align-items", "center"], ["cursor", "pointer"], ["display", "flex"], ["gap", "var(--s3)"], ["min-height", "52px"], ["padding-bottom", "var(--s2)"], ["padding-left", "14px"], ["padding-right", "14px"], ["padding-top", "var(--s2)"]]],
+        ["", ".pick + .pick", [["border-top", "1px solid var(--line)"]]],
+        ["", ".pick input", [["accent-color", "var(--accent)"], ["flex", "0 0 auto"], ["height", "20px"], ["margin-bottom", "0"], ["margin-left", "0"], ["margin-right", "0"], ["margin-top", "0"], ["width", "20px"]]],
+        ["", ".pick-text", [["flex", "1 1 auto"], ["min-width", "0"]]],
+        ["", ".pick-all .shelf-label", [["color", "var(--accent)"]]],
+        ["", ".pick-search", [["-webkit-appearance", "none"], ["appearance", "none"], ["background", "var(--surface)"], ["border", "0"], ["border-bottom", "1px solid var(--line)"], ["color", "var(--ink)"], ["display", "block"], ["font", "400 15px/20px var(--font)"], ["min-height", "44px"], ["padding-bottom", "0"], ["padding-left", "14px"], ["padding-right", "14px"], ["padding-top", "0"], ["width", "100%"]]],
+        ["", ".pick-search:focus", [["box-shadow", "inset 0 0 0 2px var(--accent)"], ["outline", "none"]]],
+        ["", ".pick-search::placeholder", [["color", "var(--ink-3)"]]],
+        ["", ".pick-all", [["border-bottom", "1px solid var(--line)"]]],
+        ["", ".pick-box", [["-webkit-overflow-scrolling", "touch"], ["overflow-y", "auto"], ["position", "relative"]]],
+        ["", ".pick-box .pick-v", [["box-sizing", "border-box"], ["height", "52px"], ["inset-inline", "0"], ["min-height", "0"], ["position", "absolute"]]],
+        ["", ".pick-box .pick-v + .pick-v", [["border-top", "0"]]],
+        ["", ".pick-box .pick-v:not([aria-posinset=\"1\"])", [["box-shadow", "inset 0 1px 0 var(--line)"]]],
+        ["", ".pick-spacer", [["width", "1px"]]],
+        ["", ".pick-none, .pick-count", [["color", "var(--ink-3)"], ["font-size", "var(--fs-cap)"], ["line-height", "var(--lh-cap)"], ["margin-bottom", "0"], ["margin-left", "0"], ["margin-right", "0"], ["margin-top", "0"], ["padding-bottom", "var(--s2)"], ["padding-left", "14px"], ["padding-right", "14px"], ["padding-top", "var(--s2)"]]],
+        ["", ".pick-count", [["border-top", "1px solid var(--line)"], ["color", "var(--accent)"], ["font-weight", "600"]]],
+        ["", ".share-go", [["margin-top", "var(--s4)"]]],
+        ["", ".access-what", [["color", "var(--ink)"], ["font-weight", "600"], ["overflow-wrap", "anywhere"]]],
+        ["", ".access-row", [["gap", "var(--s3)"]]],
+        ["", ".access-row .access-switch", [["-webkit-appearance", "none"], ["appearance", "none"], ["background", "var(--line)"], ["border-radius", "14px"], ["cursor", "pointer"], ["flex", "0 0 auto"], ["height", "28px"], ["margin-bottom", "0"], ["margin-left", "0"], ["margin-right", "0"], ["margin-top", "0"], ["position", "relative"], ["transition", "background var(--t-base) var(--ease)"], ["width", "46px"]]],
+        ["", ".access-row .access-switch::after", [["background", "#fff"], ["border-radius", "50%"], ["box-shadow", "0 1px 2px rgba(0, 0, 0, 0.25)"], ["content", "\"\""], ["height", "22px"], ["left", "3px"], ["position", "absolute"], ["top", "3px"], ["transition", "left var(--t-base) var(--ease), right var(--t-base) var(--ease)"], ["width", "22px"]]],
+        ["", ".access-row .access-switch:checked", [["background", "var(--accent)"]]],
+        ["", ".access-row .access-switch:checked::after", [["left", "21px"]]],
+        ["", ".access-row .access-switch:disabled", [["cursor", "default"], ["opacity", "0.55"]]],
+        ["", ".share-now", [["display", "flex"], ["flex-direction", "column"], ["gap", "var(--s2)"]]],
+        ["", ".share-person", [["background", "var(--surface)"], ["border", "1px solid var(--line)"], ["border-radius", "var(--r-card)"], ["overflow", "hidden"]]],
+        ["", ".share-person .gone-toggle", [["color", "var(--ink)"], ["padding-bottom", "0"], ["padding-left", "14px"], ["padding-right", "14px"], ["padding-top", "0"]]],
+        ["", ".share-items", [["border-top", "1px solid var(--line)"], ["padding-bottom", "var(--s3)"], ["padding-left", "14px"], ["padding-right", "14px"], ["padding-top", "0"]]],
+        ["", ".share-item", [["align-items", "center"], ["display", "flex"], ["gap", "var(--s2)"], ["min-height", "44px"]]],
+        ["", ".share-item + .share-item", [["border-top", "1px solid var(--line)"]]],
+        ["", ".share-item-title", [["flex", "1 1 auto"], ["font-size", "var(--fs-sm)"], ["min-width", "0"], ["overflow", "hidden"], ["text-overflow", "ellipsis"], ["white-space", "nowrap"]]],
+        ["", ".share-stop", [["background", "var(--danger-soft)"], ["border-radius", "var(--r-pill)"], ["color", "var(--danger-ink)"], ["flex", "0 0 auto"], ["font-size", "var(--fs-cap)"], ["font-weight", "600"], ["min-height", "32px"], ["padding-bottom", "0"], ["padding-left", "var(--s3)"], ["padding-right", "var(--s3)"], ["padding-top", "0"]]],
+        ["", ".share-stop-all", [["margin-top", "var(--s3)"]]],
+    ],
+    ('@media (prefers-reduced-motion: reduce)', '.updates-check.is-checking .ic'): [
+        ["@media (prefers-reduced-motion: reduce)", ".art-spin, #art-note.is-loading::before", [["animation", "none"]]],
+    ],
+}
+
 def _expected_now(golden: list) -> list:
     # (the faces' own content: tests/test_miniapp_fonts.py)
     out = [r for r in _as_json(ltr_layout()) if r[1] == "@font-face"]
@@ -486,7 +587,50 @@ def _expected_now(golden: list) -> list:
         out.extend(_FONTS_ADDED.get((ctx, sel), []))
         out.extend(_NARROW_ADDED.get((ctx, sel), []))
         out.extend(_EFFORT_ADDED.get((ctx, sel), []))
-    return _session_page(out)
+    return _four_tabs(_artifacts(_session_page(out)))
+
+
+#: The Artifacts tab (2026-12-13): four tabs, so the bar scrolls sideways
+#: instead of breaking a label or putting a count under it. The bar's own
+#: rule gains these; each _FOUR_TABS entry is (selector, the rule's
+#: properties before, after), None after dropping the rule.
+_TABBAR_GAINS = [["overflow-x", "auto"], ["overscroll-behavior-x", "contain"],
+                 ["scrollbar-width", "none"]]
+_FOUR_TABS = [
+    (".tabbar-btn", _USAGE_TAB_ADDED[("", ".tabbar-btn")][0][2],
+     [["min-width", "max-content"], ["padding-bottom", "0"], ["padding-left", "6px"],
+      ["padding-right", "6px"], ["padding-top", "0"]]),
+    (".tabbar-label", _USAGE_TAB_ADDED[("", ".tabbar-btn")][1][2],
+     [["line-height", "18px"], ["text-align", "center"], ["white-space", "nowrap"]]),
+    (".tabbar-btn", _NARROW_ADDED[("", ".tabbar-btn")][0][2], None),
+]
+
+
+def _four_tabs(rules: list) -> list:
+    out = []
+    for ctx, sel, props in rules:
+        if ctx == "" and sel == ".tabbar":
+            props = sorted(props + _TABBAR_GAINS)
+        for want_sel, before, after in _FOUR_TABS:
+            if ctx == "" and sel == want_sel and props == before:
+                props = after
+                break
+        if props is None:
+            continue
+        out.append([ctx, sel, props])
+        if ctx == "" and sel == ".tabbar":
+            out.append(["", ".tabbar::-webkit-scrollbar", [["display", "none"]]])
+    return out
+
+
+def _artifacts(rules: list) -> list:
+    """*rules* with the artifacts rules after their anchors (an anchor may
+    be a rule an earlier change added, so it runs over the result)."""
+    out = []
+    for ctx, sel, props in rules:
+        out.append([ctx, sel, props])
+        out.extend(_ARTIFACTS_ADDED.get((ctx, sel), []))
+    return out
 
 
 def _session_page(rules: list) -> list:

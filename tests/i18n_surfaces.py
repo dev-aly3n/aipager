@@ -419,8 +419,15 @@ def without_model_rows(value):
         return [without_model_rows(v) for v in value if not _is_model_row(v)]
     if isinstance(value, dict):
         return {k: without_model_rows(v) for k, v in value.items()
-                if not (k.startswith("model.") and k[6:] in MODEL_ROWS_CHANGED)}
+                if not (k.startswith("model.") and k[6:] in MODEL_ROWS_CHANGED)
+                and k not in CLAUDE_KEYS_ADDED}
     return value
+
+
+#: Claude-facing keys a later feature added, never changed: the artifacts
+#: deny reason (aipager.artifacts), MCP and built-in tool forms. Left out of
+#: both sides like the model rows, so every older key still compares.
+CLAUDE_KEYS_ADDED = frozenset({"artifacts.deny", "artifacts.deny_builtin"})
 
 
 def without_mode_labels(value):

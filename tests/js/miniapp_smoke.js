@@ -1026,7 +1026,12 @@ const USAGE_BODY = {
 const CHART_SLOT = { usage_chart_fits: 40, usage_chart_today: 28, usage_chart_narrow: 16,
                      usage_chart_resize: 16 };
 if (SCENARIO === "usage_chart_resize") {
-  global.window.addEventListener = (ev, fn) => { if (ev === "resize") global.__resize = fn; };
+  // Every resize listener runs, as in a window (the Artifacts tab has one too).
+  global.window.addEventListener = (ev, fn) => {
+    if (ev !== "resize") { return; }
+    const before = global.__resize;
+    global.__resize = before ? () => { before(); fn(); } : fn;
+  };
 }
 if (SCENARIO in CHART_SLOT) global.__measure = { slot: CHART_SLOT[SCENARIO] };
 if (SCENARIO === "usage_near_flag") {

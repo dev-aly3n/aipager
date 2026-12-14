@@ -961,6 +961,178 @@ NEW_FOLDER_TOO_MANY = Msg("ui.new.folder_too_many",
                           "Too many tries. Try again in a minute.",
                           note="Mini App: folder creation was rate limited")
 
+# Artifacts: pages Claude publishes on claude.ai with its artifacts tools.
+# The list has its own tab; tapping one shows it inside the app.
+ART_TITLE = Msg("ui.artifacts.title", "Artifacts",
+                note="Mini App: the label of the tab that lists the pages Claude published "
+                     "on claude.ai, and the heading of that list (Claude's own word for them)")
+ART_SHARE = Msg("ui.artifacts.share", "Share",
+                note="Mini App button: share artifacts with other people (opens the share "
+                     "page, and on that page, saves the choice)")
+ART_EMPTY = Msg("ui.artifacts.empty",
+                "No artifacts yet. When Claude publishes a page, it shows up here.",
+                note="Mini App: the owner has no artifacts")
+ART_NONE_SHARED = Msg("ui.artifacts.none_shared", "Nothing has been shared with you yet.",
+                      note="Mini App: the Artifacts tab of someone the owner has not shared "
+                           "any artifact with")
+ART_UNAVAILABLE = Msg("ui.artifacts.unavailable",
+                      "Artifacts need Claude Code signed in with a claude.ai account.",
+                      note="Mini App, owner only: artifacts cannot be listed with an API key, "
+                           "a gateway or another provider")
+ART_FAILED = Msg("ui.artifacts.failed", "Couldn't load the artifacts. Try again in a moment.")
+ART_LIST_LOADING = Msg("ui.artifacts.list_loading", "Loading your artifacts...",
+                       note="Mini App: the list of artifacts is being fetched (for "
+                            "someone the owner shared with, the owner's list); the first time "
+                            "takes up to half a minute")
+ART_TOO_OLD = Msg("ui.artifacts.too_old",
+                  "Artifacts need a newer Claude Code. Update it, then try again.",
+                  note="Mini App, owner only: the installed Claude Code cannot fetch artifacts")
+ART_NO_CONNECTOR = Msg("ui.artifacts.no_connector",
+                       "Claude Code has no artifacts connector for this claude.ai account "
+                       "right now.",
+                       note="Mini App, owner only: Claude Code is signed in to claude.ai, but "
+                            "its artifacts connector is missing or not usable")
+ART_UNREACHABLE = Msg("ui.artifacts.unreachable",
+                      "Couldn't reach Claude Code for the artifacts. Try again in a moment.",
+                      note="Mini App, owner only: the background Claude Code did not answer")
+ART_NAVIGATED = Msg("ui.artifacts.navigated",
+                    "This page tried to open another address, so it was closed. Open it on "
+                    "claude.ai.",
+                    note="Mini App: an artifact's page tried to load another web page inside "
+                         "the app, so aipager closed it")
+ART_LINK_TITLE = Msg("ui.artifacts.link_title", "Open this link in your browser?",
+                     note="Mini App: a link was tapped inside an artifact; the address is "
+                          "shown below this question")
+ART_LINK_OPEN = Msg("ui.artifacts.link_open", "Open",
+                    note="Mini App button: open the link shown in the browser")
+ART_SHARED_WITH = Plural("ui.artifacts.shared_with", one="Shared with {n} person",
+                         other="Shared with {n} people",
+                         note="Mini App, owner only: under an artifact's title, how many people "
+                              "it is shared with")
+ART_LOADING = Msg("ui.artifacts.loading", "Sit tight, we're loading the artifact.",
+                  note="Mini App: shown while an artifact's page is fetched (a few seconds)")
+ART_SLOW = Msg("ui.artifacts.slow", "This is taking longer than usual.",
+               note="Mini App: an artifact is still loading after 15 seconds")
+ART_OPEN_SITE = Msg("ui.artifacts.open_site", "Open on claude.ai",
+                    note="Mini App button: open the artifact on the claude.ai website")
+ART_PARTIAL = Msg("ui.artifacts.partial",
+                  "Some parts of this artifact only work on claude.ai.",
+                  note="Mini App: above an artifact that saves data, uses Claude or has "
+                       "several files")
+ART_TOO_BIG = Msg("ui.artifacts.too_big",
+                  "This artifact is too big to show here. Open it on claude.ai.")
+ART_GONE = Msg("ui.artifacts.gone", "This artifact is no longer available.",
+               note="Mini App: the artifact was deleted, or is no longer shared with you")
+ART_OPEN_FAILED = Msg("ui.artifacts.open_failed", "Couldn't load this artifact. Try again.")
+ART_OPENS_OUTSIDE = Msg("ui.artifacts.opens_outside", "Opens on claude.ai",
+                        note="Mini App: under an artifact made from a claude.ai type (a "
+                             "slide deck, say), which a tap opens on the claude.ai website")
+ART_OPENS_OUTSIDE_NOTE = Msg("ui.artifacts.opens_outside_note",
+                             "This artifact opens only on claude.ai.",
+                             note="Mini App: shown instead of an artifact made from a claude.ai "
+                                  "type, above the Open on claude.ai button")
+SHARE_TITLE = Msg("ui.share.title", "Share artifacts", note="Mini App: the share page's title")
+SHARE_SUB = Msg("ui.share.sub", "Only you can see your artifacts until you share them.",
+                note="Mini App: under the share page's title (the owner reads it)")
+SHARE_WHAT = Msg("ui.share.what", "What do you want to share?")
+SHARE_WHO = Msg("ui.share.who", "Who can see them?",
+                note="Mini App: above the list of people to share the chosen artifacts with")
+SHARE_ALL = Msg("ui.share.select_all", "Select all",
+                note="Mini App: the first row of a checklist; ticks every row listed now")
+SHARE_SEARCH = Msg("ui.share.search", "Search",
+                  note="Mini App: the search field above a long checklist on the share page "
+                       "(artifacts, or people)")
+SHARE_NO_MATCH = Msg("ui.share.no_match", "Nothing matches that search.",
+                     note="Mini App: a share page checklist's search found nothing")
+SHARE_SELECTED = Plural("ui.share.selected", one="{n} selected", other="{n} selected",
+                        note="Mini App: under a share page checklist, how many rows are "
+                             "ticked in all (some may be scrolled away or filtered out)")
+SHARE_NOBODY = Msg("ui.share.nobody",
+                   "There's nobody to share with yet. People you add to your chats with "
+                   "aipager config show up here.",
+                   note="Mini App: the owner has no other people in aipager's chats; "
+                        "aipager config is a command, kept as it is")
+SHARE_DONE = Msg("ui.share.done", "Shared. They can see them in their Mini App now.",
+                 note="Mini App: after the owner shared artifacts")
+SHARE_FAILED = Msg("ui.share.failed", "Couldn't save that. Try again.")
+SHARE_NOW = Msg("ui.share.now", "Shared now",
+                note="Mini App: heading of the list of people who can see artifacts now")
+SHARE_COUNT = Plural("ui.share.count", one="{n} artifact", other="{n} artifacts",
+                     note="Mini App: beside a person's name, how many artifacts they can see")
+SHARE_STOP = Msg("ui.share.stop", "Remove access",
+                 note="Mini App button beside one artifact in a person's list: that person "
+                      "no longer sees it (the artifact itself stays)")
+SHARE_STOP_ALL = Msg("ui.share.stop_all", "Remove all access",
+                     note="Mini App button under a person's list: that person no longer sees "
+                          "any artifact (the artifacts themselves stay)")
+
+# The owner's actions on one of their own artifacts (the ⋯ on its card and
+# on its page): give access to it, open it on claude.ai, delete it.
+ART_ACTIONS_ARIA = Msg("ui.artifacts.actions_aria", "Artifact actions",
+                       note="Mini App: screen-reader name of the ⋯ button on an artifact's "
+                            "page")
+ART_ACTIONS_FOR = Msg("ui.artifacts.actions_for", "Actions for {title}",
+                      note="Mini App: screen-reader name of the ⋯ button on an artifact's "
+                           "card; {title} is the artifact's title")
+ART_GIVE_ACCESS = Msg("ui.artifacts.give_access", "Give access to…",
+                      note="Mini App menu item: choose who else can see this artifact (opens "
+                           "a page with a switch per person)")
+ART_ONLY_YOU = Msg("ui.artifacts.only_you", "Only you can see it",
+                   note="Mini App: under Give access to…, when the artifact is shared with "
+                        "nobody")
+ART_DELETE = Msg("ui.artifacts.delete", "Delete",
+                 note="Mini App menu item and confirm button: delete the artifact on "
+                      "claude.ai for good")
+ART_DELETE_TITLE = Msg("ui.artifacts.delete_title", "Delete “{title}”?",
+                       note="Mini App: the question before an artifact is deleted; {title} is "
+                            "its title (use your language's quotation marks)")
+ART_DELETE_BODY = Msg("ui.artifacts.delete_body",
+                      "It's deleted on claude.ai too, with every version and file, and its "
+                      "link no longer works for anyone. This can't be undone.",
+                      note="Mini App: under the question before an artifact is deleted")
+ART_DELETE_CHECKING = Msg("ui.artifacts.delete_checking", "Asking Claude Code…",
+                          note="Mini App: after Delete is tapped, while Claude Code's own "
+                               "permission check is asked; its question (Delete this?) "
+                               "shows next")
+ART_DELETE_EXPIRED = Msg("ui.artifacts.delete_expired",
+                         "That took too long, so nothing was deleted. Try again.",
+                         note="Mini App: the delete question was answered after it expired "
+                              "(two minutes)")
+ART_DELETE_BUSY = Msg("ui.artifacts.delete_busy",
+                      "Another delete is still waiting for an answer. Try again in a moment.",
+                      note="Mini App: a delete was started while an earlier one's question "
+                           "(Delete this?) is still open, in another window (it expires in "
+                           "two minutes)")
+ART_DELETING = Msg("ui.artifacts.deleting", "Deleting…",
+                   note="Mini App: the confirm button while the artifact is being deleted")
+ART_DELETED = Msg("ui.artifacts.deleted", "Deleted “{title}”.",
+                  note="Mini App: a short notice after an artifact was deleted; {title} is "
+                       "its title")
+ART_DELETE_FAILED = Msg("ui.artifacts.delete_failed",
+                        "Couldn't delete it. Try again, or delete it on claude.ai.")
+ART_DELETE_REFUSED = Msg("ui.artifacts.delete_refused",
+                         "Claude Code's permission settings said no to this. You can delete "
+                         "it on claude.ai.",
+                         note="Mini App: Claude Code's own permission rules refused the delete")
+ART_DELETE_TOO_OLD = Msg("ui.artifacts.delete_too_old",
+                         "Deleting from here needs a newer Claude Code. Update it, or delete "
+                         "it on claude.ai.",
+                         note="Mini App: the installed Claude Code cannot check a delete's "
+                              "permissions, so aipager does not delete")
+ART_PRIVATE_ONLY = Msg("ui.artifacts.private_only",
+                       "Open the Mini App from your private chat with the bot to change your "
+                       "artifacts.",
+                       note="Mini App: the owner opened the Mini App from a group chat, where "
+                            "sharing and deleting are not allowed")
+ACCESS_TITLE = Msg("ui.access.title", "Who can see it?",
+                   note="Mini App: the title of one artifact's access page; the artifact's "
+                        "title is shown under it")
+ACCESS_SUB = Msg("ui.access.sub",
+                 "Switch someone on and they see it on the Artifacts tab of their Mini "
+                 "App. Changes apply right away.",
+                 note="Mini App: on one artifact's access page, above the list of people, "
+                      "each with a switch")
+
 
 #: Everything the page may ask for, in a stable order.
 PAGE_STRINGS: tuple = tuple(

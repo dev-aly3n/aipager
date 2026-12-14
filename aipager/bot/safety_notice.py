@@ -54,6 +54,13 @@ REASON_MSGS: dict[str, Msg] = {
         "safety.reason.tool_denied", "{tool} is in this role's deny_tools",
         note="The tool is on the role's deny list; deny_tools is a setting's name and "
              "stays as it is", eg={"tool": "Bash"}),
+    safety.REASON_ARTIFACTS_OWNER_ONLY: Msg(
+        "safety.reason.artifacts_owner_only",
+        "{tool} reads or changes the owner's claude.ai artifacts, so only the owner's own "
+        "messages may use it",
+        note="A tool of Claude's artifacts connector (pages Claude publishes on claude.ai) "
+             "was refused because the message was not the owner's; {tool} is the tool's name",
+        eg={"tool": "mcp__claude-artifacts__read_artifact"}),
     safety.REASON_PATH_UNREADABLE: Msg(
         "safety.reason.path_unreadable", "{tool} with an unreadable path",
         note="The tool call's path could not be read, so it was refused", eg={"tool": "Write"}),

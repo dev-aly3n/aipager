@@ -2299,6 +2299,77 @@ def tool_violation(
     return None
 
 
+#: Claude's artifacts (claude.ai pages). The sessions run under the owner's
+#: own claude.ai sign-in, so these tools read and change every artifact of
+#: the owner's account: only a turn with the owner's rights (bypass_safety,
+#: or the terminal) may use them. Everyone else sees artifacts only through
+#: the Mini App, which shows each person what the owner shared with them.
+#:
+#: - the connector's MCP tools, ``mcp__<server>__<tool>``: the server's name
+#:   holds claude-artifacts, Claude_Pages or Claude_Docs in any case, with an
+#:   optional ``claude_ai_`` prefix and ``-xxxxxxxx`` suffixes (Claude Code
+#:   2.1.341's own name rule for that server);
+#: - Claude Code's built-in Artifact tools, which call claude.ai themselves
+#:   when the connector is not mounted;
+#: - the MCP resource tools aimed at such a server.
+#: Exactly the forms research A read in Claude Code 2.1.341's own tool-name
+#: rule (case as written): claude-artifacts, Claude_Pages or Claude_Docs,
+#: optionally after ``claude_ai_`` and before ``-xxxxxxxx`` hex suffixes. A
+#: user's own server named, say, claude-docs is not the connector.
+_ARTIFACTS_SERVER_NAME = (r"(?:claude_ai_)?(?:claude-artifacts|Claude_Pages|Claude_Docs)"
+                          r"(?:-[0-9a-f]{8})*")
+_ARTIFACTS_SERVER_RE = re.compile(_ARTIFACTS_SERVER_NAME)
+_ARTIFACTS_TOOL_RE = re.compile(r"mcp__" + _ARTIFACTS_SERVER_NAME + r"__.+")
+_SERVER_NAME_UNSAFE = re.compile(r"[^a-zA-Z0-9_-]")
+BUILTIN_ARTIFACT_TOOLS = frozenset({"Artifact", "ArtifactComments", "ArtifactData",
+                                    "ArtifactCheck"})
+MCP_RESOURCE_TOOLS = frozenset({"ListMcpResourcesTool", "ReadMcpResourceTool",
+                                "ListMcpResources", "ReadMcpResource"})
+#: The artifacts tools whose call may change the list (a hint only).
+ARTIFACTS_WRITE_TOOLS = ("publish_version", "publish_files", "edit_version",
+                         "delete_artifact")
+
+
+def is_artifacts_server(name) -> bool:
+    """Whether an MCP server *name* is the claude.ai artifacts connector,
+    read the way Claude Code builds its tool names (any character outside
+    [a-zA-Z0-9_-] becomes "_", so "claude.ai Claude_Pages" is
+    claude_ai_Claude_Pages)."""
+    return (isinstance(name, str)
+            and _ARTIFACTS_SERVER_RE.fullmatch(_SERVER_NAME_UNSAFE.sub("_", name)) is not None)
+
+
+def is_artifacts_tool(tool_name, tool_input=None) -> bool:
+    """Whether a call of *tool_name* (with *tool_input*) reaches the
+    owner's claude.ai artifacts."""
+    if not isinstance(tool_name, str):
+        return False
+    if tool_name in BUILTIN_ARTIFACT_TOOLS or _ARTIFACTS_TOOL_RE.fullmatch(tool_name):
+        return True
+    if tool_name in MCP_RESOURCE_TOOLS:
+        server = tool_input.get("server") if isinstance(tool_input, dict) else None
+        # A resource list with no server named lists every server's,
+        # the connector's too: refused like one aimed at it.
+        return not server or is_artifacts_server(server)
+    return False
+
+
+REASON_ARTIFACTS_OWNER_ONLY = "artifacts_owner_only"
+_ARTIFACTS_OWNER_ONLY_WORDS = ("{tool}", "reads", "or", "changes", "the", "owner's",
+                               "claude.ai", "artifacts,", "so", "only", "the", "owner's",
+                               "own", "messages", "may", "use", "it")
+_SHAPE_ARTIFACTS_OWNER_ONLY = reason_shape(*_ARTIFACTS_OWNER_ONLY_WORDS)
+
+
+def artifacts_violation(tool_name: str, tool_input=None) -> str | None:
+    """The reason a turn without the owner's rights may not run
+    *tool_name* (with *tool_input*), or None when it does not reach the
+    owner's artifacts."""
+    if not is_artifacts_tool(tool_name, tool_input):
+        return None
+    return " ".join(_ARTIFACTS_OWNER_ONLY_WORDS).replace("{tool}", tool_name)
+
+
 REASON_TOOL_NOT_ALLOWED = "tool_not_allowed"
 REASON_TOOL_DENIED = "tool_denied"
 _SHAPE_TOOL_NOT_ALLOWED = reason_shape("{tool}", "not", "in", "this", "role's", "allow_tools")
@@ -2335,6 +2406,7 @@ REASON_SHAPES: tuple[tuple[str, str], ...] = (
     (REASON_BASH, _SHAPE_BASH),
     (REASON_TOOL_NOT_ALLOWED, _SHAPE_TOOL_NOT_ALLOWED),
     (REASON_TOOL_DENIED, _SHAPE_TOOL_DENIED),
+    (REASON_ARTIFACTS_OWNER_ONLY, _SHAPE_ARTIFACTS_OWNER_ONLY),
     (REASON_PATH_UNREADABLE, _SHAPE_PATH_UNREADABLE),
     (REASON_PATH_PROTECTED_WRITE, _SHAPE_PATH_PROTECTED_WRITE),
     (REASON_PATH_PROTECTED, _SHAPE_PATH_PROTECTED),

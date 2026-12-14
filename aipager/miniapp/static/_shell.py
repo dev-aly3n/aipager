@@ -65,6 +65,7 @@ HTML_BODY = """\
   <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="12" cy="5.5" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="18.5" r="1.7" fill="currentColor" stroke="none"/></symbol>
   <symbol id="i-chat" viewBox="0 0 24 24"><path d="M20.5 11.5a8.5 8.5 0 0 1-12.4 7.6L3.5 20.5l1.4-4.4A8.5 8.5 0 1 1 20.5 11.5z"/><path d="M8.5 10.5h7M8.5 13.5h4.5"/></symbol>
   <symbol id="i-open" viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8"/></symbol>
+  <symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.2A6.5 6.5 0 0 1 21.5 20"/></symbol>
   <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5M12 14.5v2"/></symbol>
   <symbol id="i-question" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 0 1 4.8 1c0 1.7-2.4 2.1-2.4 3.6"/><circle cx="12" cy="17.2" r="1" fill="currentColor" stroke="none"/></symbol>
   <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5"/></symbol>
@@ -83,6 +84,11 @@ HTML_BODY = """\
   <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 0 1 13-5.1L19.5 9M19.5 4.5V9H15M19.5 12a7.5 7.5 0 0 1-13 5.1L4.5 15M4.5 19.5V15H9"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+  <symbol id="i-web" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 9h17"/><circle cx="6.6" cy="6.8" r=".8" fill="currentColor" stroke="none"/><circle cx="9.2" cy="6.8" r=".8" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-deck" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="11.5" rx="2"/><path d="M12 16v3.5M8.5 19.5h7M7.5 12.5l3-3 2.5 2 3.5-3.5"/></symbol>
+  <symbol id="i-sheet" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M4 9.5h16M4 14.8h16M9.8 9.5V20"/></symbol>
+  <symbol id="i-design" viewBox="0 0 24 24"><path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.9-.8 1.9-1.8 0-1.2-1.1-1.5-1.1-2.5 0-.9.7-1.6 1.7-1.6h2.2a3.8 3.8 0 0 0 3.8-3.8c0-4.1-3.8-7.3-8.5-7.3z"/><circle cx="7.8" cy="11.2" r="1.1" fill="currentColor" stroke="none"/><circle cx="10.4" cy="7.6" r="1.1" fill="currentColor" stroke="none"/><circle cx="14.8" cy="7.9" r="1.1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-page" viewBox="0 0 24 24"><path d="M7 3.5h7l4 4v13H7z"/><path d="M14 3.5v4h4M9.5 12.5h5M9.5 16h5"/></symbol>
   <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4.5 16.5a7.5 7.5 0 1 1 15 0"/><path d="M12 16.5l3.5-4.5"/></symbol>
 </svg>
 
@@ -101,6 +107,7 @@ HTML_BODY = """\
 
 <nav class="tabbar" id="tabbar" aria-label="Sections" data-i18n-label="ui.shell.sections_aria">
   <button type="button" class="tabbar-btn is-active" id="maintab-sessions"><span class="tabbar-label" data-i18n="ui.tab.sessions">Sessions</span><span id="waiting-badge" class="badge" hidden></span></button>
+  <button type="button" class="tabbar-btn" id="maintab-artifacts"><span class="tabbar-label" data-i18n="ui.artifacts.title">Artifacts</span></button>
   <button type="button" class="tabbar-btn" id="maintab-usage"><span class="tabbar-label" data-i18n="ui.tab.usage">Usage</span></button>
   <button type="button" class="tabbar-btn" id="maintab-settings"><span class="tabbar-label" data-i18n="ui.tab.settings">Settings</span></button>
 </nav>
@@ -127,6 +134,76 @@ HTML_BODY = """\
   <div id="gone-wrap" class="shelf" hidden>
     <button type="button" class="gone-toggle" id="gone-toggle" aria-expanded="false"></button>
     <div id="sessions-gone" class="shelf-list" hidden></div>
+  </div>
+</section>
+
+<section id="view-artifacts" hidden>
+  <div id="art-wrap" class="shelf art-wrap">
+    <div class="art-head">
+      <h2 class="sect-title art-heading"><svg class="ic" aria-hidden="true"><use href="#i-page"></use></svg><span data-i18n="ui.artifacts.title">Artifacts</span></h2>
+      <button type="button" id="art-share-btn" class="primary art-share-btn" hidden><svg class="ic" aria-hidden="true"><use href="#i-people"></use></svg><span data-i18n="ui.artifacts.share">Share</span></button>
+    </div>
+    <p id="art-note" class="sect-note" hidden></p>
+    <button type="button" id="art-list-retry" class="updates-again" data-i18n="ui.btn.try_again" hidden>Try again</button>
+    <div id="art-list" class="art-grid" hidden></div>
+  </div>
+</section>
+
+<section id="view-artifact" hidden>
+  <div class="art-bar">
+    <h2 id="art-title" class="art-title" dir="auto"></h2>
+    <button type="button" id="art-site" class="updates-again art-site" data-i18n="ui.artifacts.open_site" hidden>Open on claude.ai</button>
+    <button type="button" id="art-more" class="kebab art-more-bar" aria-haspopup="dialog"
+            aria-label="Artifact actions" data-i18n-label="ui.artifacts.actions_aria" hidden><svg class="ic" aria-hidden="true"><use href="#i-dots"></use></svg></button>
+  </div>
+  <p id="art-partial" class="note art-partial" data-i18n="ui.artifacts.partial" hidden>Some parts of this artifact only work on claude.ai.</p>
+  <div id="art-stage" class="art-stage">
+    <div id="art-wait" class="art-wait" role="status">
+      <span class="art-spin" aria-hidden="true"></span>
+      <p id="art-loading-text" class="art-wait-text" data-i18n="ui.artifacts.loading">Sit tight, we're loading the artifact.</p>
+      <p id="art-slow" class="sect-note" data-i18n="ui.artifacts.slow" hidden>This is taking longer than usual.</p>
+      <p id="art-error" class="art-wait-text" hidden></p>
+      <button type="button" id="art-retry" class="updates-again" data-i18n="ui.btn.try_again" hidden>Try again</button>
+    </div>
+  </div>
+</section>
+
+<section id="view-share" hidden>
+  <div class="view-hero">
+    <div>
+      <h2 class="view-title" data-i18n="ui.share.title">Share artifacts</h2>
+      <p class="view-sub" data-i18n="ui.share.sub">Only you can see your artifacts until you share them.</p>
+    </div>
+  </div>
+  <p id="share-wait" class="sect-note" data-i18n="ui.shell.loading">Loading…</p>
+  <div id="share-body" hidden>
+    <h3 class="sect-title" data-i18n="ui.share.what">What do you want to share?</h3>
+    <div id="share-what" class="shelf-list pick-list"></div>
+    <h3 class="sect-title" data-i18n="ui.share.who">Who can see them?</h3>
+    <div id="share-who" class="shelf-list pick-list"></div>
+    <p id="share-nobody" class="sect-note" data-i18n="ui.share.nobody" hidden>There's nobody to share with yet. People you add to your chats with aipager config show up here.</p>
+    <div id="share-status" class="rp-status" role="status" hidden></div>
+    <button type="button" class="primary block share-go" id="share-go" data-i18n="ui.artifacts.share" disabled>Share</button>
+    <div id="share-now-wrap" hidden>
+      <h3 class="sect-title" data-i18n="ui.share.now">Shared now</h3>
+      <div id="share-now" class="share-now"></div>
+    </div>
+  </div>
+</section>
+
+<section id="view-access" hidden>
+  <div class="view-hero">
+    <div>
+      <h2 class="view-title" data-i18n="ui.access.title">Who can see it?</h2>
+      <p id="access-what" class="view-sub access-what" dir="auto"></p>
+    </div>
+  </div>
+  <p class="sect-note" data-i18n="ui.access.sub">Switch someone on and they see it on the Artifacts tab of their Mini App. Changes apply right away.</p>
+  <p id="access-wait" class="sect-note" data-i18n="ui.shell.loading">Loading…</p>
+  <div id="access-body" hidden>
+    <div id="access-list" class="shelf-list pick-list"></div>
+    <p id="access-nobody" class="sect-note" data-i18n="ui.share.nobody" hidden>There's nobody to share with yet. People you add to your chats with aipager config show up here.</p>
+    <div id="access-status" class="rp-status" role="status" hidden></div>
   </div>
 </section>
 
