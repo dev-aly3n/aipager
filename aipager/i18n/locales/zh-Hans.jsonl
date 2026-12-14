@@ -1578,9 +1578,12 @@
 {"k": "ui.share.count", "src": "648760c3", "v": {"other": "{n} 个工件"}}
 {"k": "ui.share.done", "src": "14ee70de", "v": "已分享。他们现在可以在自己的 Mini App 里看到。"}
 {"k": "ui.share.failed", "src": "e4e7bf30", "v": "无法保存。请重试。"}
+{"k": "ui.share.no_match", "src": "e8c306cd", "v": "没有符合搜索的结果。"}
 {"k": "ui.share.nobody", "src": "0adf44b2", "v": "还没有可以分享的人。你用 aipager config 加入聊天的人会显示在这里。"}
 {"k": "ui.share.now", "src": "10e05e6e", "v": "当前分享"}
+{"k": "ui.share.search", "src": "bce06414", "v": "搜索"}
 {"k": "ui.share.select_all", "src": "913afff1", "v": "全选"}
+{"k": "ui.share.selected", "src": "d1279fe7", "v": {"other": "已选 {n} 项"}}
 {"k": "ui.share.stop", "src": "a13a9514", "v": "移除访问权限"}
 {"k": "ui.share.stop_all", "src": "03db141b", "v": "移除全部访问权限"}
 {"k": "ui.share.sub", "src": "180586f7", "v": "在你分享之前，只有你能看到自己的工件。"}

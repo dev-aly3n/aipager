@@ -1578,9 +1578,12 @@
 {"k": "ui.share.count", "src": "648760c3", "v": {"one": "{n} Artefakt", "other": "{n} Artefakte"}}
 {"k": "ui.share.done", "src": "14ee70de", "v": "Geteilt. Sie sehen sie jetzt in ihrer Mini App."}
 {"k": "ui.share.failed", "src": "e4e7bf30", "v": "Das konnte nicht gespeichert werden. Versuch es noch mal."}
+{"k": "ui.share.no_match", "src": "e8c306cd", "v": "Nichts passt zu dieser Suche."}
 {"k": "ui.share.nobody", "src": "0adf44b2", "v": "Noch niemand zum Teilen da. Personen, die du mit aipager config zu deinen Chats hinzufügst, erscheinen hier."}
 {"k": "ui.share.now", "src": "10e05e6e", "v": "Aktuell geteilt"}
+{"k": "ui.share.search", "src": "bce06414", "v": "Suchen"}
 {"k": "ui.share.select_all", "src": "913afff1", "v": "Alle auswählen"}
+{"k": "ui.share.selected", "src": "d1279fe7", "v": {"one": "{n} ausgewählt", "other": "{n} ausgewählt"}}
 {"k": "ui.share.stop", "src": "a13a9514", "v": "Zugriff entfernen"}
 {"k": "ui.share.stop_all", "src": "03db141b", "v": "Alle Zugriffe entfernen"}
 {"k": "ui.share.sub", "src": "180586f7", "v": "Nur du siehst deine Artefakte, bis du sie teilst."}

@@ -1578,9 +1578,12 @@
 {"k": "ui.share.count", "src": "648760c3", "v": {"one": "{n} artifact", "other": "{n} artifact"}}
 {"k": "ui.share.done", "src": "14ee70de", "v": "Paylaşıldı. Artık kendi Mini App'lerinde görebilirler."}
 {"k": "ui.share.failed", "src": "e4e7bf30", "v": "Kaydedilemedi. Tekrar dene."}
+{"k": "ui.share.no_match", "src": "e8c306cd", "v": "Bu aramayla eşleşen bir şey yok."}
 {"k": "ui.share.nobody", "src": "0adf44b2", "v": "Henüz paylaşacak kimse yok. aipager config ile sohbetlerine eklediğin kişiler burada görünür."}
 {"k": "ui.share.now", "src": "10e05e6e", "v": "Şu an paylaşılanlar"}
+{"k": "ui.share.search", "src": "bce06414", "v": "Ara"}
 {"k": "ui.share.select_all", "src": "913afff1", "v": "Tümünü seç"}
+{"k": "ui.share.selected", "src": "d1279fe7", "v": {"one": "{n} seçili", "other": "{n} seçili"}}
 {"k": "ui.share.stop", "src": "a13a9514", "v": "Erişimi kaldır"}
 {"k": "ui.share.stop_all", "src": "03db141b", "v": "Tüm erişimi kaldır"}
 {"k": "ui.share.sub", "src": "180586f7", "v": "Paylaşana kadar artifact'lerini yalnızca sen görürsün."}

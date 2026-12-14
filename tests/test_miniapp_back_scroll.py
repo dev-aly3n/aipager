@@ -50,6 +50,7 @@ function openUsage() { showView('usage'); }
 function openArtifactsTab() { showView('artifacts'); }
 function markMainTab(n) { mainTab = n; }
 function loadSettings() {} var updatesAutoWanted = false;
+function artDraw() { did.drawnAt = (did.drawnAt || []).concat([window.pageYOffset]); }
 var mainTab = 'sessions';
 """
 
@@ -148,3 +149,14 @@ def test_the_places_are_per_tab():
                "mainTab = 'artifacts'; currentView = { type: 'artifacts' }; window.pageYOffset = 50;"
                "showView('artifact'); showGrid(); flush();")
     assert json.loads(json.dumps(did))["y"] == 50
+
+
+def test_back_to_the_artifacts_draws_its_cards_in_the_same_frame():
+    # The cards are drawn virtually: drawn right after the scroll, at the
+    # place it went to (no blank frame); another tab draws none.
+    did = _run("mainTab = 'artifacts'; showView('artifacts'); window.pageYOffset = 1234;"
+               "showView('artifact'); window.pageYOffset = 0; showGrid(); flush();")
+    assert did["drawnAt"] == [1234]
+    did = _run("showView('grid'); window.pageYOffset = 900; showView('detail');"
+               "window.pageYOffset = 0; showGrid(); flush();")
+    assert "drawnAt" not in did

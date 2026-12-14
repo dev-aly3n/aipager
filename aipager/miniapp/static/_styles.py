@@ -1579,10 +1579,16 @@ CSS = """
      phone). claude.ai gives no picture of a page, so the preview panel
      shows the artifact's kind, each in its own tint. */
   .art-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
-    gap: var(--s3);
+    position: relative;
     margin-top: var(--s3);
+  }
+  /* A row of cards, placed by the page (only rows near the screen are
+     drawn); the gap is ART_GAP in the script. */
+  .art-vrow {
+    position: absolute;
+    inset-inline: 0;
+    display: grid;
+    gap: var(--s3);
   }
   .art-card {
     display: flex;
@@ -1713,6 +1719,31 @@ CSS = """
   .pick input { flex: 0 0 auto; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
   .pick-text { flex: 1 1 auto; min-width: 0; }
   .pick-all .shelf-label { color: var(--accent); }
+  /* A long checklist: a search field, then a box of its own that scrolls
+     (rows drawn only near sight, each PICK_ROW_H tall). */
+  .pick-search {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    padding: 0 14px;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    font: 400 15px/20px var(--font);
+    color: var(--ink);
+    background: var(--surface);
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  .pick-search:focus { outline: none; box-shadow: inset 0 0 0 2px var(--accent); }
+  .pick-search::placeholder { color: var(--ink-3); }
+  .pick-all { border-bottom: 1px solid var(--line); }
+  .pick-box { position: relative; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  .pick-box .pick-v { position: absolute; inset-inline: 0; height: 52px; min-height: 0; box-sizing: border-box; }
+  .pick-box .pick-v + .pick-v { border-top: 0; }
+  .pick-box .pick-v:not([aria-posinset="1"]) { box-shadow: inset 0 1px 0 var(--line); }
+  .pick-spacer { width: 1px; }
+  .pick-none, .pick-count { margin: 0; padding: var(--s2) 14px; font-size: var(--fs-cap); line-height: var(--lh-cap); color: var(--ink-3); }
+  .pick-count { border-top: 1px solid var(--line); color: var(--accent); font-weight: 600; }
   .share-go { margin-top: var(--s4); }
   .access-what { font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
   .access-row { gap: var(--s3); }

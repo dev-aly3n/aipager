@@ -1578,9 +1578,12 @@
 {"k": "ui.share.count", "src": "648760c3", "v": {"many": "{n} artefacts", "one": "{n} artefact", "other": "{n} artefacts"}}
 {"k": "ui.share.done", "src": "14ee70de", "v": "Partagé. Ces personnes les voient maintenant dans leur Mini App."}
 {"k": "ui.share.failed", "src": "e4e7bf30", "v": "Impossible d'enregistrer. Réessayez."}
+{"k": "ui.share.no_match", "src": "e8c306cd", "v": "Rien ne correspond à cette recherche."}
 {"k": "ui.share.nobody", "src": "0adf44b2", "v": "Personne avec qui partager pour l'instant. Les personnes que vous ajoutez à vos discussions avec aipager config apparaissent ici."}
 {"k": "ui.share.now", "src": "10e05e6e", "v": "Partagé actuellement"}
+{"k": "ui.share.search", "src": "bce06414", "v": "Rechercher"}
 {"k": "ui.share.select_all", "src": "913afff1", "v": "Tout sélectionner"}
+{"k": "ui.share.selected", "src": "d1279fe7", "v": {"many": "{n} sélectionnés", "one": "{n} sélectionné", "other": "{n} sélectionnés"}}
 {"k": "ui.share.stop", "src": "a13a9514", "v": "Retirer l'accès"}
 {"k": "ui.share.stop_all", "src": "03db141b", "v": "Retirer tout l'accès"}
 {"k": "ui.share.sub", "src": "180586f7", "v": "Personne d'autre ne voit vos artefacts tant que vous ne les partagez pas."}

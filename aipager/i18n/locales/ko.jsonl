@@ -1578,9 +1578,12 @@
 {"k": "ui.share.count", "src": "648760c3", "v": {"other": "아티팩트 {n}개"}}
 {"k": "ui.share.done", "src": "14ee70de", "v": "공유했어요. 이제 각자의 Mini App에서 볼 수 있어요."}
 {"k": "ui.share.failed", "src": "e4e7bf30", "v": "저장하지 못했어요. 다시 시도해 주세요."}
+{"k": "ui.share.no_match", "src": "e8c306cd", "v": "검색 결과가 없어요."}
 {"k": "ui.share.nobody", "src": "0adf44b2", "v": "아직 공유할 사람이 없어요. aipager config로 채팅에 추가한 사람이 여기에 나타나요."}
 {"k": "ui.share.now", "src": "10e05e6e", "v": "현재 공유 중"}
+{"k": "ui.share.search", "src": "bce06414", "v": "검색"}
 {"k": "ui.share.select_all", "src": "913afff1", "v": "모두 선택"}
+{"k": "ui.share.selected", "src": "d1279fe7", "v": {"other": "{n}개 선택됨"}}
 {"k": "ui.share.stop", "src": "a13a9514", "v": "접근 권한 삭제"}
 {"k": "ui.share.stop_all", "src": "03db141b", "v": "모든 접근 권한 삭제"}
 {"k": "ui.share.sub", "src": "180586f7", "v": "공유하기 전까지는 내 아티팩트를 나만 볼 수 있어요."}

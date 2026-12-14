@@ -1578,9 +1578,12 @@
 {"k": "ui.share.count", "src": "648760c3", "v": {"one": "{n} artifact", "other": "{n} artifact"}}
 {"k": "ui.share.done", "src": "14ee70de", "v": "Đã chia sẻ. Giờ họ có thể xem trong Mini App của họ."}
 {"k": "ui.share.failed", "src": "e4e7bf30", "v": "Không lưu được. Hãy thử lại."}
+{"k": "ui.share.no_match", "src": "e8c306cd", "v": "Không có kết quả nào khớp."}
 {"k": "ui.share.nobody", "src": "0adf44b2", "v": "Chưa có ai để chia sẻ. Những người bạn thêm vào các cuộc chat bằng aipager config sẽ hiện ở đây."}
 {"k": "ui.share.now", "src": "10e05e6e", "v": "Đang chia sẻ"}
+{"k": "ui.share.search", "src": "bce06414", "v": "Tìm kiếm"}
 {"k": "ui.share.select_all", "src": "913afff1", "v": "Chọn tất cả"}
+{"k": "ui.share.selected", "src": "d1279fe7", "v": {"one": "Đã chọn {n}", "other": "Đã chọn {n}"}}
 {"k": "ui.share.stop", "src": "a13a9514", "v": "Gỡ quyền xem"}
 {"k": "ui.share.stop_all", "src": "03db141b", "v": "Gỡ tất cả quyền xem"}
 {"k": "ui.share.sub", "src": "180586f7", "v": "Chỉ bạn thấy artifact của mình cho đến khi bạn chia sẻ."}

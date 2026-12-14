@@ -67,6 +67,10 @@ function restoreTabScroll() {}   // tests/test_miniapp_back_scroll.py
 function t(k) { return k; } function setText(el, s) { el.text = s; }
 function artReasonKey(r) { return 'reason:' + r; }
 function artRow(it) { return { slug: it.slug }; }
+// The virtual grid gets the items (tests/test_artifacts_virtual_lists.py
+// covers how it draws them).
+function artGrid(items) { document.getElementById('art-list').kids = items.map(artRow); }
+function artDraw() { did.artDraws = (did.artDraws || 0) + 1; }
 var updatesAutoWanted = false;
 var L = { code: 'en' };
 var art = { data: null, sig: '' };
@@ -374,8 +378,13 @@ def test_a_card_says_how_many_it_is_shared_with_to_the_owner_only():
 
 
 def test_the_cards_are_a_grid_with_two_line_titles():
+    # The rows are drawn virtually: columns as an auto-fill grid of cards at
+    # least 128 px wide would have them (tests/test_artifacts_virtual_lists.py).
     grid = re.search(r"\n  \.art-grid \{([^}]*)\}", CSS).group(1)
-    assert "display: grid;" in grid and "repeat(auto-fill, minmax(128px, 1fr))" in grid
+    assert "position: relative;" in grid
+    row = re.search(r"\n  \.art-vrow \{([^}]*)\}", CSS).group(1)
+    assert "display: grid;" in row and "gap: var(--s3);" in row
+    assert "var ART_CARD_MIN = 128;" in APP_JS and "var ART_GAP = 12;" in APP_JS
     name = re.search(r"\n  \.art-name \{([^}]*)\}", CSS).group(1)
     assert "-webkit-line-clamp: 2;" in name and "overflow: hidden;" in name
     out = re.search(r"\n  \.art-out \{([^}]*)\}", CSS).group(1)
@@ -401,3 +410,11 @@ def test_the_server_names_each_kind():
     assert item(typed=True, type_title="Docs").kind == "doc"
     assert item(typed=True, type_title="Whiteboards").kind == "typed"
     assert item(typed=True).kind == "typed"
+
+
+@needs_node
+def test_opening_the_tab_draws_its_cards():
+    # The cards are drawn virtually and measured only on screen: opening the
+    # tab draws them even when the list itself did not change.
+    did = _run(_OK + "renderArtifacts(); setMainTab('artifacts');")
+    assert did.get("artDraws") == 1

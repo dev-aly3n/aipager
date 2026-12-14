@@ -1039,6 +1039,14 @@ SHARE_WHO = Msg("ui.share.who", "Who can see them?",
                 note="Mini App: above the list of people to share the chosen artifacts with")
 SHARE_ALL = Msg("ui.share.select_all", "Select all",
                 note="Mini App: the first row of a checklist; ticks every row listed now")
+SHARE_SEARCH = Msg("ui.share.search", "Search",
+                  note="Mini App: the search field above a long checklist on the share page "
+                       "(artifacts, or people)")
+SHARE_NO_MATCH = Msg("ui.share.no_match", "Nothing matches that search.",
+                     note="Mini App: a share page checklist's search found nothing")
+SHARE_SELECTED = Plural("ui.share.selected", one="{n} selected", other="{n} selected",
+                        note="Mini App: under a share page checklist, how many rows are "
+                             "ticked in all (some may be scrolled away or filtered out)")
 SHARE_NOBODY = Msg("ui.share.nobody",
                    "There's nobody to share with yet. People you add to your chats with "
                    "aipager config show up here.",

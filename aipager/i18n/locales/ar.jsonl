@@ -1578,9 +1578,12 @@
 {"k": "ui.share.count", "src": "648760c3", "v": {"few": "{n} صفحات", "many": "{n} صفحة", "one": "{n} صفحة", "other": "{n} صفحة", "two": "{n} صفحتان", "zero": "{n} صفحة"}}
 {"k": "ui.share.done", "src": "14ee70de", "v": "تمت المشاركة. يمكنهم الآن رؤيتها في Mini App الخاص بهم."}
 {"k": "ui.share.failed", "src": "e4e7bf30", "v": "تعذّر الحفظ. حاول مرة أخرى."}
+{"k": "ui.share.no_match", "src": "e8c306cd", "v": "لا شيء يطابق هذا البحث."}
 {"k": "ui.share.nobody", "src": "0adf44b2", "v": "لا يوجد أحد للمشاركة معه بعد. الأشخاص الذين تضيفهم إلى محادثاتك عبر aipager config يظهرون هنا."}
 {"k": "ui.share.now", "src": "10e05e6e", "v": "المشاركة الحالية"}
+{"k": "ui.share.search", "src": "bce06414", "v": "بحث"}
 {"k": "ui.share.select_all", "src": "913afff1", "v": "تحديد الكل"}
+{"k": "ui.share.selected", "src": "d1279fe7", "v": {"few": "{n} محددة", "many": "{n} محددًا", "one": "{n} محدد", "other": "{n} محدد", "two": "{n} محددان", "zero": "{n} محدد"}}
 {"k": "ui.share.stop", "src": "a13a9514", "v": "إزالة الوصول"}
 {"k": "ui.share.stop_all", "src": "03db141b", "v": "إزالة كل الوصول"}
 {"k": "ui.share.sub", "src": "180586f7", "v": "لا يرى صفحاتك أحد غيرك حتى تشاركها."}

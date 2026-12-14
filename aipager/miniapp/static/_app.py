@@ -2958,6 +2958,8 @@ APP_JS = r"""
       var root = document.documentElement;
       var max = Math.max(0, root.scrollHeight - window.innerHeight);
       window.scrollTo(0, Math.min(y, max));
+      // The cards at the new place, in this frame (no blank one).
+      if (name === "artifacts") { artDraw(); }
     };
     if (typeof window.requestAnimationFrame === "function") { window.requestAnimationFrame(go); }
     else { go(); }
@@ -5424,8 +5426,205 @@ APP_JS = r"""
       !((d.owner || d.unanswered) && (d.state === "unavailable" || d.state === "failed"));
     var list = document.getElementById("art-list");
     list.hidden = !items.length;
-    list.innerHTML = "";
-    items.forEach(function (it) { list.appendChild(artRow(it, d.owner)); });
+    artGrid(items, d.owner);
+  }
+
+  // ---- the cards, drawn virtually ---------------------------------------
+  // Only the rows of cards near the screen are drawn: the list is as tall
+  // as all of them, and each drawn row sits at its own place. Every card is
+  // as tall as the tallest a card can be in this language and width (a
+  // two-line title, the longest lines under it), measured on a hidden
+  // card, so no card is cut and rows never move. The grid's columns follow
+  // its width as the CSS grid did (at least ART_CARD_MIN wide).
+  var ART_CARD_MIN = 128;
+  var ART_GAP = 12;
+  var ART_OVERSCAN = 3;
+  var artV = { items: [], owner: false, cols: 1, rowH: 0, width: 0, drawn: Object.create(null),
+               frame: 0, keptKey: "", keptH: 0, known: Object.create(null) };
+
+  function artColumns(width) {
+    return Math.max(1, Math.floor((width + ART_GAP) / (ART_CARD_MIN + ART_GAP)));
+  }
+
+  // The most hidden cards measured at once (one per kind of card; more
+  // kinds than this: the rest is caught after drawing, artGrow).
+  var ART_PROBES_MAX = 400;
+
+  // The card height for the items: a hidden card for each different set
+  // of lines under a title (its share count, where it opens, its age as
+  // shown), each with a title over two lines, all measured in one go; the
+  // tallest. A line that still wraps further is caught after drawing.
+  function artCardHeight(list, colW, owner, known) {
+    var long = new Array(41).join("W ");
+    var now = Date.now() / 1000;
+    var keys = Object.create(null);
+    var probes = [];
+    artV.items.forEach(function (it) {
+      var age = typeof it.updated === "number" ? formatAge(Math.max(0, now - it.updated)) : "";
+      var key = [owner && it.shared ? it.shared : 0, it.outside ? 1 : 0, age].join("|");
+      if (keys[key]) { return; }
+      keys[key] = true;
+      // Measured already at this width (the minute's redraw measures only
+      // kinds of card it has not seen).
+      if (known[key] !== undefined || probes.length >= ART_PROBES_MAX) { return; }
+      probes.push({ key: key, item: { slug: "probe", title: long, kind: it.kind,
+                                      updated: it.updated, shared: it.shared,
+                                      outside: it.outside } });
+    });
+    var cells = probes.map(function (probe) {
+      var cell = artRow(probe.item, owner);
+      cell.style.position = "absolute";
+      cell.style.visibility = "hidden";
+      cell.style.width = colW + "px";
+      cell.setAttribute("aria-hidden", "true");
+      list.appendChild(cell);
+      return cell;
+    });
+    cells.forEach(function (cell, i) { known[probes[i].key] = cell.offsetHeight || 0; });
+    cells.forEach(function (cell) { list.removeChild(cell); });
+    var tallest = 0;
+    Object.keys(keys).forEach(function (k) {
+      if (known[k] !== undefined) { tallest = Math.max(tallest, known[k]); }
+    });
+    return Math.ceil(tallest);
+  }
+
+  // A new card height (and column count): the list's height follows, and
+  // the card at the top of the screen stays where it was (the rows above
+  // it changed height, so the page would move under a finger).
+  function artSetLayout(cols, rowH) {
+    var list = document.getElementById("art-list");
+    var oldCols = artV.cols, oldH = artV.rowH;
+    // Read before the list's height changes (a shorter list pulls the page
+    // up by itself), then go to the place itself, not by an amount.
+    var top = oldH > 0 ? list.getBoundingClientRect().top : 0;
+    var y0 = window.pageYOffset || 0;
+    artV.cols = cols;
+    artV.rowH = rowH;
+    var rows = Math.ceil(artV.items.length / cols);
+    list.style.height = (rows * (rowH + ART_GAP) - ART_GAP) + "px";
+    if (oldH > 0 && top < 0 && (oldH !== rowH || oldCols !== cols)) {
+      var firstRow = Math.floor(-top / (oldH + ART_GAP));
+      var into = -top - firstRow * (oldH + ART_GAP);
+      // In a row: as far into it (at most its height); in the gap under
+      // it: as far into the gap.
+      var newInto = into <= oldH ? Math.min(into, rowH) : rowH + (into - oldH);
+      var newRow = Math.floor(firstRow * oldCols / cols);
+      var move = newRow * (rowH + ART_GAP) + newInto - (-top);
+      if (move && typeof window.scrollTo === "function") { window.scrollTo(0, y0 + move); }
+    }
+  }
+
+  // Columns, card height and the list's height for its width now. False
+  // while the list cannot be measured (its tab is not on screen). While
+  // the width, language and viewer stay the same, the card height never
+  // shrinks (a list read every minute must not move the cards).
+  function artLayout(force) {
+    var list = document.getElementById("art-list");
+    var width = list.clientWidth || 0;
+    if (!width || !artV.items.length) { return false; }
+    if (!force && width === artV.width && artV.rowH > 0) { return true; }
+    artV.width = width;
+    var cols = artColumns(width);
+    var colW = (width - ART_GAP * (cols - 1)) / cols;
+    var key = [width, L.code, artV.owner].join("|");
+    if (artV.keptKey !== key) { artV.known = Object.create(null); }
+    var h = Math.max(1, artCardHeight(list, colW, artV.owner, artV.known));
+    if (artV.keptKey === key) { h = Math.max(h, artV.keptH); }
+    artV.keptKey = key;
+    artV.keptH = h;
+    artClearRows();
+    artSetLayout(cols, h);
+    return true;
+  }
+
+  function artClearRows() {
+    var list = document.getElementById("art-list");
+    Object.keys(artV.drawn).forEach(function (k) {
+      if (artV.drawn[k].parentNode === list) { list.removeChild(artV.drawn[k]); }
+    });
+    artV.drawn = Object.create(null);
+  }
+
+  // One row of cards, at its place.
+  function artRowOf(r) {
+    var row = make("div", "art-vrow");
+    row.style.top = (r * (artV.rowH + ART_GAP)) + "px";
+    row.style.height = artV.rowH + "px";
+    row.style.gridTemplateColumns = "repeat(" + artV.cols + ", minmax(0, 1fr))";
+    var n = artV.items.length;
+    for (var i = r * artV.cols; i < Math.min(n, (r + 1) * artV.cols); i++) {
+      var cell = artRow(artV.items[i], artV.owner);
+      cell.setAttribute("role", "listitem");
+      cell.setAttribute("aria-setsize", String(n));
+      cell.setAttribute("aria-posinset", String(i + 1));
+      row.appendChild(cell);
+    }
+    return row;
+  }
+
+  // Draw the rows near the screen, drop the others.
+  function artDraw() {
+    artV.frame = 0;
+    if (currentView.type !== "artifacts" || !artLayout(false)) { return; }
+    var list = document.getElementById("art-list");
+    var top = list.getBoundingClientRect().top;
+    var rows = Math.ceil(artV.items.length / artV.cols);
+    var span = vRange(rows, artV.rowH + ART_GAP, -top, window.innerHeight || 0, ART_OVERSCAN);
+    var keep = Object.create(null);
+    var fresh = [];
+    for (var r = span[0]; r < span[1]; r++) {
+      keep[r] = true;
+      if (!artV.drawn[r]) {
+        artV.drawn[r] = artRowOf(r);
+        list.appendChild(artV.drawn[r]);
+        fresh.push(artV.drawn[r]);
+      }
+    }
+    Object.keys(artV.drawn).forEach(function (k) {
+      if (!keep[k]) { list.removeChild(artV.drawn[k]); delete artV.drawn[k]; }
+    });
+    artGrow(fresh);
+  }
+
+  // A newly drawn card taller than the row (a line that wraps further than
+  // the measured one): every row grows to it and is drawn again. Rows only
+  // grow, so this settles; only new rows are read (no layout per scroll).
+  function artGrow(fresh) {
+    var need = 0;
+    fresh.forEach(function (row) {
+      var cards = row.querySelectorAll ? row.querySelectorAll(".art-card") : [];
+      for (var i = 0; i < cards.length; i++) {
+        var c = cards[i];
+        // Its content, and its own border.
+        var border = (c.offsetHeight || 0) - (c.clientHeight || 0);
+        need = Math.max(need, (c.scrollHeight || 0) + Math.max(0, border));
+      }
+    });
+    if (need <= artV.rowH + 1) { return; }
+    artV.keptH = Math.ceil(need);
+    artClearRows();
+    artSetLayout(artV.cols, artV.keptH);
+    artDraw();
+  }
+
+  function artDrawSoon() {
+    if (artV.frame) { return; }
+    if (typeof window.requestAnimationFrame === "function") {
+      artV.frame = window.requestAnimationFrame(artDraw);
+    } else { artDraw(); }
+  }
+
+  // New items (a list read, a language, a poll): measured again and drawn.
+  function artGrid(items, owner) {
+    var list = document.getElementById("art-list");
+    list.setAttribute("role", "list");
+    artClearRows();
+    artV.items = items;
+    artV.owner = !!owner;
+    artV.width = 0;               // measured again (the old layout kept for its place)
+    if (!items.length) { list.style.height = ""; artV.rowH = 0; return; }
+    artDraw();
   }
 
   // Why artifacts cannot be fetched, for the owner (the helper's reason).
@@ -6024,6 +6223,26 @@ APP_JS = r"""
   document.getElementById("art-retry").addEventListener("click", function () {
     openArtifact(art.slug, art.title);
   });
+  // The cards follow the page's scroll and width, and are measured again
+  // when a font arrives (a late font changes how lines wrap).
+  function artOnScroll() {
+    if (currentView.type === "artifacts") { artDrawSoon(); }
+  }
+  function artOnFonts() {
+    artV.keptKey = "";            // a font changes how lines wrap: measured anew
+    artV.width = 0;
+    artOnScroll();
+  }
+  function artListen() {
+    if (typeof window.addEventListener === "function") {
+      window.addEventListener("scroll", artOnScroll, { passive: true });
+      window.addEventListener("resize", artOnScroll);
+    }
+    if (document.fonts && typeof document.fonts.addEventListener === "function") {
+      document.fonts.addEventListener("loadingdone", artOnFonts);
+    }
+  }
+  artListen();
   document.getElementById("art-more").addEventListener("click", function () {
     openArtActions(art.slug, document.getElementById("art-more"), true);
   });
@@ -6040,6 +6259,7 @@ APP_JS = r"""
   }
 
   function openShare() {
+    pickState = Object.create(null);         // a new visit: no search
     shr.busy = false;
     shr.seq += 1;
     var seq = shr.seq;
@@ -6104,46 +6324,167 @@ APP_JS = r"""
     return { el: el, box: box };
   }
 
-  // A checklist with "Select all" on top: it ticks every row listed now.
+  // ---- virtual lists: only the rows in sight are drawn --------------------
+  // The rows [first, last) to draw for a window [top, top + height) over
+  // rows *stride* pixels apart, with *over* more rows on each side.
+  function vRange(n, stride, top, height, over) {
+    if (!(n > 0) || !(stride > 0) || !(height >= 0)) { return [0, 0]; }
+    var first = Math.floor(top / stride) - over;
+    var last = Math.ceil((top + height) / stride) + over;
+    first = Math.max(0, Math.min(n, first));
+    last = Math.max(first, Math.min(n, last));
+    return [first, last];
+  }
+
+  // A picker's row height (one line of name, one of detail), the rows its
+  // box shows before it scrolls, when it gets a search field, and the rows
+  // drawn past each edge of a virtual list.
+  var PICK_ROW_H = 52;
+  var PICK_ROWS_SHOWN = 6;
+  var PICK_SEARCH_AT = 7;
+  var V_OVERSCAN = 4;
+  // Each picker's search text, by its host's id (a new visit starts empty).
+  var pickState = Object.create(null);
+
+  // Text for matching: any script, case and width folded.
+  function pickFold(text) {
+    var s = String(text || "");
+    if (typeof s.normalize === "function") { s = s.normalize("NFKC"); }
+    return s.toLocaleLowerCase();
+  }
+
+  // The rows whose name (or detail: a person's chats) holds the search.
+  function pickFilter(rows, query) {
+    var q = pickFold(query).trim();
+    if (!q) { return rows.slice(); }
+    return rows.filter(function (r) {
+      return pickFold(r.title).indexOf(q) >= 0 || pickFold(r.sub).indexOf(q) >= 0;
+    });
+  }
+
+  // A checklist in a box of its own that scrolls (about six rows), drawn
+  // virtually (only the rows in sight), with a search field when it is
+  // long. "Select all" ticks every row the search shows; ticks live in
+  // *chosen*, so they stay while rows scroll away or are filtered out, and
+  // the count says how many are ticked in all.
   function pickList(host, rows, chosen) {
+    var st = pickState[host.id] || (pickState[host.id] = { q: "" });
     host.innerHTML = "";
     host.hidden = rows.length === 0;
     if (!rows.length) { return; }
+    var search = null;
+    if (rows.length >= PICK_SEARCH_AT) {
+      search = document.createElement("input");
+      search.type = "search";
+      search.className = "pick-search";
+      search.setAttribute("placeholder", t("ui.share.search"));
+      search.setAttribute("aria-label", t("ui.share.search"));
+      search.value = st.q;
+      host.appendChild(search);
+    }
     var all = pickRow(t("ui.share.select_all"), "", "auto");
     all.el.classList.add("pick-all");
     host.appendChild(all.el);
-    var boxes = [];
-    function syncAll() {
-      var n = boxes.filter(function (b) { return b.checked; }).length;
-      all.box.checked = n === boxes.length;
-      all.box.indeterminate = n > 0 && n < boxes.length;
+    var box = make("div", "pick-box");
+    box.setAttribute("role", "list");
+    var spacer = make("div", "pick-spacer");
+    box.appendChild(spacer);
+    host.appendChild(box);
+    var none = make("p", "pick-none");
+    none.textContent = t("ui.share.no_match");
+    host.appendChild(none);
+    var count = make("p", "pick-count");
+    count.setAttribute("aria-live", "polite");
+    host.appendChild(count);
+    var shown = [];
+    var drawn = Object.create(null);
+    var frame = 0;
+    function sync() {
+      var n = shown.filter(function (r) { return !!chosen[r.id]; }).length;
+      all.box.checked = shown.length > 0 && n === shown.length;
+      all.box.indeterminate = n > 0 && n < shown.length;
+      all.box.disabled = shown.length === 0;
+      var total = rows.filter(function (r) { return !!chosen[r.id]; }).length;
+      count.hidden = total === 0;
+      count.textContent = total ? tn("ui.share.selected", total) : "";
     }
-    rows.forEach(function (r) {
+    function row(i) {
+      var r = shown[i];
       var p = pickRow(r.title, r.sub, r.dir);
+      p.el.classList.add("pick-v");
+      p.el.style.top = (i * PICK_ROW_H) + "px";
+      p.el.setAttribute("role", "listitem");
+      p.el.setAttribute("aria-setsize", String(shown.length));
+      p.el.setAttribute("aria-posinset", String(i + 1));
+      p.el.setAttribute("title", plain(r.title));
       p.box.checked = !!chosen[r.id];
       p.box.addEventListener("change", function () {
         if (p.box.checked) { chosen[r.id] = true; } else { delete chosen[r.id]; }
-        syncAll();
+        sync();
         shareSync();
       });
-      boxes.push(p.box);
-      host.appendChild(p.el);
+      return p.el;
+    }
+    function draw() {
+      frame = 0;
+      var span = vRange(shown.length, PICK_ROW_H, box.scrollTop || 0,
+                        Math.min(shown.length, PICK_ROWS_SHOWN) * PICK_ROW_H, V_OVERSCAN);
+      var keep = Object.create(null);
+      for (var i = span[0]; i < span[1]; i++) {
+        keep[i] = true;
+        if (!drawn[i]) {
+          drawn[i] = row(i);
+          box.appendChild(drawn[i]);
+        }
+      }
+      Object.keys(drawn).forEach(function (k) {
+        if (!keep[k]) { box.removeChild(drawn[k]); delete drawn[k]; }
+      });
+    }
+    function redraw() {
+      Object.keys(drawn).forEach(function (k) { box.removeChild(drawn[k]); });
+      drawn = Object.create(null);
+      draw();
+    }
+    function refilter() {
+      shown = pickFilter(rows, st.q);
+      spacer.style.height = (shown.length * PICK_ROW_H) + "px";
+      box.style.height = (Math.min(shown.length, PICK_ROWS_SHOWN) * PICK_ROW_H) + "px";
+      box.hidden = shown.length === 0;
+      box.scrollTop = 0;
+      none.hidden = shown.length > 0;
+      redraw();
+      sync();
+    }
+    box.addEventListener("scroll", function () {
+      if (frame) { return; }
+      if (typeof window.requestAnimationFrame === "function") {
+        frame = window.requestAnimationFrame(draw);
+      } else { draw(); }
     });
     all.box.addEventListener("change", function () {
       var on = all.box.checked;
-      rows.forEach(function (r, i) {
-        boxes[i].checked = on;
+      shown.forEach(function (r) {
         if (on) { chosen[r.id] = true; } else { delete chosen[r.id]; }
       });
-      syncAll();
+      redraw();
+      sync();
       shareSync();
     });
-    syncAll();
+    if (search) {
+      search.addEventListener("input", function () {
+        st.q = search.value;
+        refilter();
+      });
+    }
+    refilter();
   }
 
   function shareSync() {
     var btn = document.getElementById("share-go");
-    btn.disabled = shr.busy || !Object.keys(shr.what).length || !Object.keys(shr.who).length;
+    var d = shr.data || {};
+    btn.disabled = shr.busy || !shareTicked(shr.what, d.artifacts, "slug").length ||
+      !shareTicked(shr.who, d.people, "id").length;
   }
 
   function sharePost(body) {
@@ -6229,12 +6570,22 @@ APP_JS = r"""
     artLoad(true);
   });
   document.getElementById("art-share-btn").addEventListener("click", openShare);
-  document.getElementById("share-go").addEventListener("click", function () {
-    var slugs = Object.keys(shr.what);
-    var people = Object.keys(shr.who);
+  // What Share sends: the ticks of rows still listed (a tick on one that
+  // went meanwhile, after a removal, is not sent; the count says the same).
+  function shareTicked(chosen, rows, key) {
+    var listed = Object.create(null);
+    (rows || []).forEach(function (r) { listed[String(r[key])] = true; });
+    return Object.keys(chosen).filter(function (k) { return listed[k] === true; });
+  }
+
+  function shareGo() {
+    var d = shr.data || {};
+    var slugs = shareTicked(shr.what, d.artifacts, "slug");
+    var people = shareTicked(shr.who, d.people, "id");
     if (!slugs.length || !people.length) { return; }
     sharePost({ add: { people: people, slugs: slugs } });
-  });
+  }
+  document.getElementById("share-go").addEventListener("click", shareGo);
 
   // ---- top-level tabs -------------------------------------------------
 
@@ -6282,6 +6633,7 @@ APP_JS = r"""
   function openArtifactsTab() {
     showView("artifacts");
     renderArtifacts();
+    artDraw();                                 // (measured once on screen)
     artLoad(false);
   }
 

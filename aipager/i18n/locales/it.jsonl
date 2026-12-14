@@ -1578,9 +1578,12 @@
 {"k": "ui.share.count", "src": "648760c3", "v": {"many": "{n} artefatti", "one": "{n} artefatto", "other": "{n} artefatti"}}
 {"k": "ui.share.done", "src": "14ee70de", "v": "Condiviso. Ora li vedono nella loro Mini App."}
 {"k": "ui.share.failed", "src": "e4e7bf30", "v": "Impossibile salvare. Riprova."}
+{"k": "ui.share.no_match", "src": "e8c306cd", "v": "Nessun risultato per questa ricerca."}
 {"k": "ui.share.nobody", "src": "0adf44b2", "v": "Ancora nessuno con cui condividere. Le persone che aggiungi alle tue chat con aipager config compaiono qui."}
 {"k": "ui.share.now", "src": "10e05e6e", "v": "Condiviso ora"}
+{"k": "ui.share.search", "src": "bce06414", "v": "Cerca"}
 {"k": "ui.share.select_all", "src": "913afff1", "v": "Seleziona tutto"}
+{"k": "ui.share.selected", "src": "d1279fe7", "v": {"many": "{n} selezionati", "one": "{n} selezionato", "other": "{n} selezionati"}}
 {"k": "ui.share.stop", "src": "a13a9514", "v": "Rimuovi accesso"}
 {"k": "ui.share.stop_all", "src": "03db141b", "v": "Rimuovi tutto l'accesso"}
 {"k": "ui.share.sub", "src": "180586f7", "v": "Finché non li condividi, i tuoi artefatti li vedi solo tu."}

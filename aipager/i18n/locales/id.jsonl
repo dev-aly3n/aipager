@@ -1578,9 +1578,12 @@
 {"k": "ui.share.count", "src": "648760c3", "v": {"other": "{n} artifact"}}
 {"k": "ui.share.done", "src": "14ee70de", "v": "Sudah dibagikan. Sekarang mereka bisa melihatnya di Mini App mereka."}
 {"k": "ui.share.failed", "src": "e4e7bf30", "v": "Gagal menyimpan. Coba lagi."}
+{"k": "ui.share.no_match", "src": "e8c306cd", "v": "Tidak ada yang cocok dengan pencarian itu."}
 {"k": "ui.share.nobody", "src": "0adf44b2", "v": "Belum ada orang untuk diajak berbagi. Orang yang kamu tambahkan ke chat-mu lewat aipager config akan muncul di sini."}
 {"k": "ui.share.now", "src": "10e05e6e", "v": "Dibagikan sekarang"}
+{"k": "ui.share.search", "src": "bce06414", "v": "Cari"}
 {"k": "ui.share.select_all", "src": "913afff1", "v": "Pilih semua"}
+{"k": "ui.share.selected", "src": "d1279fe7", "v": {"other": "{n} dipilih"}}
 {"k": "ui.share.stop", "src": "a13a9514", "v": "Hapus akses"}
 {"k": "ui.share.stop_all", "src": "03db141b", "v": "Hapus semua akses"}
 {"k": "ui.share.sub", "src": "180586f7", "v": "Hanya kamu yang bisa melihat artifact-mu sampai kamu membagikannya."}
