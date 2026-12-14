@@ -669,9 +669,12 @@ def test_a_bad_answer_deletes_nothing(mk_bot, run_async, rfake, body, status):
     assert sv.load_shares() == {BOB: {"s1"}}
 
 
-@pytest.mark.parametrize("who", [_hdr(ADMIN), _hdr(BOB), _hdr(OWNER, GROUP)],
+# (Signed when the test runs: a Telegram sign-in is good for 5 minutes, and
+# a long run would reach this test later than that after collecting it.)
+@pytest.mark.parametrize("uid,scope", [(ADMIN, None), (BOB, None), (OWNER, GROUP)],
                          ids=["admin", "member", "group-chat"])
-def test_only_the_owner_answers(mk_bot, run_async, rfake, who):
+def test_only_the_owner_answers(mk_bot, run_async, rfake, uid, scope):
+    who = _hdr(uid, scope)
     rfake.asks = True
     srv = _server(mk_bot)
     sv.save_shares({BOB: {"s1"}})
