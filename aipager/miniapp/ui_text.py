@@ -1082,6 +1082,19 @@ ART_DELETE_BODY = Msg("ui.artifacts.delete_body",
                       "It's deleted on claude.ai too, with every version and file, and its "
                       "link no longer works for anyone. This can't be undone.",
                       note="Mini App: under the question before an artifact is deleted")
+ART_DELETE_CHECKING = Msg("ui.artifacts.delete_checking", "Asking Claude Code…",
+                          note="Mini App: after Delete is tapped, while Claude Code's own "
+                               "permission check is asked; its question (Delete this?) "
+                               "shows next")
+ART_DELETE_EXPIRED = Msg("ui.artifacts.delete_expired",
+                         "That took too long, so nothing was deleted. Try again.",
+                         note="Mini App: the delete question was answered after it expired "
+                              "(two minutes)")
+ART_DELETE_BUSY = Msg("ui.artifacts.delete_busy",
+                      "Another delete is still waiting for an answer. Try again in a moment.",
+                      note="Mini App: a delete was started while an earlier one's question "
+                           "(Delete this?) is still open, in another window (it expires in "
+                           "two minutes)")
 ART_DELETING = Msg("ui.artifacts.deleting", "Deleting…",
                    note="Mini App: the confirm button while the artifact is being deleted")
 ART_DELETED = Msg("ui.artifacts.deleted", "Deleted “{title}”.",

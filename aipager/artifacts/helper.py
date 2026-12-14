@@ -22,11 +22,15 @@ there is no model turn, no token is spent and no transcript is kept.
   ``check_permissions: true`` (:meth:`Helper.call_checked`): Claude Code
   decides it as it would the model's own call (permission rules, mode,
   managed settings). Its question comes back as a ``can_use_tool`` control
-  request (``--permission-prompt-tool stdio``), answered yes only for the
-  one call the owner confirmed in the Mini App, and no to anything else.
-  It needs ``mcp_call_check_permissions_v1`` in the initialize answer (an
+  request (``--permission-prompt-tool stdio``). The question about the
+  call aipager made is put to the owner in the Mini App, and their answer
+  goes back (no answer within ``ASK_WAIT``: no); any other question is a
+  no at once. ``delete_artifact`` is a tool that needs a person for each
+  call (``requires_user_interaction``), so Claude Code always asks. It
+  needs ``mcp_call_check_permissions_v1`` in the initialize answer (an
   older Claude Code ignores the flag and would run the tool unchecked).
-  Read from the real Claude Code 2.1.346 in a sandbox, 2026-12-13.
+  Read from the real Claude Code 2.1.346 in a sandbox, 2026-12-13/14: a
+  question answered seconds later still runs (yes) or stops (no) the call.
 
 The process runs with the sessions' environment and the launch rules
 (``usage_refresh._check_env``), from the private folder
@@ -86,6 +90,9 @@ HELPER_DIR_MODE = 0o700
 CAPABILITY = "mcp_call_result_not_for_model_v1"
 #: The initialize capability that says ``check_permissions`` is honoured.
 CHECK_CAPABILITY = "mcp_call_check_permissions_v1"
+#: How long a person has to answer Claude Code's question about a change
+#: (then it is a no).
+ASK_WAIT = 120.0
 #: What Claude Code is told when the helper says no to a question (it
 #: answers the checked call with "The tool did not run: " and this).
 DENY_MESSAGE = "refused-by-aipager:not-the-confirmed-call"
@@ -255,11 +262,13 @@ class Helper:
         self._last_servers = "-"
         #: Whether the running Claude Code checks a call's permissions.
         self._can_check = False
-        #: The one checked call the helper may say yes to: (full tool name,
-        #: arguments), while that call is waiting; None otherwise. Used up
-        #: by the first yes.
-        self._armed: tuple[str, dict] | None = None
+        #: The one checked call whose question may be put to a person: (full
+        #: tool name, arguments, the function that asks them), while that
+        #: call is waiting; None otherwise. Used up by the first question.
+        self._armed: tuple[str, dict, Any] | None = None
         self._checked_lock: asyncio.Lock | None = None
+        #: Questions being put to a person (each answers when they do).
+        self._asking: set[asyncio.Task] = set()
 
     # -- lifecycle -----------------------------------------------------------
 
@@ -470,20 +479,21 @@ class Helper:
         ``read_asset`` for a deck."""
         return result_blocks(await self._call(tool, arguments))
 
-    async def call_checked(self, tool: str, arguments: dict) -> str:
-        """Call the artifacts tool *tool* as a change the owner confirmed
-        (``delete_artifact``): Claude Code checks its permissions, and its
-        question is answered yes for this one call only (:meth:`_decide`).
-        One at a time. Raises :class:`Unavailable` (``unsupported``: this
-        Claude Code cannot check) or :class:`ToolError` (refused, by the
-        tool or by Claude Code's permission check)."""
+    async def call_checked(self, tool: str, arguments: dict, ask: Any = None) -> str:
+        """Call the artifacts tool *tool* as a change (``delete_artifact``):
+        Claude Code checks its permissions, and its question about this
+        call is put to a person: ``await ask(question)`` is their answer
+        (True: yes; anything else, an error or no answer within
+        ``ASK_WAIT``: no; no *ask*: no). One at a time. Raises
+        :class:`Unavailable` (``unsupported``: this Claude Code cannot
+        check) or :class:`ToolError` (refused, by the person, the tool or
+        Claude Code's permission check)."""
         if self._checked_lock is None:
             self._checked_lock = asyncio.Lock()
         async with self._checked_lock:
             prefix = await self.ensure()
-            if not self._can_check:
-                raise Unavailable("unsupported")
-            self._armed = (prefix + tool, dict(arguments))
+            # (_call refuses to send it unless this Claude Code can check.)
+            self._armed = (prefix + tool, dict(arguments), ask)
             try:
                 return result_text(await self._call(tool, arguments, checked=True))
             finally:
@@ -499,31 +509,29 @@ class Helper:
                 raise Unavailable("unsupported")
             request["check_permissions"] = True
         try:
-            return await self._control(request, CALL_TIMEOUT)
+            # A checked call may wait for a person.
+            return await self._control(request, CALL_TIMEOUT + (ASK_WAIT if checked else 0))
         finally:
             self._touch()
 
-    def _decide(self, request: Any) -> bool:
-        """Whether to say yes to Claude Code's question *request* (a
-        ``can_use_tool`` body): only for the armed call (the same full tool
-        name and the very same arguments), only when nothing but the
-        default prompt asked (``checked_call_ask_only``: no ask rule, hook
-        or policy wants a person of its own), and only once."""
+    def _match(self, request: Any) -> Any:
+        """The function that asks a person about Claude Code's question
+        *request* (a ``can_use_tool`` body), when it is about the armed call
+        (the same full tool name and the very same arguments) and is its
+        first question; None otherwise (the question is a no)."""
         armed = self._armed
         if armed is None or not isinstance(request, dict):
-            return False
+            return None
         if request.get("subtype") != "can_use_tool":
-            return False
-        if request.get("checked_call_ask_only") is not True:
-            return False
-        tool, arguments = armed
+            return None
+        tool, arguments, ask = armed
         if request.get("tool_name") != tool or request.get("input") != arguments:
-            return False
+            return None
         self._armed = None
-        return True
+        return ask
 
     def _refusal_note(self, request: dict) -> str:
-        """Why :meth:`_decide` said no, for the log: which check failed and
+        """Why :meth:`_match` said no, for the log: which check failed and
         the question's field names and flags, never a value (a title, a
         slug)."""
         armed = self._armed
@@ -533,8 +541,6 @@ class Helper:
                  if isinstance(request.get(k), bool) or request.get(k) is None}
         if armed is None:
             why = "no_call_waiting"
-        elif request.get("checked_call_ask_only") is not True:
-            why = "not_ask_only"
         elif request.get("tool_name") != armed[0]:
             why = "other_tool"
         elif given != armed[1]:
@@ -547,25 +553,53 @@ class Helper:
 
     async def _answer(self, proc: Any, message: dict) -> None:
         """Answer a control request from Claude Code: a ``can_use_tool``
-        with yes (:meth:`_decide`) or no; anything else with an error.
-        Never raises."""
+        about the armed call is put to a person (in its own task: the
+        reader never waits for them), any other with no; anything else with
+        an error. Never raises."""
         request_id = message.get("request_id")
         if not isinstance(request_id, str):
             return
         request = message.get("request")
         if isinstance(request, dict) and request.get("subtype") == "can_use_tool":
-            tool = request.get("tool_name")
-            if self._decide(request):
-                body = {"behavior": "allow", "updatedInput": request.get("input")}
-                log.info("artifacts helper: allowed the confirmed %s", tool)
-            else:
-                body = {"behavior": "deny", "message": DENY_MESSAGE}
-                log.info("artifacts helper: refused a permission question for %s (%s)", tool,
-                         self._refusal_note(request))
-            answer = {"subtype": "success", "request_id": request_id, "response": body}
-        else:
-            answer = {"subtype": "error", "request_id": request_id,
-                      "error": "unsupported"}
+            note = self._refusal_note(request)
+            ask = self._match(request)
+            if ask is not None:
+                task = asyncio.get_running_loop().create_task(
+                    self._ask_person(proc, request_id, request, ask))
+                self._asking.add(task)
+                task.add_done_callback(self._asking.discard)
+                return
+            log.info("artifacts helper: refused a permission question for %s (%s)",
+                     request.get("tool_name"), note)
+            await self._send_answer(proc, request_id, False, request)
+            return
+        await self._send(proc, {"subtype": "error", "request_id": request_id,
+                                "error": "unsupported"})
+
+    async def _ask_person(self, proc: Any, request_id: str, request: dict, ask: Any) -> None:
+        """Put Claude Code's question to a person and send their answer:
+        yes only when *ask* returns True within ``ASK_WAIT``. Never
+        raises."""
+        yes = False
+        if ask is not None:
+            try:
+                yes = await asyncio.wait_for(ask(request), ASK_WAIT) is True
+            except asyncio.CancelledError:
+                raise
+            except Exception:  # noqa: BLE001 - no answer is a no
+                yes = False
+        log.info("artifacts helper: the person said %s to %s", "yes" if yes else "no",
+                 request.get("tool_name"))
+        await self._send_answer(proc, request_id, yes, request)
+
+    async def _send_answer(self, proc: Any, request_id: str, yes: bool, request: dict) -> None:
+        body = ({"behavior": "allow", "updatedInput": request.get("input")} if yes
+                else {"behavior": "deny", "message": DENY_MESSAGE})
+        await self._send(proc, {"subtype": "success", "request_id": request_id,
+                                "response": body})
+
+    async def _send(self, proc: Any, answer: dict) -> None:
+        """Write one control response. Never raises."""
         try:
             proc.stdin.write((json.dumps({"type": "control_response",
                                           "response": answer}) + "\n").encode("utf-8"))

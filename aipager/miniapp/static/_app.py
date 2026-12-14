@@ -5571,56 +5571,99 @@ APP_JS = r"""
   // What a refused delete says, by the server's error.
   var ART_DELETE_ERRORS = {
     unsupported: "ui.artifacts.delete_too_old", refused: "ui.artifacts.delete_refused",
-    not_found: "ui.artifacts.gone", private_only: "ui.artifacts.private_only"
+    not_found: "ui.artifacts.gone", private_only: "ui.artifacts.private_only",
+    expired: "ui.artifacts.delete_expired", busy: "ui.artifacts.delete_busy"
   };
 
-  // Delete asks first, in red, and says what it means; while it runs the
-  // dialog stays (its buttons off) and Back or the backdrop do nothing.
+  // Delete: Claude Code's own permission check asks about it (the tool
+  // needs a person for each call), and its question is shown here, in
+  // red, when it comes ("Asking Claude Code..." until then). A no (Cancel,
+  // Back, the backdrop) goes back to Claude Code; while the delete runs,
+  // nothing dismisses the dialog.
   function askDeleteArtifact(slug, from) {
     var it = artItem(slug);
     if (!artOwnerActs(it, !!(art.data && art.data.owner))) { closeOverlay(); return; }
-    var title = plain(it.title);
-    var busy = false;
-    var run = function () {
-      if (busy) { return; }
-      busy = true;
-      var ok = document.getElementById("confirm-ok");
-      var cancel = document.getElementById("confirm-cancel");
-      ok.disabled = true;
-      cancel.disabled = true;
-      ok.textContent = t("ui.artifacts.deleting");
-      artFetch("/api/artifacts/delete", "POST", { slug: slug }).then(function (r) {
-        busy = false;
-        if (confirmRun === run) { closeOverlay(); }
-        if (r.status === 200 && r.data && r.data.ok === true) {
-          artDeleted(slug, title);
-          return;
-        }
-        if (r.status === 401) { handleFetchError({ authFailed: true }); return; }
-        var err = r.data && r.data.error;
-        var key = Object.prototype.hasOwnProperty.call(ART_DELETE_ERRORS, err)
-          ? ART_DELETE_ERRORS[err] : "ui.artifacts.delete_failed";
-        showNotice(t(key), "err");
-        // Whether it went is unknown (no answer), or the list was wrong.
-        art.loadedAt = 0;
-        artLoad(true);
-      }, function () {
-        busy = false;
-        if (confirmRun === run) { closeOverlay(); }
-        showNotice(t("ui.artifacts.delete_failed"), "err");
-        // No answer: whether it went is unknown, so the list is read again.
-        art.loadedAt = 0;
-        artLoad(true);
+    var focus = from && from.isConnected !== false ? from : null;
+    var flow = { id: "", busy: false };
+    function say(allow) {
+      return artFetch("/api/artifacts/delete/answer", "POST", { id: flow.id, allow: allow });
+    }
+    function failed() {
+      showNotice(t("ui.artifacts.delete_failed"), "err");
+      // Whether it went is unknown, so the list is read again.
+      art.loadedAt = 0;
+      artLoad(true);
+    }
+    // A delete's end: gone, or why not.
+    function settle(r, title) {
+      if (r.status === 200 && r.data && r.data.ok === true) { artDeleted(slug, title); return; }
+      if (r.status === 401) { handleFetchError({ authFailed: true }); return; }
+      var err = r.data && r.data.error;
+      var key = Object.prototype.hasOwnProperty.call(ART_DELETE_ERRORS, err)
+        ? ART_DELETE_ERRORS[err] : "ui.artifacts.delete_failed";
+      showNotice(t(key), "err");
+      art.loadedAt = 0;
+      artLoad(true);
+    }
+    function question(ask) {
+      var title = plain(typeof ask.title === "string" ? ask.title : it.title);
+      var run = function () {
+        if (flow.busy) { return; }
+        flow.busy = true;
+        var ok = document.getElementById("confirm-ok");
+        var cancel = document.getElementById("confirm-cancel");
+        ok.disabled = true;
+        cancel.disabled = true;
+        ok.textContent = t("ui.artifacts.deleting");
+        say(true).then(function (r) {
+          flow.busy = false;
+          if (confirmRun === run) { closeOverlay(); }
+          settle(r, title);
+        }, function () {
+          flow.busy = false;
+          if (confirmRun === run) { closeOverlay(); }
+          failed();
+        });
+      };
+      openConfirm({
+        title: t("ui.artifacts.delete_title", { title: title }),
+        body: t("ui.artifacts.delete_body"),
+        confirmLabel: t("ui.artifacts.delete"),
+        returnFocus: focus,
+        stays: true,
+        onCancel: function () {
+          if (flow.busy) { return; }
+          closeOverlay();
+          say(false);
+        },
+        onConfirm: run
       });
-    };
-    openConfirm({
-      title: t("ui.artifacts.delete_title", { title: title }),
-      body: t("ui.artifacts.delete_body"),
-      confirmLabel: t("ui.artifacts.delete"),
-      returnFocus: from && from.isConnected !== false ? from : null,
-      stays: true,
-      onCancel: function () { if (!busy) { closeOverlay(); } },
-      onConfirm: run
+    }
+    var asking = function () { closeOverlay(); };
+    openConfirm({ title: t("ui.artifacts.delete_checking"), body: "", noOk: true,
+                  returnFocus: focus, onCancel: asking });
+    artFetch("/api/artifacts/delete", "POST", { slug: slug }).then(function (r) {
+      var shown = confirmCancel === asking;
+      var ask = r.status === 200 && r.data ? r.data.ask : null;
+      if (ask && typeof ask.id === "string") {
+        flow.id = ask.id;
+        // Cancelled (or the dialog went) while Claude Code was asked.
+        if (!shown) { say(false); return; }
+        question(ask);
+        return;
+      }
+      if (shown) { closeOverlay(); }
+      if (!shown && !(r.status === 200 && r.data && r.data.ok === true)) {
+        // Cancelled, and it did not go: nothing to say.
+        art.loadedAt = 0;
+        artLoad(true);
+        return;
+      }
+      // (A delete Claude Code did not ask about went even so: say so.)
+      settle(r, plain(it.title));
+    }, function () {
+      if (confirmCancel === asking) { closeOverlay(); }
+      failed();
     });
   }
 

@@ -1220,6 +1220,9 @@
 {"k": "ui.artifacts.actions_for", "src": "be793dda", "v": "إجراءات {title}"}
 {"k": "ui.artifacts.delete", "src": "f6fdbe48", "v": "حذف"}
 {"k": "ui.artifacts.delete_body", "src": "e6fcf640", "v": "ستُحذف من claude.ai أيضًا مع كل نسخها وملفاتها، ولن يعمل رابطها مع أحد بعد الآن. لا يمكن التراجع عن ذلك."}
+{"k": "ui.artifacts.delete_busy", "src": "104437b3", "v": "ما زال حذف آخر ينتظر إجابة. حاول مرة أخرى بعد قليل."}
+{"k": "ui.artifacts.delete_checking", "src": "9c1a2dd7", "v": "نسأل Claude Code الآن…"}
+{"k": "ui.artifacts.delete_expired", "src": "00fb0b4f", "v": "استغرق ذلك وقتًا طويلًا، فلم يُحذف شيء. حاول مرة أخرى."}
 {"k": "ui.artifacts.delete_failed", "src": "db6f9ae7", "v": "تعذّر الحذف. حاول مرة أخرى، أو احذفها في claude.ai."}
 {"k": "ui.artifacts.delete_refused", "src": "34946226", "v": "لم تسمح إعدادات الأذونات في Claude Code بذلك. يمكنك حذفها في claude.ai."}
 {"k": "ui.artifacts.delete_title", "src": "4bd3a1e8", "v": "هل تريد حذف «{title}»؟"}

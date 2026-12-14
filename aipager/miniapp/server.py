@@ -625,6 +625,8 @@ class MiniAppServer(ArtifactRoutesMixin):
         app.router.add_get("/api/artifacts/shares", self._handle_artifact_shares_get)
         app.router.add_post("/api/artifacts/shares", self._handle_artifact_shares_post)
         app.router.add_post("/api/artifacts/delete", self._handle_artifact_delete)
+        app.router.add_post("/api/artifacts/delete/answer",
+                             self._handle_artifact_delete_answer)
         app.router.add_get("/artifact-view/{ticket}/{path:.+}", self._handle_artifact_site_file,
                            allow_head=False)
         app.router.add_get("/artifact-view/{ticket}", self._handle_artifact_view,

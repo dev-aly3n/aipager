@@ -1220,6 +1220,9 @@
 {"k": "ui.artifacts.actions_for", "src": "be793dda", "v": "{title} 작업"}
 {"k": "ui.artifacts.delete", "src": "f6fdbe48", "v": "삭제"}
 {"k": "ui.artifacts.delete_body", "src": "e6fcf640", "v": "claude.ai에서도 모든 버전과 파일이 함께 삭제되고, 링크도 누구에게나 더 이상 열리지 않아요. 되돌릴 수 없어요."}
+{"k": "ui.artifacts.delete_busy", "src": "104437b3", "v": "다른 삭제가 아직 답을 기다리고 있어요. 잠시 후 다시 시도해 주세요."}
+{"k": "ui.artifacts.delete_checking", "src": "9c1a2dd7", "v": "Claude Code에 묻는 중…"}
+{"k": "ui.artifacts.delete_expired", "src": "00fb0b4f", "v": "시간이 너무 오래 걸려서 아무것도 삭제하지 않았어요. 다시 시도해 주세요."}
 {"k": "ui.artifacts.delete_failed", "src": "db6f9ae7", "v": "삭제하지 못했어요. 다시 시도하거나 claude.ai에서 삭제해 주세요."}
 {"k": "ui.artifacts.delete_refused", "src": "34946226", "v": "Claude Code의 권한 설정이 허용하지 않았어요. claude.ai에서 삭제할 수 있어요."}
 {"k": "ui.artifacts.delete_title", "src": "4bd3a1e8", "v": "‘{title}’을(를) 삭제할까요?"}

@@ -1220,6 +1220,9 @@
 {"k": "ui.artifacts.actions_for", "src": "be793dda", "v": "Thao tác với {title}"}
 {"k": "ui.artifacts.delete", "src": "f6fdbe48", "v": "Xóa"}
 {"k": "ui.artifacts.delete_body", "src": "e6fcf640", "v": "Nó cũng bị xóa trên claude.ai, cùng mọi phiên bản và tệp, và liên kết sẽ không mở được với bất kỳ ai nữa. Không thể hoàn tác."}
+{"k": "ui.artifacts.delete_busy", "src": "104437b3", "v": "Một lần xóa khác vẫn đang chờ trả lời. Hãy thử lại sau giây lát."}
+{"k": "ui.artifacts.delete_checking", "src": "9c1a2dd7", "v": "Đang hỏi Claude Code…"}
+{"k": "ui.artifacts.delete_expired", "src": "00fb0b4f", "v": "Mất quá lâu nên chưa xóa gì cả. Hãy thử lại."}
 {"k": "ui.artifacts.delete_failed", "src": "db6f9ae7", "v": "Không xóa được. Hãy thử lại, hoặc xóa trên claude.ai."}
 {"k": "ui.artifacts.delete_refused", "src": "34946226", "v": "Cài đặt quyền của Claude Code không cho phép việc này. Bạn có thể xóa trên claude.ai."}
 {"k": "ui.artifacts.delete_title", "src": "4bd3a1e8", "v": "Xóa “{title}”?"}

@@ -1220,6 +1220,9 @@
 {"k": "ui.artifacts.actions_for", "src": "be793dda", "v": "{title} için işlemler"}
 {"k": "ui.artifacts.delete", "src": "f6fdbe48", "v": "Sil"}
 {"k": "ui.artifacts.delete_body", "src": "e6fcf640", "v": "claude.ai'den de tüm sürümleri ve dosyalarıyla silinir, bağlantısı da artık kimse için çalışmaz. Bu geri alınamaz."}
+{"k": "ui.artifacts.delete_busy", "src": "104437b3", "v": "Başka bir silme hâlâ yanıt bekliyor. Birazdan tekrar dene."}
+{"k": "ui.artifacts.delete_checking", "src": "9c1a2dd7", "v": "Claude Code'a soruluyor…"}
+{"k": "ui.artifacts.delete_expired", "src": "00fb0b4f", "v": "Çok uzun sürdü, bu yüzden hiçbir şey silinmedi. Tekrar dene."}
 {"k": "ui.artifacts.delete_failed", "src": "db6f9ae7", "v": "Silinemedi. Tekrar dene ya da claude.ai'de sil."}
 {"k": "ui.artifacts.delete_refused", "src": "34946226", "v": "Claude Code'un izin ayarları buna izin vermedi. claude.ai'de silebilirsin."}
 {"k": "ui.artifacts.delete_title", "src": "4bd3a1e8", "v": "“{title}” silinsin mi?"}

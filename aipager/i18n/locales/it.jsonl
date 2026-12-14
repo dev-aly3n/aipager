@@ -1220,6 +1220,9 @@
 {"k": "ui.artifacts.actions_for", "src": "be793dda", "v": "Azioni su {title}"}
 {"k": "ui.artifacts.delete", "src": "f6fdbe48", "v": "Elimina"}
 {"k": "ui.artifacts.delete_body", "src": "e6fcf640", "v": "Viene eliminato anche su claude.ai, con tutte le versioni e i file, e il suo link smette di funzionare per tutti. Non si può annullare."}
+{"k": "ui.artifacts.delete_busy", "src": "104437b3", "v": "Un'altra eliminazione aspetta ancora una risposta. Riprova tra un momento."}
+{"k": "ui.artifacts.delete_checking", "src": "9c1a2dd7", "v": "Sto chiedendo a Claude Code…"}
+{"k": "ui.artifacts.delete_expired", "src": "00fb0b4f", "v": "Ci è voluto troppo, quindi non è stato eliminato nulla. Riprova."}
 {"k": "ui.artifacts.delete_failed", "src": "db6f9ae7", "v": "Non è stato possibile eliminarlo. Riprova, oppure eliminalo su claude.ai."}
 {"k": "ui.artifacts.delete_refused", "src": "34946226", "v": "Le impostazioni dei permessi di Claude Code non lo hanno consentito. Puoi eliminarlo su claude.ai."}
 {"k": "ui.artifacts.delete_title", "src": "4bd3a1e8", "v": "Eliminare «{title}»?"}

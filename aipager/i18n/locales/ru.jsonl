@@ -1220,6 +1220,9 @@
 {"k": "ui.artifacts.actions_for", "src": "be793dda", "v": "Действия: {title}"}
 {"k": "ui.artifacts.delete", "src": "f6fdbe48", "v": "Удалить"}
 {"k": "ui.artifacts.delete_body", "src": "e6fcf640", "v": "Он удалится и на claude.ai, со всеми версиями и файлами, а его ссылка перестанет работать для всех. Это нельзя отменить."}
+{"k": "ui.artifacts.delete_busy", "src": "104437b3", "v": "Другое удаление ещё ждёт ответа. Попробуй ещё раз чуть позже."}
+{"k": "ui.artifacts.delete_checking", "src": "9c1a2dd7", "v": "Спрашиваем Claude Code…"}
+{"k": "ui.artifacts.delete_expired", "src": "00fb0b4f", "v": "Это заняло слишком много времени, поэтому ничего не удалено. Попробуй ещё раз."}
 {"k": "ui.artifacts.delete_failed", "src": "db6f9ae7", "v": "Не получилось удалить. Попробуй ещё раз или удали на claude.ai."}
 {"k": "ui.artifacts.delete_refused", "src": "34946226", "v": "Настройки разрешений Claude Code этого не позволили. Удалить можно на claude.ai."}
 {"k": "ui.artifacts.delete_title", "src": "4bd3a1e8", "v": "Удалить «{title}»?"}

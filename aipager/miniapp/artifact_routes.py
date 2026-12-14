@@ -19,9 +19,10 @@
   frame needs.
 - ``GET`` / ``POST /api/artifacts/shares``: the owner's share page: who
   can be picked, the artifacts, who sees which; add and remove.
-- ``POST /api/artifacts/delete``: the owner deletes one of their own
-  artifacts on claude.ai (Claude Code's permission check decides; see
-  :meth:`aipager.artifacts.helper.Helper.call_checked`).
+- ``POST /api/artifacts/delete`` and ``/api/artifacts/delete/answer``:
+  the owner deletes one of their own artifacts on claude.ai; Claude Code's
+  permission check asks, and the owner answers its question in the app
+  (see :meth:`aipager.artifacts.helper.Helper.call_checked`).
 
 Owner = ``report_flow.is_owner`` (one person). Every refusal of the share
 and delete routes follows ``_report_gate``'s order: 401, 403 (not a
@@ -64,6 +65,11 @@ SHARE_REQUEST_MAX = 500
 #: ``loading`` (the read goes on; the Mini App asks again): the section
 #: shows at once instead of after a slow first start.
 LIST_WAIT = 1.5
+#: How long starting a delete waits for Claude Code's question (the list
+#: is read first) before it gives up.
+DELETE_FIRST_WAIT = 45.0
+#: How long the owner's yes waits for the delete's end.
+DELETE_RESULT_WAIT = 90.0
 
 
 def _service():
@@ -284,33 +290,23 @@ class ArtifactRoutesMixin:
             return web.json_response({"error": "too_many_requests"}, status=429)
         return user_id
 
-    async def _handle_artifact_delete(self, request):
-        """``POST /api/artifacts/delete`` ``{slug}``: the owner deletes one
-        of their own artifacts on claude.ai, after confirming it in the
-        app. The share gate's checks (owner, private chat, rate), then the
-        service's (listed as the owner's own, Claude Code's permission
-        check). After it: nobody keeps access to it."""
-        from aiohttp import web
+    def _art_flows(self) -> dict:
+        """The deletes under way, by their id: {"task", "answer"} (only the
+        owner reaches them: the share gate)."""
+        flows = getattr(self, "_artifact_delete_flows", None)
+        if flows is None:
+            flows = self._artifact_delete_flows = {}
+        return flows
 
+    async def _run_delete(self, slug: str, ask) -> str:
+        """The service's delete, then (when it went) nobody keeps access to
+        it: one read-change-write under the share file's lock. Runs to its
+        end even when no request waits for it any more."""
         from aipager.artifacts import service as sv
 
-        result = await self._share_gate(request, "/api/artifacts/delete", write=True)
-        if isinstance(result, web.Response):
-            return result
-        try:
-            body = await request.json()
-        except Exception:  # noqa: BLE001 - any unreadable body is a bad request
-            body = None
-        slug = body.get("slug") if isinstance(body, dict) else None
-        if not isinstance(slug, str) or not sv.SLUG_RE.fullmatch(slug):
-            return web.json_response({"error": "bad_request"}, status=400)
-        status = await _service().delete(slug)
+        status = await _service().delete(slug, ask)
         if status != "ok":
-            log.info("miniapp: artifact delete not done (%s)", status)
-            code = {"not_found": 404, "unsupported": 409, "refused": 403}.get(status, 503)
-            return web.json_response({"error": status}, status=code)
-        # Nobody keeps access to what is gone (one read-change-write under
-        # the share file's lock).
+            return status
         async with self._shares_lock():
             shares = sv.load_shares()
             changed = False
@@ -327,7 +323,110 @@ class ArtifactRoutesMixin:
                     # The artifact is gone: a share left behind opens nothing
                     # (the list no longer has it).
                     log.warning("miniapp: artifact shares not saved", exc_info=True)
-        return web.json_response({"ok": True})
+        return status
+
+    @staticmethod
+    def _delete_answer(status: str):
+        """The page's answer for a delete's end."""
+        from aiohttp import web
+
+        if status == "ok":
+            return web.json_response({"ok": True})
+        if status == "cancelled":
+            return web.json_response({"cancelled": True})
+        log.info("miniapp: artifact delete not done (%s)", status)
+        code = {"not_found": 404, "unsupported": 409, "refused": 403}.get(status, 503)
+        return web.json_response({"error": status}, status=code)
+
+    async def _handle_artifact_delete(self, request):
+        """``POST /api/artifacts/delete`` ``{slug}``: the owner deletes one
+        of their own artifacts on claude.ai. The share gate's checks
+        (owner, private chat, rate), then the service's (listed as the
+        owner's own, Claude Code's permission check). When Claude Code asks
+        (it does for delete_artifact, a tool that needs a person for each
+        call) the answer is ``{"ask": {"id", "title"}}``: the page shows
+        the question, and ``/api/artifacts/delete/answer`` takes the
+        owner's answer. Otherwise the delete's end. One at a time."""
+        import asyncio
+        import secrets
+
+        from aiohttp import web
+
+        from aipager.artifacts import service as sv
+
+        result = await self._share_gate(request, "/api/artifacts/delete", write=True)
+        if isinstance(result, web.Response):
+            return result
+        try:
+            body = await request.json()
+        except Exception:  # noqa: BLE001 - any unreadable body is a bad request
+            body = None
+        slug = body.get("slug") if isinstance(body, dict) else None
+        if not isinstance(slug, str) or not sv.SLUG_RE.fullmatch(slug):
+            return web.json_response({"error": "bad_request"}, status=400)
+        flows = self._art_flows()
+        if any(not f["task"].done() for f in flows.values()):
+            return web.json_response({"error": "busy"}, status=409)
+        loop = asyncio.get_running_loop()
+        asked = loop.create_future()
+        answer = loop.create_future()
+
+        async def _ask(title):
+            # Claude Code asks: the page shows it; the owner's answer comes
+            # through /answer (or never: the helper's ASK_WAIT is a no).
+            if not asked.done():
+                asked.set_result(title)
+            return await answer is True
+
+        flow_id = secrets.token_urlsafe(24)
+        task = loop.create_task(self._run_delete(slug, _ask))
+        flows[flow_id] = {"task": task, "answer": answer}
+        task.add_done_callback(lambda _t, k=flow_id: flows.pop(k, None))
+        await asyncio.wait({asked, task}, timeout=DELETE_FIRST_WAIT,
+                           return_when=asyncio.FIRST_COMPLETED)
+        if asked.done() and not task.done():
+            return web.json_response({"ask": {"id": flow_id, "title": asked.result()}})
+        if not task.done():
+            # Nothing yet (the list is slow): whatever asks later is a no.
+            if not answer.done():
+                answer.set_result(False)
+            asked.cancel()
+            log.info("miniapp: artifact delete not done (no question in time)")
+            return web.json_response({"error": "failed"}, status=503)
+        asked.cancel()
+        return self._delete_answer(task.result())
+
+    async def _handle_artifact_delete_answer(self, request):
+        """``POST /api/artifacts/delete/answer`` ``{id, allow}``: the owner's
+        answer to Claude Code's question about a delete under way. A no
+        answers at once; a yes waits for the delete's end."""
+        import asyncio
+
+        from aiohttp import web
+
+        result = await self._share_gate(request, "/api/artifacts/delete/answer", write=False)
+        if isinstance(result, web.Response):
+            return result
+        try:
+            body = await request.json()
+        except Exception:  # noqa: BLE001 - any unreadable body is a bad request
+            body = None
+        flow_id = body.get("id") if isinstance(body, dict) else None
+        allow = body.get("allow") if isinstance(body, dict) else None
+        if not isinstance(flow_id, str) or not isinstance(allow, bool):
+            return web.json_response({"error": "bad_request"}, status=400)
+        flow = self._art_flows().get(flow_id)
+        if flow is None or flow["answer"].done():
+            # Gone: answered already, or the question expired (a no).
+            return web.json_response({"error": "expired"}, status=410)
+        flow["answer"].set_result(allow)
+        if not allow:
+            return web.json_response({"cancelled": True})
+        try:
+            status = await asyncio.wait_for(asyncio.shield(flow["task"]), DELETE_RESULT_WAIT)
+        except asyncio.TimeoutError:
+            return web.json_response({"error": "failed"}, status=503)
+        return self._delete_answer(status)
 
     def _shares_body(self, request, user_id, listing) -> dict:
         from aipager.artifacts import service as sv

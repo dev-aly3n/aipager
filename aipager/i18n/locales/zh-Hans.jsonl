@@ -1220,6 +1220,9 @@
 {"k": "ui.artifacts.actions_for", "src": "be793dda", "v": "{title} 的操作"}
 {"k": "ui.artifacts.delete", "src": "f6fdbe48", "v": "删除"}
 {"k": "ui.artifacts.delete_body", "src": "e6fcf640", "v": "它也会在 claude.ai 上连同所有版本和文件一起删除，链接对任何人都将失效。此操作无法撤销。"}
+{"k": "ui.artifacts.delete_busy", "src": "104437b3", "v": "另一个删除操作仍在等待回答。请稍后再试。"}
+{"k": "ui.artifacts.delete_checking", "src": "9c1a2dd7", "v": "正在询问 Claude Code…"}
+{"k": "ui.artifacts.delete_expired", "src": "00fb0b4f", "v": "等待时间太长，所以没有删除任何内容。请再试一次。"}
 {"k": "ui.artifacts.delete_failed", "src": "db6f9ae7", "v": "删除失败。请再试一次，或在 claude.ai 上删除。"}
 {"k": "ui.artifacts.delete_refused", "src": "34946226", "v": "Claude Code 的权限设置不允许这样做。你可以在 claude.ai 上删除。"}
 {"k": "ui.artifacts.delete_title", "src": "4bd3a1e8", "v": "删除“{title}”？"}

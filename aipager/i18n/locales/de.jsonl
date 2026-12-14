@@ -1220,6 +1220,9 @@
 {"k": "ui.artifacts.actions_for", "src": "be793dda", "v": "Aktionen für {title}"}
 {"k": "ui.artifacts.delete", "src": "f6fdbe48", "v": "Löschen"}
 {"k": "ui.artifacts.delete_body", "src": "e6fcf640", "v": "Es wird auch auf claude.ai gelöscht, mit allen Versionen und Dateien, und sein Link funktioniert für niemanden mehr. Das lässt sich nicht rückgängig machen."}
+{"k": "ui.artifacts.delete_busy", "src": "104437b3", "v": "Ein anderes Löschen wartet noch auf eine Antwort. Versuch es gleich noch mal."}
+{"k": "ui.artifacts.delete_checking", "src": "9c1a2dd7", "v": "Claude Code wird gefragt…"}
+{"k": "ui.artifacts.delete_expired", "src": "00fb0b4f", "v": "Das hat zu lange gedauert, deshalb wurde nichts gelöscht. Versuch es noch mal."}
 {"k": "ui.artifacts.delete_failed", "src": "db6f9ae7", "v": "Löschen hat nicht geklappt. Versuch es noch mal oder lösch es auf claude.ai."}
 {"k": "ui.artifacts.delete_refused", "src": "34946226", "v": "Die Berechtigungseinstellungen von Claude Code haben das nicht erlaubt. Du kannst es auf claude.ai löschen."}
 {"k": "ui.artifacts.delete_title", "src": "4bd3a1e8", "v": "„{title}“ löschen?"}

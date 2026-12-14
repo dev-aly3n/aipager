@@ -1220,6 +1220,9 @@
 {"k": "ui.artifacts.actions_for", "src": "be793dda", "v": "Ações de {title}"}
 {"k": "ui.artifacts.delete", "src": "f6fdbe48", "v": "Excluir"}
 {"k": "ui.artifacts.delete_body", "src": "e6fcf640", "v": "Ele também é excluído no claude.ai, com todas as versões e arquivos, e o link deixa de funcionar para todo mundo. Não dá para desfazer."}
+{"k": "ui.artifacts.delete_busy", "src": "104437b3", "v": "Outra exclusão ainda está esperando uma resposta. Tente de novo daqui a pouco."}
+{"k": "ui.artifacts.delete_checking", "src": "9c1a2dd7", "v": "Perguntando ao Claude Code…"}
+{"k": "ui.artifacts.delete_expired", "src": "00fb0b4f", "v": "Demorou demais, então nada foi excluído. Tente de novo."}
 {"k": "ui.artifacts.delete_failed", "src": "db6f9ae7", "v": "Não deu para excluir. Tente de novo ou exclua no claude.ai."}
 {"k": "ui.artifacts.delete_refused", "src": "34946226", "v": "As configurações de permissão do Claude Code não deixaram. Você pode excluir no claude.ai."}
 {"k": "ui.artifacts.delete_title", "src": "4bd3a1e8", "v": "Excluir “{title}”?"}

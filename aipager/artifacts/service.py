@@ -929,15 +929,17 @@ class ArtifactService:
                 kept, items=tuple(i for i in kept.items if i.slug != slug))
         self._listed_at = 0.0
 
-    async def delete(self, slug: str) -> str:
-        """Delete the owner's own artifact *slug* on claude.ai, as the owner
-        confirmed in the Mini App (the caller checks it is the owner). The
-        list is read again first: only an artifact it shows as the owner's
-        own is deleted, with the title it gives. Claude Code checks the
-        call's permissions (:meth:`Helper.call_checked`). One of ``ok``,
-        ``not_found`` (not listed, or not the owner's own), ``unsupported``
-        (this Claude Code cannot check permissions), ``refused`` (Claude
-        Code's permission check said no), ``unavailable`` / ``loading`` /
+    async def delete(self, slug: str, ask: Any = None) -> str:
+        """Delete the owner's own artifact *slug* on claude.ai (the caller
+        checks it is the owner). The list is read again first: only an
+        artifact it shows as the owner's own is deleted, with the title it
+        gives. Claude Code checks the call's permissions
+        (:meth:`Helper.call_checked`); when it asks, ``await ask(title)``
+        is the owner's answer (True: yes). One of ``ok``, ``cancelled``
+        (the owner said no, or did not answer), ``not_found`` (not listed,
+        or not the owner's own), ``unsupported`` (this Claude Code cannot
+        check permissions), ``refused`` (Claude Code's permission check
+        said no without asking), ``unavailable`` / ``loading`` /
         ``failed`` (the list cannot be read now) or ``failed`` (the
         connector refused, or no answer came). Never raises."""
         if not isinstance(slug, str) or not SLUG_RE.fullmatch(slug):
@@ -949,9 +951,17 @@ class ArtifactService:
         item = self.known(slug)
         if item is None or not item.mine or not item.exact_title:
             return "not_found"
+        asked, said = [], []
+
+        async def _ask(_question):
+            asked.append(True)
+            yes = ask is not None and await ask(item.title) is True
+            said.append(yes)
+            return yes
+
         try:
             await self.helper.call_checked(
-                "delete_artifact", {"slug": slug, "artifact_title": item.exact_title})
+                "delete_artifact", {"slug": slug, "artifact_title": item.exact_title}, _ask)
         except _helper.Unavailable as e:
             # No answer came: whether it was deleted is unknown, so the
             # list is read again either way.
@@ -960,6 +970,10 @@ class ArtifactService:
             return "unsupported" if e.reason == "unsupported" else "failed"
         except _helper.ToolError as e:
             refused = REFUSED_RE.match(e.text) is not None
+            if refused and asked and not any(said):
+                # The owner was asked and said no (or did not answer).
+                log.info("artifacts: delete cancelled")
+                return "cancelled"
             log.info("artifacts: delete %s", "refused by Claude Code's permission check"
                      if refused else "refused by the connector")
             return "refused" if refused else "failed"

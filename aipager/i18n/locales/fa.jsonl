@@ -1220,6 +1220,9 @@
 {"k": "ui.artifacts.actions_for", "src": "be793dda", "v": "کارهای {title}"}
 {"k": "ui.artifacts.delete", "src": "f6fdbe48", "v": "حذف"}
 {"k": "ui.artifacts.delete_body", "src": "e6fcf640", "v": "از claude.ai هم با همه نسخه‌ها و فایل‌هایش حذف می‌شود و لینکش برای هیچ‌کس دیگر کار نمی‌کند. این کار برگشت‌پذیر نیست."}
+{"k": "ui.artifacts.delete_busy", "src": "104437b3", "v": "یک حذف دیگر هنوز منتظر جواب است. کمی بعد دوباره امتحان کنید."}
+{"k": "ui.artifacts.delete_checking", "src": "9c1a2dd7", "v": "داریم از Claude Code می‌پرسیم…"}
+{"k": "ui.artifacts.delete_expired", "src": "00fb0b4f", "v": "زیادی طول کشید، برای همین چیزی حذف نشد. دوباره امتحان کنید."}
 {"k": "ui.artifacts.delete_failed", "src": "db6f9ae7", "v": "حذف نشد. دوباره امتحان کنید یا آن را در claude.ai حذف کنید."}
 {"k": "ui.artifacts.delete_refused", "src": "34946226", "v": "تنظیمات دسترسی Claude Code اجازه این کار را نداد. می‌توانید آن را در claude.ai حذف کنید."}
 {"k": "ui.artifacts.delete_title", "src": "4bd3a1e8", "v": "«{title}» حذف شود؟"}

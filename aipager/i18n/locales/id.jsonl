@@ -1220,6 +1220,9 @@
 {"k": "ui.artifacts.actions_for", "src": "be793dda", "v": "Aksi untuk {title}"}
 {"k": "ui.artifacts.delete", "src": "f6fdbe48", "v": "Hapus"}
 {"k": "ui.artifacts.delete_body", "src": "e6fcf640", "v": "Artifact ini juga dihapus di claude.ai, beserta semua versi dan filenya, dan tautannya tidak lagi berfungsi untuk siapa pun. Ini tidak bisa dibatalkan."}
+{"k": "ui.artifacts.delete_busy", "src": "104437b3", "v": "Penghapusan lain masih menunggu jawaban. Coba lagi sebentar lagi."}
+{"k": "ui.artifacts.delete_checking", "src": "9c1a2dd7", "v": "Menanyakan ke Claude Code…"}
+{"k": "ui.artifacts.delete_expired", "src": "00fb0b4f", "v": "Terlalu lama, jadi tidak ada yang dihapus. Coba lagi."}
 {"k": "ui.artifacts.delete_failed", "src": "db6f9ae7", "v": "Gagal menghapus. Coba lagi, atau hapus di claude.ai."}
 {"k": "ui.artifacts.delete_refused", "src": "34946226", "v": "Pengaturan izin Claude Code tidak mengizinkannya. Kamu bisa menghapusnya di claude.ai."}
 {"k": "ui.artifacts.delete_title", "src": "4bd3a1e8", "v": "Hapus “{title}”?"}

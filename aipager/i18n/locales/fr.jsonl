@@ -1220,6 +1220,9 @@
 {"k": "ui.artifacts.actions_for", "src": "be793dda", "v": "Actions sur {title}"}
 {"k": "ui.artifacts.delete", "src": "f6fdbe48", "v": "Supprimer"}
 {"k": "ui.artifacts.delete_body", "src": "e6fcf640", "v": "Il est aussi supprimé sur claude.ai, avec toutes ses versions et tous ses fichiers, et son lien ne fonctionne plus pour personne. C'est définitif."}
+{"k": "ui.artifacts.delete_busy", "src": "104437b3", "v": "Une autre suppression attend encore une réponse. Réessayez dans un instant."}
+{"k": "ui.artifacts.delete_checking", "src": "9c1a2dd7", "v": "Claude Code est interrogé…"}
+{"k": "ui.artifacts.delete_expired", "src": "00fb0b4f", "v": "C'était trop long, donc rien n'a été supprimé. Réessayez."}
 {"k": "ui.artifacts.delete_failed", "src": "db6f9ae7", "v": "Impossible de le supprimer. Réessayez, ou supprimez-le sur claude.ai."}
 {"k": "ui.artifacts.delete_refused", "src": "34946226", "v": "Les paramètres d'autorisations de Claude Code ont refusé. Vous pouvez le supprimer sur claude.ai."}
 {"k": "ui.artifacts.delete_title", "src": "4bd3a1e8", "v": "Supprimer « {title} » ?"}
