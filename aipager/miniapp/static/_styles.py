@@ -1574,7 +1574,9 @@ CSS = """
   .art-head { display: flex; align-items: center; gap: var(--s2); }
   .art-head .sect-title { flex: 1 1 auto; margin: 0 var(--s1); }
   .art-heading .ic { width: 16px; height: 16px; }
-  .art-share-btn { min-height: 36px; }
+  /* Share: a filled button (the app's main button, small), with its icon. */
+  .art-share-btn { flex: 0 0 auto; min-height: 36px; padding: 0 var(--s4); gap: 6px; border-radius: var(--r-pill); font-size: var(--fs-sm); }
+  .art-share-btn .ic { width: 18px; height: 18px; }
   /* The list: cards in a grid, as in claude.ai's gallery (two across on a
      phone). claude.ai gives no picture of a page, so the preview panel
      shows the artifact's kind, each in its own tint. */

@@ -141,7 +141,7 @@ HTML_BODY = """\
   <div id="art-wrap" class="shelf art-wrap">
     <div class="art-head">
       <h2 class="sect-title art-heading"><svg class="ic" aria-hidden="true"><use href="#i-page"></use></svg><span data-i18n="ui.artifacts.title">Artifacts</span></h2>
-      <button type="button" id="art-share-btn" class="updates-again art-share-btn" data-i18n="ui.artifacts.share" hidden>Share</button>
+      <button type="button" id="art-share-btn" class="primary art-share-btn" hidden><svg class="ic" aria-hidden="true"><use href="#i-people"></use></svg><span data-i18n="ui.artifacts.share">Share</span></button>
     </div>
     <p id="art-note" class="sect-note" hidden></p>
     <button type="button" id="art-list-retry" class="updates-again" data-i18n="ui.btn.try_again" hidden>Try again</button>
