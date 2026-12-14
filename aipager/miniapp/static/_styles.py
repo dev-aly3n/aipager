@@ -1737,7 +1737,9 @@ CSS = """
   .pick-search:focus { outline: none; box-shadow: inset 0 0 0 2px var(--accent); }
   .pick-search::placeholder { color: var(--ink-3); }
   .pick-all { border-bottom: 1px solid var(--line); }
-  .pick-box { position: relative; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  /* At either end of the box, the scroll goes on to the page (as a
+     browser does), so no overscroll-behavior here. */
+  .pick-box { position: relative; overflow-y: auto; -webkit-overflow-scrolling: touch; }
   .pick-box .pick-v { position: absolute; inset-inline: 0; height: 52px; min-height: 0; box-sizing: border-box; }
   .pick-box .pick-v + .pick-v { border-top: 0; }
   .pick-box .pick-v:not([aria-posinset="1"]) { box-shadow: inset 0 1px 0 var(--line); }

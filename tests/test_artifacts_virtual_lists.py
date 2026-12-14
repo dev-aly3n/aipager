@@ -537,3 +537,12 @@ def test_the_minutes_redraw_measures_only_new_kinds_of_card():
 
 def test_share_listens_to_its_button():
     assert 'document.getElementById("share-go").addEventListener("click", shareGo);' in APP_JS
+
+
+
+def test_the_share_box_hands_the_scroll_on_to_the_page_at_its_ends():
+    # Operator, 2026-12-14: "when we reach to the end of scrolling select,
+    # more scroll in that direction should scroll the page".
+    from aipager.miniapp.static._styles import CSS
+    box = re.search(r"\n  \.pick-box \{([^}]*)\}", CSS).group(1)
+    assert "overflow-y: auto;" in box and "overscroll-behavior" not in box

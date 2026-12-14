@@ -534,7 +534,7 @@ _ARTIFACTS_ADDED = {
         ["", ".pick-search:focus", [["box-shadow", "inset 0 0 0 2px var(--accent)"], ["outline", "none"]]],
         ["", ".pick-search::placeholder", [["color", "var(--ink-3)"]]],
         ["", ".pick-all", [["border-bottom", "1px solid var(--line)"]]],
-        ["", ".pick-box", [["-webkit-overflow-scrolling", "touch"], ["overflow-y", "auto"], ["overscroll-behavior", "contain"], ["position", "relative"]]],
+        ["", ".pick-box", [["-webkit-overflow-scrolling", "touch"], ["overflow-y", "auto"], ["position", "relative"]]],
         ["", ".pick-box .pick-v", [["box-sizing", "border-box"], ["height", "52px"], ["inset-inline", "0"], ["min-height", "0"], ["position", "absolute"]]],
         ["", ".pick-box .pick-v + .pick-v", [["border-top", "0"]]],
         ["", ".pick-box .pick-v:not([aria-posinset=\"1\"])", [["box-shadow", "inset 0 1px 0 var(--line)"]]],
