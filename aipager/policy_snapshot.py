@@ -443,7 +443,7 @@ def self_woken_snapshot(session_name: str, current, turn_start_size,
       Each block's launch rights pinned (:func:`task_pin_key`, by the id in
       its header) count, with the own rights (when recorded), strictest
       wins; a block whose header names no tool-use-id is resolved through
-      its agent's launch link when one was recorded
+      its agent's (or Monitor's) launch link when one was recorded
       (:func:`launch_pin_for_agent`; a link that cannot be trusted counts
       the peer floor). A block with none (launched before they were
       recorded, the pin expired, a producer never pinned) adds the own
@@ -478,9 +478,10 @@ def self_woken_snapshot(session_name: str, current, turn_start_size,
             if tid:
                 pin = read_pin(session_name, task_pin_key(tid))
             else:
-                # A resumed agent's report names only the agent: the call
-                # that launched it is read from the link its PostToolUse
-                # left (never from text quoted further on).
+                # A resumed agent's report, and a Monitor's event or expiry
+                # notice, names only the agent or the task: the call that
+                # launched it is read from the link its PostToolUse left
+                # (never from text quoted further on).
                 agent = _header_task_id(block)
                 pin = launch_pin_for_agent(session_name, agent) if agent else None
             if pin is None:

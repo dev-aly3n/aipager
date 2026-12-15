@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- A Monitor's events and its expiry notice ("Monitor expired after 30m ... Re-arm it if you still need the watch.") no longer get the strictest rules when one wakes a session after the job that started the Monitor has ended. The woken turn now keeps the rights of the turn that started the Monitor, so it can run Bash or start the Monitor again instead of being refused and halted. This works for Monitors started after the update; one already running keeps the old behaviour until it is started again.
+
 ## [1.10.0] - 2026-12-14
 
 ### Added
