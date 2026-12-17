@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - A Monitor's events and its expiry notice ("Monitor expired after 30m ... Re-arm it if you still need the watch.") no longer get the strictest rules when one wakes a session after the job that started the Monitor has ended. The woken turn now keeps the rights of the turn that started the Monitor, so it can run Bash or start the Monitor again instead of being refused and halted. This works for Monitors started after the update; one already running keeps the old behaviour until it is started again.
+- A background task that reports more than a day after it started (a persistent Monitor, a long background shell, a background agent) keeps the rights of the turn that started it. Those rights used to be forgotten after 24 hours, whether the task was still running or not: the task's notice then got the strictest rules (Bash refused, the turn halted), and a background agent could follow a later turn's wider rights instead of its own. They now last as long as the session, for the 256 most recently started Monitors, background shells and agents of each kind; a background shell started before the update keeps the old 24 hours.
 
 ## [1.10.0] - 2026-12-14
 

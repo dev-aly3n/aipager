@@ -415,12 +415,33 @@ def test_a_link_for_another_agent_lends_nothing(tmp_path, run_hook):
     assert pre(run_hook, tx(tmp_path, entries), BASH) == "deny"
 
 
-def test_a_link_purged_after_a_day_gives_the_floor(tmp_path, run_hook):
+def test_a_link_kept_past_a_day_keeps_the_launch_rights(tmp_path, run_hook):
+    """A link (and the pin it names) stays for the session's life: an agent
+    may report days later (test_long_running_task_rights)."""
     entries = terminal_job(tmp_path, run_hook)
     d = ps.pins_dir(R)
     old = time.time() - 25 * 3600
     for p in d.glob("*.json"):
         os.utime(p, (old, old))
+    stamp = d / ps.PIN_PURGE_STAMP
+    if stamp.exists():
+        os.utime(stamp, (time.time() - ps.PIN_PURGE_EVERY_SECONDS - 5,) * 2)
+    ps.write_pin(R, "unrelated", {"rules": {}})  # a write runs the purge
+    assert ps.launch_pin_for_agent(R, X)
+    entries = wake(tmp_path, run_hook, entries, report(X))
+    assert pre(run_hook, tx(tmp_path, entries), BASH) is None
+
+
+def test_a_link_past_the_keep_limit_purged_after_a_day_gives_the_floor(
+        tmp_path, run_hook, monkeypatch):
+    entries = terminal_job(tmp_path, run_hook)
+    d = ps.pins_dir(R)
+    old = time.time() - 25 * 3600
+    for p in d.glob("*.json"):
+        os.utime(p, (old, old))
+    # Newer links fill the keep limit.
+    monkeypatch.setattr(ps, "PIN_KEEP_MAX", 1)
+    assert ps.link_agent_launch(R, "bnewer01", "toolu_newer01")
     stamp = d / ps.PIN_PURGE_STAMP
     if stamp.exists():
         os.utime(stamp, (time.time() - ps.PIN_PURGE_EVERY_SECONDS - 5,) * 2)

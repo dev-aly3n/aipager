@@ -879,30 +879,37 @@ def _pin_task(data: dict, rules: dict, info: dict) -> None:
                              "authors": authors[:8]})
 
 
-def _monitor_task_id(data: dict) -> str:
-    """The task id a ``Monitor`` call's PostToolUse reports
-    (``tool_response.taskId``), or "" when it names none."""
+def _started_task_id(data: dict):
+    """The background task id a PostToolUse reports: a ``Monitor`` call's
+    ``tool_response.taskId``, or a ``Bash`` call's
+    ``tool_response.backgroundTaskId`` (``run_in_background``, ctrl+b, its
+    timeout); None when it names none. Unchecked: :func:`link_agent_launch`
+    takes only a usable id."""
+    field = {"Monitor": "taskId", "Bash": "backgroundTaskId"}.get(data.get("tool_name"))
     response = data.get("tool_response")
-    task_id = response.get("taskId") if isinstance(response, dict) else None
-    return task_id if isinstance(task_id, str) else ""
+    return response.get(field) if field and isinstance(response, dict) else None
 
 
 def _link_agent_launch(data: dict) -> None:
     """The main loop's Agent call went asynchronous, or its Monitor call
-    started: link the agent (or the Monitor's task) to the call (its
-    tool_use_id), whose launch rights :func:`_pin_task` pinned at
-    PreToolUse. A resumed agent's later reports and every event of a
-    Monitor name only the agent or the task; the link leads them to those
-    rights (:func:`aipager.policy_snapshot.self_woken_snapshot`)."""
+    started, or its Bash call went to the background: link the agent (or
+    the task) to the call (its tool_use_id), whose launch rights
+    :func:`_pin_task` pinned at PreToolUse. A resumed agent's later reports
+    and every event of a Monitor name only the agent or the task; the link
+    leads them to those rights
+    (:func:`aipager.policy_snapshot.self_woken_snapshot`). A link also keeps
+    those rights for the session's life, past the pins' 24 h, for a task
+    that reports days later."""
     from aipager import agent_tree
     from aipager.policy_snapshot import link_agent_launch, task_pin_key
     session = data.get("session", "") or ""
     if not session or data.get("agent_id"):
         return
-    if data.get("tool_name") == "Monitor":
-        # Its events (``<task-id>`` only, 2.1.345) may wake the session
-        # after this job ended.
-        link_agent_launch(session, _monitor_task_id(data), data.get("tool_use_id"))
+    if data.get("tool_name") in ("Monitor", "Bash"):
+        # A Monitor's events (``<task-id>`` only, 2.1.345) and a shell's
+        # end may wake the session after this job ended.
+        link_agent_launch(session, _started_task_id(data), data.get("tool_use_id"),
+                          data.get("tool_name"))
         return
     if data.get("tool_name") not in ("Agent", "Task"):
         return
@@ -1413,8 +1420,8 @@ def _run(session: str, cap_slot: list, worker: dict | None = None) -> None:
         _udp(data)
     elif hook_event_name == "PostToolUse":
         # A background agent's later reports and a Monitor's events name
-        # only the agent or the task: link it to the call that launched
-        # it, whose rights are pinned.
+        # only the agent or the task: link it (and a background shell) to
+        # the call that launched it, whose rights are pinned.
         try:
             _link_agent_launch(data)
         except MemoryError:

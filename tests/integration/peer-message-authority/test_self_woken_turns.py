@@ -1129,7 +1129,7 @@ def test_expired_pins_are_purged_at_most_every_few_minutes(monkeypatch):
     import time as _time
     d = ps.pins_dir(R)
     ps.write_pin(R, "first", {"rules": {}})
-    old = d / "old.json"
+    old = d / "task-old.json"
     old.write_text("{}", encoding="utf-8")
     os.utime(old, (1.0, 1.0))
     ps.write_pin(R, "second", {"rules": {}})

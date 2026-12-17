@@ -281,12 +281,17 @@ def test_a_link_whose_launch_pin_is_gone_keeps_the_old_fallback(tmp_path, run_ho
 
 
 def test_another_tool_s_task_id_is_never_linked(tmp_path, run_hook):
+    """Only a Monitor's ``taskId`` (and a background shell's
+    ``backgroundTaskId``, test_long_running_task_rights) is linked."""
     t = _tx(tmp_path, [kit.human_entry("go")])
-    for tool in ("Bash", "Read", "TaskOutput"):
+    for tool in ("Read", "TaskOutput", "Agent"):
         run_hook({"hook_event_name": "PostToolUse", "tool_name": tool,
                   "tool_input": {}, "tool_use_id": LAUNCH,
                   "tool_response": {"taskId": TASK, "backgroundTaskId": TASK},
                   **_base(t)})
+    run_hook({"hook_event_name": "PostToolUse", "tool_name": "Bash",
+              "tool_input": {}, "tool_use_id": LAUNCH,
+              "tool_response": {"taskId": TASK}, **_base(t)})
     assert _link() is None
 
 

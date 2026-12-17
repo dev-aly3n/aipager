@@ -1047,7 +1047,12 @@ message's: from who really sent it, never from what it says.
   kind of input aipager does not know yet (a plugin command counts as
   outside input even when you started it). The session's own background
   agents (their hand-backs and reports) and its task notices keep the
-  job's rights.
+  job's rights. That holds however long the task runs (a Monitor's events
+  and its expiry notice, a background shell that ends days later): aipager
+  keeps the rights of the turn that started each background task until
+  the session ends, for the 256 most recently started of each kind
+  (Monitors, background shells, agents); a notice of an older one more
+  than a day old gets the strictest rules.
 - **A prompt the session scheduled runs with the rights of the turn that
   scheduled it.** When a turn sets up a `/loop` or a cron, aipager
   records that turn's rights for the prompt; when it fires later, it gets
@@ -1095,7 +1100,9 @@ message's: from who really sent it, never from what it says.
   such a role.
 - **Background agents keep their own rights.** An agent keeps the rights
   of the turn that launched it (or the stricter rights of a later turn),
-  never the rights of a later turn that has more.
+  never the rights of a later turn that has more, however long it runs
+  (for the 256 agents of the session started most recently; an older
+  one still running after a day follows the session's current rights).
 - **When it gets stopped.** If a turn another session started is stopped
   by the safety rules, the busy card already shows who sent it, the stop
   notice says so, and whoever handed the task over hears about it, so it

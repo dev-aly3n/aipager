@@ -2632,6 +2632,88 @@ def pins_dir(session_name: str) -> Path:
     return snapshot_path(session_name).with_suffix(".pins")
 
 
+#: Pins a background task that may still be running needs (its launch link,
+#: the launch pin that link names, an agent's own pin) stay for the
+#: session's life instead of PIN_TTL_SECONDS (:func:`clear_pins` drops them
+#: with the session): a persistent Monitor or a long shell can report days
+#: later. Up to this many of each kind per session (the links of Monitors,
+#: of background shells, of agents, and agents' own pins), the most
+#: recently started, so many short shells never push a Monitor out; older
+#: ones past the TTL expire as before (their tasks' notices then fail
+#: closed).
+PIN_KEEP_MAX = 256
+_LAUNCH_PREFIX = "launch-"
+_TASK_PREFIX = "task-"
+#: The kinds of launch link kept apart (:func:`link_agent_launch`'s *tool*);
+#: anything else (an agent's, a link written before kinds) is "other".
+_LINK_KINDS = ("Monitor", "Bash")
+
+
+def _read_link(path: Path) -> dict:
+    """The launch link at *path*, or {} when it cannot be read."""
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+                     | getattr(os, "O_NONBLOCK", 0))
+        with os.fdopen(fd, "rb") as fh:
+            link = json.loads(fh.read(4096 + 1))
+    except (OSError, ValueError, RecursionError):
+        return {}
+    return link if isinstance(link, dict) else {}
+
+
+def _purge_pins(d: Path, now: float) -> None:
+    """Delete the pins in *d* older than PIN_TTL_SECONDS, except those a
+    still-running background task may need (PIN_KEEP_MAX). Never raises."""
+    links: list[tuple[float, Path]] = []
+    agents: list[tuple[float, Path]] = []
+    rest: list[tuple[float, Path]] = []
+    try:
+        entries = list(d.iterdir())
+    except OSError:
+        return
+    for p in entries:
+        name = p.name
+        if name == PIN_PURGE_STAMP:
+            continue
+        try:
+            mtime = p.lstat().st_mtime
+        except OSError:
+            continue
+        if not name.endswith(".json"):
+            rest.append((mtime, p))  # a write's leftover temp file
+        elif name.startswith(_LAUNCH_PREFIX):
+            links.append((mtime, p))
+        elif name.startswith(_TASK_PREFIX):
+            rest.append((mtime, p))
+        else:
+            # An agent's own pin (_pin_agent): every other pin name has
+            # one of the prefixes above, and an agent id is hex.
+            agents.append((mtime, p))
+    old = [p for mtime, p in rest if now - mtime > PIN_TTL_SECONDS]
+    if not old and all(now - mtime <= PIN_TTL_SECONDS for mtime, _ in links + agents):
+        return
+    read = {p: _read_link(p) for _, p in links}
+    groups: dict[str, list[tuple[float, Path]]] = {"agents": agents}
+    for mtime, p in links:
+        tool = read[p].get("tool")
+        kind = tool if tool in _LINK_KINDS else "other"
+        groups.setdefault(kind, []).append((mtime, p))
+    expired: list[Path] = []
+    for group in groups.values():
+        group.sort(key=lambda e: e[0], reverse=True)
+        expired += [p for i, (mtime, p) in enumerate(group)
+                    if i >= PIN_KEEP_MAX and now - mtime > PIN_TTL_SECONDS]
+    gone = set(expired)
+    kept = {_pin_name(task_pin_key(read[p].get("tool_use_id")))
+            for _, p in links if p not in gone}
+    expired += [p for p in old if p.name not in kept]
+    for p in expired:
+        try:
+            p.unlink()
+        except OSError:
+            pass
+
+
 def _pins_dir_state(d: Path) -> str:
     """``"missing"``, ``"ours"`` (a real directory of this user that no one
     else can write) or ``"foreign"`` (anything else: a symlink, another
@@ -2679,12 +2761,7 @@ def write_pin(session_name: str, agent_id, pin: dict) -> bool:
             # At most every few minutes: every main-thread Bash call writes
             # a pin (a task's launch rights), so a purge per write would
             # cost each call a stat of the day's pins.
-            for p in d.iterdir():
-                try:
-                    if p.name != PIN_PURGE_STAMP and now - p.stat().st_mtime > PIN_TTL_SECONDS:
-                        p.unlink()
-                except OSError:
-                    pass
+            _purge_pins(d, now)
             try:
                 stamp.touch()
                 os.utime(stamp, (now, now))
@@ -2733,18 +2810,22 @@ def agent_launch_key(agent_id) -> str | None:
     return key if _pin_name(key) is not None else None
 
 
-def link_agent_launch(session_name: str, agent_id, tool_use_id) -> bool:
+def link_agent_launch(session_name: str, agent_id, tool_use_id, tool=None) -> bool:
     """Record that background agent *agent_id* was launched by the call
     *tool_use_id*: its later reports name only the agent, and its launch
     rights are that call's pin (:func:`task_pin_key`). A reference, never
     a copy, so a live reload narrowing the call's pin narrows them too.
-    False when nothing was written."""
+    *tool* (``"Monitor"``, ``"Bash"``) is the kind of task, kept apart
+    from the others by the purge (PIN_KEEP_MAX). False when nothing was
+    written."""
     key = agent_launch_key(agent_id)
     pin_key = task_pin_key(tool_use_id)
     if key is None or pin_key is None or _pin_name(pin_key) is None:
         return False
-    return write_pin(session_name, key, {"tool_use_id": tool_use_id,
-                                         "at": time.time()})
+    link = {"tool_use_id": tool_use_id, "at": time.time()}
+    if tool in _LINK_KINDS:
+        link["tool"] = tool
+    return write_pin(session_name, key, link)
 
 
 def launch_pin_for_agent(session_name: str, agent_id) -> dict | None:
