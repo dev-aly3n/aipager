@@ -56,7 +56,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from aipager import claude_paths
+from aipager import claude_paths, hook_command
 from aipager._test_guard import check_write
 
 log = logging.getLogger(__name__)
@@ -791,6 +791,8 @@ def _ensure_hooks_and_statusline(paths: claude_paths.ClaudePaths) -> bool:
     if not hook_path:
         log.debug("claude bootstrap: %s not on PATH; skipping hook wiring", _HOOK_CMD)
         return False
+    # Run by its interpreter with -E: a folder's PYTHONPATH cannot reach it.
+    hook_path = hook_command.build(hook_path)
 
     return _update_json(paths.user_settings, lambda settings: _wire_hooks(
         settings, hook_path, statusline_path))
@@ -814,6 +816,19 @@ def hooks_wired(path: Path) -> bool:
 #: launch reads the file again only when that changed.
 _WIRED: dict[str, tuple[int, int, int] | None] = {}
 
+#: The hook command each of those files was wired with
+#: (:func:`_desired_hook_cmd` then): a launch wires the file again when
+#: the command it would write now differs (an install that moved, a
+#: Python that was replaced), even if the file did not change.
+_WIRED_CMD: dict[str, str | None] = {}
+
+
+def _desired_hook_cmd() -> str | None:
+    """The hook command this install would write now, None when
+    ``aipager-hook`` cannot be found."""
+    found = _resolve(_HOOK_CMD)
+    return hook_command.build(found) if found else None
+
 
 def _file_stamp(path: str) -> tuple[int, int, int] | None:
     """``(inode, size, mtime_ns)`` of *path*, or None when it cannot be
@@ -833,6 +848,7 @@ def _wire_and_check(paths: claude_paths.ClaudePaths) -> bool:
         log.warning("claude bootstrap: sessions will start without aipager's hooks "
                     "(Claude Code reads them from %s)", paths.user_settings)
         return False
+    desired = _desired_hook_cmd()
     try:
         if _ensure_hooks_and_statusline(paths):
             log.info("claude bootstrap: wired %s hooks + statusLine into %s",
@@ -845,6 +861,7 @@ def _wire_and_check(paths: claude_paths.ClaudePaths) -> bool:
     stamp = _file_stamp(real)
     if hooks_wired(paths.user_settings):
         _WIRED[real] = stamp
+        _WIRED_CMD[real] = desired
         return True
     log.warning("claude bootstrap: sessions will start without aipager's hooks: %s has no "
                 "%s entry (is %s on PATH, and is the file valid JSON?) - run `aipager "
@@ -862,6 +879,12 @@ def ensure_session_hooks(paths: claude_paths.ClaudePaths) -> bool:
     Never raises."""
     try:
         real = os.path.realpath(paths.user_settings)
+        if real in _WIRED and _WIRED_CMD.get(real) != _desired_hook_cmd():
+            # The command to write changed (the install moved or was
+            # upgraded): bring this install's entries to it now.
+            del _WIRED[real]
+            log.info("claude bootstrap: aipager's hook command changed; wiring %s again",
+                     paths.user_settings)
         if real in _WIRED:
             stamp = _file_stamp(real)
             if stamp is not None and stamp == _WIRED[real]:
@@ -876,6 +899,35 @@ def ensure_session_hooks(paths: claude_paths.ClaudePaths) -> bool:
     except Exception:
         log.debug("claude bootstrap: failed to check the sessions' hooks", exc_info=True)
         return False
+
+
+def _upgrade_own_hook(entries: list, hook_cmd: str) -> bool:
+    """Bring this install's own hook entries in *entries* to *hook_cmd*
+    (:func:`aipager.hook_command.build`'s form), in place: an entry whose
+    command is the bare name (found through ``PATH``, which a folder's
+    settings can change) or runs the same script as *hook_cmd* in another
+    form (the plain path written before ``-E``). A wrapper
+    (``aipager-hook-capped.sh``) and another install's script are left
+    as they are. True when anything changed."""
+    script = hook_command.script_of(hook_cmd)
+    if not os.path.isabs(script):
+        return False
+    real = os.path.realpath(script)
+    changed = False
+    for block in entries:
+        if not isinstance(block, dict):
+            continue
+        for hook in block.get("hooks") or ():
+            if not isinstance(hook, dict):
+                continue
+            cmd = hook.get("command")
+            if not isinstance(cmd, str) or cmd == hook_cmd:
+                continue
+            own = hook_command.script_of(cmd)
+            if own == _HOOK_CMD or (os.path.isabs(own) and os.path.realpath(own) == real):
+                hook["command"] = hook_cmd
+                changed = True
+    return changed
 
 
 def _wire_hooks(settings: dict, hook_path: str, statusline_path: str | None) -> bool:
@@ -896,6 +948,8 @@ def _wire_hooks(settings: dict, hook_path: str, statusline_path: str | None) -> 
             hooks[event] = entries
             changed = True
         if _has_hook_cmd(entries, _HOOK_CMD):
+            if _upgrade_own_hook(entries, hook_path):
+                changed = True
             continue
         if event == "PreModelSwitch":
             # Its own dict: `entry` is shared by reference with every

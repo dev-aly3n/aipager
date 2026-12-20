@@ -375,6 +375,10 @@ USAGE_CHECK_DIR = Path.home() / ".local" / "state" / "aipager" / "usage-check"
 ARTIFACT_SHARES_FILE = Path.home() / ".local" / "state" / "aipager" / "artifact-shares.json"
 ARTIFACT_HELPER_DIR = Path.home() / ".local" / "state" / "aipager" / "artifacts-helper"
 
+# Owner-only copies of the settings a terminal session started with when the
+# user passed a --settings FILE (aipager.hook_guard): one per session name.
+LAUNCH_SETTINGS_DIR = Path.home() / ".local" / "state" / "aipager" / "launch-settings"
+
 # Copies of the files Claude sends to a chat (SendUserFile), one private
 # folder per chat, until they are sent (aipager.bot.outbox). Under the
 # state folder, which every restricted turn's floor already covers. Read

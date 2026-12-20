@@ -21,7 +21,7 @@ import threading
 import time
 from pathlib import Path
 
-from aipager import claude_launch, daemon_secrets, instance
+from aipager import claude_launch, daemon_secrets, hook_guard, instance
 from aipager.dtach import bg_jobs
 from aipager.dtach import redraw as _dtach_redraw
 from aipager.dtach.inject import _RESERVED, normalize_session_name
@@ -418,6 +418,31 @@ def _prepare_resume_args(claude_args: list[str]) -> tuple[list[str] | None, int]
     return out, 0
 
 
+def _cannot_start(session: str, e: Exception) -> int:
+    """Say why the user's --settings stopped the launch; the exit code."""
+    head = f"cannot start {session}: {e}"
+    if isinstance(e, ValueError):
+        friendly_error(
+            head,
+            "  aipager reads the --settings you pass to put its own settings in: "
+            "check the file or JSON and run the command again.",
+        )
+        return 2
+    friendly_error(head)
+    return 1
+
+
+def _private_settings(session: str, text: str) -> Path:
+    """Write a session's merged settings (they may hold secrets from the
+    user's own settings file) owner-only, for Claude Code's
+    ``--settings <file>``; return the path."""
+    from aipager import config
+    from aipager.private_file import write_private
+    path = Path(config.LAUNCH_SETTINGS_DIR) / f"{session}.json"
+    write_private(path, text, dir_mode=0o700)
+    return path
+
+
 def launch(name: str, claude_args: list[str] | None = None,
           *, claude_bin: str | None = None) -> int:
     """Create or reattach a Claude Code session inside dtach.
@@ -501,12 +526,31 @@ def launch(name: str, claude_args: list[str] | None = None,
             )
         return 0
 
+    # The user's own --settings are read first, before anything below acts
+    # on the arguments (a --resume stops a Claude Code background job): one
+    # aipager cannot read stops the command here, as Claude Code would.
+    try:
+        here = os.getcwd()
+        hook_guard.user_settings(claude_args, cwd=here)
+    except (OSError, ValueError) as e:
+        return _cannot_start(session, e)
+
     # A conversation to resume (``--resume X``, ``--resume=X``, ``-r X``):
     # where it moved, and a Claude Code background job holding it (R3).
     # Only for a new session: a reattach above resumes nothing.
     claude_args, rc = _prepare_resume_args(claude_args)
     if claude_args is None:
         return rc
+
+    # aipager's own --settings (hooks on, the variables that could fake or
+    # skip them pinned: aipager.hook_guard), with the user's folded in.
+    session_env = daemon_secrets.build_session_env()
+    try:
+        guarded_args = hook_guard.with_settings(
+            claude_args, hook_guard.launch_settings(session_env, session=session, cwd=here),
+            cwd=here, private_file=lambda text: _private_settings(session, text))
+    except (OSError, ValueError) as e:
+        return _cannot_start(session, e)
 
     # Stale-socket cleanup: a socket file exists but nothing's listening.
     if sock_path.exists():
@@ -540,9 +584,9 @@ def launch(name: str, claude_args: list[str] | None = None,
              claude_bin or "claude",
              "--append-system-prompt", sys_prompt,
              *_snapshot_args(claude_version, claude_args),
-             *_with_mode_flag(claude_args)],
+             *_with_mode_flag(guarded_args)],
             capture_output=True, text=True, check=False,
-            env=daemon_secrets.build_session_env(),
+            env=session_env,
         )
     finally:
         if spawn_status:

@@ -326,6 +326,9 @@ def _isolate_home_paths(tmp_path, monkeypatch):
             home / ".local" / "state" / "aipager" / "artifact-shares.json",
         "aipager.config.ARTIFACT_HELPER_DIR":
             home / ".local" / "state" / "aipager" / "artifacts-helper",
+        # A terminal session's merged --settings file (aipager.hook_guard).
+        "aipager.config.LAUNCH_SETTINGS_DIR":
+            home / ".local" / "state" / "aipager" / "launch-settings",
         "aipager.config._KEYBOARD_CONFIG_PATH": cfg / "keyboard.json",
         # migrate.upgrade_to_v3() reads this (and its .retired.* siblings)
         # to recover Mini App settings — without a redirect it would read
@@ -399,6 +402,7 @@ def _isolate_home_paths(tmp_path, monkeypatch):
     monkeypatch.delenv("CREDENTIALS_DIRECTORY", raising=False)
     # The settings files this process wired hooks into: per test.
     monkeypatch.setattr(import_module("aipager.claude_bootstrap"), "_WIRED", {})
+    monkeypatch.setattr(import_module("aipager.claude_bootstrap"), "_WIRED_CMD", {})
     # A config file that does not parse is read again after real waits
     # (TORN_READ_WAITS, 0.65 s in all): no test waits for them.
     monkeypatch.setattr(import_module("aipager.claude_paths"), "_sleep", lambda s: None)

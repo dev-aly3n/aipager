@@ -32,7 +32,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
-from aipager import telegram_endpoint
+from aipager import hook_command, telegram_endpoint
 
 log = logging.getLogger(__name__)
 
@@ -503,8 +503,7 @@ def _has_aipager_hook(hooks: dict) -> bool:
                 continue
             for h in inner:
                 cmd = h.get("command") if isinstance(h, dict) else None
-                if isinstance(cmd, str) and (
-                        cmd == "aipager-hook" or cmd.endswith("/aipager-hook")):
+                if isinstance(cmd, str) and hook_command.is_ours(cmd, "aipager-hook"):
                     return True
     return False
 

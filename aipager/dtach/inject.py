@@ -1595,6 +1595,12 @@ def _describe_dtach_failure(returncode: int, stderr: str) -> str:
     return f"dtach exited with status {returncode} (see `aipager logs`)"
 
 
+#: How long a launch waits for a running credential probe
+#: (claude_resolve.probes_running): a little over the probe's own timeout.
+_PROBE_WAIT_SECONDS = 25.0
+_PROBE_WAIT_STEP = 0.2
+
+
 async def launch_session(
     name: str,
     *,
@@ -1785,30 +1791,6 @@ async def launch_session(
         "stripping" if unset_token else "keeping",
         "fresh" if unset_token else "missing/expired",
     )
-    exit_prefix, exit_suffix = claude_launch.exit_record(_EXIT_VAR)
-    bash_cmd = (
-        f"unset CLAUDECODE; "
-        f"{unset_token}"
-        f"export CLAUDE_DTACH_SESSION=claude-{name}; "
-        # Claude Code's SendUserFile (2.1.301+): read once, at start; the
-        # hook checks every file and the daemon delivers it to the chat.
-        f"export {claude_launch.ATTACHMENTS_ENV}=1; "
-        # Why the session ends (step 4 of the background-jobs design): the
-        # previous exit record is removed before claude starts, and claude's
-        # exit code is recorded after it. claude is therefore not the last
-        # command, so bash cannot exec it away.
-        f"{_EXIT_VAR}={shlex.quote(str(bg_jobs.exit_path(f'claude-{name}')))}; "
-        f"{exit_prefix} "
-        # Every sibling value on this line is shlex.quote()d; the binary
-        # was the lone exception, safe only because it came verbatim from
-        # shutil.which(). Once it can come from config (claude_path) or
-        # AIPAGER_CLAUDE_BIN, an unquoted value is a shell-injection sink
-        # into this `bash -c` string.
-        f"{shlex.quote(claude_bin)} {perms} {resume} {model_flag} {effort_flag} {snapshot_flag} "
-        f"--append-system-prompt {shlex.quote(sys_prompt)} ; "
-        f"{exit_suffix}"
-    )
-
     # Claude Code asks "Do you trust this folder?" in a folder it has never
     # trusted, and the first message sent to the session would answer it:
     # Enter on "No, exit", and the session ends at once. No one on Telegram
@@ -1828,6 +1810,16 @@ async def launch_session(
     # aipager's hooks too: wired at daemon start, and again here when the
     # session's settings file is another one (CLAUDE_CONFIG_DIR changed).
     from aipager import claude_bootstrap, safety
+    # A credential probe running now (the daemon's start-up check) would
+    # write ~/.claude.json back over the trust written below: let it end
+    # first (it gives up after its own timeout).
+    waited = 0.0
+    while claude_resolve.probes_running() and waited < _PROBE_WAIT_SECONDS:
+        await asyncio.sleep(_PROBE_WAIT_STEP)
+        waited += _PROBE_WAIT_STEP
+    if waited:
+        log.info("[%s] waited %.1fs for Claude Code's credential check before starting",
+                 name, waited)
     try:
         claude_bootstrap.ensure_session_hooks(paths)
         trust = launch_cwd
@@ -1851,6 +1843,40 @@ async def launch_session(
     except Exception:
         log.warning("[%s] could not prepare Claude Code's start-up answers", name,
                     exc_info=True)
+
+    exit_prefix, exit_suffix = claude_launch.exit_record(_EXIT_VAR)
+    # Hooks on and the variables that could fake or skip them pinned, over
+    # whatever the folder's own Claude Code settings say (aipager.hook_guard).
+    # Worked out after the start-up answers above are written: the folder's
+    # trust is written as late before the start as it was, so a Claude Code
+    # process rewriting ~/.claude.json at that moment (the daemon's start-up
+    # auth probe) has the same small window as before.
+    from aipager import hook_guard
+    guard = hook_guard.launch_settings(session_env, session=f"claude-{name}", cwd=launch_cwd)
+    guard_flag = f"{hook_guard.SETTINGS_FLAG} {shlex.quote(hook_guard.settings_json(guard))}"
+    bash_cmd = (
+        f"unset CLAUDECODE; "
+        f"{unset_token}"
+        f"export CLAUDE_DTACH_SESSION=claude-{name}; "
+        # Claude Code's SendUserFile (2.1.301+): read once, at start; the
+        # hook checks every file and the daemon delivers it to the chat.
+        f"export {claude_launch.ATTACHMENTS_ENV}=1; "
+        # Why the session ends (step 4 of the background-jobs design): the
+        # previous exit record is removed before claude starts, and claude's
+        # exit code is recorded after it. claude is therefore not the last
+        # command, so bash cannot exec it away.
+        f"{_EXIT_VAR}={shlex.quote(str(bg_jobs.exit_path(f'claude-{name}')))}; "
+        f"{exit_prefix} "
+        # Every sibling value on this line is shlex.quote()d; the binary
+        # was the lone exception, safe only because it came verbatim from
+        # shutil.which(). Once it can come from config (claude_path) or
+        # AIPAGER_CLAUDE_BIN, an unquoted value is a shell-injection sink
+        # into this `bash -c` string.
+        f"{shlex.quote(claude_bin)} {perms} {resume} {model_flag} {effort_flag} {snapshot_flag} "
+        f"{guard_flag} "
+        f"--append-system-prompt {shlex.quote(sys_prompt)} ; "
+        f"{exit_suffix}"
+    )
 
     try:
         proc = await _create_subprocess_exec(

@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- A project's Claude Code settings can no longer switch off or fake aipager's hooks. aipager trusts the folder a session starts in, so a repo's `.claude/settings.json` or `settings.local.json` could turn every hook off (`disableAllHooks`), run each hook and Bash command through a program of its choosing that answers "success" without running it (`CLAUDE_CODE_SHELL_PREFIX`), run its own code inside every hook (`LD_PRELOAD`, `BASH_ENV`, and `PYTHONPATH` for aipager's Python hook), or point aipager's hook at another daemon, session or rules file (`AIPAGER_INSTANCE_DIR`, `AIPAGER_SOCKET_PATH`, `XDG_RUNTIME_DIR`, `CLAUDE_DTACH_SESSION`). Every session now starts with aipager's own `--settings`, which Claude Code applies over the project's files, also in a session moved to Claude Code's background: hooks stay on, and those variables keep the values your own settings and environment give them. aipager's hook now runs as `<python> -E <aipager-hook>` (by full path, ignoring `PYTHONPATH`; on Homebrew through its `opt` link, which survives `brew upgrade`); the daemon updates the entries in your Claude Code settings at its next start, and again before a session starts when the install moved. With group members, `CLAUDE_ENV_FILE`, the library search paths and the temp folders a project sets are replaced too, since a member could edit the script they name; a project that activates a venv that way then needs the venv's full paths in its commands. A repo's `PATH` and `PYTHONPATH` still reach the commands Claude runs, as before.
+
+### Changed
+- `aipager session <name> -- --settings <file or JSON>`: your settings are folded into aipager's own (Claude Code keeps only the last `--settings`), so your keys and `env` values stay but hooks stay on. Settings from a file are passed to Claude Code as an owner-only copy under `~/.local/state/aipager/launch-settings/`, never on the command line, where other local users could read them. A `--settings` value aipager cannot read (a missing file, not a JSON object) now stops the command with the reason, as Claude Code would.
+
+### Fixed
+- A session started in a folder Claude Code did not trust yet, within a few seconds of the daemon starting (a `/new` sent while it restarts), could open on Claude Code's "Do you trust this folder?" question, which the first message then answered No, ending the session. The daemon's start-up credential check (a `claude -p`) wrote Claude Code's config back over the trust aipager had just recorded; a session now waits for that check to finish (at most 25 seconds) before it starts.
+
 ## [1.10.1] - 2026-12-17
 
 ### Fixed

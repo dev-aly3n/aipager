@@ -15,7 +15,7 @@ from pathlib import Path
 
 from aipager._test_guard import check_write
 from aipager.ui import console, ok, step, warn
-from aipager import claude_paths
+from aipager import claude_paths, hook_command
 from aipager.wizard._constants import (
     HOOK_CMD, STATUSLINE_CMD, HOOK_EVENTS, TOOL_MATCHER_EVENTS,
     PERMISSION_REQUEST_HOOK_TIMEOUT_SECONDS, MODEL_SWITCH_HOOK_TIMEOUT_SECONDS,
@@ -123,8 +123,9 @@ def _resolve(cmd: str) -> str:
 
 
 def _is_aipager_hook(cmd: str, bare_name: str) -> bool:
-    """True when *cmd* invokes our console script, wherever it lives."""
-    return cmd == bare_name or cmd.endswith(f"/{bare_name}")
+    """True when *cmd* invokes our console script, wherever it lives, also
+    as ``<python> -E <script>`` (:mod:`aipager.hook_command`)."""
+    return hook_command.is_ours(cmd, bare_name)
 
 
 def _has_hook_cmd(entries: list, bare_name: str) -> bool:
@@ -157,7 +158,7 @@ def _repoint_hook_cmds(entries: list, bare_name: str, resolved: str) -> int:
     absolute path with it would break the very hook we are fixing. That is
     the same failure the statusLine block below guards against.
     """
-    if not os.path.isabs(resolved):
+    if not os.path.isabs(hook_command.script_of(resolved)):
         return 0
     changed = 0
     for block in entries:
@@ -225,7 +226,8 @@ def _validate_settings_schema(settings: dict) -> None:
 
 
 def _merge_hooks(settings: dict) -> int:
-    hook_path = _resolve(HOOK_CMD)
+    # Run by its interpreter with -E: a folder's PYTHONPATH cannot reach it.
+    hook_path = hook_command.build(_resolve(HOOK_CMD))
     statusline_path = _resolve(STATUSLINE_CMD)
     hooks = settings.setdefault("hooks", {})
     entry = {"type": "command", "command": hook_path}

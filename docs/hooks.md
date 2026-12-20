@@ -15,7 +15,14 @@ start:
 
 - one `aipager-hook` command for each of the 16 events below, with the
   matcher `*` on the tool events (`PreToolUse`, `PostToolUse`,
-  `PermissionRequest`);
+  `PermissionRequest`). It is written as `<python> -E <path to
+  aipager-hook>`: the full path, so a project's `PATH` cannot swap it,
+  run by the interpreter the script names with `-E`, so a project's
+  `PYTHONPATH` cannot load code into it (a script that is a shell
+  wrapper, as in Nix, is written as its full path alone). An older
+  entry of this install is brought to that form at the daemon's next
+  start; a wrapper of your own (`aipager-hook-capped.sh`) is left as
+  it is;
 - a 5-second timeout on `PreModelSwitch`, and from `aipager config`
   and `aipager setup` a 30-second one on `PermissionRequest` (the hook
   itself waits at most 20 seconds, see below); the other entries use
@@ -24,6 +31,50 @@ start:
 
 `aipager uninstall` takes these entries out again (see
 [commands](commands.md#command-line-aipager-uninstall)).
+
+**A project cannot switch them off.** aipager trusts the folder a
+session starts in, and Claude Code applies
+that folder's `.claude/settings.json` and `.claude/settings.local.json`.
+Those files could switch every hook off or fake them, so each session
+aipager starts (from Telegram, the Mini App or `aipager session`) gets
+one `--settings` of aipager's, which Claude Code applies over both:
+
+- `"disableAllHooks": false`;
+- in `env`, `CLAUDE_CODE_SHELL_PREFIX` (runs every hook and Bash command
+  through another program, which can skip it and report success),
+  `LD_PRELOAD`, `LD_AUDIT`, `DYLD_INSERT_LIBRARIES` (load a library into
+  every hook) and `BASH_ENV` (runs a script before every Bash command),
+  each at the value your own Claude Code settings and environment give
+  it, empty when they give none;
+- in `env`, what aipager's hook reads to find its daemon and the
+  session's rules file: `AIPAGER_INSTANCE_DIR`, `AIPAGER_SOCKET_PATH`,
+  `XDG_RUNTIME_DIR`, `AIPAGER_DEBUG`,
+  `AIPAGER_PERMISSION_REPLY_DEADLINE_SECONDS` (the same values), and
+  `CLAUDE_DTACH_SESSION`, the session's own name. Claude Code sets
+  `CLAUDE_JOB_DIR` and `CLAUDE_PID` itself over a project's value;
+- when the install has members (a chat member whose role is not the
+  owner's, or a `team.yaml` with more than one user), also
+  `CLAUDE_ENV_FILE`, `LD_LIBRARY_PATH`, `DYLD_LIBRARY_PATH`, `TMPDIR` and
+  `CLAUDE_CODE_TMPDIR`. A project may use these on purpose (a venv
+  activated before each command, a library folder), but a member could
+  edit the script or library they name and have it run before every
+  command, yours included; the temp folders place a member's scratch
+  folder, where the hook lets them write. Without members only your own
+  turns run in the session, and those already pass the safety checks.
+  Who counts is read when a session starts: a member added later changes
+  a running session's pins at its next start.
+
+A `--settings` you pass yourself (`aipager session api -- --settings
+file.json`, inline JSON or a file) is folded into aipager's, since Claude
+Code keeps only the last one: your keys and your `env` values stay, and
+`disableAllHooks` is aipager's. Settings from a file reach Claude Code as
+an owner-only copy in `~/.local/state/aipager/launch-settings/`, never on
+the command line; a value aipager cannot read stops the command. A
+session moved to Claude Code's background keeps the same settings (its
+worker is started with them). Managed settings still win over both. A
+project's `PATH` and `PYTHONPATH` are left alone: repos set them for
+their own tools, and the hook's command (above) does not depend on
+them.
 
 Claude Code starts a fresh `aipager-hook` process
 (`aipager.dtach.notify_hook:main`) for every event. It reads the event's

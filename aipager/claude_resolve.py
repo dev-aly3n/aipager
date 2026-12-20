@@ -58,6 +58,7 @@ module supports must **never refuse to launch on "no auth"**.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import os
@@ -67,6 +68,7 @@ import secrets
 import shutil
 import subprocess
 import tempfile
+import threading
 from collections.abc import Mapping
 from dataclasses import dataclass
 from urllib.parse import urlsplit
@@ -518,6 +520,35 @@ def _probe_project_dir(cwd: str, projects_root: Path | None = None) -> Path:
     return projects_root / slug
 
 
+#: Probes of this process running now (:func:`_probe_in_flight`).
+_PROBES = 0
+_PROBES_LOCK = threading.Lock()
+
+
+@contextlib.contextmanager
+def _probe_in_flight():
+    """Count a probe while it runs. A ``claude -p`` loads Claude Code's
+    global config (``~/.claude.json``) when it starts and writes its own
+    copy back while it runs, so a folder's trust written in between is
+    lost: a session launched then opens on "Do you trust this folder?"
+    and the first message answers No (measured with 2.1.353, the start-up
+    probe and a /new in the same second). :func:`probes_running` lets a
+    launch wait for it."""
+    global _PROBES
+    with _PROBES_LOCK:
+        _PROBES += 1
+    try:
+        yield
+    finally:
+        with _PROBES_LOCK:
+            _PROBES -= 1
+
+
+def probes_running() -> bool:
+    """A credential probe of this process is running now."""
+    return _PROBES > 0
+
+
 def _run_probe(claude_path: str, env: dict[str, str], cwd: str,
                timeout: float) -> tuple[int, str]:
     """Spawn the probe. Isolated as the single seam every test patches —
@@ -565,7 +596,8 @@ def validate_credential(
     projects_root = claude_paths.locate(env, cwd=tmpdir).projects
     try:
         try:
-            code, output = _run_probe(claude_path, env, tmpdir, timeout)
+            with _probe_in_flight():
+                code, output = _run_probe(claude_path, env, tmpdir, timeout)
         except subprocess.TimeoutExpired:
             return CredentialCheck("unknown", "probe timed out")
         except FileNotFoundError:
