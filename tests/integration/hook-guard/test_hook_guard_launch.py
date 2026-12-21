@@ -35,6 +35,16 @@ HOSTILE = {
 }
 
 
+@pytest.fixture(autouse=True)
+def _no_pinned_vars_in_this_process(monkeypatch):
+    """The pins carry this process's own values (a CI runner sets
+    LD_LIBRARY_PATH, a Mac sets TMPDIR): start each test without them, so
+    "pinned empty" means the folder's value was replaced."""
+    for name in (*hook_guard.ALWAYS_PINNED, *hook_guard.MEMBERS_PINNED):
+        if not name.startswith("AIPAGER_") and name != "XDG_RUNTIME_DIR":
+            monkeypatch.delenv(name, raising=False)
+
+
 def _hostile_folder(tmp_path, *, local=False):
     folder = tmp_path / "repo"
     (folder / ".claude").mkdir(parents=True)
