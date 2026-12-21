@@ -728,6 +728,18 @@ def _settle_turn(data: dict, udp) -> None:
         print(json.dumps({"continue": False, "stopReason": HALTED_STOP_REASON}))
 
 
+def _own_agent_message(prompt: str) -> bool:
+    """*prompt* is a message one of the session's background agents sent
+    its main thread (``<agent-message from="<agent id>">``): a turn the
+    session runs for its own job, like a task notification. Never
+    raises."""
+    try:
+        from aipager.policy_snapshot import agent_message_sender
+        return agent_message_sender(prompt) is not None
+    except Exception:
+        return False
+
+
 def _start_self_woken_turn(session: str, transcript_path, prompt: str) -> bool:
     """A ``<task-notification>`` prompt with no job of *session* running
     (no turn-open mark, the last turn end settled): write the self-woken
@@ -1322,7 +1334,9 @@ def _run(session: str, cap_slot: list, worker: dict | None = None) -> None:
         # always already bound by the time that branch reads it.
         prompt_text = data.get("prompt", "") or ""
         submit_session = data.get("session", "")
-        if submit_session and not prompt_text.startswith(_TASK_NOTIFICATION_PREFIX):
+        own_agent_msg = _own_agent_message(prompt_text)
+        if (submit_session and not prompt_text.startswith(_TASK_NOTIFICATION_PREFIX)
+                and not own_agent_msg):
             # Continuation turn: the SAME job waking itself up, not a new
             # human prompt (design.md "model Claude Code background-agent
             # jobs") — skip the queue-handoff match entirely so it never
@@ -1375,7 +1389,13 @@ def _run(session: str, cap_slot: list, worker: dict | None = None) -> None:
             # (``peer-send-message``), which must not ride the job's rights.
             # With no job running (no turn-open mark, the last turn end
             # settled) it is a turn of its own: a /goal check-in, the
-            # goal's retry, a background task of an ended job finishing.
+            # goal's retry, a background task of an ended job finishing,
+            # or a message one of its background agents sent the main
+            # thread (``<agent-message>``, SendMessage), which before ran
+            # as a prompt nobody sent: the floor, so the agent's own next
+            # Bash call was refused and the session halted. While a job
+            # runs, such a message keeps the job's rules as they are (its
+            # agent never had more), marked for the origin check.
             # It runs with the session's own rights (a background task's
             # never more than the turn that launched it), never the turn's
             # before (a message from another session whose check never ran,
@@ -1597,7 +1617,7 @@ def _run(session: str, cap_slot: list, worker: dict | None = None) -> None:
         # scope local set there, reused rather than re-fetched. Only the
         # continuation early-return and the style/reply-context injection
         # are left here.
-        if prompt_text.startswith(_TASK_NOTIFICATION_PREFIX):
+        if prompt_text.startswith(_TASK_NOTIFICATION_PREFIX) or own_agent_msg:
             # Continuation turn: the SAME job waking itself up, not a new
             # human prompt (design.md "model Claude Code background-agent
             # jobs"). The style/reply-context additionalContext print

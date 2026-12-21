@@ -413,6 +413,34 @@ def _names_a_task(prompt) -> bool:
     return isinstance(prompt, str) and ("<task-id>" in prompt or "<tool-use-id>" in prompt)
 
 
+#: A background agent's message to its own session's main thread, as
+#: Claude Code queues it (SendMessage ``to: "main"``, measured with
+#: 2.1.352): the prompt opens with ``<agent-message from="<agent id>">``.
+#: The transcript's copy has this one preface line before it.
+_AGENT_MESSAGE_RE = re.compile(r'<agent-message\x20from="([^"\n]{1,64})">')
+#: That preface line, exactly (a pattern, so the code holds no English).
+_AGENT_MESSAGE_PREFACE_RE = re.compile(r"Another\x20Claude\x20session\x20sent\x20a\x20message:\n")
+
+
+def agent_message_sender(prompt) -> str | None:
+    """The agent id a prompt that is a background agent's message to its
+    session names, or None. The tag must open the prompt, or follow Claude
+    Code's own preface sentence and nothing else: any other first line (a
+    slash command an admin sends raw, with the tag in its arguments) is
+    not one. Only a claim: the turn is held to that agent's rights
+    (:func:`self_woken_snapshot`), and ``enforce`` honours it only when
+    the row that starts the turn carries the same id as ``senderTaskId``,
+    which Claude Code stamps from the sending loop."""
+    if not isinstance(prompt, str):
+        return None
+    preface = _AGENT_MESSAGE_PREFACE_RE.match(prompt)
+    m = _AGENT_MESSAGE_RE.match(prompt, preface.end() if preface else 0)
+    if m is None:
+        return None
+    agent = m.group(1)
+    return agent if agent_launch_key(agent) is not None else None
+
+
 def task_pin_key(tool_use_id) -> str | None:
     """The pin name a background task's launch rights are kept under
     (:func:`write_pin`), or None for an id that cannot be one."""
@@ -438,6 +466,11 @@ def self_woken_snapshot(session_name: str, current, turn_start_size,
     - A goal check-in or retry (names no background task): the session's
       own rights (:func:`read_own_rights`; the floor when none are
       recorded).
+    - A message one of its background agents sent the main thread
+      (:func:`agent_message_sender`): that agent's launch rights (through
+      its launch link, else the pin it got when it started) and the own
+      rights, strictest wins; an agent with neither gets what a task with
+      no pin gets. Marked ``wake_agent``.
     - Background tasks' notifications (``<task-id>``/``<tool-use-id>``,
       one or several blocks): never more than any turn that launched one.
       Each block's launch rights pinned (:func:`task_pin_key`, by the id in
@@ -456,7 +489,31 @@ def self_woken_snapshot(session_name: str, current, turn_start_size,
     from outside the session in them."""
     own = read_own_rights(session_name)
     own_rules = _own_rights_rules(own)
-    if _names_a_task(prompt):
+    agent = agent_message_sender(prompt)
+    if agent is not None:
+        # One of the session's background agents sent its main thread a
+        # message (SendMessage): never more than the turn that launched
+        # that agent, as its report would be, nor than the own rights.
+        pin = launch_pin_for_agent(session_name, agent)
+        if pin is None:
+            # No launch link (a producer that never recorded one): the
+            # rights pinned for the agent when it started (SubagentStart),
+            # which a sending agent, still running, always has.
+            pin = read_pin(session_name, agent)
+        parts = []
+        if pin is None:
+            parts.append(safety_rules(current) if isinstance(current, dict)
+                         else safety_rules(floor_snapshot()))
+            if own_rules is None:
+                parts.append(safety_rules(floor_snapshot()))
+        else:
+            rules = pin.get("rules") if isinstance(pin, dict) else None
+            parts.append(safety_rules(rules) if _well_formed_rules(rules)
+                         else safety_rules(peer_floor_snapshot()))
+        if own_rules is not None:
+            parts.append(own_rules)
+        snap = _strictest_rules(parts) if len(parts) > 1 else dict(parts[0])
+    elif _names_a_task(prompt):
         # One wake-up can carry several notifications (agent_tree): every
         # one counts, the strictest wins. A block that names no pinned task
         # brings the fallback in. Text quoted in a result that looks like a
@@ -515,6 +572,11 @@ def self_woken_snapshot(session_name: str, current, turn_start_size,
     sha = wake_sha(prompt)
     if sha is not None:
         snap["wake_sha"] = sha
+    if agent is not None:
+        # ``enforce`` anchors the turn on the row this agent sent
+        # (``senderTaskId``), not on the text: the transcript's copy has a
+        # preface and a trailer the queued prompt has not.
+        snap["wake_agent"] = agent
     if isinstance(turn_start_size, int) and not isinstance(turn_start_size, bool):
         snap["turn_start_size"] = turn_start_size
     snap["style_text"] = (current.get("style_text") or ""

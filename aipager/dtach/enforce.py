@@ -498,7 +498,8 @@ def _foreign_input_near_end(path: str | None) -> bool:
 TURN_READ_MAX = 8 * 1024 * 1024
 
 
-def _turn_region(path: str | None, start, note_bodies=(), wake_sha=None) -> dict | None:
+def _turn_region(path: str | None, start, note_bodies=(), wake_sha=None,
+                 wake_agent=None) -> dict | None:
     """What the transcript holds since byte *start*: the turn's own
     entries, read forward, for a turn a scheduled prompt may have started
     (its pick-up recorded where it began). One boundary for everything:
@@ -547,6 +548,7 @@ def _turn_region(path: str | None, start, note_bodies=(), wake_sha=None) -> dict
            "outside": False, "untrusted": False, "peer_enqueues": [],
            "blocked": False, "woke": False}
     ops: list[dict] = []
+    seen_user = False  # a user row (not a tool result) came before
     for raw in data.split(b"\n"):
         if not raw.strip():
             continue
@@ -573,6 +575,11 @@ def _turn_region(path: str | None, start, note_bodies=(), wake_sha=None) -> dict
                 and hashlib.sha256(_user_text(entry).encode("utf-8", "surrogatepass"))
                 .hexdigest() == wake_sha):
             out["woke"] = True  # this wake-up's own row (_self_view)
+        if _from_wake_agent(origin, wake_agent) and not seen_user:
+            # The agent's message that started it: only the turn's first
+            # row, never a later message of that agent the turn took in.
+            out["woke"] = True
+        seen_user = True
         if _own_agent(origin):
             continue
         if kind == "peer":
@@ -724,12 +731,23 @@ def _self_row_wait() -> None:
 OWN_ROW_BEFORE_BYTES = 1024 * 1024
 
 
-def _own_row_before(path, start, sha) -> int | None:
-    """The offset of the user row whose text hashes to *sha* when it is the
-    last user row before *start* and no assistant row lies between it and
-    *start*; else None. Never raises."""
-    if (not path or not isinstance(sha, str) or not isinstance(start, int)
-            or isinstance(start, bool) or start <= 0):
+def _from_wake_agent(origin: dict, wake_agent) -> bool:
+    """*origin* (a user row's) is a message from the background agent
+    *wake_agent* of this very session: Claude Code stamps ``senderTaskId``
+    from the sending loop, never from text, so a prompt that only claims
+    to come from it (:func:`aipager.policy_snapshot.agent_message_sender`)
+    never matches."""
+    return (isinstance(wake_agent, str) and bool(wake_agent)
+            and _own_agent(origin) and origin.get("senderTaskId") == wake_agent)
+
+
+def _own_row_before(path, start, sha, wake_agent=None) -> int | None:
+    """The offset of the user row whose text hashes to *sha* (or that
+    *wake_agent* sent, :func:`_from_wake_agent`) when it is the last user
+    row before *start* and no assistant row lies between it and *start*;
+    else None. Never raises."""
+    if (not path or not (isinstance(sha, str) or isinstance(wake_agent, str))
+            or not isinstance(start, int) or isinstance(start, bool) or start <= 0):
         return None
     try:
         with _open_path(path) as fh:
@@ -763,8 +781,11 @@ def _own_row_before(path, start, sha) -> int | None:
             continue
         if _is_tool_result(entry):
             return None
+        if _from_wake_agent(_origin_kind(entry)[1], wake_agent):
+            return here
         text = _user_text(entry)
-        if hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest() == sha:
+        if (isinstance(sha, str)
+                and hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest() == sha):
             return here
         return None
     return None
@@ -783,15 +804,16 @@ def _self_view(early, path, bodies):
     if not (isinstance(early, dict) and early.get("turn_origin") == "self"):
         return None
     sha = early.get("wake_sha")
-    region = _turn_region(path, early.get("turn_start_size"), bodies, sha)
+    agent = early.get("wake_agent") if isinstance(early.get("wake_agent"), str) else None
+    region = _turn_region(path, early.get("turn_start_size"), bodies, sha, agent)
     if region is not None and not region["woke"]:
         # Should Claude Code write the row before the prompt hook (not seen
         # on 2.1.336): the row with this text right before the start, with
         # nothing of a turn (an assistant row) between, never an earlier
         # wake-up of the same text. Tried before waiting for it.
-        before = _own_row_before(path, early.get("turn_start_size"), sha)
+        before = _own_row_before(path, early.get("turn_start_size"), sha, agent)
         if before is not None:
-            region = _turn_region(path, before, bodies, sha)
+            region = _turn_region(path, before, bodies, sha, agent)
     waited = 0.0
     while (region is not None and not region["woke"]
            and waited < SELF_ROW_WAIT_SECONDS):
@@ -800,7 +822,7 @@ def _self_view(early, path, bodies):
         # starts): wait for it a moment before holding the turn to the floor.
         _self_row_wait()
         waited += SELF_ROW_WAIT_STEP
-        region = _turn_region(path, early.get("turn_start_size"), bodies, sha)
+        region = _turn_region(path, early.get("turn_start_size"), bodies, sha, agent)
     if region is None or not region["woke"]:
         # Its own bytes cannot be read, or they do not hold the row of the
         # prompt that started it (written before the first tool call), so
