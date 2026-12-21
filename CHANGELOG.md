@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.10.2] - 2026-12-21
+
 ### Security
 - A project's Claude Code settings can no longer switch off or fake aipager's hooks. aipager trusts the folder a session starts in, so a repo's `.claude/settings.json` or `settings.local.json` could turn every hook off (`disableAllHooks`), run each hook and Bash command through a program of its choosing that answers "success" without running it (`CLAUDE_CODE_SHELL_PREFIX`), run its own code inside every hook (`LD_PRELOAD`, `BASH_ENV`, and `PYTHONPATH` for aipager's Python hook), or point aipager's hook at another daemon, session or rules file (`AIPAGER_INSTANCE_DIR`, `AIPAGER_SOCKET_PATH`, `XDG_RUNTIME_DIR`, `CLAUDE_DTACH_SESSION`). Every session now starts with aipager's own `--settings`, which Claude Code applies over the project's files, also in a session moved to Claude Code's background: hooks stay on, and those variables keep the values your own settings and environment give them. aipager's hook now runs as `<python> -E <aipager-hook>` (by full path, ignoring `PYTHONPATH`; on Homebrew through its `opt` link, which survives `brew upgrade`); the daemon updates the entries in your Claude Code settings at its next start, and again before a session starts when the install moved. With group members, `CLAUDE_ENV_FILE`, the library search paths and the temp folders a project sets are replaced too, since a member could edit the script they name; a project that activates a venv that way then needs the venv's full paths in its commands. A repo's `PATH` and `PYTHONPATH` still reach the commands Claude runs, as before.
 
