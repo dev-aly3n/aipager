@@ -1584,6 +1584,9 @@ class NotifyMixin:
         # Claude Code fires no hook for this turn: its sender is the popped
         # message's author (roadmap 8.77), None when not known.
         sess.turn_sender_id = nxt.get("driver_user_id")
+        # Its own turn, not the one a message from another session started.
+        sess.peer_from = None
+        sess.peer_narrowed = False
         if not in_job:
             # A new turn whose card state (and card) waits for this finish:
             # its own hooks are held until then (roadmap 8.62). Inside the

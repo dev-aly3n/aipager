@@ -935,6 +935,17 @@ def test_a_held_message_from_the_popped_turns_sender_drains(
     assert typed == [(S, _body(BOB, "bob again"))]
 
 
+def test_a_popped_message_is_not_shown_as_another_sessions(gbot):
+    """Its card must not say that a message from another session started it."""
+    bot = gbot()
+    sess = _session(bot, turn=None, status=Status.IDLE)
+    sess.peer_from, sess.peer_narrowed = {"status": "unverified"}, True
+    sess.queued_targets = [{"msg_id": 7, "chat_id": GROUP, "raw_text": "more",
+                            "driver_user_id": BOB}]
+    assert bot._take_next_prompt(sess) is not None
+    assert sess.peer_from is None and sess.peer_narrowed is False
+
+
 # ---- a background job is the turn (review rev-iter1-001) -------------------
 
 def _with_running_agent(sess):

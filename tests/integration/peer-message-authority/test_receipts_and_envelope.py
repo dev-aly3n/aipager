@@ -135,10 +135,21 @@ def test_a_receipt_is_claimed_once():
     assert second == []
 
 
-def test_every_matching_receipt_is_claimed():
+def test_one_message_takes_one_of_several_equal_receipts():
+    """The same text sent twice leaves two receipts, one for each message
+    (it took both before 2026-12-23, and the second ran restricted)."""
     put_receipt(peer_auth.UNRESTRICTED_RULES)
     put_receipt(peer_auth.UNRESTRICTED_RULES)
+    for left in (1, 1, 0):
+        assert len(peer_auth.claim_receipts(SHA, pid=SENDER_PID, start=SENDER_START)) == left
+
+
+def test_receipts_with_different_rights_all_count():
+    """Which send this is cannot be told: every one, strictest wins."""
+    put_receipt(peer_auth.UNRESTRICTED_RULES)
+    put_receipt({**peer_auth.UNRESTRICTED_RULES, "bypass_safety": False})
     assert len(peer_auth.claim_receipts(SHA, pid=SENDER_PID, start=SENDER_START)) == 2
+    assert peer_auth.claim_receipts(SHA, pid=SENDER_PID, start=SENDER_START) == []
 
 
 @pytest.mark.parametrize("pid,start", [(SENDER_PID + 1, SENDER_START),

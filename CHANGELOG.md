@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Your own Telegram message no longer runs with restricted rights ("could not verify who sent this message", Bash refused, the session halted) because the turn before it was started by a message from another session. Claude Code tells aipager about a message when it queues it, so a message sent while such a turn ran took on that turn's rights and kept them when it then ran as a turn of its own, and so did every message queued behind it, also after the turn was interrupted. A queued message that runs as its own turn now has its own sender's rights, in every kind of session and for every role, once Claude Code's record shows it did; a message taken into the running turn still only narrows it, and so does everything still waiting.
+- The same message sent from one session to several others is now verified in each of them. The first session to take it in used up the proof for all, so the others ran it with restricted rights. Each proof now belongs to one message, by the id Claude Code gives it, and a send that fails removes only its own.
+- A message from another session that waited for your Deliver for more than an hour is still verified: the proof is kept for a day instead of an hour. It is removed at once when a live reload takes rights from whoever sent the message.
+- Claude is no longer told that your own message came from another session when you send it while another session's message is being answered.
+- A message sent right after the safety rules stopped a turn no longer joins the stopped turn (the turn was marked as over only once the notices had gone out, which could take many seconds).
+
 ## [1.10.2] - 2026-12-21
 
 ### Security

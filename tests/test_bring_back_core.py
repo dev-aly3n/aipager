@@ -27,6 +27,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from aipager import policy_snapshot as ps
 from aipager import claude_jobs, i18n
 from aipager.bot import session_ops
 from aipager.bot.session_ops import BG_BACK
@@ -1700,3 +1701,23 @@ def test_the_backstop_waits_while_a_bring_back_runs(world, run_async, monkeypatc
     run_async(monitor._check_parked_tick(NAME, sess))
     assert "bg_release" not in events, "the backstop does not fire mid bring-back"
     assert typed == [] and sess.bg_release_pending is True
+
+
+def test_a_safety_halt_ends_the_turn_before_its_notices_go_out(world, run_async, monkeypatch):
+    """The notices can take many seconds (19 s on 2026-12-23). A message sent
+    meanwhile starts a turn of its own: the halted turn must not be marked
+    as still open for it, and the halt must not end that new turn."""
+    world.sess.parked_job = ""
+    world.bot.registry.transition(NAME, Status.BUSY)
+    ps.mark_turn_open(NAME)
+    seen = []
+
+    async def settle(*a, **k):
+        seen.append(ps.turn_is_open(NAME))
+        ps.mark_turn_open(NAME)  # the next message's turn begins
+        return True
+
+    monkeypatch.setattr(world.bot, "_settle_card_text", settle)
+    run_async(world.bot._halt_for_safety(world.sess, "Bash is not allowed"))
+    assert seen == [False]
+    assert ps.turn_is_open(NAME)

@@ -305,6 +305,47 @@ async def reach_work_in_flight(bot: Any, old_scopes: list[Scope],
         except Exception:
             log.warning("[%s] live reload could not reach this session's "
                         "work in flight", sess.label, exc_info=True)
+    _drop_receipts(bot, old_scopes, old_policy, new_scopes, new_policy)
+
+
+def _drop_receipts(bot, old_scopes, old_policy, new_scopes, new_policy) -> None:
+    """Messages sent to another session and not taken in yet (one can wait
+    there for hours) carry the rights of the turn that sent them: when
+    whoever drove that turn lost rights, their receipts go, and such a
+    message runs restricted. One whose authors are not known (a turn
+    another session's message started) goes when anyone lost any. Never
+    raises."""
+    from aipager.bot.transport import resolve_chat_id_int
+    from aipager.peer_auth import drop_receipts_where
+
+    def lost(chat_id, uid) -> bool:
+        return bool(narrowed_rules(old_scopes, old_policy, new_scopes,
+                                   new_policy, chat_id, uid))
+
+    try:
+        chats = {s.chat_id for s in old_scopes or ()}
+        anyone = any(lost(c, u) for c in chats
+                     for u in _chat_members(old_scopes, c))
+        sessions = bot.registry.all_sessions()
+
+        def stale(receipt) -> bool:
+            if receipt.get("turn_origin") == "terminal":
+                return False
+            authors = receipt.get("authors")
+            if not authors:
+                return anyone
+            sess = sessions.get(receipt.get("sender_session"))
+            chat_id = resolve_chat_id_int(sess) if sess is not None else None
+            where = [chat_id] if chat_id else chats
+            return any(lost(c, u) for c in where for u in authors)
+
+        n = drop_receipts_where(stale) if anyone else 0
+        if n:
+            log.info("Live reload dropped %d receipt(s) of messages between "
+                     "sessions: who sent them lost rights", n)
+    except Exception:
+        log.warning("live reload could not check the messages between "
+                    "sessions", exc_info=True)
 
 
 async def _drop_held(bot, sess, chat_id, old_scopes, new_scopes,
@@ -363,8 +404,8 @@ def _narrow_turn(sess, chat_id, old_scopes, old_policy, new_scopes,
                  new_policy) -> None:
     from aipager.policy_snapshot import (
         delete_notes, list_outstanding_notes, narrow_own_rights,
-        narrow_snapshot, narrow_task_pins, narrow_triggers, note_driver_id,
-        read_snapshot,
+        narrow_queued_prompts, narrow_snapshot, narrow_task_pins,
+        narrow_triggers, note_driver_id, read_snapshot,
     )
 
     def _rules(uid):
@@ -393,6 +434,12 @@ def _narrow_turn(sess, chat_id, old_scopes, old_policy, new_scopes,
         # narrows it.
         authors |= _chat_members(old_scopes, chat_id) | _terminal_joiners(
             old_scopes, old_policy, chat_id)
+    # Whoever the snapshot itself says its rights come from: a message that
+    # ran from Claude Code's queue has a turn of its own rights.
+    if (not pure_terminal
+            and (sess.can_be_stopped() or sess.status is Status.UNKNOWN)):
+        authors |= {d.get("user_id") for d in snap.get("drivers") or ()
+                    if isinstance(d, dict) and _is_user_id(d.get("user_id"))}
     rules: list[dict] = []
     narrowed: list[int] = []
     for uid in sorted(authors):
@@ -403,6 +450,9 @@ def _narrow_turn(sess, chat_id, old_scopes, old_policy, new_scopes,
     if rules and narrow_snapshot(sess.name, rules):
         log.info("[%s] Live reload narrowed the running turn: %s lost "
                  "rights", sess.label, ", ".join(str(u) for u in narrowed))
+    if narrow_queued_prompts(sess.name, _rules):
+        log.info("[%s] Live reload: messages waiting in Claude's queue keep "
+                 "the running turn's rules", sess.label)
     # Notes still waiting for the hook (text Claude already has): an
     # author who lost rights loses them, whatever the turn is. Deleted,
     # never rewritten: the hook may be consuming the same note right now,

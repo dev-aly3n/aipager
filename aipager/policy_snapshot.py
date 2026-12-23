@@ -504,6 +504,8 @@ def self_woken_snapshot(session_name: str, current, turn_start_size,
         if pin is None:
             parts.append(safety_rules(current) if isinstance(current, dict)
                          else safety_rules(floor_snapshot()))
+            if isinstance(current, dict) and isinstance(current.get("earlier_turns"), dict):
+                parts.append(safety_rules(current["earlier_turns"]))
             if own_rules is None:
                 parts.append(safety_rules(floor_snapshot()))
         else:
@@ -550,6 +552,10 @@ def self_woken_snapshot(session_name: str, current, turn_start_size,
         if unpinned or not blocks:
             parts.append(safety_rules(current) if isinstance(current, dict)
                          else safety_rules(floor_snapshot()))
+            if isinstance(current, dict) and isinstance(current.get("earlier_turns"), dict):
+                # The turn found is a queued message's own; the task may be
+                # one of the turns before it.
+                parts.append(safety_rules(current["earlier_turns"]))
             if own_rules is None:
                 parts.append(safety_rules(floor_snapshot()))
         if own_rules is not None:
@@ -1851,7 +1857,10 @@ def snapshot_for_prompt(
         if loop is not None:
             answer["loop_rules"] = loop
     if turn_open:
-        return _join_running_turn(current, answer, consumed, prompt_text)
+        merged = _join_running_turn(current, answer, consumed, prompt_text)
+        _record_joined_prompt(merged, prompt_text, answer, consumed)
+        return merged
+    answer["prompt_sha"] = prompt_sha(prompt_text)
     answer["turn_origin"] = _fresh_turn_origin(prompt_text, consumed, answer)
     if answer.get("scheduled") is True:
         # Never a pure terminal turn: a message joining it keeps its rules.
@@ -1875,8 +1884,12 @@ def snapshot_after_failure(
     if not turn_open:
         return floor
     try:
-        return _join_running_turn(read_snapshot(session_name), floor, [],
-                                  prompt_text)
+        merged = _join_running_turn(read_snapshot(session_name), floor, [],
+                                    prompt_text)
+        # What this message may do is not known: no later turn is read as
+        # one message's alone until a fresh one (``queued_turn``).
+        merged["queued_full"] = True
+        return merged
     except Exception:
         log.debug("running-turn floor failed", exc_info=True)
         floor["joined_from_telegram"] = True
@@ -2078,7 +2091,7 @@ def _join_running_turn(
         merged["pending_joins"] = [
             *_rule_list(cur.get("pending_joins")), safety_rules(answer)]
     # A scheduled prompt's turn stays one ("peer message authority").
-    for k in SCHEDULED_STATE_FIELDS:
+    for k in (*SCHEDULED_STATE_FIELDS, *QUEUE_STATE_FIELDS):
         if k in cur:
             v = cur[k]
             merged[k] = (json.loads(json.dumps(v))
@@ -2116,6 +2129,14 @@ PEER_STATE_FIELDS = ("peer", "pending_joins", "joined_peers",
 #: every message that joined it meanwhile (``loop_joins``).
 SCHEDULED_STATE_FIELDS = ("scheduled", "turn_start_size", "loop_rules",
                           "loop_joins", "loop_waited", "wake_sha")
+
+
+#: What the snapshot remembers of the messages that joined the running
+#: turn, so that one Claude Code then runs as a turn of its own can be given
+#: its own rights ("A queued message's own turn" below). Kept through every
+#: join and narrowing, gone with the next fresh turn.
+QUEUE_STATE_FIELDS = ("prompt_sha", "queued_prompts", "queued_rules",
+                      "queued_full", "earlier_turns", "reports_from")
 
 
 def peer_floor_snapshot() -> dict:
@@ -2316,13 +2337,13 @@ def joined_record_for(snap, sha, pid, start) -> dict | None:
     receipts named sender process (*pid*, *start*), with readable rules;
     else None. A record without receipts (the floor) never matches: the
     message's own check then finds what the store holds, as before. Nor
-    does one whose receipts would have expired by now (a record is never
+    does one whose receipts are an hour old by now (a record is never
     proof for longer than the receipt it stands for), and the records are
     read only while the fresh check runs (``prior_turn`` goes with it): a
     record is proof only for the fresh turn that replaced the turn holding
     it, never again after that check."""
     from aipager.peer_auth import (
-        RECEIPT_TTL_SECONDS, chain_matches, well_formed_rules,
+        JOINED_RECORD_TTL_SECONDS, chain_matches, well_formed_rules,
     )
     if not isinstance(sha, str) or not isinstance(snap, dict):
         return None
@@ -2336,7 +2357,7 @@ def joined_record_for(snap, sha, pid, start) -> dict | None:
             continue
         created = rec.get("created")
         if (not isinstance(created, (int, float)) or isinstance(created, bool)
-                or not 0 <= now - created <= RECEIPT_TTL_SECONDS):
+                or not 0 <= now - created <= JOINED_RECORD_TTL_SECONDS):
             continue
         if any(chain_matches(c, pid, start) for c in rec.get("chains") or ()):
             return rec
@@ -2403,10 +2424,11 @@ def join_absorbed_peer(session_name: str, pending: dict,
     old = (prior.get("joined_peers") if prior is not None
            and isinstance(prior.get("joined_peers"), list) else [])
     record = joined_record(sha, status, receipts, rules, absorbed=True)
-    merged["joined_peers"] = [*old, record][-16:]
+    merged["joined_peers"] = [*old, record][-JOINED_PEERS_MAX:]
     if joins:
         # A Telegram message picked up with it joined the turn too.
         merged["joined_from_telegram"] = True
+        merged["queued_full"] = True  # no record says what it narrows
     merged["joined_from_peer"] = True
     merged["verify_origin"] = True
     merged.pop(PRIOR_TURN, None)
@@ -2490,8 +2512,262 @@ def _join_peer(session_name: str, current, envelope: dict,
         answer = merge_snapshots([answer, *consumed])
     merged = _join_running_turn(current, answer, consumed, prompt_text)
     merged["joined_from_peer"] = True
-    merged["joined_peers"] = [*joined, joined_record(sha, status, receipts, rules)][-16:]
+    merged["joined_peers"] = [*joined, joined_record(sha, status, receipts, rules)][-JOINED_PEERS_MAX:]
+    if consumed:
+        # Telegram text beside the envelope: it narrows until a fresh turn
+        # (no row of its own could tell when it is done).
+        _record_joined_prompt(merged, None, merge_snapshots(consumed), consumed)
     return merged
+
+
+# ---- A queued message's own turn -------------------------------------------
+#
+# Claude Code fires ``UserPromptSubmit`` when it QUEUES a message sent while a
+# turn runs. What becomes of it is not known then: it is taken into that
+# turn, or it runs as the next turn, with no hook of its own (measured
+# 2.1.355; the same after an interrupt, which may fire no Stop). So the
+# message joins the running turn, strictest wins, and before 2026-12-23 it
+# kept those merged rules when it ran as its own turn: an owner's messages
+# queued behind a turn that a message from another session had started all
+# ran on that turn's restricted rights, one after another.
+#
+# So every joining message also leaves its own rules here (``queued_prompts``),
+# and ``enforce`` gives a turn its own message's rights once the transcript
+# proves that this message, and nothing else, started it
+# (``enforce._queued_turn``; :func:`own_turn_snapshot`). Until then, and
+# whenever that cannot be shown, the merged rules stand.
+
+#: How many joined messages are remembered. Past it none of them gets a turn
+#: of its own rights (``queued_full``) until a fresh turn: forgetting one
+#: would forget what it narrows.
+QUEUED_PROMPTS_MAX = 32
+
+#: How many ``joined_peers`` entries a snapshot keeps.
+JOINED_PEERS_MAX = 16
+
+
+def prompt_sha(text) -> str | None:
+    """The fingerprint a prompt is found by in the transcript."""
+    if not isinstance(text, str) or not text.strip():
+        return None
+    return hashlib.sha256(text.strip().encode("utf-8", "surrogatepass")).hexdigest()
+
+
+def _typed_text(text) -> bool:
+    """*text*, which no Telegram message accounts for, reads as typed in the
+    terminal: no Telegram marker, no command (it may be one sent raw from
+    Telegram) and none of Claude Code's own wrappers."""
+    return (isinstance(text, str) and bool(text.strip())
+            and text.lstrip()[:1] not in ("/", "<")
+            and "<cross-session-message" not in text
+            and "<agent-message" not in text
+            and "<task-notification" not in text
+            and not _has_telegram_marker(text))
+
+
+def sent_to_this_session(text) -> bool:
+    """*text* reads as this session's own person's: a Telegram message, a
+    slash command or typed text, not input from outside. For what Claude is
+    told only, never for a right."""
+    return (isinstance(text, str) and "<cross-session-message" not in text
+            and (_has_telegram_marker(text) or text.lstrip().startswith("/")
+                 or _typed_text(text)))
+
+
+def _record_joined_prompt(merged: dict, prompt_text, answer: dict,
+                          consumed: list[dict]) -> None:
+    """Remember in *merged* (the running turn's snapshot this message just
+    joined) what the message alone may do: *answer*'s rules, or, typed in
+    the terminal, everything (its row must then say a person sent it)."""
+    typed = not consumed and _typed_text(prompt_text)
+    if typed:
+        from aipager.peer_auth import UNRESTRICTED_RULES
+        rules = safety_rules(UNRESTRICTED_RULES)
+    else:
+        rules = safety_rules(answer)
+    records = [r for r in merged.get("queued_prompts") or () if isinstance(r, dict)]
+    if len(records) >= QUEUED_PROMPTS_MAX:
+        merged["queued_full"] = True
+        return
+    table = dict(merged.get("queued_rules") or {})
+    key = hashlib.sha256(json.dumps(rules, sort_keys=True).encode()).hexdigest()[:16]
+    table[key] = rules
+    merged["queued_rules"] = table
+    merged["queued_prompts"] = [*records, {
+        "sha": prompt_sha(prompt_text), "rules": key, "typed": typed,
+        "drivers": _drivers_of(consumed),
+        "authors": [a for a in (note_driver_id(n) for n in consumed) if _is_author(a)]}]
+
+
+def queued_records(snap) -> list[dict] | None:
+    """The remembered messages of *snap*, each with its ``rules`` filled in;
+    None when there are none, or when they cannot be trusted to be all of
+    what joined the turn (then nothing is ever re-read from them)."""
+    from aipager.peer_auth import well_formed_rules
+    if not isinstance(snap, dict) or snap.get("queued_full"):
+        return None
+    records, table = snap.get("queued_prompts"), snap.get("queued_rules")
+    if not isinstance(records, list) or not records or not isinstance(table, dict):
+        return None
+    peers = snap.get("joined_peers")
+    if isinstance(peers, list) and len(peers) >= JOINED_PEERS_MAX:
+        return None  # older ones may have been dropped
+    out = []
+    for r in records:
+        rules = table.get(r.get("rules")) if isinstance(r, dict) else None
+        if not isinstance(rules, dict) or not well_formed_rules(rules):
+            return None
+        out.append({**r, "rules": rules})
+    return out
+
+
+def own_turn_snapshot(current: dict, own: list[dict], waiting: list[dict],
+                      peers: list[dict], start: int, reports_from: int) -> dict:
+    """The snapshot of a turn the message(s) *own* started from Claude
+    Code's queue (records of :func:`queued_records`; ``enforce`` proved it
+    from the transcript), replacing *current*, the turn before's:
+
+    - its rules are its own messages', narrowed by everything that joined
+      since and may still come into this turn: *waiting* (the messages not
+      seen taken yet) and *peers* (``joined_peers`` entries likewise, their
+      proven rules or the peer floor);
+    - nothing else of the turn before stays: not its peer check, its joins,
+      nor its scheduled or self-woken state. Its rules are kept aside
+      (``earlier_turns``) for a background task of it that reports later
+      (:func:`narrow_for_continuation`);
+    - *start* is where the turn's own entries begin in the transcript, and
+      *reports_from* where the turn before had ended
+      (``enforce._later_continuations``).
+
+    Its origin stays to be checked at every tool call (``verify_origin``)."""
+    parts = [dict(r["rules"]) for r in [*own, *waiting]]
+    for j in peers:
+        rules = j.get("rules")
+        parts.append(safety_rules(rules) if _well_formed_rules(rules)
+                     else safety_rules(peer_floor_snapshot()))
+    rules = _strictest_rules(parts)
+    if rules.get("bypass_safety") is not True:
+        lists = safety_floor_lists()
+        for f in ("deny_paths_no_access", "deny_paths_no_write",
+                  "deny_bash_patterns"):
+            rules[f] = sorted(set(rules.get(f) or []) | set(lists[f]))
+    earlier = [safety_rules(current)]
+    if isinstance(current.get("earlier_turns"), dict):
+        earlier.append(safety_rules(current["earlier_turns"]))
+    new = {k: current[k] for k in ("origin", "style_text", "reply_context",
+                                   "note_bodies", "scope_mode") if k in current}
+    new.update(rules)
+    new["turn_origin"] = "telegram"
+    new["joined_from_telegram"] = True
+    new["verify_origin"] = True
+    new["turn_start_size"] = start
+    new["reports_from"] = reports_from
+    new["earlier_turns"] = _strictest_rules(earlier)
+    if peers:
+        new["joined_peers"] = peers
+        new["joined_from_peer"] = True
+    if waiting:
+        table = {}
+        records = []
+        for r in waiting:
+            key = hashlib.sha256(json.dumps(r["rules"], sort_keys=True)
+                                 .encode()).hexdigest()[:16]
+            table[key] = r["rules"]
+            records.append({**r, "rules": key})
+        new["queued_prompts"], new["queued_rules"] = records, table
+    drivers: list[dict] = []
+    for r in [*own, *waiting]:
+        drivers = _merge_drivers(drivers, r.get("drivers"))
+    if drivers:
+        new["drivers"] = drivers
+    return new
+
+
+def record_own_turn(session_name: str, own: list[dict], waiting: list[dict]) -> None:
+    """The session's own rights (:func:`read_own_rights`) once a queued
+    message runs as a turn of its own: that message's (*own*, *waiting*: as
+    :func:`own_turn_snapshot` takes them), narrowed by those still waiting,
+    as if it had started a fresh turn and they had joined it. Not those of
+    the turn before, which :func:`record_own_prompt` had merged in while
+    the message was only joining it."""
+    if all(r.get("typed") is True for r in [*own, *waiting]):
+        write_own_rights(session_name, {"terminal": True})
+        return
+    authors: list[int] = []
+    for r in [*own, *waiting]:
+        authors += [a for a in r.get("authors") or () if a not in authors]
+    write_own_rights(session_name, {
+        "rules": _strictest_rules([r["rules"] for r in [*own, *waiting]]),
+        "authors": authors[:8]})
+
+
+def narrow_for_continuation(session_name: str, prompt: str) -> None:
+    """A task notification, a background agent's message or a goal
+    check-in wakes the session while a queued message's own turn
+    (:func:`own_turn_snapshot`) is the one its snapshot is for. The task may
+    be an earlier turn's, which had fewer rights: the session is held to
+    the rights of the turn that launched it (its pin), or, when it names no
+    task whose launch is known, to those of every turn before
+    (``earlier_turns``). A task that message's own turn started is pinned to
+    that turn's rights, so it narrows nothing. Called when its prompt hook
+    fires and again from the transcript (``enforce._later_continuations``):
+    one taken into a running turn may fire none."""
+    pins: list = []
+    agent = agent_message_sender(prompt)
+    if agent is not None:
+        pins.append(launch_pin_for_agent(session_name, agent)
+                    or read_pin(session_name, agent))
+    elif _names_a_task(prompt):
+        for block in _task_blocks(prompt):
+            tid, task = _header_tool_use_id(block), _header_task_id(block)
+            pins.append(read_pin(session_name, task_pin_key(tid)) if tid
+                        else launch_pin_for_agent(session_name, task) if task
+                        else None)
+    # Without the lock it goes ahead: a narrowing must not wait on a stuck
+    # one, and it reads back what is there (:func:`narrow_snapshot`).
+    with snapshot_lock(session_name, timeout=5.0):
+        for _attempt in range(3):
+            cur = read_snapshot(session_name)
+            if not isinstance(cur, dict) or not isinstance(cur.get("earlier_turns"), dict):
+                return
+            parts = []
+            for pin in pins or [None]:
+                rules = pin.get("rules") if isinstance(pin, dict) else None
+                parts.append(safety_rules(rules) if _well_formed_rules(rules)
+                             else safety_rules(cur["earlier_turns"]))
+            new = narrowed_snapshot(cur, parts)
+            if safety_rules(new) == safety_rules(cur):
+                return
+            write_merged_snapshot(session_name, new)
+    log.warning("could not hold %s to the rights of an earlier turn's task",
+                session_name)
+
+
+def narrow_queued_prompts(session_name: str, rules_for) -> bool:
+    """Live reload: hold every remembered message to what its author may
+    still do (*rules_for* as in :func:`narrow_triggers`), whatever the
+    running turn's own rules are. Without the lock it goes ahead and reads
+    back what is there, as :func:`narrow_snapshot`. Never raises."""
+    try:
+        with snapshot_lock(session_name, timeout=0.05):
+            wrote = False
+            for _attempt in range(3):
+                cur = read_snapshot(session_name)
+                if not any(rules_for(uid) for r in queued_records(cur) or ()
+                           for uid in r.get("authors") or ()):
+                    return wrote  # none of them, or it is on disk
+                # The simplest answer that can never be too wide: none of
+                # them gets a turn of its own rights any more, until a
+                # fresh one.
+                write_merged_snapshot(session_name, {**cur, "queued_full": True})
+                wrote = True
+            log.warning("could not hold the queued messages of %s to their "
+                        "authors' new rights", session_name)
+            return False
+    except Exception:
+        log.debug("could not narrow the queued messages of %s", session_name,
+                  exc_info=True)
+        return False
 
 
 def has_waiting_records(session_name: str) -> bool:
@@ -2613,7 +2889,7 @@ def narrow_for_peer_join(session_name: str, content) -> bool:
             new["joined_from_peer"] = True
             prev = new.get("joined_peers") if isinstance(new.get("joined_peers"), list) else []
             new["joined_peers"] = [*prev, joined_record(sha, status, receipts, rules,
-                                                        missed=True, queued=True)][-16:]
+                                                        missed=True, queued=True)][-JOINED_PEERS_MAX:]
             write_merged_snapshot(session_name, new)
             return True
     except Exception:
@@ -3191,7 +3467,8 @@ SAFETY_FIELDS = ("bypass_safety", "confine_writes", *_LIST_FIELDS, "root")
 #: is not a rule (the turn's origin and bodies, the style and reply text).
 _KEPT_ON_NARROW = ("origin", "style_text", "reply_context", "note_bodies",
                    "scope_mode", "turn_origin", "joined_from_telegram",
-                   "drivers", *PEER_STATE_FIELDS, *SCHEDULED_STATE_FIELDS)
+                   "drivers", *PEER_STATE_FIELDS, *SCHEDULED_STATE_FIELDS,
+                   *QUEUE_STATE_FIELDS)
 
 
 def safety_rules(snap) -> dict:

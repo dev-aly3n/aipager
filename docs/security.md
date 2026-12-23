@@ -1033,10 +1033,12 @@ message's: from who really sent it, never from what it says.
   Before the receiving turn runs any tool, aipager matches the two and
   gives the turn exactly the sending turn's rights: an owner's message
   runs with the owner's rights, a member's with that member's, a message
-  typed in the sending session's terminal unrestricted.
+  typed in the sending session's terminal unrestricted. The same text
+  sent to several sessions leaves one receipt for each: a receipt is tied
+  to its own message by the id Claude Code gives both sides.
 - **No receipt, restricted rights.** A message aipager cannot match (sent
   by a Claude session or process aipager does not run, a receipt that
-  expired after an hour, a sender on another machine) runs with the
+  expired after a day, a sender on another machine) runs with the
   strictest rules plus no file changes and no web access (read and
   think only). The receiving session's own earlier rights never apply to
   it.
@@ -1084,6 +1086,17 @@ message's: from who really sent it, never from what it says.
   replacing its rights. A turn typed in the terminal that such a message
   joins runs with the message's rights (an owner's message keeps it
   unrestricted).
+- **A queued message's own turn has its own rights.** Claude Code tells
+  aipager about a message when it is queued, not when it runs. Taken into
+  the running turn, it only narrows that turn (above). Run as the next
+  turn, it gets its own sender's rights, whatever the turn before it was:
+  an owner's Telegram message queued behind a turn another session started
+  runs with the owner's rights. aipager reads which of the two happened
+  from Claude Code's own record: the turn before ended, and the next prompt
+  is exactly that message, sent in this session. Messages still waiting go
+  on narrowing it, a background task of the turn before reports with that
+  turn's rights, and when the record does not show it clearly the stricter
+  rights stay.
 - **A receipt is used by the turn that takes the message in.** While a
   message still waits in Claude Code's queue, its rights already narrow
   the running turn, but its receipt stays where it is: if Claude Code
@@ -1112,8 +1125,9 @@ message's: from who really sent it, never from what it says.
 - **A held message waits for you.** When Claude Code holds a message from
   a session in another permission mode, aipager shows it with Deliver and
   Decline and never answers it by itself. A delivered message gets its
-  rights as above (a receipt lasts an hour, so one delivered later runs
-  restricted). The card names the sender as Claude Code reports it, plus
+  rights as above (a receipt lasts a day, so one delivered later runs
+  restricted; it is dropped at once when whoever sent the message loses
+  rights). The card names the sender as Claude Code reports it, plus
   aipager's name for that session only when the kernel-verified process
   matches one aipager runs.
 
@@ -1179,8 +1193,8 @@ Known limits:
 - Claude Code can hold a message for approval in the receiving terminal
   (its `crossSessionInbound` setting, or when the two sessions run in
   different permission classes, e.g. Full access and Auto). aipager
-  shows it with Deliver and Decline (above); the receipt waits up to an
-  hour, so a message delivered later than that runs restricted.
+  shows it with Deliver and Decline (above); the receipt waits up to a
+  day, so a message delivered later than that runs restricted.
 
 ## Threat model summary
 

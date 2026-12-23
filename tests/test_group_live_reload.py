@@ -1347,3 +1347,104 @@ def test_read_instance_dir_of_a_missing_process_is_unknown():
     from aipager.wizard import daemon_io
     assert daemon_io._read_instance_dir(2 ** 22 + 7) is None
 
+
+
+# ---- a queued message's own turn, and messages to other sessions (2026-12-23) ---------
+
+def _receipt(call, *, authors, origin="telegram", session=S):
+    from aipager import peer_auth
+    assert peer_auth.write_receipt(
+        sender_session=session, chain=[{"pid": 4242, "start": 7}], message="hi",
+        rules=dict(peer_auth.UNRESTRICTED_RULES), turn_origin=origin,
+        driver={}, via=None, sender_chat=[GROUP, "group"], tool_use_id=call,
+        authors=authors)
+
+
+def _receipts_left():
+    from aipager import peer_auth
+    return {r["tool_use_id"] for r in peer_auth.peek_receipts(peer_auth.body_sha256("hi"))}
+
+
+def test_a_demoted_senders_waiting_messages_lose_their_receipts(gbot, run_async):
+    """A message to another session can wait there for hours."""
+    bot = gbot()
+    _session(bot)
+    _receipt("ada", authors=[ADA])
+    _receipt("alice", authors=[ALICE])
+    _receipt("both", authors=[ALICE, ADA])
+    _receipt("unknown", authors=[], origin="peer")
+    _receipt("terminal", authors=[], origin="terminal")
+    _receipt("gone session", authors=[ADA], session="claude-gone")
+    _write_config([_group(_members(ada="user")), _dm()])
+    run_async(bot.reload_team())
+    assert _receipts_left() == {"alice", "terminal"}
+
+
+def test_a_reload_that_takes_nothing_keeps_every_receipt(gbot, run_async):
+    bot = gbot()
+    _session(bot)
+    _receipt("ada", authors=[ADA])
+    _receipt("unknown", authors=[], origin="peer")
+    _write_config([_group(), _dm()])
+    run_async(bot.reload_team())
+    assert _receipts_left() == {"ada", "unknown"}
+
+
+def _queued_snapshot(author, role):
+    """An unverified message's turn, with *author*'s message behind it."""
+    ps.write_merged_snapshot(S, {**ps.peer_floor_snapshot(), "turn_origin": "peer",
+                                 "peer": {"status": "unverified"}})
+    ps.mark_turn_open(S)
+    ps.write_note(S, POLICY.get_role(role), _group(), None, msg_id=5, chat_id=GROUP,
+                  sender_key=(GROUP, author), author_user_id=author,
+                  body="[via Telegram · @x]\ngo", raw_text="go", scope_mode=True)
+    notify_hook._match_and_promote(S, "[via Telegram · @x]\ngo")
+    assert ps.queued_records(ps.read_snapshot(S))
+
+
+def test_a_demoted_authors_queued_message_gets_no_turn_of_its_old_rights(gbot, run_async):
+    bot = gbot()
+    _session(bot, status=Status.BUSY)
+    _queued_snapshot(ADA, "admin")
+    _write_config([_group(_members(ada=None)), _dm()])
+    run_async(bot.reload_team())
+    assert ps.queued_records(ps.read_snapshot(S)) is None
+
+
+def test_a_hold_that_a_message_overwrote_is_written_again(gbot, monkeypatch):
+    """The hook may write the same file at the same moment."""
+    _queued_snapshot(ADA, "admin")
+    old, real, wrote = ps.read_snapshot(S), ps.write_merged_snapshot, []
+
+    def write(name, snap):
+        real(name, snap)
+        wrote.append(1)
+        if len(wrote) == 1:
+            real(name, old)
+    monkeypatch.setattr(ps, "write_merged_snapshot", write)
+    assert ps.narrow_queued_prompts(S, lambda uid: [ps.floor_snapshot()] if uid == ADA else None)
+    assert len(wrote) == 2
+    assert ps.queued_records(ps.read_snapshot(S)) is None
+
+
+def test_another_members_demotion_leaves_the_queued_message_alone(gbot, run_async):
+    bot = gbot()
+    _session(bot, status=Status.BUSY)
+    _queued_snapshot(ADA, "admin")
+    _write_config([_group(_members(bob=None)), _dm()])
+    run_async(bot.reload_team())
+    assert ps.queued_records(ps.read_snapshot(S))
+
+
+def test_whoever_the_running_snapshot_names_is_reached(gbot, run_async):
+    """The daemon takes the turn for bob's; its rights are ada's."""
+    bot = gbot()
+    sess = _session(bot, status=Status.BUSY)
+    sess.turn_sender_id = BOB
+    snap = ps.resolve_snapshot(POLICY.get_role("admin"), _group(), None)
+    snap.update(turn_origin="telegram", joined_from_telegram=True,
+                drivers=[{"user_id": ADA, "label": "ada", "role": "admin"}])
+    ps.write_merged_snapshot(S, snap)
+    _write_config([_group(_members(ada=None)), _dm()])
+    run_async(bot.reload_team())
+    assert "Bash" in ps.read_snapshot(S)["deny_tools"]

@@ -398,6 +398,7 @@ def _fresh_floor(snap) -> bool:
         return False
     rest.pop("style_text", None)
     rest.pop("reply_context", None)
+    rest.pop("prompt_sha", None)  # which prompt it was written for
     return rest.pop("turn_origin") == "terminal" and rest == ps.FLOOR_SNAPSHOT
 
 

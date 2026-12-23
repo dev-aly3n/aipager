@@ -170,6 +170,7 @@ def test_empty_directory_merges_to_the_floor():
     assert snap.pop("turn_origin") == "terminal"
     assert snap.pop("verify_origin") is True
     assert snap.pop("style_text") == "" and snap.pop("reply_context") == ""
+    assert snap.pop("prompt_sha") == ps.prompt_sha("anything at all")
     assert snap == ps.FLOOR_SNAPSHOT
 
 

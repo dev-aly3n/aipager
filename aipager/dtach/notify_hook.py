@@ -407,6 +407,10 @@ def _match_and_promote(
                 # failed pick-up, and the mark set above stays.
                 merged = snapshot_after_failure(session, prompt_text,
                                                 turn_open=turn_open)
+            if drift and turn_open:
+                # Another session's text in a form not known: which row it
+                # becomes cannot be told (``enforce._queued_turn``).
+                merged["queued_full"] = True
             if not turn_open:
                 # Where this turn starts in the transcript: what was written
                 # before it belongs to earlier turns ("peer message
@@ -750,6 +754,7 @@ def _start_self_woken_turn(session: str, transcript_path, prompt: str) -> bool:
     marked the turn for an origin check)."""
     from aipager.policy_snapshot import (
         floor_snapshot,
+        narrow_for_continuation,
         read_snapshot,
         self_woken_snapshot,
         snapshot_lock,
@@ -758,6 +763,9 @@ def _start_self_woken_turn(session: str, transcript_path, prompt: str) -> bool:
         write_merged_snapshot,
     )
     if turn_is_open(session) or turn_ended_lately(session):
+        # The job's snapshot stays, unless it is a queued message's own
+        # turn's and this wake-up reports an earlier turn's task.
+        narrow_for_continuation(session, prompt)
         return False
     # Claude Code writes this prompt's row after this hook and before the
     # turn's first tool call (measured, 2.1.336): the turn starts here.
@@ -838,7 +846,24 @@ def _write_send_receipt(data: dict, rules: dict, info: dict) -> None:
         driver=_driver_for_receipt(snap, turn_origin, rules),
         via=peer.get("sender_session") if turn_origin == "peer" else None,
         sender_chat=session_chat(session),
-        to=(data.get("tool_input") or {}).get("to") or "")
+        to=(data.get("tool_input") or {}).get("to") or "",
+        tool_use_id=data.get("tool_use_id"),
+        authors=[d.get("user_id") for d in snap.get("drivers") or ()
+                 if isinstance(d, dict)])
+
+
+def _bind_send_receipt(data: dict) -> None:
+    """The send went out: tie its receipt to the message id Claude Code
+    gave it (``msg_id``, 2.1.355), which the receiving session's record
+    carries too. The same text sent to several sessions leaves one receipt
+    for each, and the first receiver must not use up the others'."""
+    from aipager import peer_auth
+    message = (data.get("tool_input") or {}).get("message")
+    response = data.get("tool_response")
+    if isinstance(message, str) and isinstance(response, dict):
+        peer_auth.bind_receipt(peer_auth.body_sha256(message),
+                               tool_use_id=data.get("tool_use_id"),
+                               msg_id=response.get("msg_id"))
 
 
 def _drop_send_receipt(data: dict) -> None:
@@ -851,7 +876,8 @@ def _drop_send_receipt(data: dict) -> None:
         return
     chain = peer_auth.sender_chain(session)
     if chain:
-        peer_auth.drop_receipts(peer_auth.body_sha256(message), chain)
+        peer_auth.drop_receipts(peer_auth.body_sha256(message), chain,
+                                data.get("tool_use_id"))
 
 
 #: Tools whose call starts work that reports back later with a
@@ -1448,6 +1474,13 @@ def _run(session: str, cap_slot: list, worker: dict | None = None) -> None:
             raise
         except Exception as e:
             _debug(f"agent launch link error: {e}")
+        if data.get("tool_name") == "SendMessage":
+            try:
+                _bind_send_receipt(data)
+            except MemoryError:
+                raise
+            except Exception as e:
+                _debug(f"receipt bind error: {e}")
         _udp(data)
     elif hook_event_name == "PostToolUseFailure":
         if data.get("tool_name") == "SendMessage":
@@ -1633,6 +1666,12 @@ def _run(session: str, cap_slot: list, worker: dict | None = None) -> None:
             # A message from another session: tell Claude its rights come
             # from the sender aipager verifies, not from what it says.
             peer_notice = snap.get("peer_notice", "")
+            from aipager.policy_snapshot import sent_to_this_session
+            if peer_notice and sent_to_this_session(prompt_text):
+                # Not that message, but one sent while its turn runs.
+                from aipager.peer_auth import NOTICE_BESIDE_PEER_TURN
+                peer_notice = ("" if snap.get("bypass_safety") is True
+                               else NOTICE_BESIDE_PEER_TURN)
             # A missing, corrupt, or old-shape snapshot must not crash
             # the hook — filter out anything that isn't actually a
             # string (e.g. a stray int from manual editing) rather than

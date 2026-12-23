@@ -3452,6 +3452,11 @@ class SessionOpsMixin:
             except Exception:
                 log.debug("[%s] safety halt interrupt failed", sess.label,
                           exc_info=True)
+        # Interrupted like /stop: the turn is over (roadmap 8.77). Said now,
+        # not after the messages below, which can take many seconds: a
+        # message sent meanwhile starts a turn of its own, and its mark must
+        # not be cleared by this turn's halt (2026-12-23: 19 s).
+        _clear_turn_open(sess.name)
         # 2. Cancel the spinner (the piece whose absence wedged "thinking"),
         # and a self-woken turn's deferred card with it (roadmap 8.32) —
         # same reasoning, and the same card lock, as `_stop_session_core`.
@@ -3502,8 +3507,6 @@ class SessionOpsMixin:
         sess.close_all_prompts()  # every open prompt (roadmap 8.120)
         sess.pending_permission = None
         sess.status = Status.IDLE
-        # Interrupted like /stop: the turn is over (roadmap 8.77).
-        _clear_turn_open(sess.name)
         sess.turn_sender_id = None
         sess.trigger_msg_id = None
         sess.busy_card_trigger = None

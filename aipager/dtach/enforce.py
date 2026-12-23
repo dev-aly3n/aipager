@@ -24,9 +24,11 @@ from typing import Iterator
 from aipager import peer_auth, safety, send_check
 from aipager.dtach import timed_check
 from aipager.policy_snapshot import (
+    JOINED_PEERS_MAX,
     LOOP_SENTINELS,
     SCHEDULING_TOOLS,
     adopt_loop_rules,
+    agent_message_sender,
     PRIOR_TURN,
     floor_snapshot,
     join_absorbed_peer,
@@ -36,13 +38,18 @@ from aipager.policy_snapshot import (
     read_trigger,
     marked_for_verification,
     merge_snapshots,
+    narrow_for_continuation,
     narrowed_for_join,
     narrowed_snapshot,
+    own_turn_snapshot,
     peer_floor_snapshot,
+    prompt_sha,
+    queued_records,
     read_pin,
     read_snapshot,
     receipt_rules,
     record_own_terminal,
+    record_own_turn,
     reply_context_path,
     safety_floor_lists,
     safety_rules,
@@ -109,9 +116,11 @@ def _open_path(path):
 
 
 def _iter_raw_lines_reversed(
-    path: str | Path, chunk_bytes: int = 65536,
+    path: str | Path, chunk_bytes: int = 65536, end: int | None = None,
 ) -> Iterator[bytes]:
-    """Yield the raw lines of ``path`` last first, as bytes.
+    """Yield the raw lines of ``path`` last first, as bytes (with *end*,
+    of its first *end* bytes: a caller that counts offsets back from it is
+    not thrown off by a file that grows).
 
     Yields exactly ``data.split(b"\\n")`` reversed: the empty piece after
     a final newline is yielded, ``\\r`` is kept, and a file with no
@@ -129,7 +138,7 @@ def _iter_raw_lines_reversed(
     """
     with _open_path(path) as f:
         f.seek(0, os.SEEK_END)
-        pos = f.tell()
+        pos = f.tell() if end is None else min(end, f.tell())
         pending: list[bytes] = []  # pieces of the open line, newest first
         while pos > 0:
             read_size = min(chunk_bytes, pos)
@@ -838,6 +847,370 @@ def _self_view(early, path, bodies):
             "untrusted": region["untrusted"] or region["outside"],
             "blocked": region["blocked"]}
     return scan, early, False
+
+
+# ---- A queued message's own turn -------------------------------------------
+#
+# See "A queued message's own turn" in :mod:`aipager.policy_snapshot`: the
+# proof, read from the transcript, that a message which joined the turn
+# before (its UserPromptSubmit fired when it was queued) runs as this turn's
+# own prompt.
+
+#: The ``system`` row Claude Code writes when a turn is over. Not
+#: ``stop_hook_summary``: it is written for a Stop a hook blocked too, after
+#: which the same turn goes on (measured, 2.1.355: then no ``turn_duration``).
+_TURN_END_SUBTYPE = "turn_duration"
+#: The row Claude Code writes when a person interrupts a turn (Escape),
+#: which may fire no Stop hook: ``[Request interrupted by user]``, or
+#: ``... for tool use]``.
+_INTERRUPTED = re.compile(r"\[Request\x20interrupted\x20by\x20user(?:\x20for\x20tool\x20use)?\]")
+_ASSISTANT_TYPE = re.compile(rb'"type"\s*:\s*"assistant"')
+_SYSTEM_TYPE = re.compile(rb'"type"\s*:\s*"system"')
+
+#: How long a main-thread call that would be REFUSED waits for Claude Code
+#: to write its own row, when a queued message may be what started this turn.
+#: A call that is allowed anyway never waits.
+QUEUED_ROW_WAIT_SECONDS = 1.0
+
+
+def _turn_rows(path, start: int, size: int) -> Iterator[tuple[int, str, dict | None, bytes]]:
+    """The rows of *path* between *start* and *size* that say how its turns
+    went, last first: ``(offset, what, entry, raw)``, *what* one of
+    ``tool_result``, ``assistant``, ``turn_end`` (its system row or an
+    interrupt), ``user`` (any other user row), ``queue`` (a queue operation
+    or an attachment). ``assistant`` rows are told by their bytes and not
+    parsed (*entry* None: a turn can hold thousands); :func:`_is_main_reply`
+    parses the one that decides."""
+    after = size
+    for raw in _iter_raw_lines_reversed(path, end=size):
+        at = after - len(raw)
+        after = at - 1
+        if at < start:
+            return
+        if not raw.strip():
+            continue
+        parse = _needs_parse(raw, sticky=False)
+        if not parse:
+            if b'"user"' in raw and _USER_TYPE.search(raw):
+                yield at, "tool_result", None, raw
+                continue
+            if b'"assistant"' in raw and _ASSISTANT_TYPE.search(raw):
+                yield at, "assistant", None, raw
+                continue
+            if not (b'"system"' in raw and _SYSTEM_TYPE.search(raw)):
+                continue
+        try:
+            entry = json.loads(raw)
+        except (ValueError, RecursionError):
+            continue  # a line still being written
+        if not isinstance(entry, dict) or entry.get("isSidechain") is True:
+            continue
+        etype = entry.get("type")
+        if etype == "assistant":
+            yield at, "assistant", None, raw
+        elif etype == "system" and entry.get("subtype") == _TURN_END_SUBTYPE:
+            yield at, "turn_end", entry, raw
+        elif etype in ("queue-operation", "attachment"):
+            yield at, "queue", entry, raw
+        elif etype == "user":
+            if _is_tool_result(entry):
+                yield at, "tool_result", entry, raw
+            elif (_origin_kind(entry)[0] == ""
+                    and _INTERRUPTED.fullmatch(_user_text(entry).strip())):
+                yield at, "turn_end", entry, raw
+            else:
+                yield at, "user", entry, raw
+
+
+def _is_main_reply(raw: bytes) -> bool:
+    """A row :func:`_turn_rows` took for an assistant row is one, of the
+    session's main thread (a progress row can quote one of an agent)."""
+    try:
+        entry = json.loads(raw)
+    except (ValueError, RecursionError):
+        return True  # cannot be told: the stricter answer
+    return (not isinstance(entry, dict)
+            or (entry.get("type") == "assistant" and entry.get("isSidechain") is not True))
+
+
+def _own_prompt_sha(entry: dict) -> tuple[str | None, bool]:
+    """``(fingerprint, a person sent it)`` of a user row that is one of this
+    session's own prompts, else ``(None, False)``: input from outside, a
+    continuation, a scheduled prompt."""
+    kind, _origin = _origin_kind(entry)
+    text = _user_text(entry)
+    if text.startswith("<command-"):
+        # A slash command: its row holds the name and arguments apart.
+        text = _typed_command(text) or text
+    if (kind not in _LOCAL_KINDS or _scheduled_fire(entry)
+            or text.lstrip().startswith(_TASK_NOTIFICATION_PREFIX)):
+        return None, False
+    return prompt_sha(text), kind == "human"
+
+
+def _queued_turn(path, snap: dict, tool_use_id) -> tuple[dict | None, bool]:
+    """``(found, written)``: *found* tells which messages that joined the
+    snapshot's turn (:func:`aipager.policy_snapshot.queued_records`)
+    started the turn the call *tool_use_id* is in, or is None when the
+    transcript does not prove that any did; *written* whether this call's
+    own row is there (every row before it is then, too).
+
+    The proof, all of it needed, read backwards from this call:
+
+    - the newest prompt is a remembered message's: exactly its text, a row
+      Claude Code records as this session's own (a peer's, a channel's, a
+      notification's or a scheduled prompt's never is), a person's when it
+      was typed in the terminal;
+    - several prompts in a row (taken from the queue together) must all be;
+    - right before them the turn before ENDED (Claude Code's own rows for
+      it, or an interrupt). Without that a message may have been taken into
+      a turn still running, whose rights then stand;
+    - this call is not of the turn before (its row is not further back);
+    - it all lies after the turn before began (``turn_start_size``), and a
+      row with that turn's own prompt's text counts once for that turn.
+
+    *found*: ``own`` (the messages that started it), ``waiting`` (those not
+    seen taken before it began: they may still come into it) and ``peers``
+    (``joined_peers`` entries likewise), ``start`` (the first of its rows)
+    and ``reports_from`` (just after the turn before ended)."""
+    records = queued_records(snap)
+    start = snap.get("turn_start_size")
+    if (records is None or not path or not isinstance(start, int)
+            or isinstance(start, bool) or start < 0):
+        return None, True
+    call = (tool_use_id.encode("utf-8", "replace")
+            if isinstance(tool_use_id, str) and tool_use_id else None)
+    known: dict = {}
+    for r in records:
+        if isinstance(r.get("sha"), str):
+            known.setdefault(r["sha"], []).append(r)
+    own: list[str] = []      # the prompts that started this turn, newest first
+    first = None             # where the oldest of them begins
+    after_end = 0            # where the turn before them had ended
+    ended = written = False
+    before: list[str] = []   # prompts of the turns before, newest first
+    ops: list[dict] = []
+    peer_rows: list = []
+    try:
+        size = os.stat(path).st_size
+        if size < start:
+            return None, True
+        for at, what, entry, raw in _turn_rows(path, start, size):
+            if call is not None and what in ("assistant", "tool_result") and call in raw:
+                if first is not None:
+                    return None, True  # a call of a turn before
+                written = True
+            if ended:
+                if what == "queue":
+                    ops.append(entry)
+                elif what == "user":
+                    kind, origin = _origin_kind(entry)
+                    if kind == "peer" and not _own_agent(origin):
+                        peer_rows.append(_peer_sha(origin))
+                    elif not _is_injected(entry):
+                        sha, _person = _own_prompt_sha(entry)
+                        if sha is not None:
+                            before.append(sha)
+                continue
+            if what == "turn_end":
+                if first is None:
+                    return None, written  # its prompt is not written yet
+                ended, after_end = True, at + len(raw) + 1
+            elif what == "tool_result" or what == "assistant":
+                if first is not None and (what == "tool_result" or _is_main_reply(raw)):
+                    return None, written  # may be taken into a running turn
+            elif what == "user":
+                kind, origin = _origin_kind(entry)
+                if kind in _LOCAL_KINDS and _is_injected(entry) \
+                        and not _scheduled_fire(entry):
+                    continue  # Claude Code's own note, of whatever turn
+                sha, person = _own_prompt_sha(entry)
+                match = [r for r in known.get(sha, ())
+                         if person or r.get("typed") is not True]
+                if not match:
+                    return None, written
+                own.append(sha)
+                first = at
+    except (OSError, ValueError):
+        return None, True
+    if not ended or first is None:
+        return None, written
+    base = snap.get("prompt_sha")
+    if isinstance(base, str) and before and before[-1] == base:
+        before.pop()  # the turn before's own prompt, no message's
+    elif isinstance(base, str) and base in own:
+        return None, written  # maybe that prompt itself, written late
+    ops.reverse()
+    found = _taken_before(records, snap, own, before, ops, peer_rows)
+    return {**found, "start": first, "reports_from": after_end}, written
+
+
+def _taken_before(records: list[dict], snap: dict, own: list[str], before: list[str],
+                  ops: list[dict], peer_rows: list) -> dict:
+    """:func:`_queued_turn`'s answer: what of *records* and of the messages
+    from other sessions was already taken before this turn (as a prompt of
+    its own, or into a turn: Claude Code wrote either down), and so no
+    longer narrows it. Counted per text, oldest first, as its queue is."""
+    attached: dict = {}
+    removed: dict = {}
+    for op in ops:
+        if op.get("type") == "attachment":
+            att = op.get("attachment")
+            if (isinstance(att, dict) and att.get("type") == "queued_command"
+                    and _origin_kind(att)[0] in _LOCAL_KINDS):
+                sha = prompt_sha(att.get("prompt"))
+                attached[sha] = attached.get(sha, 0) + 1
+        elif op.get("operation") == "remove" and op.get("reason") == _ABSORBED:
+            sha = prompt_sha(op.get("content"))
+            removed[sha] = removed.get(sha, 0) + 1
+    gone: dict = {}
+    for sha in {*attached, *removed, *before}:
+        gone[sha] = (before.count(sha)
+                     + max(attached.get(sha, 0), removed.get(sha, 0)))
+    left = []
+    for r in records:
+        if gone.get(r.get("sha"), 0) > 0:
+            gone[r["sha"]] -= 1
+        else:
+            left.append(r)
+    # The same text sent twice, by people with different rights: which of
+    # them this is cannot be told, so every one left counts for the turn.
+    mine = [r for r in left if r.get("sha") in own]
+    counts = {sha: own.count(sha) for sha in own}
+    waiting = []
+    for r in left:
+        if counts.get(r.get("sha"), 0) > 0:
+            counts[r["sha"]] -= 1
+        else:
+            waiting.append(r)
+    _shas, _queued, absorbed = _taken_peers(ops)
+    peers_gone = {sha: peer_rows.count(sha) for sha in peer_rows}
+    for sha, seen in absorbed.items():
+        peers_gone[sha] = peers_gone.get(sha, 0) + seen["count"]
+    peers = []
+    base = snap.get("peer")
+    if isinstance(base, dict) and peers_gone.get(base.get("body_sha256"), 0) > 0:
+        peers_gone[base["body_sha256"]] -= 1  # the turn before's own message
+    for j in snap.get("joined_peers") or ():
+        if not isinstance(j, dict):
+            continue
+        if peers_gone.get(j.get("body_sha256"), 0) > 0:
+            peers_gone[j["body_sha256"]] -= 1
+        else:
+            peers.append(j)
+    return {"own": mine, "waiting": waiting, "peers": peers}
+
+
+def _queued_row_wait() -> None:
+    """One step of :func:`_wait_for_own_turn` (a seam for the tests)."""
+    time.sleep(SELF_ROW_WAIT_STEP)
+
+
+def _later_continuations(path, snap: dict) -> list[str]:
+    """The texts of the task notifications and background agents' messages
+    since the turn before *snap*'s (a queued message's own) ended, as a
+    prompt of their own or taken into it (its attachment or its queue line,
+    either is enough): an earlier turn's task may be what reports
+    (:func:`aipager.policy_snapshot.narrow_for_continuation`)."""
+    start = snap.get("reports_from")
+    if not path or not isinstance(start, int) or isinstance(start, bool) or start < 0:
+        return []
+    out = []
+    try:
+        for _at, what, entry, _raw in _turn_rows(path, start, os.stat(path).st_size):
+            text = ""
+            if what == "user":
+                text = _user_text(entry)
+            elif what == "queue" and entry.get("type") == "attachment":
+                att = entry.get("attachment")
+                if isinstance(att, dict) and att.get("type") == "queued_command":
+                    text = att.get("prompt")
+            elif (what == "queue" and entry.get("operation") == "remove"
+                    and entry.get("reason") == _ABSORBED):
+                text = entry.get("content")
+            if isinstance(text, str) and (
+                    text.lstrip().startswith(_TASK_NOTIFICATION_PREFIX)
+                    or agent_message_sender(text) is not None):
+                out.append(text)
+    except (OSError, ValueError):
+        return []
+    return out
+
+
+def _with_own_turn(session: str, early, data: dict):
+    """*early*, or the snapshot of this turn's own message, written, when
+    the transcript proves that a message queued behind the turn before
+    started this turn (:func:`_queued_turn`). Main thread only: a background
+    agent keeps to its own pin and the snapshot as it stands. Never
+    read-only (:func:`_read_only`), never for a snapshot that has the
+    owner's rights already (nothing could be given back). When this call's
+    own row is not written yet, it says so (``own_turn_unwritten``): refused,
+    the call waits for it (:func:`_wait_for_own_turn`)."""
+    if not isinstance(early, dict) or data.get("agent_id") or _read_only():
+        return early
+    path = data.get("transcript_path")
+    if (queued_records(early) is not None
+            and not (early.get("bypass_safety") is True and early.get("root") is None)):
+        early = _own_turn_begun(session, early, path, data.get("tool_use_id"))
+    if isinstance(early, dict) and isinstance(early.get("earlier_turns"), dict):
+        reports = _later_continuations(path, early)
+        for text in reports:
+            narrow_for_continuation(session, text)
+        if reports:
+            early = _readable_snapshot(session)
+    return early
+
+
+def _own_turn_begun(session: str, early: dict, path, tool_use_id):
+    found, written = _queued_turn(path, early, tool_use_id)
+    if found is None and not written and isinstance(tool_use_id, str):
+        _cur["info"]["own_turn_unwritten"] = {"decided_from": early.get("turn_start_size")}
+    if found is None or not found["own"]:
+        return early
+    with snapshot_lock(session, timeout=5.0) as held:
+        if not held:
+            return early
+        cur = read_snapshot(session)
+        if not isinstance(cur, dict):
+            return early
+        if queued_records(cur) is None:
+            return cur  # another call did it, or a reload took it away
+        found, _written = _queued_turn(path, cur, tool_use_id)
+        if found is None or not found["own"]:
+            return cur
+        # The next message's row can only come after this one's.
+        new = own_turn_snapshot(cur, found["own"], found["waiting"],
+                                found["peers"], found["start"] + 1,
+                                found["reports_from"])
+        write_merged_snapshot(session, new)
+        record_own_turn(session, found["own"], found["waiting"])
+        return new
+
+
+def _wait_for_own_turn(data: dict, decided_from) -> bool:
+    """A call was refused, and its own row is not in the transcript yet:
+    Claude Code writes its rows around a turn's first tool call. Wait for
+    them a moment. True once they show that a queued message's own turn
+    began, or once another call of that turn, made in parallel, has found so
+    (the snapshot is no longer for the turn that began at *decided_from*):
+    the call is then decided again."""
+    session = data.get("session", "")
+    waited = 0.0
+    while waited < QUEUED_ROW_WAIT_SECONDS:
+        _queued_row_wait()
+        waited += SELF_ROW_WAIT_STEP
+        snap = _readable_snapshot(session)
+        if isinstance(snap, dict) and snap.get("turn_start_size") != decided_from:
+            return True
+        if queued_records(snap) is None:
+            return False
+        found, written = _queued_turn(data.get("transcript_path"), snap,
+                                      data.get("tool_use_id"))
+        if found is not None:
+            return bool(found["own"])
+        if written:
+            return False
+    return False
 
 
 def _strictest(rules: list[dict]) -> dict:
@@ -1609,6 +1982,17 @@ def decide_full(data: dict, *, read_only: bool = False) -> tuple[dict | None, di
             return _send_block(data, block), None, _cur["info"]
     try:
         block = _decide(data)
+        info = _cur["info"]
+        maybe = info.get("own_turn_unwritten")
+        if (block is not None and not block.get("soft") and maybe
+                and _wait_for_own_turn(data, maybe["decided_from"])):
+            # Decided again, for the turn it is really in. What the first
+            # decision said to Claude about another session's message
+            # (``context``) was about the turn before; the daemon still
+            # hears of a check it settled.
+            _cur = {**_cur, "rules": None,
+                    "info": {k: info[k] for k in ("peer_resolved",) if k in info}}
+            block = _decide(data)
     except Exception as exc:
         _decide_error = exc  # for the hook's problem report, after its answer
         block = fail_closed(data)
@@ -1827,7 +2211,8 @@ def _resolve_pending_peer(session: str, scan: dict, info: dict, *,
         if (origin and isinstance(want, str) and _peer_sha(origin) == want
                 and pid is not None):
             receipts = peer_auth.claim_receipts(
-                want, pid=pid, start=start, exclude_session=session)
+                want, pid=pid, start=start, exclude_session=session,
+                msg_id=origin.get("msg_id"))
             if not receipts:
                 record = joined_record_for(cur, want, pid, start)
         if record is not None:
@@ -1924,8 +2309,9 @@ def _absorbed_join(session: str, cur: dict, origin: dict, info: dict) -> dict:
     pid = _as_int(origin.get("verifiedPeerPid")) if isinstance(origin, dict) else None
     start = (_as_int(origin.get("verifiedPeerProcStart"))
              if isinstance(origin, dict) else None)
-    receipts = peer_auth.claim_receipts(sha, pid=pid, start=start,
-                                        exclude_session=session)
+    receipts = peer_auth.claim_receipts(
+        sha, pid=pid, start=start, exclude_session=session,
+        msg_id=origin.get("msg_id") if isinstance(origin, dict) else None)
     new, rec = join_absorbed_peer(session, cur, receipts)
     write_merged_snapshot(session, new)
     status = rec.get("status")
@@ -2015,7 +2401,7 @@ def _narrowed(cur, rules_list: list[dict], record: list[dict] | None,
         new["joined_from_peer"] = True
     if record:
         prev = new.get("joined_peers") if isinstance(new.get("joined_peers"), list) else []
-        new["joined_peers"] = [*prev, *record][-16:]
+        new["joined_peers"] = [*prev, *record][-JOINED_PEERS_MAX:]
     return new
 
 
@@ -2041,18 +2427,20 @@ def _guard_peer_origin(session: str, snap, scan: dict) -> dict | None:
     return None
 
 
-def _named_sender(absorbed) -> tuple[int | None, int | None]:
+def _named_sender(absorbed) -> tuple[int | None, int | None, str | None]:
     """The verified sender process of a message taken into the turn, when
     Claude Code recorded exactly one for its body (its ``queued_command``
-    attachments); else ``(None, None)``: its receipts are claimed by body
-    hash, as a join claims them."""
+    attachments), and the message's id when only one message had that body;
+    else ``None`` for each: its receipts are claimed by body hash, as a
+    join claims them."""
     origins = (absorbed.get("origins") if isinstance(absorbed, dict) else None) or ()
     pids = {(_as_int(o.get("verifiedPeerPid")), _as_int(o.get("verifiedPeerProcStart")))
             for o in origins if isinstance(o, dict)
             and _as_int(o.get("verifiedPeerPid")) is not None}
     if len(pids) == 1:
-        return next(iter(pids))
-    return None, None
+        ids = {o.get("msg_id") for o in origins if isinstance(o, dict)}
+        return (*next(iter(pids)), next(iter(ids)) if len(ids) == 1 else None)
+    return None, None, None
 
 
 def _waiting_shas(snap) -> set:
@@ -2090,7 +2478,8 @@ def _own_turn_of_a_waiting_message(session: str, sha: str, scan: dict) -> dict:
         if sha not in _waiting_shas(cur):
             return cur  # another call settled it meanwhile
         receipts = (peer_auth.claim_receipts(sha, pid=pid, start=start,
-                                             exclude_session=session)
+                                             exclude_session=session,
+                                             msg_id=entry.get("msg_id"))
                     if pid is not None else [])
         rules, status = receipt_rules(session, receipts)
         new = narrowed_snapshot(cur, [rules])
@@ -2144,9 +2533,10 @@ def _missed_joins(session: str, snap, scan: dict) -> dict | None:
         retired: set = set()
         absorbed = scan.get("peer_absorbed") or {}
         for sha in dict.fromkeys(taken):
-            pid, start = _named_sender(absorbed.get(sha))
+            pid, start, msg_id = _named_sender(absorbed.get(sha))
             receipts = (peer_auth.claim_receipts(sha, pid=pid, start=start,
-                                                 exclude_session=session)
+                                                 exclude_session=session,
+                                                 msg_id=msg_id)
                         if sha else [])
             if sha in waiting:
                 # Narrowed while it waited; taken in now: its receipts are
@@ -2179,7 +2569,7 @@ def _missed_joins(session: str, snap, scan: dict) -> dict | None:
         prev = [({k: v for k, v in j.items() if k != "queued"}
                  if isinstance(j, dict) and j.get("body_sha256") in retired else j)
                 for j in prev]
-        new["joined_peers"] = [*prev, *record][-16:]
+        new["joined_peers"] = [*prev, *record][-JOINED_PEERS_MAX:]
         write_merged_snapshot(session, new)
         return new
 
@@ -2329,7 +2719,7 @@ def _decide(data: dict):
         return {"tool": tool_name, "reason": peer_auth.SCHEDULE_FULL_REASON,
                 "soft": True}
 
-    early = _readable_snapshot(session)
+    early = _with_own_turn(session, _readable_snapshot(session), data)
     pin = read_pin(session, agent_id) if (session and agent_id) else None
     marked = marked_for_verification(early) or verify_origin_flagged(session)
 
