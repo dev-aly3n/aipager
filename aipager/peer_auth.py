@@ -868,6 +868,16 @@ SOFT_DENY_REASON = (
 )
 
 
+#: A turn a cross-session notice started whose rights could not be told
+#: (:mod:`aipager.idle_notice`): refused, never halted.
+NOTICE_UNPROVEN_REASON = (
+    "this turn was started by an automatic notice about another session, and "
+    "aipager could not tell what rights that session has, so this tool is off "
+    "for this turn. Tell the user what the notice says; they can ask for the "
+    "rest in a message"
+)
+
+
 def notice_verified(sender_label: str, driver: dict) -> str:
     """The model-facing line once a receipt verified the sender."""
     who = driver_phrase(driver)

@@ -718,6 +718,7 @@ def _settle_turn(data: dict, udp) -> None:
         raise
     except Exception as e:
         _debug(f"peer check at the turn end failed: {e}")
+    _note_turn_end(session, data)
     if data.get("hook_event_name") != "Stop":
         return
     try:
@@ -744,6 +745,47 @@ def _own_agent_message(prompt: str) -> bool:
         return False
 
 
+def _cross_session_notice(prompt: str) -> bool:
+    """*prompt* opens as one of Claude Code's notices about another session
+    (:mod:`aipager.idle_notice`). Never raises."""
+    try:
+        from aipager.idle_notice import is_notice
+        return is_notice(prompt)
+    except Exception:
+        return False
+
+
+def _note_prompt(session: str) -> None:
+    """A prompt came, before anything reads or writes the turn's state:
+    recorded for a session that watches this one
+    (:mod:`aipager.idle_notice`). Never raises."""
+    try:
+        from aipager.idle_notice import note_prompt
+        from aipager.policy_snapshot import turn_is_open
+        note_prompt(session, running=turn_is_open(session))
+    except MemoryError:
+        raise
+    except Exception as e:
+        _debug(f"turn record error: {e}")
+
+
+def _note_turn_end(session: str, data: dict) -> None:
+    """The turn that ends now ran with these rights: the same record. After
+    a pending sender check was settled, before the turn-open mark goes.
+    Never raises."""
+    try:
+        from aipager.dtach import enforce
+        from aipager.idle_notice import note_turn_end
+        from aipager.policy_snapshot import read_snapshot
+        snap = read_snapshot(session)
+        note_turn_end(session, enforce.turn_rules(data),
+                      snap.get("earlier_turns") if isinstance(snap, dict) else None)
+    except MemoryError:
+        raise
+    except Exception as e:
+        _debug(f"turn record error: {e}")
+
+
 def _start_self_woken_turn(session: str, transcript_path, prompt: str) -> bool:
     """A ``<task-notification>`` prompt with no job of *session* running
     (no turn-open mark, the last turn end settled): write the self-woken
@@ -764,8 +806,10 @@ def _start_self_woken_turn(session: str, transcript_path, prompt: str) -> bool:
     )
     if turn_is_open(session) or turn_ended_lately(session):
         # The job's snapshot stays, unless it is a queued message's own
-        # turn's and this wake-up reports an earlier turn's task.
-        narrow_for_continuation(session, prompt)
+        # turn's and this wake-up reports an earlier turn's task (a notice
+        # about another session reports none: ``enforce`` narrows its turn).
+        if not _cross_session_notice(prompt):
+            narrow_for_continuation(session, prompt)
         return False
     # Claude Code writes this prompt's row after this hook and before the
     # turn's first tool call (measured, 2.1.336): the turn starts here.
@@ -882,7 +926,9 @@ def _drop_send_receipt(data: dict) -> None:
 
 #: Tools whose call starts work that reports back later with a
 #: ``<task-notification>`` naming the call (``<tool-use-id>``).
-_BACKGROUND_TOOLS = frozenset({"Agent", "Task", "Monitor"})
+#: SendMessage starts a finished agent again: its next report names that
+#: call, not the one that launched it.
+_BACKGROUND_TOOLS = frozenset({"Agent", "Task", "Monitor", "SendMessage"})
 
 
 def _launches_background_task(data: dict) -> bool:
@@ -913,8 +959,13 @@ def _pin_task(data: dict, rules: dict, info: dict) -> None:
     snap = info.get("snapshot") if isinstance(info.get("snapshot"), dict) else {}
     authors = [d.get("user_id") for d in snap.get("drivers") or ()
                if isinstance(d, dict) and isinstance(d.get("user_id"), int)]
-    write_pin(session, key, {"rules": peer_auth.rules_of(rules), "at": time.time(),
-                             "authors": authors[:8]})
+    pin = {"rules": peer_auth.rules_of(rules), "at": time.time(),
+           "authors": authors[:8]}
+    if data.get("tool_name") == "SendMessage":
+        pin["tool"] = "SendMessage"  # the agent's own launch counts too
+        from aipager.idle_notice import record_request
+        record_request(session, data, pin["rules"], pin["authors"])
+    write_pin(session, key, pin)
 
 
 def _started_task_id(data: dict):
@@ -929,7 +980,7 @@ def _started_task_id(data: dict):
 
 
 def _link_agent_launch(data: dict) -> None:
-    """The main loop's Agent call went asynchronous, or its Monitor call
+    """The main loop's Agent call launched an agent, or its Monitor call
     started, or its Bash call went to the background: link the agent (or
     the task) to the call (its tool_use_id), whose launch rights
     :func:`_pin_task` pinned at PreToolUse. A resumed agent's later reports
@@ -951,7 +1002,7 @@ def _link_agent_launch(data: dict) -> None:
         return
     if data.get("tool_name") not in ("Agent", "Task"):
         return
-    agent_id = agent_tree.async_launched(data)
+    agent_id = agent_tree.launched(data)
     tool_use_id = data.get("tool_use_id")
     if not agent_id or task_pin_key(tool_use_id) is None:
         return
@@ -1361,8 +1412,10 @@ def _run(session: str, cap_slot: list, worker: dict | None = None) -> None:
         prompt_text = data.get("prompt", "") or ""
         submit_session = data.get("session", "")
         own_agent_msg = _own_agent_message(prompt_text)
+        notice = _cross_session_notice(prompt_text)
+        _note_prompt(submit_session)
         if (submit_session and not prompt_text.startswith(_TASK_NOTIFICATION_PREFIX)
-                and not own_agent_msg):
+                and not own_agent_msg and not notice):
             # Continuation turn: the SAME job waking itself up, not a new
             # human prompt (design.md "model Claude Code background-agent
             # jobs") — skip the queue-handoff match entirely so it never
@@ -1432,9 +1485,20 @@ def _run(session: str, cap_slot: list, worker: dict | None = None) -> None:
                 raise
             except Exception as e:
                 _debug(f"origin-check mark error: {e}")
+            # A cross-session notice (``aipager.idle_notice``) quotes another
+            # session: its rights are worked out first, and ``enforce`` holds
+            # every tool call of its turn to them.
             try:
-                _start_self_woken_turn(submit_session, data.get("transcript_path"),
-                                       prompt_text)
+                if notice:
+                    from aipager.idle_notice import settle
+                    settle(submit_session, prompt_text, data.get("transcript_path"))
+                started = _start_self_woken_turn(
+                    submit_session, data.get("transcript_path"), prompt_text)
+                if notice:
+                    # Nobody's message: the daemon lets none join it, as with
+                    # a prompt the session scheduled.
+                    data["aipager_turn"] = {"fresh": started, "origin": "scheduled",
+                                            "authors": []}
             except MemoryError:
                 raise
             except Exception as e:
@@ -1486,6 +1550,8 @@ def _run(session: str, cap_slot: list, worker: dict | None = None) -> None:
         if data.get("tool_name") == "SendMessage":
             try:
                 _drop_send_receipt(data)
+                from aipager.idle_notice import drop_request
+                drop_request(data.get("session", "") or "", data.get("tool_use_id"))
             except MemoryError:
                 raise
             except Exception as e:
@@ -1650,7 +1716,7 @@ def _run(session: str, cap_slot: list, worker: dict | None = None) -> None:
         # scope local set there, reused rather than re-fetched. Only the
         # continuation early-return and the style/reply-context injection
         # are left here.
-        if prompt_text.startswith(_TASK_NOTIFICATION_PREFIX) or own_agent_msg:
+        if prompt_text.startswith(_TASK_NOTIFICATION_PREFIX) or own_agent_msg or notice:
             # Continuation turn: the SAME job waking itself up, not a new
             # human prompt (design.md "model Claude Code background-agent
             # jobs"). The style/reply-context additionalContext print

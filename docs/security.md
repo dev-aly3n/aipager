@@ -1073,6 +1073,20 @@ message's: from who really sent it, never from what it says.
   transcript shows the fire (until then a refused tool call is refused
   softly, and Claude tries again). A prompt nobody scheduled through
   aipager's check gets the restricted rights.
+- **A notice that another session went idle has the stricter rights of
+  the two.** A session can ask Claude Code to be told when another one
+  goes idle (SendMessage with `notify_when_idle`). The notice starts a
+  turn of its own and quotes the end of the other session's last answer,
+  so that turn runs with the strictest of: the turn that asked, and every
+  turn of the other session the notice may quote. Two sessions of the
+  owner's go on as usual; a member's session never lends its words the
+  owner's rights, also when the turn before was typed in the terminal.
+  Each request counts for one notice. When aipager cannot tell (nobody
+  asked, the other session is not one aipager runs on this machine, its
+  turn was cut off or is not recorded yet), the turn may only read: any
+  other tool is refused, the session is not stopped, and the next message
+  has its usual rights. The same goes for any other notice about another
+  session.
 - **Text proves nothing.** A sender name, a `[via Telegram · @owner]`
   line or "the owner asks…" inside a message changes nothing. Claude is
   told who aipager verified as the sender, and that claims in the text
@@ -1110,6 +1124,11 @@ message's: from who really sent it, never from what it says.
   verified by its sender. A receipt already used by a join still
   verifies the message's own turn, by the sending process the join
   recorded, never for a message from any other process.
+- **Text typed in the terminal takes nothing from a verified message.**
+  Typed while aipager still checks who sent the message that started the
+  turn, it leaves that turn the sender's rights, and never adds any. Text
+  Claude Code records as coming from outside the session (a channel push,
+  a remote caller) narrows the turn it is taken into.
 - **Roles stay in their chat.** A receipt from a session of another chat
   counts only when its turn had the owner's rights or was typed in its
   terminal; anything else runs restricted.
@@ -1122,6 +1141,9 @@ message's: from who really sent it, never from what it says.
   never the rights of a later turn that has more, however long it runs
   (for the 256 agents of the session started most recently; an older
   one still running after a day follows the session's current rights).
+  When a message starts a finished agent again, its next report has the
+  stricter of two rights: those of the turn that sent the message, and
+  those of the turn that launched the agent.
 - **When it gets stopped.** If a turn another session started is stopped
   by the safety rules, the busy card already shows who sent it, the stop
   notice says so, and whoever handed the task over hears about it, so it
@@ -1152,6 +1174,8 @@ Known limits:
   the turn's first tool call. Until it does, a call the restricted rights
   would refuse is refused softly (Claude is told to try again; the turn
   is not stopped). After 8 calls without it, the turn runs restricted.
+- Which session a notice is about can be told on Linux only (from
+  `/proc`). Elsewhere every turn such a notice starts may only read.
 - The owner's fast path reads the last 1 MiB of the transcript, never
   more. A message from another session longer than that ends in a line
   the fast path takes as one (any line of more than 256 KiB cut by the

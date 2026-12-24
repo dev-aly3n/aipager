@@ -11,7 +11,7 @@ pin was found: the wake-up merged in the job's pure-terminal placeholder
 (the floor), its first Bash was refused and the owner's session was halted.
 
 The hook now links the agent id to its Agent call at that call's
-PostToolUse (main loop only, async launches only), and a header that names
+PostToolUse (main loop only), and a header that names
 no tool-use-id is resolved through that link to the call's launch pin.
 
 Every step runs through the real hook body (``notify_hook._run``) or the
@@ -227,16 +227,19 @@ def test_only_a_main_thread_agent_launch_is_linked(tmp_path, run_hook):
     assert _link("a0000000000000003")["tool_use_id"] == "toolu_main"
 
 
-@pytest.mark.parametrize("response", [
-    {"isAsync": False, "status": "completed", "agentId": X},
-    {"status": "completed", "agentId": X},
-    {"isAsync": True, "status": "async_launched"},
-    "launched",
+@pytest.mark.parametrize("response,linked", [
+    ({"isAsync": False, "status": "completed", "agentId": X}, True),
+    ({"status": "completed", "agentId": X}, True),
+    ({"isAsync": True, "status": "async_launched"}, False),
+    ("launched", False),
 ], ids=["sync", "no-flag", "no-agent-id", "text"])
-def test_an_agent_call_that_did_not_go_async_is_not_linked(tmp_path, run_hook, response):
+def test_an_agent_that_ran_in_the_foreground_is_linked_too(tmp_path, run_hook, response, linked):
+    """A message can start it again later (SendMessage); its report must
+    then lead back to this call. Without an agent id there is nothing to
+    link."""
     t = _tx(tmp_path, [kit.human_entry("go")])
     _launch_post(run_hook, t, response=response)
-    assert _link() is None
+    assert (_link() is not None) is linked
 
 
 def test_a_bash_call_is_never_linked(tmp_path, run_hook):

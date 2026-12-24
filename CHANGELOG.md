@@ -11,7 +11,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `systemctl --user restart aipager.service` keeps the Mini App's address, as an update's restart and **Restart now** already did. It used to stop the Cloudflare tunnel, and a new tunnel's address now takes minutes to work, so every such restart took the Mini App down for that long. aipager asks systemd whether it is being restarted or stopped; a real stop still stops the tunnel, and so does anything unclear (a restart that is itself stopped before the new aipager is up: within 3 minutes). The first restart into this version still gives a new address when the version before it does the stopping.
 - Turning the Mini App off (or giving it your own address) and restarting stops the kept tunnel as soon as aipager starts, instead of up to 3 minutes later. The same goes for a tunnel left running by an aipager that was killed outright.
 
+### Security
+- Claude Code's notice that another session went idle (SendMessage with `notify_when_idle`) no longer runs without limits after a turn typed in the terminal. The notice quotes the other session's last answer, so a member's session could put its words into a turn with the owner's rights. Such a turn now has the stricter rights of the turn that asked and of the session it quotes; when aipager cannot tell them, it may only read.
+- Text from outside the session (a channel push, a remote caller) that Claude Code takes into a running turn now narrows that turn, as it already did when it started one.
+
 ### Fixed
+- An owner's session is no longer stopped with "Bash is in this role's deny_tools" some time after it sent a follow-up message to one of its finished background agents (since 1.10.3). The agent's next report names that message, whose rights aipager did not keep, and the whole job fell to the strictest rules. Those rights are kept now, and the report has the stricter of them and of the agent's own launch.
+- A session is no longer stopped when another session it asked to be told about goes idle. aipager did not know that notice and gave its turn the strictest rules.
+- A message from another session that aipager verified is no longer stopped because something was typed in the terminal before the turn's first tool call.
 - The Mini App comes back after a restart again. Since mid-December 2026 Cloudflare switches the address of a new quick tunnel on minutes after handing it out (usually 5 to 10); aipager gave up on it after 90 seconds and started a new tunnel, whose wait began anew, so the Mini App never came up. aipager now keeps the tunnel and checks its address for about 30 minutes (`TUNNEL_DNS_WAIT_SECONDS`), also across a planned restart, and `/app` and `aipager doctor` say that this is what it waits for. An address is still handed out only once it answers.
 
 ## [1.10.3] - 2026-12-23

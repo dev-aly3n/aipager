@@ -23,6 +23,7 @@ from typing import Iterator
 
 from aipager import peer_auth, safety, send_check
 from aipager.dtach import timed_check
+from aipager.idle_notice import is_notice, settled, unproven_rules
 from aipager.policy_snapshot import (
     JOINED_PEERS_MAX,
     LOOP_SENTINELS,
@@ -408,6 +409,77 @@ def _own_agent(origin: dict) -> bool:
     return isinstance(sid, str) and bool(sid)
 
 
+def _is_notice_row(entry: dict) -> bool:
+    """A user row that is one of Claude Code's notices about another session
+    (:mod:`aipager.idle_notice`): its text, and no author recorded. The same
+    words typed by a person or sent by another session are recorded as
+    theirs, and read as that."""
+    return (_origin_kind(entry)[0] == "" and not _is_tool_result(entry)
+            and is_notice(_user_text(entry)))
+
+
+def _turn_notices(path: str | None) -> list[str]:
+    """The texts of the notices about other sessions in the current turn,
+    newest first: the user rows back to where the turn before ended (Claude
+    Code's row for it, or an interrupt), or to a person's prompt. A notice
+    always starts a turn of its own (measured, 2.1.358)."""
+    out: list[str] = []
+    if not path:
+        return out
+    try:
+        for raw in _iter_raw_lines_reversed(path):
+            if (b'"system"' in raw and _TURN_END_BYTES.search(raw)
+                    and _SYSTEM_TYPE.search(raw)):
+                return out
+            if b'"user"' not in raw or not _needs_parse(raw, sticky=False):
+                continue
+            try:
+                entry = json.loads(raw)
+            except (ValueError, RecursionError):
+                continue
+            if (not isinstance(entry, dict) or entry.get("type") != "user"
+                    or entry.get("isSidechain") is True or _is_tool_result(entry)):
+                continue
+            if _is_notice_row(entry):
+                out.append(_user_text(entry))
+            elif (_origin_kind(entry)[0] == "human"
+                    or _INTERRUPTED.fullmatch(_user_text(entry).strip())):
+                return out
+    except OSError:
+        pass
+    return out
+
+
+def _hold_to_notices(session: str, texts: list[str]) -> dict | None:
+    """The turn was started by the notices *texts*: None when they take
+    nothing from it; the session's snapshot, narrowed for as long as its job
+    runs (what this turn starts reports into it), when they do; or
+    :data:`_NOTICE_UNPROVEN`."""
+    rules = settled(session, texts)
+    if rules is None:
+        return _NOTICE_UNPROVEN
+    if rules.get("bypass_safety") is True and rules.get("root") is None:
+        return None
+    if _read_only():
+        new = narrowed_for_join(read_snapshot(session), [rules])
+        return {**new, "verify_origin": True, "joined_from_peer": True}
+    with snapshot_lock(session, timeout=5.0) as held:
+        cur = read_snapshot(session)
+        new = narrowed_for_join(cur, [rules])
+        new["verify_origin"] = True
+        # Read as rules of its own from now on, also in a job typed in the
+        # terminal.
+        new["joined_from_peer"] = True
+        if held and new != cur:
+            write_merged_snapshot(session, new)
+        return new
+
+
+#: :func:`_hold_to_notices`: the rights are not known. This turn alone runs
+#: on the strictest rules, and its refusals are soft.
+_NOTICE_UNPROVEN: dict = {"unproven": True}
+
+
 def _foreign_notification(origin: dict) -> bool:
     sub = origin.get("subkind")
     return sub is not None and sub not in _TRUSTED_SUBKINDS
@@ -420,6 +492,10 @@ _ORIGIN_OPEN_BYTES = re.compile(rb'"origin"\s*:\s*\{')
 _KIND_BYTES = re.compile(rb'"kind"\s*:\s*"([^"\\]{0,64})"')
 _SUBKIND_BYTES = re.compile(rb'"subkind"\s*:\s*"([^"\\]{0,64})"')
 _QUEUE_LINE_BYTES = re.compile(rb'"type"\s*:\s*"queue-operation"')
+_TURN_END_BYTES = re.compile(rb'"subtype"\s*:\s*"turn_duration"')
+#: A notice about another session, as a row's or a queue line's own text (a
+#: quote inside a longer text is escaped and does not match).
+_NOTICE_BYTES = re.compile(rb'"content"\s*:\s*"\[Cross-session [a-z]')
 _QUEUED_COMMAND_BYTES = re.compile(rb'"type"\s*:\s*"queued_command"')
 #: A scheduled prompt firing: its rights are its own, never the owner
 #: turn's before it (the full path reads them). A compact summary of a
@@ -467,7 +543,8 @@ def _outside_input_bytes(data: bytes, *, cut: bool) -> bool:
         if (b"cross-session-message" in first
                 or len(first) > OWNER_TAIL_BYTES // 4):
             return True
-    if _PEER_PID_BYTES.search(data) or _FIRE_BYTES.search(data):
+    if (_PEER_PID_BYTES.search(data) or _FIRE_BYTES.search(data)
+            or _NOTICE_BYTES.search(data)):
         return True
     for m in _ORIGIN_OPEN_BYTES.finditer(data):
         close = data.find(b"}", m.end(), m.end() + 1024)
@@ -579,7 +656,7 @@ def _turn_region(path: str | None, start, note_bodies=(), wake_sha=None,
             continue
         kind, origin = _origin_kind(entry)
         if (isinstance(wake_sha, str)
-                and (kind == "task-notification"
+                and (kind == "task-notification" or _is_notice_row(entry)
                      or _user_text(entry).lstrip().startswith(_TASK_NOTIFICATION_PREFIX))
                 and hashlib.sha256(_user_text(entry).encode("utf-8", "surrogatepass"))
                 .hexdigest() == wake_sha):
@@ -625,6 +702,7 @@ def _turn_region(path: str | None, start, note_bodies=(), wake_sha=None,
     # Messages from another session Claude Code took in from its queue
     # (one still waiting there is not the turn's yet), after those
     # delivered as prompts of their own.
+    out["outside"] = out["outside"] or _outside_absorbed(ops)
     taken, out["peer_queued"], out["peer_absorbed"] = _taken_peers(ops)
     out["peer_enqueues"].extend(taken)
     return out
@@ -971,8 +1049,10 @@ def _queued_turn(path, snap: dict, tool_use_id) -> tuple[dict | None, bool]:
 
     *found*: ``own`` (the messages that started it), ``waiting`` (those not
     seen taken before it began: they may still come into it) and ``peers``
-    (``joined_peers`` entries likewise), ``start`` (the first of its rows)
-    and ``reports_from`` (just after the turn before ended)."""
+    (``joined_peers`` entries likewise), ``start`` (the first of its rows),
+    ``reports_from`` (just after the turn before ended) and ``typed_before``
+    (a person typed the prompt the snapshot was written for, and nothing in
+    its turn or since came from outside the session)."""
     records = queued_records(snap)
     start = snap.get("turn_start_size")
     if (records is None or not path or not isinstance(start, int)
@@ -989,6 +1069,7 @@ def _queued_turn(path, snap: dict, tool_use_id) -> tuple[dict | None, bool]:
     after_end = 0            # where the turn before them had ended
     ended = written = False
     before: list[str] = []   # prompts of the turns before, newest first
+    typed_first = outside = False  # who sent the oldest of them; any from outside
     ops: list[dict] = []
     peer_rows: list = []
     try:
@@ -1008,9 +1089,13 @@ def _queued_turn(path, snap: dict, tool_use_id) -> tuple[dict | None, bool]:
                     if kind == "peer" and not _own_agent(origin):
                         peer_rows.append(_peer_sha(origin))
                     elif not _is_injected(entry):
-                        sha, _person = _own_prompt_sha(entry)
+                        sha, person = _own_prompt_sha(entry)
                         if sha is not None:
                             before.append(sha)
+                            typed_first = person
+                        elif (kind != "task-notification"
+                                or _foreign_notification(origin)):
+                            outside = True
                 continue
             if what == "turn_end":
                 if first is None:
@@ -1036,13 +1121,16 @@ def _queued_turn(path, snap: dict, tool_use_id) -> tuple[dict | None, bool]:
     if not ended or first is None:
         return None, written
     base = snap.get("prompt_sha")
+    typed_before = False
     if isinstance(base, str) and before and before[-1] == base:
         before.pop()  # the turn before's own prompt, no message's
+        typed_before = typed_first and not outside and not peer_rows
     elif isinstance(base, str) and base in own:
         return None, written  # maybe that prompt itself, written late
     ops.reverse()
     found = _taken_before(records, snap, own, before, ops, peer_rows)
-    return {**found, "start": first, "reports_from": after_end}, written
+    return {**found, "start": first, "reports_from": after_end,
+            "typed_before": typed_before}, written
 
 
 def _taken_before(records: list[dict], snap: dict, own: list[str], before: list[str],
@@ -1181,7 +1269,8 @@ def _own_turn_begun(session: str, early: dict, path, tool_use_id):
         # The next message's row can only come after this one's.
         new = own_turn_snapshot(cur, found["own"], found["waiting"],
                                 found["peers"], found["start"] + 1,
-                                found["reports_from"])
+                                found["reports_from"],
+                                typed_before=found["typed_before"])
         write_merged_snapshot(session, new)
         record_own_turn(session, found["own"], found["waiting"])
         return new
@@ -1295,6 +1384,7 @@ def _classify_turn_uncached(path: str | None, note_bodies=()) -> dict:
     (``<task-notification>``)."""
     ops: list[dict] = []
     out = _classify_back(path, note_bodies, ops)
+    out["untrusted"] = out["untrusted"] or _outside_absorbed(ops)
     (out["peer_enqueues"], out["peer_queued"],
      out["peer_absorbed"]) = _taken_peers(ops[::-1])
     return out
@@ -1375,6 +1465,24 @@ def _classify_back(path: str | None, note_bodies, ops: list) -> dict:
 #: The ``remove`` reason Claude Code writes for a queued message it took
 #: into the running turn.
 _ABSORBED = "absorbed_mid_turn"
+
+
+def _outside_absorbed(ops: list[dict]) -> bool:
+    """Whether a message Claude Code took into the running turn (its
+    ``queued_command`` attachment) is recorded as input from outside this
+    session: a channel push, a remote prompt, a relayed notification. The
+    prompt hook sees only its text, which reads like something typed in the
+    terminal. (One from another session is :func:`_taken_peers`'.)"""
+    for entry in ops:
+        att = entry.get("attachment") if entry.get("type") == "attachment" else None
+        if not (isinstance(att, dict) and att.get("type") == "queued_command"):
+            continue
+        kind, origin = _origin_kind(att)
+        if kind in _LOCAL_KINDS or kind == "peer" or _own_agent(origin):
+            continue
+        if kind != "task-notification" or _foreign_notification(origin):
+            return True
+    return False
 
 
 def _taken_peers(ops: list[dict]) -> tuple[list[str], list[str], dict]:
@@ -2616,8 +2724,22 @@ def _pin_rules(pin) -> dict | None:
 def turn_rules(data: dict) -> dict:
     """The rules the session's CURRENT turn runs under, as a background
     agent launched now must be pinned to (phase C): the snapshot's, or
-    unrestricted for a turn typed in the terminal. Fails closed to the
-    peer floor."""
+    unrestricted for a turn typed in the terminal, never more than a notice
+    about another session that started it gives (:func:`_turn_notices`).
+    Fails closed to the peer floor."""
+    rules = _turn_rules(data)
+    try:
+        notices = _turn_notices(data.get("transcript_path"))
+        if notices:
+            held = settled(data.get("session", "") or "", notices)
+            rules = _strictest([rules, held if held is not None else unproven_rules()])
+        return rules
+    except Exception:
+        return safety_rules(peer_floor_snapshot())
+
+
+def _turn_rules(data: dict) -> dict:
+    """:func:`turn_rules`, before any notice about another session."""
     try:
         session = data.get("session", "") or ""
         snap = _readable_snapshot(session)
@@ -2805,6 +2927,17 @@ def _decide(data: dict):
         if missed is not None:
             snap = missed
 
+    # A notice about another session started this turn: never more than the
+    # turn that asked for it and the session it quotes had. An agent that
+    # already runs keeps to its own launch rights.
+    unproven = False
+    notices = _turn_notices(path) if not agent_id or pin is None else []
+    if notices:
+        held = _hold_to_notices(session, notices)
+        unproven = held is _NOTICE_UNPROVEN
+        if held is not None and not unproven:
+            snap = held
+
     # A Telegram message joined this turn (roadmap 8.77). Absorbed into a
     # running turn, it is no prompt of its own in the transcript, so a
     # turn typed in the terminal would still read as terminal and run the
@@ -2857,6 +2990,9 @@ def _decide(data: dict):
         current = safety_rules(merge_snapshots([current, pinned]))
         if current.get("bypass_safety") is not True:
             current = _with_floor(current)
+    if unproven:
+        info["notice_unproven"] = True
+        current = _with_floor(_strictest([current, unproven_rules()]))
     if current.get("bypass_safety") is True:
         # Owner (or the terminal): no checks, unless the role also lacks
         # can_manage. Only owner and admin are unrestricted, so such a
@@ -2941,6 +3077,9 @@ def _decide(data: dict):
         # rights. A Claude session aipager does not manage would run the
         # text with no rules at all.
         reason = safety.SEND_UNMANAGED_REASON
+    if reason and info.get("notice_unproven"):
+        return {"tool": tool_name, "reason": peer_auth.NOTICE_UNPROVEN_REASON,
+                "soft": True}
     if reason and (info.get("peer_waiting") or info.get("loop_waiting")):
         # Decided under the peer floor only because the sender is not
         # checked yet: a soft refusal, which does not halt the turn.

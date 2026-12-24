@@ -265,6 +265,17 @@ def async_launched(msg: object) -> str:
     return child if _is_agent_id(child) else ""
 
 
+def launched(msg: object) -> str:
+    """The id of the agent an ``Agent`` / ``Task`` ``PostToolUse`` launched,
+    in the background or not, or "". One that ran in the foreground can be
+    started again later by a message, and then reports back."""
+    if not isinstance(msg, dict) or msg.get("tool_name") not in _AGENT_TOOLS:
+        return ""
+    response = msg.get("tool_response")
+    child = response.get("agentId") if isinstance(response, dict) else None
+    return child if _is_agent_id(child) else ""
+
+
 # ── walking the links ───────────────────────────────────────────────────────
 
 #: Joins two agent names where a row names the agent that started another

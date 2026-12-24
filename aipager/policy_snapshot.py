@@ -274,7 +274,8 @@ def marked_for_peer(snap) -> bool:
 
 def narrow_task_pins(session_name: str, rules_for) -> int:
     """Live reload: hold every background task's launch rights (its pin,
-    :func:`task_pin_key`) to what the authors of the turn that launched it
+    :func:`task_pin_key`), and those kept for a cross-session notice
+    (:mod:`aipager.idle_notice`), to what the authors of the turn that launched it
     may still do (*rules_for* as in :func:`narrow_triggers`). Returns how
     many were narrowed. Never raises."""
     d = pins_dir(session_name)
@@ -283,7 +284,7 @@ def narrow_task_pins(session_name: str, rules_for) -> int:
     n = 0
     try:
         names = [f.name for f in d.iterdir()
-                 if f.name.startswith("task-") and f.name.endswith(".json")]
+                 if f.name.startswith(_RIGHTS_PREFIXES) and f.name.endswith(".json")]
     except OSError:
         return 0
     for name in names:
@@ -406,6 +407,26 @@ def wake_sha(prompt) -> str | None:
     return hashlib.sha256(prompt.encode("utf-8", "surrogatepass")).hexdigest()
 
 
+def _block_pins(session_name: str, block: str) -> list[dict | None]:
+    """The launch rights that count for one task notification *block*, each
+    a pin, ``{}`` (cannot be trusted: the peer floor) or None (not known).
+
+    - The call its header names (``<tool-use-id>``): that call's pin.
+    - The agent or task it names, when it names no call.
+    - Both, for an agent a follow-up message started again: its next report
+      names that SendMessage call (since 2.1.293), whose turn may have had
+      more rights than the one that launched the agent. An agent whose
+      launch was never recorded is then not known at all."""
+    tid, task = _header_tool_use_id(block), _header_task_id(block)
+    launch = launch_pin_for_agent(session_name, task) if task else None
+    if not tid:
+        return [launch]
+    pin = read_pin(session_name, task_pin_key(tid))
+    if isinstance(pin, dict) and pin.get("tool") == "SendMessage":
+        return [pin, launch]
+    return [pin]
+
+
 def _names_a_task(prompt) -> bool:
     """A notification about a background task (``<task-id>`` or
     ``<tool-use-id>``), not Claude Code's own goal check-in or retry, which
@@ -471,6 +492,8 @@ def self_woken_snapshot(session_name: str, current, turn_start_size,
       its launch link, else the pin it got when it started) and the own
       rights, strictest wins; an agent with neither gets what a task with
       no pin gets. Marked ``wake_agent``.
+    - A cross-session notice (:mod:`aipager.idle_notice`): the own rights;
+      ``enforce`` narrows them to the notice's.
     - Background tasks' notifications (``<task-id>``/``<tool-use-id>``,
       one or several blocks): never more than any turn that launched one.
       Each block's launch rights pinned (:func:`task_pin_key`, by the id in
@@ -487,10 +510,15 @@ def self_woken_snapshot(session_name: str, current, turn_start_size,
     check, no joins, no note bodies, no reply context. ``enforce`` decides
     it from its own bytes since *turn_start_size*, narrowed by anything
     from outside the session in them."""
+    from aipager.idle_notice import is_notice
     own = read_own_rights(session_name)
     own_rules = _own_rights_rules(own)
     agent = agent_message_sender(prompt)
-    if agent is not None:
+    if is_notice(prompt):
+        # Like a goal check-in; the notice's own rights narrow it at every
+        # tool call (``enforce``). Before anything its quoted text says.
+        snap = own_rules if own_rules is not None else floor_snapshot()
+    elif agent is not None:
         # One of the session's background agents sent its main thread a
         # message (SendMessage): never more than the turn that launched
         # that agent, as its report would be, nor than the own rights.
@@ -532,17 +560,11 @@ def self_woken_snapshot(session_name: str, current, turn_start_size,
         parts: list[dict] = []
         unpinned = False
         blocks = _task_blocks(prompt)
-        for block in blocks:
-            tid = _header_tool_use_id(block)
-            if tid:
-                pin = read_pin(session_name, task_pin_key(tid))
-            else:
-                # A resumed agent's report, and a Monitor's event or expiry
-                # notice, names only the agent or the task: the call that
-                # launched it is read from the link its PostToolUse left
-                # (never from text quoted further on).
-                agent = _header_task_id(block)
-                pin = launch_pin_for_agent(session_name, agent) if agent else None
+        # A resumed agent's report, and a Monitor's event or expiry notice,
+        # can name only the agent or the task: the call that launched it is
+        # read from the link its PostToolUse left (never from text quoted
+        # further on).
+        for pin in [p for block in blocks for p in _block_pins(session_name, block)]:
             if pin is None:
                 unpinned = True
                 continue
@@ -1858,6 +1880,8 @@ def snapshot_for_prompt(
             answer["loop_rules"] = loop
     if turn_open:
         merged = _join_running_turn(current, answer, consumed, prompt_text)
+        if not consumed and _typed_text(prompt_text):
+            _typed_beside_pending(merged, current, outstanding)
         _record_joined_prompt(merged, prompt_text, answer, consumed)
         return merged
     answer["prompt_sha"] = prompt_sha(prompt_text)
@@ -1866,6 +1890,23 @@ def snapshot_for_prompt(
         # Never a pure terminal turn: a message joining it keeps its rules.
         answer["turn_origin"] = "scheduled"
     return answer
+
+
+def _typed_beside_pending(merged: dict, current, outstanding: list[dict]) -> None:
+    """Text typed in the terminal came while the sender of the message that
+    started the turn (*current*) is still being checked. It has no rules of
+    its own: a running turn it joins keeps its rules (roadmap 8.49). Those
+    of *current* are only the floor held until the check ends, so *merged*
+    must not hand them on as the text's (``pending_joins``): the verified
+    turn was dragged down to them and halted (2026-12-22). What still waits
+    from Telegram narrows as ever, and ``enforce`` narrows the turn when
+    Claude Code records the text as anything but this session's own."""
+    peer = current.get("peer") if isinstance(current, dict) else None
+    if not (isinstance(peer, dict) and peer.get("status") == "pending"):
+        return
+    merged["pending_joins"] = [
+        *_rule_list(current.get("pending_joins")),
+        *([safety_rules(merge_snapshots(outstanding))] if outstanding else [])]
 
 
 def snapshot_after_failure(
@@ -2556,12 +2597,14 @@ def prompt_sha(text) -> str | None:
 def _typed_text(text) -> bool:
     """*text*, which no Telegram message accounts for, reads as typed in the
     terminal: no Telegram marker, no command (it may be one sent raw from
-    Telegram) and none of Claude Code's own wrappers."""
+    Telegram) and none of Claude Code's own wrappers and notices."""
+    from aipager.idle_notice import is_notice
     return (isinstance(text, str) and bool(text.strip())
             and text.lstrip()[:1] not in ("/", "<")
             and "<cross-session-message" not in text
             and "<agent-message" not in text
             and "<task-notification" not in text
+            and not is_notice(text)
             and not _has_telegram_marker(text))
 
 
@@ -2622,7 +2665,8 @@ def queued_records(snap) -> list[dict] | None:
 
 
 def own_turn_snapshot(current: dict, own: list[dict], waiting: list[dict],
-                      peers: list[dict], start: int, reports_from: int) -> dict:
+                      peers: list[dict], start: int, reports_from: int,
+                      *, typed_before: bool = False) -> dict:
     """The snapshot of a turn the message(s) *own* started from Claude
     Code's queue (records of :func:`queued_records`; ``enforce`` proved it
     from the transcript), replacing *current*, the turn before's:
@@ -2634,7 +2678,10 @@ def own_turn_snapshot(current: dict, own: list[dict], waiting: list[dict],
     - nothing else of the turn before stays: not its peer check, its joins,
       nor its scheduled or self-woken state. Its rules are kept aside
       (``earlier_turns``) for a background task of it that reports later
-      (:func:`narrow_for_continuation`);
+      (:func:`narrow_for_continuation`): its real ones. When a person typed
+      it in the terminal and nothing with rules joined it (*typed_before*,
+      which ``enforce`` read from the transcript), it had no rules, and the
+      floor in its snapshot is only a placeholder;
     - *start* is where the turn's own entries begin in the transcript, and
       *reports_from* where the turn before had ended
       (``enforce._later_continuations``).
@@ -2651,7 +2698,11 @@ def own_turn_snapshot(current: dict, own: list[dict], waiting: list[dict],
         for f in ("deny_paths_no_access", "deny_paths_no_write",
                   "deny_bash_patterns"):
             rules[f] = sorted(set(rules.get(f) or []) | set(lists[f]))
-    earlier = [safety_rules(current)]
+    if typed_before and pure_terminal_turn(current):
+        from aipager.peer_auth import UNRESTRICTED_RULES
+        earlier = [safety_rules(UNRESTRICTED_RULES)]
+    else:
+        earlier = [safety_rules(current)]
     if isinstance(current.get("earlier_turns"), dict):
         earlier.append(safety_rules(current["earlier_turns"]))
     new = {k: current[k] for k in ("origin", "style_text", "reply_context",
@@ -2719,10 +2770,7 @@ def narrow_for_continuation(session_name: str, prompt: str) -> None:
                     or read_pin(session_name, agent))
     elif _names_a_task(prompt):
         for block in _task_blocks(prompt):
-            tid, task = _header_tool_use_id(block), _header_task_id(block)
-            pins.append(read_pin(session_name, task_pin_key(tid)) if tid
-                        else launch_pin_for_agent(session_name, task) if task
-                        else None)
+            pins += _block_pins(session_name, block)
     # Without the lock it goes ahead: a narrowing must not wait on a stuck
     # one, and it reads back what is there (:func:`narrow_snapshot`).
     with snapshot_lock(session_name, timeout=5.0):
@@ -2982,6 +3030,9 @@ def pins_dir(session_name: str) -> Path:
 PIN_KEEP_MAX = 256
 _LAUNCH_PREFIX = "launch-"
 _TASK_PREFIX = "task-"
+#: Every pin that holds a call's rights with their authors: a task's, a
+#: request for an idle notice and a notice's own (:mod:`aipager.idle_notice`).
+_RIGHTS_PREFIXES = (_TASK_PREFIX, "idle-", "notice-")
 #: The kinds of launch link kept apart (:func:`link_agent_launch`'s *tool*);
 #: anything else (an agent's, a link written before kinds) is "other".
 _LINK_KINDS = ("Monitor", "Bash")
@@ -3021,7 +3072,7 @@ def _purge_pins(d: Path, now: float) -> None:
             rest.append((mtime, p))  # a write's leftover temp file
         elif name.startswith(_LAUNCH_PREFIX):
             links.append((mtime, p))
-        elif name.startswith(_TASK_PREFIX):
+        elif name.startswith(_RIGHTS_PREFIXES):
             rest.append((mtime, p))
         else:
             # An agent's own pin (_pin_agent): every other pin name has
@@ -3642,6 +3693,8 @@ def clear_session_files(session_name: str, *, keep_triggers: bool = False) -> No
         pass
     clear_own_rights(session_name)
     clear_pins(session_name)
+    from aipager.idle_notice import clear_turns
+    clear_turns(session_name)
     if not keep_triggers:
         clear_triggers(session_name)
     clear_verify_origin(session_name)
