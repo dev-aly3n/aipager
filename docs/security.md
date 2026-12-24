@@ -971,15 +971,19 @@ never the address) and that the address answers (one kept before its
 address ever answered is taken over without that last check, and its
 address is handed out only once it answers). Anything else stops it
 and starts a new one, and a kept tunnel no daemon takes over within 3
-minutes is stopped by a small guard process. Any other stop (Ctrl+C,
-`docker stop`, `systemctl stop`) stops the tunnel, and a reboot or a
-container restart gives a new address. `MINIAPP_KEEP_TUNNEL=0` turns
-keeping off. If aipager is killed outright (out of memory, `kill -9`),
-the tunnel keeps running until aipager starts again with the managed
-tunnel on (the Mini App enabled, no `MINIAPP_PUBLIC_URL`) and takes it
-over or stops it, or until the machine reboots; `aipager uninstall`
-stops it too. If the tunnel dies mid-run,
-aipager restarts it with backoff and republishes the new address; if
+minutes is stopped by a small guard process. `systemctl --user restart`
+counts as a restart too: aipager asks systemd whether it is being
+restarted or stopped, and without a clear "restart" it is a stop. If the
+next daemon no longer uses the tunnel (the Mini App was turned off, or
+got its own address), it stops it at once. Any other stop (Ctrl+C,
+`docker stop`, `systemctl stop`, a plain `kill`) stops the tunnel, and a
+reboot or a container restart gives a new address. After a restart that
+is itself stopped before the next daemon is up, the guard stops the
+tunnel within the 3 minutes. `MINIAPP_KEEP_TUNNEL=0` turns keeping off.
+If aipager is killed outright (out of memory, `kill -9`), the tunnel
+keeps running until aipager starts again and takes it over or stops it,
+or until the machine reboots; `aipager uninstall` stops it too. If the
+tunnel dies mid-run, aipager restarts it with backoff and republishes the new address; if
 it cannot come back up after several attempts, the button is removed
 rather than left pointing at a dead port.
 

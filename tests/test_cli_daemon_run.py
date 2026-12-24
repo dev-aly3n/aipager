@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import signal
+import threading
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -655,6 +656,86 @@ def test_run_daemon_keeps_the_tunnel_only_for_a_planned_restart(monkeypatch, pla
     loop.close()
 
     manager.stop.assert_awaited_once_with(keep=keep)
+
+
+@pytest.mark.parametrize("answer,keep", [
+    (True, True), (False, False), ("yes", False), ("raises", False), ("hangs", False),
+], ids=["restart", "stop", "not-a-bool", "raises", "hangs"])
+def test_run_daemon_keeps_the_tunnel_when_systemd_restarts_the_service(
+    monkeypatch, answer, keep,
+):
+    """`systemctl --user restart` sends the same SIGTERM as a stop: only
+    systemd's clear "restart" keeps the tunnel, and no answer in time is a
+    stop. Asked after the updates' shutdown (seconds long): a stop that
+    came in meanwhile must count."""
+    monkeypatch.setattr("aipager.config.BOT_TOKEN", "tok")
+    monkeypatch.setattr("aipager.config.CHAT_ID", "12345")
+    _patch_components(monkeypatch, with_miniapp=True)
+    monkeypatch.setattr("aipager.config.MINIAPP_PUBLIC_URL", "")
+    _calls, manager = _patch_tunnel_manager_class(monkeypatch)
+    order: list[str] = []
+    release = threading.Event()
+
+    def _ask():
+        order.append("asked")
+        if answer == "raises":
+            raise RuntimeError("boom")
+        if answer == "hangs":
+            release.wait(10)
+            return True
+        return answer
+
+    async def _updates(_bot):
+        order.append("updates")
+    monkeypatch.setattr("aipager.self_update.service_restart_running", _ask)
+    monkeypatch.setattr(daemon, "_shutdown_updates", _updates)
+    monkeypatch.setattr(daemon, "_STOP_KIND_DEADLINE_SECONDS",
+                        0.05 if answer == "hangs" else 5.0)
+
+    loop = asyncio.new_event_loop()
+    try:
+        loop.run_until_complete(daemon._run_daemon("bot_username"))
+    finally:
+        release.set()
+        loop.close()
+
+    manager.stop.assert_awaited_once_with(keep=keep)
+    assert order == ["updates", "asked"]
+
+
+@pytest.mark.parametrize("case,dropped", [
+    ("miniapp-off", True), ("own-address", True), ("port-taken", True),
+    ("managed-tunnel", False), ("no-record", False), ("unreadable", False),
+])
+def test_run_daemon_stops_a_kept_tunnel_it_does_not_use(monkeypatch, tmp_path, case, dropped):
+    """Kept for a restart, but this run has no managed tunnel: stopped at
+    start, not when its guard gives up. A record that cannot be looked at
+    never stops the daemon from starting."""
+    monkeypatch.setattr("aipager.config.BOT_TOKEN", "tok")
+    monkeypatch.setattr("aipager.config.CHAT_ID", "12345")
+    _patch_components(monkeypatch, with_miniapp={
+        "own-address": True, "managed-tunnel": True, "port-taken": "port_in_use",
+    }.get(case))
+    if case != "own-address":
+        monkeypatch.setattr("aipager.config.MINIAPP_PUBLIC_URL", "")
+    _patch_tunnel_manager_class(monkeypatch)
+    record = tmp_path / "aipager-tunnel.json"
+    monkeypatch.setattr("aipager.config.TUNNEL_STATE_FILE", record)
+    if case != "no-record":
+        record.write_text("{}", encoding="utf-8")
+    if case == "unreadable":
+        broken = MagicMock()
+        broken.exists.side_effect = PermissionError("denied")
+        monkeypatch.setattr("aipager.config.TUNNEL_STATE_FILE", broken)
+    drops: list[int] = []
+    monkeypatch.setattr("aipager.miniapp.tunnel_manager.drop_unwanted_tunnel",
+                        lambda: drops.append(1))
+
+    loop = asyncio.new_event_loop()
+    loop.run_until_complete(daemon._run_daemon("bot_username"))
+    loop.close()
+
+    assert drops == ([1] if dropped else [])
 
 
 # ---- a still-set OBSERVER_BOTS (observer bots were removed) ----------------

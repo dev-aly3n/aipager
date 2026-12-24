@@ -694,3 +694,28 @@ def test_a_kept_tunnel_of_this_boot_is_known(table):
     assert tm.has_kept_tunnel() is True
     table.boot = "boot-2"                                 # the machine rebooted
     assert tm.has_kept_tunnel() is False
+
+
+# ---- a daemon that runs no managed tunnel ----------------------------------------
+
+@pytest.mark.parametrize("rec", [
+    {}, {"owner": 999999, "token": ""},
+], ids=["kept-for-a-restart", "crash-leftover"])
+def test_a_tunnel_this_run_does_not_use_is_stopped(table, rec):
+    table.add_tunnel(5000)
+    tm._write_record(_kept_record(**rec))
+    assert tm.drop_unwanted_tunnel() is True
+    assert table.signals == [(5000, signal.SIGTERM)] and not tm._record_path().exists()
+
+
+def test_an_unused_tunnel_another_live_daemon_holds_is_left_alone(table):
+    table.add_tunnel(5000)
+    table.alive.add(4242)
+    table.argv[4242] = ["/usr/bin/python3", "/home/alice/.local/bin/aipager", "start"]
+    tm._write_record(_kept_record(owner=4242, token=""))
+    assert tm.drop_unwanted_tunnel() is False
+    assert table.signals == [] and tm._record_path().exists()
+
+
+def test_no_unused_tunnel_is_fine(table):
+    assert tm.drop_unwanted_tunnel() is False

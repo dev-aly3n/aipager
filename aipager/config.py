@@ -232,10 +232,11 @@ TUNNEL_KILL_TIMEOUT_SECONDS: float = float(
     os.environ.get("TUNNEL_KILL_TIMEOUT_SECONDS", "3.0")
 )
 
-# A planned restart (an update's, Restart now, the in-place exec) keeps
-# the managed tunnel running so its address survives and the next daemon
-# adopts it (tunnel_manager's "keeping the address"). 0 turns that off:
-# every stop kills the tunnel, as before 1.3.2.
+# A restart (an update's, Restart now, the in-place exec, `systemctl
+# --user restart`) keeps the managed tunnel running so its address
+# survives and the next daemon adopts it (tunnel_manager's "keeping the
+# address"). 0 turns that off: every stop kills the tunnel, as before
+# 1.3.2.
 MINIAPP_KEEP_TUNNEL: bool = (os.environ.get("MINIAPP_KEEP_TUNNEL", "1").strip().lower()
                               not in ("0", "false", "no", "off"))
 

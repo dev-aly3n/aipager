@@ -64,6 +64,9 @@ PROBE_TIMEOUT_SECONDS = 60
 # the restart job): shorter, it runs on a tap.
 RESTART_PROBE_TIMEOUT_SECONDS = 15
 SYSTEMCTL_TIMEOUT_SECONDS = 5
+# Each question asked during a shutdown (service_restart_running): systemd
+# answers in milliseconds, and the stop has TimeoutStopSec to end in.
+STOP_KIND_TIMEOUT_SECONDS = 1
 SCHEDULE_TIMEOUT_SECONDS = 10
 KILL_GRACE_SECONDS = 5
 
@@ -369,7 +372,8 @@ def run_command(argv, *, timeout, env=None, capture=True,
     return code and duration. Counts the call as in flight from entry (see
     :func:`running_command_count`) and spawns nothing once
     :func:`begin_shutdown` has run, unless ``during_shutdown`` (only for
-    undoing something, e.g. stopping a restart timer)."""
+    undoing something, e.g. stopping a restart timer, or for a short
+    question, :func:`service_restart_running`)."""
     global _in_flight
     argv = [str(a) for a in argv]
     with _LIVE_LOCK:
@@ -859,7 +863,8 @@ def _parse_systemctl_show(text: str) -> dict[str, str]:
     return out
 
 
-def _systemctl_show(*props: str) -> dict[str, str] | None:
+def _systemctl_show(*props: str, timeout: float = SYSTEMCTL_TIMEOUT_SECONDS,
+                    during_shutdown: bool = False) -> dict[str, str] | None:
     systemctl = install_source.resolve_tool("systemctl")
     if systemctl is None:
         return None
@@ -867,10 +872,45 @@ def _systemctl_show(*props: str) -> dict[str, str] | None:
     for p in props:
         argv += ["-p", p]
     argv.append(UNIT_NAME)
-    res = run_command(argv, timeout=SYSTEMCTL_TIMEOUT_SECONDS, env=_scrub_env())
+    res = run_command(argv, timeout=timeout, env=_scrub_env(),
+                      during_shutdown=during_shutdown)
     if res.returncode != 0:
         return None
     return _parse_systemctl_show(res.output_tail)
+
+
+def service_restart_running() -> bool:
+    """Whether systemd is stopping this daemon in order to start it again
+    (``systemctl --user restart``), as opposed to a real stop.
+
+    Both send the same SIGTERM; the unit's job tells them apart. While the
+    daemon shuts down it is ``restart`` for restart, try-restart and
+    reload-or-restart, ``stop`` for a stop or a logout, and absent for a
+    bare ``kill`` (measured live, 2026-12-24). True only for this process
+    as the unit's main one with a ``restart`` job; anything unreadable is
+    False: a real stop. Blocking (two short ``systemctl`` calls), also
+    after :func:`begin_shutdown`; when an installer had to be killed the
+    calls are killed too, which reads as a stop. Never raises."""
+    try:
+        if _system() != "Linux" or not _under_unit_cgroup():
+            return False
+        show = _systemctl_show("MainPID", timeout=STOP_KIND_TIMEOUT_SECONDS,
+                               during_shutdown=True)
+        if (show or {}).get("MainPID") != str(os.getpid()):
+            return False
+        # `_systemctl_show` found it a moment ago.
+        systemctl = install_source.resolve_tool("systemctl")
+        res = run_command([systemctl, "--user", "list-jobs", "--no-legend", "--plain",
+                           UNIT_NAME], timeout=STOP_KIND_TIMEOUT_SECONDS, env=_scrub_env(),
+                          during_shutdown=True)
+        if res.returncode != 0:
+            return False
+        # One job per line: its id, unit, type and state.
+        return any(fields[1:3] == [UNIT_NAME, "restart"]
+                   for fields in map(str.split, res.output_tail.splitlines()))
+    except Exception:
+        log.warning("could not tell a restart from a stop", exc_info=True)
+        return False
 
 
 def _session_label(registry, name: str) -> str:

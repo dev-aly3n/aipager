@@ -515,6 +515,8 @@ async def _run_daemon(bot_username: str) -> None:
         from aipager.miniapp.tunnel_manager import TunnelManager
         manager = TunnelManager(MINIAPP_PORT, bot.publish_managed_miniapp_button)
         await manager.start()
+    else:
+        _drop_unwanted_tunnel()
 
     # The permanent launch button, published only once the server it
     # points at is actually listening — a button that opens a dead port
@@ -526,7 +528,7 @@ async def _run_daemon(bot_username: str) -> None:
     # and the button is simply absent until the tunnel's first URL
     # republishes it a few seconds later.
     #
-    # Except when a planned restart kept the tunnel: then the tunnel's own
+    # Except when a restart kept the tunnel: then the tunnel's own
     # first answer (the same address, or none) goes out instead, so the
     # button is never cleared and set again, and a clear here can never
     # land after the kept address.
@@ -608,9 +610,12 @@ async def _run_daemon(bot_username: str) -> None:
         if manager is not None:
             # Before miniapp_server.stop(): stop accepting the world's
             # traffic (terminate the tunnel that publishes it) before
-            # stopping what serves it. A planned restart keeps the tunnel
-            # instead, for the next daemon to adopt: same address.
-            await manager.stop(keep=_restart_planned(bot))
+            # stopping what serves it. A restart (a planned one, or systemd
+            # restarting the service) keeps the tunnel instead, for the
+            # next daemon to adopt: same address. systemd is asked only
+            # now, so a stop that came in during the updates' shutdown
+            # counts.
+            await manager.stop(keep=_restart_planned(bot) or await _service_restarting())
         if miniapp_server is not None:
             await miniapp_server.stop()
         session_monitor.stop()
@@ -624,6 +629,19 @@ async def _run_daemon(bot_username: str) -> None:
     finally:
         # No restart can be asked for once the stop has run.
         self_restart.detach()
+
+
+def _drop_unwanted_tunnel() -> None:
+    """No managed tunnel in this run: stop one the last daemon kept for a
+    restart or left behind. Never raises."""
+    from aipager import config
+
+    try:
+        if config.TUNNEL_STATE_FILE.exists():
+            from aipager.miniapp.tunnel_manager import drop_unwanted_tunnel
+            drop_unwanted_tunnel()
+    except Exception:
+        log.warning("could not check for a kept tunnel", exc_info=True)
 
 
 def _tunnel_kept() -> bool:
@@ -645,6 +663,27 @@ def _restart_planned(bot) -> bool:
         updates = getattr(bot, "updates", None)
         return getattr(updates, "service_restart_pending", False) is True
     except Exception:
+        return False
+
+
+# systemd is asked at most this long whether this stop is a restart. It
+# answers in milliseconds; short, because in the worst case this comes on
+# top of the updates' shutdown (9 s), with the tunnel's kill still to come
+# before systemd's TimeoutStopSec=15.
+_STOP_KIND_DEADLINE_SECONDS = 1.5
+
+
+async def _service_restarting() -> bool:
+    """Whether systemd is restarting the service, off the event loop and
+    bounded: no answer in time is a real stop. Never raises."""
+    from aipager import self_update
+
+    try:
+        return await asyncio.wait_for(
+            asyncio.to_thread(self_update.service_restart_running),
+            timeout=_STOP_KIND_DEADLINE_SECONDS) is True
+    except Exception:
+        log.warning("could not tell a restart from a stop", exc_info=True)
         return False
 
 

@@ -367,3 +367,78 @@ def test_missing_main_pid_fails_closed_to_manual(tmp_path, monkeypatch):
     plan = restart_plan(_registry())
     assert plan.automatic is False
     assert plan.mode == "foreground"
+
+
+# ----- a restart or a stop? (systemd's own job says it) ---------------------------
+
+def _fake_systemd(monkeypatch, *, jobs, main_pid=None, jobs_rc=0):
+    """``show`` answers with *main_pid* (this process), ``list-jobs`` with
+    *jobs*. Returns the calls as (argv, timeout)."""
+    calls: list = []
+    pid = os.getpid() if main_pid is None else main_pid
+
+    def _run(argv, *, timeout, env=None, capture=True):
+        calls.append((list(argv), timeout))
+        if argv[2] == "show":
+            return CommandResult(0, f"MainPID={pid}\n", False, None)
+        assert argv[:3] == ["/usr/bin/systemctl", "--user", "list-jobs"], argv
+        return CommandResult(jobs_rc, jobs, False, None)
+    monkeypatch.setattr(self_update, "_run_command", _run)
+    return calls
+
+
+# The lines a real systemd prints (measured on a throwaway unit, 2026-12-24).
+@pytest.mark.parametrize("jobs,restarting", [
+    ("204603 aipager.service restart running\n", True),
+    ("204693 aipager.service stop running\n", False),
+    ("204693 aipager.service start waiting\n", False),
+    ("", False),
+    ("No jobs running.\n", False),
+    ("7 other.service restart running\n", False),
+    ("7 other.service restart running\n8 aipager.service stop running\n", False),
+    ("7 other.service stop running\n8 aipager.service restart running\n", True),
+    ("8 my-aipager.service restart running\n", False),
+], ids=["restart", "stop", "start", "none", "no-jobs-text", "another-unit",
+        "stop-beside-another-restart", "restart-beside-another-stop", "similar-name"])
+def test_a_service_restart_is_told_from_a_stop(tmp_path, monkeypatch, jobs, restarting):
+    _under_unit(tmp_path, monkeypatch)
+    calls = _fake_systemd(monkeypatch, jobs=jobs)
+    assert self_update.service_restart_running() is restarting
+    assert [t for _a, t in calls] == [self_update.STOP_KIND_TIMEOUT_SECONDS] * 2
+
+
+RESTART_JOB = "204603 aipager.service restart running\n"
+
+
+def test_a_restart_is_still_seen_once_the_shutdown_has_begun(tmp_path, monkeypatch):
+    """The updates' shutdown comes first and stops new commands: these two
+    short questions still go out."""
+    _under_unit(tmp_path, monkeypatch)
+    _fake_systemd(monkeypatch, jobs=RESTART_JOB)
+    self_update.begin_shutdown()
+    try:
+        assert self_update.service_restart_running() is True
+    finally:
+        self_update._reset_shutdown_state()
+
+
+@pytest.mark.parametrize("case", [
+    "not-the-main-process", "list-jobs-fails", "not-in-the-unit", "macos", "no-systemctl",
+    "crash",
+])
+def test_an_unclear_stop_is_a_real_stop(tmp_path, monkeypatch, case):
+    _under_unit(tmp_path, monkeypatch)
+    _fake_systemd(monkeypatch, jobs=RESTART_JOB,
+                  main_pid=1 if case == "not-the-main-process" else None,
+                  jobs_rc=1 if case == "list-jobs-fails" else 0)
+    if case == "not-in-the-unit":
+        (tmp_path / "cgroup").write_text("0::/user.slice/session-3.scope\n")
+    elif case == "macos":
+        monkeypatch.setattr(self_update, "_system", lambda: "Darwin")
+    elif case == "no-systemctl":
+        monkeypatch.setattr(install_source, "resolve_tool", lambda n: None)
+    elif case == "crash":
+        def _boom(argv, **kw):
+            raise RuntimeError("boom")
+        monkeypatch.setattr(self_update, "_run_command", _boom)
+    assert self_update.service_restart_running() is False

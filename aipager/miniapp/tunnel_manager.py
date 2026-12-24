@@ -35,12 +35,12 @@ it, cloudflared's own auto-update can silently swap the
 freshly-verified binary for an unverified one at runtime, defeating
 ``cloudflared_fetch.py``'s whole checksum guarantee.
 
-**A planned restart keeps the address** (an update's restart, Restart
-now, the in-place exec): cloudflared runs detached from the daemon, a
-planned stop leaves it running and records it, and the next daemon
-adopts it after checking it, so the Mini App, its pinned button and its
-menu button keep working through the restart. See "keeping the address
-across a restart" below.
+**A restart keeps the address** (an update's restart, Restart now, the
+in-place exec, systemd restarting the service): cloudflared runs detached
+from the daemon, such a stop leaves it running and records it, and the
+next daemon adopts it after checking it, so the Mini App, its pinned
+button and its menu button keep working through the restart. See "keeping
+the address across a restart" below.
 """
 
 from __future__ import annotations
@@ -105,7 +105,7 @@ class TunnelLaunchError(Exception):
 # (`GET /quicktunnel` -> {"hostname": ...}), which also lets the NEXT
 # daemon check it.
 #
-# A planned restart (`TunnelManager.stop(keep=True)`) leaves it running
+# A restart (`TunnelManager.stop(keep=True)`) leaves it running
 # and records it (pid, metrics port, forwarded port, binary, boot, a hash
 # of its hostname: never the address) in TUNNEL_STATE_FILE. The next
 # daemon adopts it only when every check passes (`_adopt_kept_tunnel`),
@@ -305,6 +305,12 @@ def _is_aipager(pid: int) -> bool:
         argv = argv[0].split()             # `ps` on macOS: one line
     # `.aipager-wrapped`: the Nix package's wrapper runs the real program.
     return any(os.path.basename(arg) in ("aipager", ".aipager-wrapped") for arg in argv)
+
+
+def _held_by_another_daemon(owner: int) -> bool:
+    """Whether a record's *owner* is another daemon that is still running:
+    its tunnel is never ours to touch."""
+    return bool(owner and owner != os.getpid() and _pid_alive(owner) and _is_aipager(owner))
 
 
 def _signal_tunnel(pid: int, binary: str, port: int, sig: int) -> bool:
@@ -724,8 +730,7 @@ async def _adopt_kept_tunnel(port: int) -> tuple[Tunnel, str] | None:
             return None
         pid = rec["pid"]
         owner = rec["owner"]
-        if owner and owner != os.getpid() and _pid_alive(owner) and _is_aipager(owner):
-            # Held by a daemon that is still running: never ours to touch.
+        if _held_by_another_daemon(owner):
             return None
         if rec["boot_id"] != _boot_id():
             _delete_record()
@@ -831,6 +836,24 @@ def kill_recorded_tunnel() -> bool:
     except Exception:
         log.warning("cloudflared: stopping the recorded tunnel failed", exc_info=True)
         return False
+
+
+def drop_unwanted_tunnel() -> bool:
+    """This daemon runs no managed tunnel (the Mini App was turned off or
+    got its own address, or its port was taken): stop the one the last
+    daemon kept or left behind, unless another running daemon holds it.
+    Never raises. True when one was stopped."""
+    try:
+        rec = _read_record()
+        if rec is None or _held_by_another_daemon(rec["owner"]):
+            return False
+    except Exception:
+        log.warning("cloudflared: checking the kept tunnel failed", exc_info=True)
+        return False
+    stopped = kill_recorded_tunnel()
+    if stopped:
+        log.info("cloudflared: stopped the kept tunnel - the Mini App no longer uses it")
+    return stopped
 
 
 def _backoff_seconds(attempt: int) -> float:
@@ -959,7 +982,7 @@ class TunnelManager:
         instance never started, whose child already exited, or on which
         ``stop()`` already ran.
 
-        ``keep`` (a planned restart, and ``MINIAPP_KEEP_TUNNEL`` on): a
+        ``keep`` (a restart, and ``MINIAPP_KEEP_TUNNEL`` on): a
         live tunnel that reported its address is left running for the
         next daemon to adopt, recorded with a handover token, and given
         its guard (:func:`_start_guard`). Anything else is killed, and
@@ -1295,7 +1318,7 @@ class TunnelManager:
     async def _run_loop(self) -> None:
         from aipager import config
 
-        # The first attempt takes over the tunnel a planned restart kept
+        # The first attempt takes over the tunnel a restart kept
         # (same address); every other one starts a new tunnel.
         adopt = True
         budget_used = 0
