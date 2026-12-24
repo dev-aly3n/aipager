@@ -24,7 +24,10 @@ probed and published too: one exit reaps it within
 ``TUNNEL_CHECK_SECONDS``, logs its real exit status, takes the address
 out of the managed slot at once, and starts the backoff. The managed slot
 (``tunnel.set_managed_tunnel_url``) holds an address only once its probe
-passed. The state, with the reason when it is not working, is kept in
+passed. A new address that is not in DNS yet is waited for with the same
+cloudflared (``TunnelManager._probe_new``), at most
+``TUNNEL_DNS_WAIT_SECONDS``: a new tunnel would start that wait over. The
+state, with the reason when it is not working, is kept in
 :mod:`aipager.miniapp.tunnel_state` for /app and ``aipager doctor``.
 
 **``--no-autoupdate`` is non-negotiable** in the spawned argv — without
@@ -154,6 +157,8 @@ def _read_record() -> dict | None:
             "host_sha256": str(raw["host_sha256"]),
             "owner": int(raw.get("owner") or 0),
             "handover_token": str(raw.get("handover_token") or ""),
+            # Absent in an older aipager's record, which reads as answered.
+            "answered": raw.get("answered") is not False,
         }
     except (KeyError, TypeError, ValueError):
         return None
@@ -427,6 +432,10 @@ class Tunnel:
         # The spawned Popen: the one place this pid's real exit status can
         # be read (nothing else may reap it first, or CPython reports 0).
         self._popen = popen
+        # Whether its address has ever answered from outside. A kept tunnel
+        # that has not is still waiting for DNS: the next daemon goes on
+        # waiting instead of judging it by one probe window.
+        self.answered = False
         self.returncode: int | None = None
         # False only when the exit status could not be read (an adopted
         # pid that is not this image's child): returncode is then -1.
@@ -485,7 +494,26 @@ class Tunnel:
         return {"pid": self.pid, "metrics_port": self.metrics_port, "port": self.port,
                 "binary": self.binary, "boot_id": _boot_id(),
                 "host_sha256": _host_digest(self.host), "owner": owner,
-                "handover_token": handover_token}
+                "handover_token": handover_token, "answered": self.answered}
+
+
+async def _connected(proc) -> bool:
+    """Whether cloudflared itself says it has a connection to Cloudflare
+    (its metrics server's ``/ready``; a seam tests replace). No answer
+    reads as no connection. A reconnect takes seconds, so "no" is asked
+    again before it counts."""
+    if not isinstance(proc, Tunnel):
+        return True
+    for attempt in range(_READY_CHECKS):
+        if attempt:
+            await asyncio.sleep(_READY_RETRY_SECONDS)
+        body = await _query_metrics(proc.metrics_port, "/ready")
+        try:
+            if body and int(json.loads(body)["readyConnections"]) > 0:
+                return True
+        except (ValueError, TypeError, KeyError):
+            pass
+    return False
 
 
 async def spawn_and_discover_url(binary: str, port: int) -> tuple[Tunnel, str]:
@@ -608,9 +636,44 @@ async def _reap_killed(tunnel: Tunnel) -> None:
         await asyncio.sleep(_REAP_POLL_SECONDS)
 
 
-async def _quiet_probe(url: str) -> bool:
+# One DNS lookup of a new address, at most.
+_NAME_LOOKUP_SECONDS = 5.0
+# A tunnel with no connection is asked again this often before it counts.
+_READY_CHECKS = 3
+_READY_RETRY_SECONDS = 5.0
+# The wait for DNS is never longer than a day, whatever the setting.
+_DNS_WAIT_CEILING_SECONDS = 86400.0
+
+
+def _dns_wait_seconds() -> float:
+    """``TUNNEL_DNS_WAIT_SECONDS``, between 0 and a day (NaN is 0)."""
+    from aipager import config
+
+    value = float(config.TUNNEL_DNS_WAIT_SECONDS)
+    if value != value:                      # NaN
+        return 0.0
+    return min(max(value, 0.0), _DNS_WAIT_CEILING_SECONDS)
+
+
+async def _address_in_dns(host: str) -> bool:
+    """Whether *host* resolves on this machine (a seam tests replace).
+
+    False only for a lookup that failed or did not answer in time; any
+    other error reads as True, so it never makes a tunnel wait."""
+    loop = asyncio.get_running_loop()
+    try:
+        await _wait_bounded(loop.getaddrinfo(host, 443, type=socket.SOCK_STREAM),
+                            _NAME_LOOKUP_SECONDS)
+    except (socket.gaierror, asyncio.TimeoutError):
+        return False
+    except Exception:
+        log.debug("cloudflared: could not look up the new address", exc_info=True)
+    return True
+
+
+async def _quiet_probe(url: str, level: int = logging.INFO) -> bool:
     """``probe_public_url`` for a tunnel this module holds, its per-check
-    lines at INFO: the manager's own line says whether the link answered,
+    lines at INFO (*level*): the manager's own line says whether the link answered,
     and in the slow phase it probes on every try (see
     ``tunnel.probe_log_level``; the level is reset before this returns,
     so it never reaches the caller's other work).
@@ -622,7 +685,7 @@ async def _quiet_probe(url: str) -> bool:
     check awaits it with nothing else running)."""
     from aipager.miniapp import tunnel as tunnel_mod
 
-    token = tunnel_mod.probe_log_level.set(logging.INFO)
+    token = tunnel_mod.probe_log_level.set(level)
     try:
         return await tunnel_mod.probe_public_url(url)
     finally:
@@ -648,7 +711,9 @@ async def _adopt_kept_tunnel(port: int) -> tuple[Tunnel, str] | None:
     """Take over the tunnel the previous daemon kept (or left behind when
     it died), when EVERY check passes: same boot, same Mini App port, the
     pid alive and proven to be that cloudflared, its metrics server naming
-    the recorded hostname, and the address answering from outside.
+    the recorded hostname, and the address answering from outside (one that
+    never answered yet, kept while it waited for DNS, is taken over with
+    ``answered`` False: the caller goes on waiting for it).
     Otherwise kill it once it is proven ours, forget the record, and
     return None (the caller starts a fresh tunnel). Never raises."""
     try:
@@ -679,7 +744,7 @@ async def _adopt_kept_tunnel(port: int) -> tuple[Tunnel, str] | None:
             if not host or _host_digest(host) != rec["host_sha256"]:
                 log.info("cloudflared: the kept tunnel does not report the same address - "
                          "not taking it over")
-            elif not await _quiet_probe(f"https://{host}"):
+            elif rec["answered"] and not await _quiet_probe(f"https://{host}"):
                 log.info("cloudflared: the kept tunnel's address does not answer - "
                          "not taking it over")
             else:
@@ -689,6 +754,7 @@ async def _adopt_kept_tunnel(port: int) -> tuple[Tunnel, str] | None:
             _delete_record()
             return None
         tunnel.host = host
+        tunnel.answered = rec["answered"]
         if not _write_record(tunnel.record(owner=os.getpid())):
             # Unclaimed, its guard would stop it within minutes anyway.
             log.info("cloudflared: could not claim the kept tunnel - starting a new one")
@@ -1098,7 +1164,7 @@ class TunnelManager:
             kept = await _adopt_kept_tunnel(self._port) if adopt else None
             if kept is not None:
                 proc, url = kept
-                adopted = True
+                adopted = proc.answered
                 log.info("cloudflared: took over the tunnel the last run kept")
             else:
                 binary = await ensure_cloudflared(log_level=level)
@@ -1133,16 +1199,57 @@ class TunnelManager:
                 verdict = await self._probe(proc, url, wait_task, log_path, err_path)
                 if verdict is not None:
                     return verdict
+                if isinstance(proc, Tunnel):
+                    proc.answered = True
+                    _write_record(proc.record(owner=os.getpid()))
             return await self._hold(proc, url, wait_task)
         finally:
             if not wait_task.done():
                 wait_task.cancel()
                 await asyncio.wait({wait_task})
 
+    async def _probe_new(self, proc, url: str) -> bool:
+        """Does the new tunnel's *url* answer, allowing for a name that
+        Cloudflare has not put in DNS yet?
+
+        One probe window, as for any address. A window that began before
+        the name resolved says nothing about the tunnel, so another one
+        follows while cloudflared is connected, started for at most
+        ``TUNNEL_DNS_WAIT_SECONDS``. A name that resolved and still did not
+        answer for a whole window is a dead link, and so is a cloudflared
+        with no connection to Cloudflare (a blocked port keeps it running),
+        whose name says nothing. ``_probe`` runs this as a task of its own
+        beside the process, so an exit or a ``stop()`` ends the wait at
+        once."""
+        host = url.removeprefix("https://")
+        limit = _dns_wait_seconds()
+        deadline = _monotonic() + limit
+        level = logging.INFO
+        while True:
+            resolved = await _address_in_dns(host)
+            if await _quiet_probe(url, level):
+                return True
+            if resolved or _monotonic() >= deadline or not await _connected(proc):
+                return False
+            if level == logging.INFO:
+                # Said once; the checks that follow are debug lines.
+                level = logging.DEBUG
+                log.info("cloudflared: the tunnel runs, but Cloudflare has not put its "
+                         "address in DNS yet - keeping it and checking for up to %.0f min",
+                         limit / 60)
+                self._set_status(tunnel_state.STARTING, tunnel_state.ADDRESS_PENDING,
+                                 self._status.attempt if self._status else 0, 0.0)
+                if not self._published:
+                    # The last run's button may still be up, and the first
+                    # answer is now minutes away: take it down meanwhile.
+                    # Outside _quiet_probe's await, which lends its log
+                    # level to any task started inside it.
+                    await self._set_url("")
+
     async def _probe(self, proc, url: str, wait_task: asyncio.Task, log_path: Path,
                      err_path: Path) -> _Verdict | None:
         """Probe *url* while watching the process: None when it answered."""
-        probe_task = asyncio.create_task(_quiet_probe(url))
+        probe_task = asyncio.create_task(self._probe_new(proc, url))
         try:
             await asyncio.wait({probe_task, wait_task}, return_when=asyncio.FIRST_COMPLETED)
         finally:

@@ -886,6 +886,21 @@ def _no_real_tunnel_probe(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _no_real_tunnel_lookup(monkeypatch):
+    """Never look a tunnel's made-up address up in real DNS. "It resolves"
+    is the default: a probe that fails then counts as a dead link, with no
+    wait for DNS; a test about that wait overrides it."""
+    async def _resolves(host):
+        return True
+
+    async def _connected(proc):
+        return True
+
+    monkeypatch.setattr("aipager.miniapp.tunnel_manager._address_in_dns", _resolves)
+    monkeypatch.setattr("aipager.miniapp.tunnel_manager._connected", _connected)
+
+
+@pytest.fixture(autouse=True)
 def _fresh_tunnel_state(monkeypatch):
     """The managed tunnel's in-memory state and /app's attempt hook are
     module globals (aipager.miniapp.tunnel_state): every test starts with

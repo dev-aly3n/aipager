@@ -159,6 +159,7 @@
 {"k": "app.reason.perms_admin", "src": "c9f440cf", "v": "Cambiar a Modo Acceso total es solo para admins."}
 {"k": "app.reason.queue_empty", "src": "35da34dc", "v": "La cola está vacía."}
 {"k": "app.reason.queue_full", "src": "2bf9f868", "v": "La cola está llena ({cap} esperando): vacíala o espera a que Claude tome los mensajes."}
+{"k": "appcmd.address_pending", "src": "ceea9167", "v": "📱 El enlace de la Mini App ya está creado, pero Cloudflare todavía no activó su dirección. Suele tardar entre 5 y 10 minutos. Vuelve a probar /app después."}
 {"k": "appcmd.btn.open", "src": "0bfb9312", "v": "📱 Abrir Mini App"}
 {"k": "appcmd.cant_start", "src": "24d56baf", "v": "📱 La Mini App no puede arrancar en esta computadora: su instalación parece incompleta.\n\nTodo lo demás sigue funcionando; pide a quien instaló aipager que lo vuelva a instalar."}
 {"k": "appcmd.in_group", "src": "edb98eb2", "v": "📱 La Mini App solo funciona en un chat privado: escribe al bot por privado y envía /app ahí."}

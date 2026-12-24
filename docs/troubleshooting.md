@@ -547,6 +547,7 @@ the Mini App back.
 
 ### What the other answers mean
 
+- `The Mini App's link is made, but Cloudflare has not switched its address on yet`: nothing on the machine is wrong. Since December 2026 Cloudflare puts a new quick tunnel's address in DNS some minutes after handing it out (usually 5 to 10, at times over 20). aipager keeps that tunnel, also across a planned restart, checks its address, and sets the menu button as soon as it answers. If the address is still not in DNS after about 30 minutes (`TUNNEL_DNS_WAIT_SECONDS`, 1800), or cloudflared has no connection to Cloudflare, it starts a new tunnel. For an address that never changes, use your own `https://` URL (`MINIAPP_PUBLIC_URL`).
 - `this machine could not look up Cloudflare's servers in DNS`: the lookup failed outright (no answer, or a timeout). Check the machine's internet connection and its DNS server as above.
 - `cloudflared could not get a link from Cloudflare`: cloudflared could not reach `api.trycloudflare.com` to ask for a link. Check that the machine can open https://api.trycloudflare.com (a firewall can block it).
 - `this machine can't reach Cloudflare's servers on port 7844 (UDP)`: cloudflared connects to Cloudflare over UDP port 7844, and something blocks it. Allow outgoing UDP 7844 in the machine's firewall or network.

@@ -159,6 +159,7 @@
 {"k": "app.reason.perms_admin", "src": "c9f440cf", "v": "التبديل إلى وضع الوصول الكامل للمشرفين فقط."}
 {"k": "app.reason.queue_empty", "src": "35da34dc", "v": "قائمة الانتظار فارغة."}
 {"k": "app.reason.queue_full", "src": "2bf9f868", "v": "قائمة الانتظار ممتلئة ({cap} تنتظر) - يمكنك مسحها أو الانتظار حتى يأخذها Claude."}
+{"k": "appcmd.address_pending", "src": "ceea9167", "v": "📱 رابط Mini App جاهز، لكن Cloudflare لم يفعّل عنوانه بعد. يستغرق ذلك عادةً من ٥ إلى ١٠ دقائق. يمكنك إرسال /app مرة أخرى بعدها."}
 {"k": "appcmd.btn.open", "src": "0bfb9312", "v": "📱 فتح Mini App"}
 {"k": "appcmd.cant_start", "src": "24d56baf", "v": "📱 لا يعمل Mini App على هذا الكمبيوتر - يبدو أن تثبيته غير مكتمل.\n\nكل شيء آخر يعمل؛ يمكنك أن تطلب ممن ثبّت aipager أن يعيد تثبيته."}
 {"k": "appcmd.in_group", "src": "edb98eb2", "v": "📱 يعمل Mini App في الدردشة الخاصة فقط - يمكنك مراسلة البوت مباشرة وإرسال /app هناك."}

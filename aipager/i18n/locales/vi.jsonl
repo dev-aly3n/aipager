@@ -159,6 +159,7 @@
 {"k": "app.reason.perms_admin", "src": "c9f440cf", "v": "Chỉ quản trị viên mới chuyển được sang Chế độ Toàn quyền."}
 {"k": "app.reason.queue_empty", "src": "35da34dc", "v": "Hàng đợi trống."}
 {"k": "app.reason.queue_full", "src": "2bf9f868", "v": "Hàng đợi đã đầy ({cap} tin nhắn đang chờ) - hãy xóa hoặc chờ Claude nhận bớt."}
+{"k": "appcmd.address_pending", "src": "ceea9167", "v": "📱 Link Mini App đã được tạo, nhưng Cloudflare chưa bật địa chỉ của nó. Thường mất 5 đến 10 phút. Sau đó hãy gửi lại /app."}
 {"k": "appcmd.btn.open", "src": "0bfb9312", "v": "📱 Mở Mini App"}
 {"k": "appcmd.cant_start", "src": "24d56baf", "v": "📱 Mini App không chạy được trên máy tính này - có vẻ bản cài đặt chưa đầy đủ.\n\nMọi thứ khác vẫn hoạt động; hãy nhờ người đã cài aipager cài lại."}
 {"k": "appcmd.in_group", "src": "edb98eb2", "v": "📱 Mini App chỉ dùng được trong chat riêng - hãy nhắn riêng cho bot rồi gửi /app ở đó."}

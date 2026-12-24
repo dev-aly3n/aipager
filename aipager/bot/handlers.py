@@ -525,6 +525,12 @@ APP_SETTING_UP = Msg("appcmd.setting_up",
                      "📱 The Mini App link is still being set up - try /app again in a few "
                      "seconds.",
                      note="/app while its link is not ready yet")
+APP_ADDRESS_PENDING = Msg(
+    "appcmd.address_pending",
+    "📱 The Mini App's link is made, but Cloudflare has not switched its address on yet. "
+    "That usually takes 5 to 10 minutes. Try /app again then.",
+    note="/app while the Mini App's new web address does not work yet because Cloudflare "
+         "publishes it a few minutes late; nothing is wrong and nothing needs fixing")
 # /app while the managed tunnel is not working (it keeps retrying by
 # itself): the person who can fix the machine gets the cause and the fix,
 # chosen by reason id (aipager.miniapp.tunnel_state); everyone else gets
@@ -1618,7 +1624,8 @@ class CommandHandlersMixin:
         """/app with no URL: what the managed tunnel's state says.
 
         Starting (or no managed tunnel at all): the link is still being
-        set up. Not working: the person who can fix the machine
+        set up, or waits for Cloudflare to publish its address. Not
+        working: the person who can fix the machine
         (:meth:`_is_update_admin`: the operator in personal mode, an admin
         of this chat in a group setup) gets the cause and the fix; anyone
         else a short "not available right now", no machine details. In the
@@ -1628,7 +1635,10 @@ class CommandHandlersMixin:
 
         status = tunnel_state.current_status()
         if status is None or status.phase not in (tunnel_state.RETRYING, tunnel_state.SLOW):
-            await reply_text(update.message, tr.text(APP_SETTING_UP))
+            pending = (status is not None and status.phase == tunnel_state.STARTING
+                       and status.reason == tunnel_state.ADDRESS_PENDING)
+            await reply_text(update.message, tr.text(
+                APP_ADDRESS_PENDING if pending else APP_SETTING_UP))
             return
         tg_user = update.effective_user
         user_id = tg_user.id if tg_user is not None else None

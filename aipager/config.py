@@ -216,6 +216,16 @@ TUNNEL_URL_DISCOVERY_TIMEOUT_SECONDS: float = float(
     os.environ.get("TUNNEL_URL_DISCOVERY_TIMEOUT_SECONDS", "20.0")
 )
 
+# How long a new tunnel whose address is not in DNS yet is kept and
+# checked again before it counts as a failed attempt. Since 2026-12-15
+# Cloudflare publishes a new quick tunnel's name minutes after handing it
+# out (2 to 22 measured, cloudflared issue 1835), and a new tunnel starts
+# that wait over. 0 turns the wait off: one probe window (about 90 s), as
+# before.
+TUNNEL_DNS_WAIT_SECONDS: float = float(
+    os.environ.get("TUNNEL_DNS_WAIT_SECONDS", "1800")
+)
+
 # SIGTERM→SIGKILL escalation window when stopping a live cloudflared
 # child, mirroring aipager.dtach.inject._KILL_TIMEOUT's shape.
 TUNNEL_KILL_TIMEOUT_SECONDS: float = float(

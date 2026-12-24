@@ -967,7 +967,9 @@ button and an open Mini App keep working: the next daemon takes it over
 only after checking that it is the same boot, the same port, that the
 process is that `cloudflared` (its command line), that it still reports
 the same address (`~/.claude/aipager-tunnel.json` keeps a hash of it,
-never the address) and that the address answers. Anything else stops it
+never the address) and that the address answers (one kept before its
+address ever answered is taken over without that last check, and its
+address is handed out only once it answers). Anything else stops it
 and starts a new one, and a kept tunnel no daemon takes over within 3
 minutes is stopped by a small guard process. Any other stop (Ctrl+C,
 `docker stop`, `systemctl stop`) stops the tunnel, and a reboot or a

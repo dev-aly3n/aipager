@@ -159,6 +159,7 @@
 {"k": "app.reason.perms_admin", "src": "c9f440cf", "v": "Passer en Mode Accès complet est réservé aux admins."}
 {"k": "app.reason.queue_empty", "src": "35da34dc", "v": "La file d'attente est vide."}
 {"k": "app.reason.queue_full", "src": "2bf9f868", "v": "La file d'attente est pleine ({cap} en attente) : videz-la ou attendez que Claude prenne les messages."}
+{"k": "appcmd.address_pending", "src": "ceea9167", "v": "📱 Le lien de la Mini App est créé, mais Cloudflare n'a pas encore activé son adresse. Cela prend en général 5 à 10 minutes. Réessayez /app ensuite."}
 {"k": "appcmd.btn.open", "src": "0bfb9312", "v": "📱 Ouvrir la Mini App"}
 {"k": "appcmd.cant_start", "src": "24d56baf", "v": "📱 La Mini App ne peut pas démarrer sur cet ordinateur : son installation semble incomplète.\n\nTout le reste fonctionne ; demandez à la personne qui a installé aipager de le réinstaller."}
 {"k": "appcmd.in_group", "src": "edb98eb2", "v": "📱 La Mini App ne marche que dans une discussion privée : écrivez au bot en privé et envoyez /app là-bas."}

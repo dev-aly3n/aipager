@@ -159,6 +159,7 @@
 {"k": "app.reason.perms_admin", "src": "c9f440cf", "v": "Tam erişim modu yalnızca yöneticiler için."}
 {"k": "app.reason.queue_empty", "src": "35da34dc", "v": "Kuyruk boş."}
 {"k": "app.reason.queue_full", "src": "2bf9f868", "v": "Kuyruk dolu ({cap} bekliyor): temizle ya da Claude mesajları alana kadar bekle."}
+{"k": "appcmd.address_pending", "src": "ceea9167", "v": "📱 Mini App bağlantısı oluşturuldu ama Cloudflare adresini henüz etkinleştirmedi. Bu genelde 5-10 dakika sürer. Sonra /app komutunu tekrar dene."}
 {"k": "appcmd.btn.open", "src": "0bfb9312", "v": "📱 Mini App'i aç"}
 {"k": "appcmd.cant_start", "src": "24d56baf", "v": "📱 Mini App bu bilgisayarda başlayamıyor: kurulumu eksik görünüyor.\n\nGeri kalan her şey çalışmaya devam ediyor; aipager'ı kuran kişiden yeniden kurmasını iste."}
 {"k": "appcmd.in_group", "src": "edb98eb2", "v": "📱 Mini App yalnızca özel sohbette çalışır: bota özelden yaz ve orada /app gönder."}

@@ -159,6 +159,7 @@
 {"k": "app.reason.perms_admin", "src": "c9f440cf", "v": "Beralih ke Mode Akses penuh khusus admin."}
 {"k": "app.reason.queue_empty", "src": "35da34dc", "v": "Antrean kosong."}
 {"k": "app.reason.queue_full", "src": "2bf9f868", "v": "Antrean penuh ({cap} pesan menunggu) - kosongkan atau tunggu sampai Claude mengambilnya."}
+{"k": "appcmd.address_pending", "src": "ceea9167", "v": "📱 Tautan Mini App sudah dibuat, tapi Cloudflare belum mengaktifkan alamatnya. Biasanya perlu 5 sampai 10 menit. Kirim /app lagi setelah itu."}
 {"k": "appcmd.btn.open", "src": "0bfb9312", "v": "📱 Buka Mini App"}
 {"k": "appcmd.cant_start", "src": "24d56baf", "v": "📱 Mini App tidak bisa berjalan di komputer ini - sepertinya pemasangannya belum lengkap.\n\nSemua yang lain tetap jalan; minta orang yang memasang aipager untuk memasangnya ulang."}
 {"k": "appcmd.in_group", "src": "edb98eb2", "v": "📱 Mini App hanya bisa dipakai di chat pribadi - kirim pesan pribadi ke bot, lalu kirim /app di sana."}

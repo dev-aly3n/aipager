@@ -159,6 +159,7 @@
 {"k": "app.reason.perms_admin", "src": "c9f440cf", "v": "Der Wechsel in den Vollzugriff-Modus ist nur für Admins."}
 {"k": "app.reason.queue_empty", "src": "35da34dc", "v": "Die Warteschlange ist leer."}
 {"k": "app.reason.queue_full", "src": "2bf9f868", "v": "Die Warteschlange ist voll ({cap} wartend): Leere sie oder warte, bis Claude die Nachrichten abholt."}
+{"k": "appcmd.address_pending", "src": "ceea9167", "v": "📱 Der Link zur Mini App ist da, aber Cloudflare hat seine Adresse noch nicht freigeschaltet. Das dauert meist 5 bis 10 Minuten. Versuch /app danach noch einmal."}
 {"k": "appcmd.btn.open", "src": "0bfb9312", "v": "📱 Mini App öffnen"}
 {"k": "appcmd.cant_start", "src": "24d56baf", "v": "📱 Die Mini App kann auf diesem Computer nicht starten: Die Installation scheint unvollständig.\n\nAlles andere funktioniert weiter; bitte die Person, die aipager installiert hat, es neu zu installieren."}
 {"k": "appcmd.in_group", "src": "edb98eb2", "v": "📱 Die Mini App funktioniert nur im privaten Chat: Schreib dem Bot privat und sende dort /app."}

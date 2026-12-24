@@ -44,8 +44,11 @@ EDGE_UNREACHABLE = "edge_unreachable"
 BINARY_MISSING = "binary_missing"
 UNREACHABLE = "unreachable"
 OTHER = "other"
+# Not a failure: ``starting`` carries it while the tunnel runs and its new
+# address is not in DNS yet.
+ADDRESS_PENDING = "address_pending"
 REASONS = (DNS_INCOMPLETE, DNS_LOOKUP_FAILED, QUICK_TUNNEL, EDGE_UNREACHABLE,
-           BINARY_MISSING, UNREACHABLE, OTHER)
+           BINARY_MISSING, UNREACHABLE, OTHER, ADDRESS_PENDING)
 
 # cloudflared's own error strings (format strings in its source at the
 # pinned tag 2026.8.2), matched as substrings in this order; the first
@@ -177,10 +180,11 @@ def raw_cause(log_path: Path, err_path: Path, *, unreachable: bool = False) -> s
 
 @dataclass(frozen=True)
 class TunnelStatus:
-    """The managed tunnel's state. ``reason`` is "" while starting or
-    working; ``attempt`` counts the failed attempts of the current fast
-    budget; ``next_try_at`` is the wall clock of the next try (0 while
-    an attempt runs); ``since`` is when this phase began."""
+    """The managed tunnel's state. ``reason`` is "" while working, and
+    while starting unless the address is not in DNS yet (ADDRESS_PENDING);
+    ``attempt`` counts the failed attempts of the current fast budget;
+    ``next_try_at`` is the wall clock of the next try (0 while an attempt
+    runs); ``since`` is when this phase began."""
 
     phase: str
     reason: str = ""
@@ -353,6 +357,15 @@ def doctor_lines(status: TunnelStatus, *, now: float | None = None,
     if status.phase == WORKING:
         return ["tunnel: working"], [], None
     if status.phase == STARTING:
+        if status.reason == ADDRESS_PENDING:
+            line = ["tunnel: starting - waiting for Cloudflare to publish its address "
+                    "(usually 5 to 10 minutes)"]
+            if status.attempt < 1:
+                return line, [], None
+            # Not the first try: the wait itself may be what fails here.
+            word = "attempt" if status.attempt == 1 else "attempts"
+            return (line, [f"{status.attempt} failed {word} before this one"],
+                    _DOCTOR_FIX[UNREACHABLE])
         return ["tunnel: starting"], [], None
     reason = status.reason if status.reason in _DOCTOR_REASON else OTHER
     now = time.time() if now is None else now
@@ -371,7 +384,7 @@ def doctor_lines(status: TunnelStatus, *, now: float | None = None,
 __all__ = [
     "STARTING", "WORKING", "RETRYING", "SLOW",
     "DNS_INCOMPLETE", "DNS_LOOKUP_FAILED", "QUICK_TUNNEL", "EDGE_UNREACHABLE",
-    "BINARY_MISSING", "UNREACHABLE", "OTHER",
+    "BINARY_MISSING", "UNREACHABLE", "OTHER", "ADDRESS_PENDING",
     "TunnelStatus", "classify", "classify_unreachable", "current_status",
     "request_attempt", "read_status_file", "doctor_lines",
 ]

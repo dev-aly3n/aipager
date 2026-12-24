@@ -159,6 +159,7 @@
 {"k": "app.reason.perms_admin", "src": "c9f440cf", "v": "切换到完全访问模式仅限管理员。"}
 {"k": "app.reason.queue_empty", "src": "35da34dc", "v": "队列是空的。"}
 {"k": "app.reason.queue_full", "src": "2bf9f868", "v": "队列已满（{cap} 条在等）：请清空队列，或等 Claude 取走一些。"}
+{"k": "appcmd.address_pending", "src": "ceea9167", "v": "📱 Mini App 链接已经生成，但 Cloudflare 还没有启用它的地址。通常需要 5 到 10 分钟。之后请再发送 /app。"}
 {"k": "appcmd.btn.open", "src": "0bfb9312", "v": "📱 打开 Mini App"}
 {"k": "appcmd.cant_start", "src": "24d56baf", "v": "📱 Mini App 无法在这台电脑上启动：安装似乎不完整。\n\n其他功能照常工作；请让安装 aipager 的人重新安装。"}
 {"k": "appcmd.in_group", "src": "edb98eb2", "v": "📱 Mini App 只能在私聊中使用：请私聊机器人，并在那里发送 /app。"}

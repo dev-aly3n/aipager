@@ -159,6 +159,7 @@
 {"k": "app.reason.perms_admin", "src": "c9f440cf", "v": "전체 권한 모드로 바꾸는 건 관리자만 할 수 있어요."}
 {"k": "app.reason.queue_empty", "src": "35da34dc", "v": "대기열이 비어 있어요."}
 {"k": "app.reason.queue_full", "src": "2bf9f868", "v": "대기열이 가득 찼어요 (메시지 {cap}개 대기 중). 대기열을 비우거나 Claude가 가져갈 때까지 기다리세요."}
+{"k": "appcmd.address_pending", "src": "ceea9167", "v": "📱 Mini App 링크는 만들어졌지만 Cloudflare가 아직 주소를 켜지 않았어요. 보통 5~10분 걸려요. 그 뒤에 /app을 다시 보내 주세요."}
 {"k": "appcmd.btn.open", "src": "0bfb9312", "v": "📱 Mini App 열기"}
 {"k": "appcmd.cant_start", "src": "24d56baf", "v": "📱 이 컴퓨터에서는 Mini App을 시작할 수 없어요. 설치가 완전하지 않은 것 같아요.\n\n다른 기능은 그대로 작동해요. aipager를 설치한 사람에게 다시 설치해 달라고 하세요."}
 {"k": "appcmd.in_group", "src": "edb98eb2", "v": "📱 Mini App은 개인 채팅에서만 쓸 수 있어요. 봇에게 개인 메시지를 보낸 뒤 거기서 /app을 보내세요."}
