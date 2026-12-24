@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An owner's session is no longer stopped with "Bash is in this role's deny_tools" some time after it sent a follow-up message to one of its finished background agents (since 1.10.3). The agent's next report names that message, whose rights aipager did not keep, and the whole job fell to the strictest rules. Those rights are kept now, and the report has the stricter of them and of the agent's own launch.
 - A session is no longer stopped when another session it asked to be told about goes idle. aipager did not know that notice and gave its turn the strictest rules.
 - A message from another session that aipager verified is no longer stopped because something was typed in the terminal before the turn's first tool call.
+
+## [1.10.4] - 2026-12-24
+
+### Fixed
 - The Mini App comes back after a restart again. Since mid-December 2026 Cloudflare switches the address of a new quick tunnel on minutes after handing it out (usually 5 to 10); aipager gave up on it after 90 seconds and started a new tunnel, whose wait began anew, so the Mini App never came up. aipager now keeps the tunnel and checks its address for about 30 minutes (`TUNNEL_DNS_WAIT_SECONDS`), also across a planned restart, and `/app` and `aipager doctor` say that this is what it waits for. An address is still handed out only once it answers.
 
 ## [1.10.3] - 2026-12-23
