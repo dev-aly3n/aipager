@@ -1087,7 +1087,8 @@ message's: from who really sent it, never from what it says.
   strictest rules: no commands, no file changes, no web, no new agents. A
   refused tool does not stop the session, and the next message has its
   usual rights. The same goes for any other notice about another session.
-  A Telegram message sent while such a turn runs waits until it ends.
+  A Telegram message sent while any of these turns runs waits until it
+  ends.
 - **An interrupt gives nothing.** When a turn is interrupted and a
   background task of it reports later, the session goes on with the rules
   that turn had.

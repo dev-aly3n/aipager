@@ -759,15 +759,17 @@ def _cross_session_notice(prompt: str) -> bool:
         return False
 
 
-def _note_prompt(session: str) -> None:
+def _note_prompt(session: str, transcript_path) -> None:
     """A prompt came, before anything reads or writes the turn's state:
     recorded for a session that watches this one, and maybe the end of a
     notice's own turn (:mod:`aipager.idle_notice`). Never raises."""
     try:
+        from aipager.dtach import enforce
         from aipager.idle_notice import next_prompt, note_prompt
         from aipager.policy_snapshot import turn_is_open
         running = turn_is_open(session)
-        next_prompt(session, running=running)
+        next_prompt(session, lambda mark: enforce._notice_over(
+            transcript_path, {**mark, "next": True}), running=running)
         note_prompt(session, running=running)
     except MemoryError:
         raise
@@ -1426,7 +1428,7 @@ def _run(session: str, cap_slot: list, worker: dict | None = None) -> None:
         submit_session = data.get("session", "")
         own_agent_msg = _own_agent_message(prompt_text)
         notice = _cross_session_notice(prompt_text)
-        _note_prompt(submit_session)
+        _note_prompt(submit_session, data.get("transcript_path"))
         if (submit_session and not prompt_text.startswith(_TASK_NOTIFICATION_PREFIX)
                 and not own_agent_msg and not notice):
             # Continuation turn: the SAME job waking itself up, not a new

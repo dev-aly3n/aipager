@@ -835,14 +835,41 @@ def test_nor_when_only_the_transcript_shows_the_notice(pair, forged):
     {"type": "user", "origin": {"kind": "channel"},
      "message": {"role": "user", "content": "[Request interrupted by user]"}},
     {"type": "system", "subtype": "stop_hook_summary"},
-], ids=["an-agents-end", "a-note", "a-command", "an-outsiders-words", "a-blocked-stop"])
+    {"type": "user", "isMeta": True, "origin": {"kind": "human"},
+     "message": {"role": "user", "content": "a caveat"}},
+    {"type": "user", "isMeta": True,
+     "message": {"role": "user", "content": "[Request interrupted by user]"}},
+    {"type": "user", "origin": {"kind": "human"},
+     "message": {"role": "user", "content": _notice()}},
+], ids=["an-agents-end", "a-note", "a-command", "an-outsiders-words", "a-blocked-stop",
+        "a-persons-caveat", "a-note-of-an-interrupt", "its-own-words"])
 def test_nothing_else_ends_a_notices_turn(pair, row):
     _asks_as(pair, None)
     _stop(pair.asker, job=True)
     pair.watched_turn("user")
     pair.notice()
     pair.asker.rows(row)
-    assert idle_notice.read_mark(R)["stopped"] is False
+    mark = {**idle_notice.read_mark(R), "stopped": True, "next": True}
+    assert enforce._notice_over(str(pair.asker.path), mark) is False
+
+
+def test_the_end_of_the_turn_before_written_late_ends_nothing(pair):
+    """Nor when a prompt came since: only once its own Stop fired."""
+    _asks_as(pair, None)
+    _stop(pair.asker, job=True)
+    pair.watched_turn("user")
+    pair.notice()
+    pair.asker.rows(_END)
+    pair.asker.queue("and then")
+    assert idle_notice.read_mark(R)["next"] is True
+    assert pair.asker.tool() is not None
+
+
+def test_nothing_is_read_before_the_turn_can_be_over(pair, monkeypatch):
+    _asks_as(pair, None)
+    _stop(pair.asker)
+    pair.notice()
+    monkeypatch.setattr(enforce, "_turn_rows", lambda *a: pytest.fail("read"))
     assert enforce._notice_over(str(pair.asker.path), idle_notice.read_mark(R)) is False
 
 
@@ -873,6 +900,43 @@ def test_a_stop_that_another_hook_blocked_ends_nothing(pair):
     pair.asker.hook({"hook_event_name": "Stop", "transcript_path": str(pair.asker.path)})
     pair.asker.rows({"type": "system", "subtype": "stop_hook_summary"})
     assert _bash(pair) == "halted"
+
+
+@pytest.mark.parametrize("proven", [True, False], ids=["a-members", "unproven"])
+@pytest.mark.parametrize("job", [False, True], ids=["job-closed", "job-open"])
+def test_nor_does_a_message_that_comes_after_such_a_stop(pair, monkeypatch, job, proven):
+    """The notice's row is far back by then: only the mark still tells."""
+    s = pair.asker
+    _asks_as(pair, "owner")
+    _stop(s, job=job)
+    if proven:
+        pair.watched_turn("user")
+    pair.notice()
+    s.hook({"hook_event_name": "Stop", "transcript_path": str(s.path)})
+    if job:
+        ps.mark_turn_open(R)
+    s.rows({"type": "system", "subtype": "stop_hook_summary"})
+    monkeypatch.setattr(enforce, "_foreign_input_near_end", lambda path: False)
+    body = s.telegram("and then")
+    assert s.tool() is not None
+    s.absorb(body)
+    assert s.tool() is not None
+
+
+def test_a_call_waits_once_for_a_turns_end(pair, monkeypatch):
+    s = pair.asker
+    _asks_as(pair, None)
+    _stop(s)
+    pair.watched_turn()
+    pair.notice()
+    waits = []
+    monkeypatch.setattr(enforce, "_queued_row_wait", lambda: waits.append(1))
+    s.hook({"hook_event_name": "Stop", "transcript_path": str(s.path)})
+    assert _bash(pair) is None and waits
+    waits.clear()
+    assert _bash(pair) is None and not waits
+    s.hook({"hook_event_name": "Stop", "transcript_path": str(s.path)})
+    assert _bash(pair) is None and waits
 
 
 _ROW = {"type": "user", "isMeta": True, "promptSource": "system", "turnOrigin": "system"}
@@ -937,7 +1001,7 @@ def test_a_row_written_before_its_prompt_hook_counts(s, between, over):
     mark = idle_notice.read_mark(R)
     assert enforce._notice_over(str(s.path), mark) is False
     s.rows(_END)
-    assert enforce._notice_over(str(s.path), mark) is over
+    assert enforce._notice_over(str(s.path), {**mark, "stopped": True}) is over
 
 
 # ---- the turn after a notice's --------------------------------------------------------------
@@ -965,18 +1029,42 @@ def test_the_owners_next_turn_is_its_own(pair, how):
     assert _bash(pair) is None
 
 
-@pytest.mark.parametrize("stopped,job,kept", [
-    (False, True, True), (True, True, False), (False, False, False),
-], ids=["it-runs", "its-stop-fired", "stopped-by-the-daemon"])
-def test_which_prompt_ends_a_notices_turn(s, stopped, job, kept):
-    """Whether or not its rows are written."""
+@pytest.mark.parametrize("rows,stopped,kept", [
+    ([], False, True), ([], True, True), ([_END], True, False), ([_END], False, True),
+], ids=["it-runs", "its-stop-was-blocked", "it-ended", "the-turn-before-ended"])
+def test_which_prompt_ends_a_notices_turn(s, rows, stopped, kept):
     idle_notice.settle(R, _notice(), str(s.path))
+    s.rows(_notice_row())
     if stopped:
         idle_notice.note_stop(R)
-    if job:
-        ps.mark_turn_open(R)
+    s.rows(*rows)
     s.submit("go on")
-    assert (idle_notice.read_mark(R) is not None) is kept
+    mark = idle_notice.read_mark(R)
+    assert (mark is not None) is kept
+    assert not kept or mark["next"] is True
+
+
+@pytest.mark.parametrize("how", ["stop", "prompt", "prompt-in-a-turn"])
+def test_a_mark_that_cannot_be_read_goes_with_its_turn(s, how):
+    path = idle_notice._mark_path(R)
+    path.write_text("", encoding="utf-8")
+    if how == "stop":
+        idle_notice.note_stop(R)
+    else:
+        if how != "prompt":
+            ps.mark_turn_open(R)
+        s.submit("go on")
+    assert path.exists() is (how == "prompt-in-a-turn")
+
+
+def test_a_change_never_touches_the_next_notices_mark(s):
+    idle_notice.settle(R, _notice(), str(s.path))
+    old = idle_notice.read_mark(R)
+    idle_notice.settle(R, _notice(said="more"), str(s.path))
+    new = idle_notice.read_mark(R)
+    idle_notice._change_mark(R, old, None)
+    idle_notice.note_waited(R, old)
+    assert idle_notice.read_mark(R) == new
 
 
 def test_a_message_that_waited_behind_a_notice_waits_for_the_turns_end_row(pair, monkeypatch):
@@ -1063,29 +1151,38 @@ def test_a_mark_that_cannot_be_read_holds_the_turn(pair):
     assert _bash(pair) == "soft"
 
 
+@pytest.mark.parametrize("job", [False, True], ids=["job-closed", "job-open"])
 @pytest.mark.parametrize("who", ["owner", None], ids=["telegram", "typed"])
-def test_a_mark_that_cannot_be_written_leaves_the_floor(pair, who, monkeypatch):
+def test_a_mark_that_cannot_be_written_holds_the_turn(pair, who, job, monkeypatch):
+    s = pair.asker
     _asks_as(pair, who)
-    _stop(pair.asker)
+    _stop(s, job=job)
     pair.watched_turn()
 
     def fails(*_a):
         raise OSError("disk full")
     monkeypatch.setattr(idle_notice, "_write_own", fails)
+    rows = []
+    s.rows, write = lambda *r: rows.extend(r), s.rows
     pair.notice()
-    assert idle_notice.read_mark(R) is None
-    assert ps.read_snapshot(R)["bypass_safety"] is False
-    assert pair.asker.tool(written=False) is not None
+    s.rows = write
+    assert idle_notice.read_mark(R) == {}
+    assert job or ps.read_snapshot(R)["bypass_safety"] is False
+    assert s.tool(written=False) is not None
+    s.rows(*rows)
+    assert _bash(pair) is not None
 
 
-def test_nor_is_an_older_mark_taken_for_it(s, monkeypatch):
-    idle_notice.settle(R, _notice(), str(s.path))
+def test_nor_is_a_mark_left_that_is_not_ours(s, tmp_path, monkeypatch):
+    """Not even the empty one can be put in its place."""
+    path = idle_notice._mark_path(R)
+    path.symlink_to(tmp_path / "elsewhere")
 
     def fails(*_a):
         raise OSError("disk full")
     monkeypatch.setattr(idle_notice, "_write_own", fails)
-    idle_notice.settle(R, _notice(said="more"), str(s.path))
-    assert idle_notice.read_mark(R) is None
+    idle_notice.settle(R, _notice(), str(s.path))
+    assert not path.is_symlink() and not (tmp_path / "elsewhere").exists()
 
 
 def test_the_mark_is_private_and_goes_with_the_session(pair):
@@ -1258,6 +1355,11 @@ def process(tmp_path, monkeypatch):
             (folder / f"{p.pid}.json").write_text(json.dumps({
                 "pid": p.pid, "name": name,
                 "messagingSocketPath": f"/tmp/cc-socks/{p.pid}.sock"}))
+        # Right after the start its environment can still read empty.
+        until = time.monotonic() + 10
+        while not Path(f"/proc/{p.pid}/environ").read_bytes():
+            assert time.monotonic() < until
+            time.sleep(0.005)
         return p
     yield start
     for p in procs:
@@ -1275,8 +1377,10 @@ def test_a_target_is_found_by_its_socket_or_its_name(process):
 
 @linux_only
 def test_a_listings_reference_is_not_told_by_the_name_beside_it(process):
-    """The session it was listed for may have another name by now."""
+    """The session it was listed for may have another name by now, and
+    another one may have taken this very name."""
     process("frontend")
+    process("frontend [3fa9c1]")
     assert idle_notice._session_of("frontend [3fa9c1]") is None
 
 

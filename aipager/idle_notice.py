@@ -29,8 +29,7 @@ turn, it waits and starts one of its own, and the hook fires then) and marks
 the session. The mark holds every tool call from then on, whatever the
 transcript shows so far: the notice's row may not be written yet, and what
 the turn itself writes there is text the watched session can influence. It
-ends with the turn (``enforce._notice_over``) or at the next prompt after
-the turn's Stop (:func:`next_prompt`).
+ends when the transcript proves that the turn did (``enforce._notice_over``).
 
 Imported by the hook: standard library and other hook-side modules only,
 never ``aipager.i18n``. Nothing here raises.
@@ -380,7 +379,8 @@ def rights_since(session: str, asked: float, told: float) -> dict | None:
 # ``claude-policy-<session>.notice``, protected like the record above: the
 # notice that started the session's turn. ``{"shas": [of its text], "start":
 # the transcript's size then, "rules": None when unproven, "authors",
-# "stopped": its Stop fired}``.
+# "stopped": its Stop fired, "next": a prompt came since, "waited": a call
+# waited in vain for the turn's end to be written}``.
 
 def text_sha(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()
@@ -414,6 +414,16 @@ def _write_mark(session: str, mark: dict) -> bool:
         return False
 
 
+def _hold_unread(session: str) -> None:
+    """The mark could not be written (a full disk): leave an empty one in
+    its place, which reads as one that cannot be read."""
+    try:
+        os.close(os.open(_mark_path(session), os.O_WRONLY | os.O_CREAT | os.O_TRUNC
+                         | getattr(os, "O_NOFOLLOW", 0), 0o600))
+    except OSError:
+        clear_mark(session)  # never an older notice's
+
+
 def clear_mark(session: str) -> None:
     try:
         _mark_path(session).unlink(missing_ok=True)
@@ -426,20 +436,42 @@ def marked_with(session: str, text: str) -> bool:
     return text_sha(text) in ((read_mark(session) or {}).get("shas") or ())
 
 
+def _change_mark(session: str, mark: dict, new: dict | None) -> None:
+    """Replace *mark* (as read) by *new*, or drop it; never another one
+    that came meanwhile."""
+    from aipager.policy_snapshot import snapshot_lock
+    with snapshot_lock(session, timeout=1.0):
+        if read_mark(session) != mark:
+            return
+        if new is None:
+            clear_mark(session)
+        else:
+            _write_mark(session, new)
+
+
 def note_stop(session: str) -> None:
     """The Stop of *session*'s turn fired. The mark stays: a Stop another
-    hook blocks sends the same turn on."""
+    hook blocks sends the same turn on. One that cannot be read names no
+    turn the transcript could show the end of: it goes now."""
     mark = read_mark(session)
-    if mark is not None and mark.get("stopped") is not True:
-        _write_mark(session, {**mark, "stopped": True})
+    if mark is not None:
+        _change_mark(session, mark, {**mark, "stopped": True, "waited": False}
+                     if mark.get("shas") else None)
 
 
-def next_prompt(session: str, *, running: bool) -> None:
-    """A prompt came: one after the notice turn's Stop (or with no turn
-    *running*) starts a turn of its own."""
+def next_prompt(session: str, over, *, running: bool) -> None:
+    """A prompt came. Nothing but the transcript (*over*, called with the
+    mark) tells whether it starts a turn of its own: the notice's may still
+    run, also after its Stop."""
     mark = read_mark(session)
-    if mark is not None and (mark.get("stopped") is True or not running):
-        clear_mark(session)
+    if mark is None:
+        return
+    done = over(mark) if mark.get("shas") else not running
+    _change_mark(session, mark, None if done else {**mark, "next": True, "waited": False})
+
+
+def note_waited(session: str, mark: dict) -> None:
+    _change_mark(session, mark, {**mark, "waited": True})
 
 
 def settle(session: str, text: str, transcript_path) -> None:
@@ -468,7 +500,7 @@ def settle(session: str, text: str, transcript_path) -> None:
     mark = {**found, "shas": shas, "start": start, "stopped": False}
     with snapshot_lock(session, timeout=1.0):
         if not _write_mark(session, mark):
-            clear_mark(session)  # the snapshot stays the floor (`marked_with`)
+            _hold_unread(session)
 
 
 def _rights_of(session: str, text: str, transcript_path) -> dict | None:

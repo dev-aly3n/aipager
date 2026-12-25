@@ -23,7 +23,13 @@ from typing import Iterator
 
 from aipager import peer_auth, safety, send_check
 from aipager.dtach import timed_check
-from aipager.idle_notice import is_notice, read_mark, text_sha, unproven_rules
+from aipager.idle_notice import (
+    is_notice,
+    note_waited,
+    read_mark,
+    text_sha,
+    unproven_rules,
+)
 from aipager.policy_snapshot import (
     JOINED_PEERS_MAX,
     LOOP_SENTINELS,
@@ -365,7 +371,7 @@ def _is_interrupt(entry: dict) -> bool:
     one it carries no Telegram marker, and what went on after it (a
     background task's report into a member's open job) ran as a turn typed
     in the terminal, with no rules (2026-12-25)."""
-    return (_origin_kind(entry)[0] == ""
+    return (_origin_kind(entry)[0] == "" and not _is_injected(entry)
             and _INTERRUPTED.fullmatch(_user_text(entry).strip()) is not None)
 
 
@@ -445,20 +451,22 @@ def _is_turn_end(raw: bytes) -> bool:
 
 def _notice_over(path, mark: dict) -> bool:
     """The transcript proves that the turn of the notice *mark* names has
-    ended: after the notice's own row comes Claude Code's row for a turn's
-    end, an interrupt, or a prompt a person sent. The end of the turn
-    before it can be written late, so nothing counts until the notice's row
-    is there."""
+    ended: after the notice's own row comes an interrupt, a prompt a person
+    sent or, once the turn's Stop fired, Claude Code's row for a turn's end
+    (before that it is the end of the turn before, written late). Nothing
+    can follow the turn before its Stop fired or another prompt came."""
     shas, start = mark.get("shas"), mark.get("start")
+    stopped = mark.get("stopped") is True
     if (not path or not isinstance(shas, list) or not shas
-            or not isinstance(start, int) or isinstance(start, bool)):
+            or not isinstance(start, int) or isinstance(start, bool)
+            or not (stopped or mark.get("next") is True)):
         return False
     ended = False
     try:
         size = os.stat(path).st_size
         for _at, what, entry, _raw in _turn_rows(path, start, size):
             if what == "turn_end":
-                ended = True
+                ended = ended or stopped or _is_interrupt(entry)
             elif what == "user":
                 if _is_notice_row(entry) and text_sha(_user_text(entry)) == shas[0]:
                     return ended
@@ -479,17 +487,22 @@ def _notice_rights(session: str, path, notices: list[str], bodies=(), *,
 
     The prompt hook's mark decides (:mod:`aipager.idle_notice`). *notices*,
     those the transcript shows in the turn, only ever make it stricter: one
-    no mark tells about is unproven. *wait*: once the notice turn's Stop
-    fired, give Claude Code a moment to write that it ended, before the
-    first call of the turn after it is taken for one of its."""
+    no mark tells about is unproven. *wait*: once the notice turn may be
+    over, give Claude Code a moment to write that it is, before the first
+    call of the turn after it is taken for one of its. Once: a Stop another
+    hook blocked sends the same turn on, for many calls."""
     mark = read_mark(session)
     waited = 0.0
     while True:
         live = mark is not None and not _notice_over(path, mark)
         if not live and not notices:
             return None
-        if (not wait or (live and mark.get("stopped") is not True)
-                or waited >= QUEUED_ROW_WAIT_SECONDS):
+        if not wait or (live and (mark.get("waited") is True or not (
+                mark.get("stopped") is True or mark.get("next") is True))):
+            break
+        if waited >= QUEUED_ROW_WAIT_SECONDS:
+            if live:
+                note_waited(session, mark)
             break
         _queued_row_wait()
         waited += SELF_ROW_WAIT_STEP
