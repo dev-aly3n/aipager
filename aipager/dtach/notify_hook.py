@@ -764,12 +764,14 @@ def _note_prompt(session: str, transcript_path) -> None:
     recorded for a session that watches this one, and maybe the end of a
     notice's own turn (:mod:`aipager.idle_notice`). Never raises."""
     try:
-        from aipager.dtach import enforce
         from aipager.idle_notice import next_prompt, note_prompt
         from aipager.policy_snapshot import turn_is_open
+
+        def over(mark):
+            from aipager.dtach import enforce
+            return enforce._notice_over(transcript_path, mark)
         running = turn_is_open(session)
-        next_prompt(session, lambda mark: enforce._notice_over(
-            transcript_path, {**mark, "next": True}), running=running)
+        next_prompt(session, over, running=running)
         note_prompt(session, running=running)
     except MemoryError:
         raise
@@ -789,7 +791,7 @@ def _note_turn_end(session: str, data: dict) -> None:
         snap = snap if isinstance(snap, dict) else {}
         note_turn_end(session, enforce.turn_rules(data), snap.get("earlier_turns"),
                       _driver_ids(snap))
-        note_stop(session)
+        note_stop(session, failed=data.get("hook_event_name") == "StopFailure")
     except MemoryError:
         raise
     except Exception as e:

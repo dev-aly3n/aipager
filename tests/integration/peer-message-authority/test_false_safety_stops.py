@@ -865,6 +865,30 @@ def test_the_end_of_the_turn_before_written_late_ends_nothing(pair):
     assert pair.asker.tool() is not None
 
 
+@pytest.mark.parametrize("proven", [True, False], ids=["a-members", "unproven"])
+def test_nor_after_a_stop_that_another_hook_blocked(pair, proven):
+    """Before the notice's own turn wrote any reply it is not its end."""
+    s = pair.asker
+    _asks_as(pair, None)
+    _stop(s, job=True)
+    if proven:
+        pair.watched_turn("user")
+    pair.notice()
+    s.rows(_END)
+    assert s.tool(written=False) is not None
+    s.says()
+    s.hook({"hook_event_name": "Stop", "transcript_path": str(s.path)})
+    s.rows({"type": "system", "subtype": "stop_hook_summary"})
+    assert s.tool() is not None
+
+
+def test_an_agents_reply_is_not_the_turns(s):
+    idle_notice.settle(R, _notice(), str(s.path))
+    s.rows(_notice_row(), {"type": "assistant", "isSidechain": True, "message": {}}, _END)
+    mark = {**idle_notice.read_mark(R), "stopped": True}
+    assert enforce._notice_over(str(s.path), mark) is False
+
+
 def test_nothing_is_read_before_the_turn_can_be_over(pair, monkeypatch):
     _asks_as(pair, None)
     _stop(pair.asker)
@@ -1000,8 +1024,30 @@ def test_a_row_written_before_its_prompt_hook_counts(s, between, over):
     idle_notice.settle(R, _notice(), str(s.path))
     mark = idle_notice.read_mark(R)
     assert enforce._notice_over(str(s.path), mark) is False
+    s.says()
     s.rows(_END)
     assert enforce._notice_over(str(s.path), {**mark, "stopped": True}) is over
+
+
+@pytest.mark.parametrize("row", [
+    _notice_row(_notice() + "\n"),
+    {"type": "user", "origin": {"kind": "human"},
+     "message": {"role": "user", "content": _notice()}},
+], ids=["another-byte", "typed"])
+def test_a_row_that_is_not_quite_the_prompt_still_lets_go(s, row):
+    """Else nothing would ever end the hold."""
+    s.submit(_notice())
+    s.rows(row)
+    assert s.tool() is not None
+    s.stop()
+    _typed(s, "go on")
+    assert s.tool() is None
+
+
+def test_a_transcript_that_is_not_there_yet_is_read_whole(s):
+    s.path.unlink()
+    idle_notice.settle(R, _notice(), str(s.path))
+    assert idle_notice.read_mark(R)["start"] == 0
 
 
 # ---- the turn after a notice's --------------------------------------------------------------
@@ -1029,12 +1075,77 @@ def test_the_owners_next_turn_is_its_own(pair, how):
     assert _bash(pair) is None
 
 
+@pytest.mark.parametrize("proven", [True, False], ids=["a-members", "unproven"])
+@pytest.mark.parametrize("job", [False, True], ids=["job-closed", "job-open"])
+def test_a_notices_turn_an_api_error_ended_holds_nothing_after_it(pair, job, proven):
+    """Claude Code may write no row for its end (2.1.336), and the next turn
+    may be one the session woke itself for."""
+    s = pair.asker
+    _telegram(s, "go")
+    call = _launch(s)
+    pair.ask()
+    _stop(s, job=job)
+    if proven:
+        pair.watched_turn("user")
+    pair.notice()
+    s.says()
+    s.hook({"hook_event_name": "StopFailure", "transcript_path": str(s.path)})
+    if job:
+        ps.mark_turn_open(R)
+    else:
+        _settled()
+    _report(s, call)
+    assert _bash(pair) is None
+
+
+def test_a_notice_that_is_over_vouches_for_no_other(s):
+    idle_notice.settle(R, _notice(), str(s.path))
+    idle_notice.note_stop(R, failed=True)
+    args = (R, str(s.path))
+    assert enforce._notice_rights(*args, [_notice()]) is None
+    assert enforce._notice_rights(*args, [_notice(said="more")]) is enforce._NOTICE_UNPROVEN
+
+
+def test_the_owners_shortcut_is_back_after_one(s):
+    _telegram(s, "go")
+    idle_notice.settle(R, _notice(), str(s.path))
+    idle_notice.note_stop(R, failed=True)
+    assert enforce._owners_turn(R, ps.read_snapshot(R), str(s.path)) is True
+
+
+def test_an_interrupted_notice_goes_at_the_next_prompt(s):
+    idle_notice.settle(R, _notice(), str(s.path))
+    s.rows(_notice_row())
+    s.interrupt()
+    s.submit("go on")
+    assert idle_notice.read_mark(R) is None
+
+
+def test_an_interrupt_written_late_is_waited_for_once(s, monkeypatch):
+    idle_notice.settle(R, _notice(), str(s.path))
+    s.rows(_notice_row())
+    ps.mark_turn_open(R)
+    waits = []
+    monkeypatch.setattr(enforce, "_queued_row_wait", lambda: waits.append(1))
+    args = (R, str(s.path), [_notice()])
+    for _ in range(2):
+        s.submit("go on")
+        waits.clear()
+        assert enforce._notice_rights(*args, wait=True) is not None and waits
+        waits.clear()
+        assert enforce._notice_rights(*args, wait=True) is not None and not waits
+    s.submit("go on")
+    monkeypatch.setattr(enforce, "_queued_row_wait", s.interrupt)
+    assert enforce._notice_rights(*args, wait=True) is None
+
+
 @pytest.mark.parametrize("rows,stopped,kept", [
     ([], False, True), ([], True, True), ([_END], True, False), ([_END], False, True),
 ], ids=["it-runs", "its-stop-was-blocked", "it-ended", "the-turn-before-ended"])
 def test_which_prompt_ends_a_notices_turn(s, rows, stopped, kept):
     idle_notice.settle(R, _notice(), str(s.path))
     s.rows(_notice_row())
+    s.says()
     if stopped:
         idle_notice.note_stop(R)
     s.rows(*rows)
@@ -1073,6 +1184,7 @@ def test_a_message_that_waited_behind_a_notice_waits_for_the_turns_end_row(pair,
     _asks_as(pair, None)
     _stop(s, job=True)
     pair.notice()
+    s.says()
     s.hook({"hook_event_name": "Stop", "transcript_path": str(s.path)})
     ps.mark_turn_open(R)
     waits = []

@@ -24,6 +24,7 @@ from typing import Iterator
 from aipager import peer_auth, safety, send_check
 from aipager.dtach import timed_check
 from aipager.idle_notice import (
+    holds,
     is_notice,
     note_waited,
     read_mark,
@@ -452,27 +453,30 @@ def _is_turn_end(raw: bytes) -> bool:
 def _notice_over(path, mark: dict) -> bool:
     """The transcript proves that the turn of the notice *mark* names has
     ended: after the notice's own row comes an interrupt, a prompt a person
-    sent or, once the turn's Stop fired, Claude Code's row for a turn's end
-    (before that it is the end of the turn before, written late). Nothing
-    can follow the turn before its Stop fired or another prompt came."""
+    sent or, once the turn's Stop fired and after a reply of its own, Claude
+    Code's row for a turn's end (else it is the end of the turn before,
+    written late). Nothing can follow the turn before its Stop fired or
+    another prompt came."""
     shas, start = mark.get("shas"), mark.get("start")
     stopped = mark.get("stopped") is True
     if (not path or not isinstance(shas, list) or not shas
             or not isinstance(start, int) or isinstance(start, bool)
             or not (stopped or mark.get("next") is True)):
         return False
-    ended = False
+    ended = end_row = False
     try:
         size = os.stat(path).st_size
-        for _at, what, entry, _raw in _turn_rows(path, start, size):
+        for _at, what, entry, raw in _turn_rows(path, start, size):
             if what == "turn_end":
-                ended = ended or stopped or _is_interrupt(entry)
+                ended = ended or _is_interrupt(entry)
+                end_row = end_row or stopped
+            elif what == "assistant":
+                ended = ended or (end_row and _is_main_reply(raw))
             elif what == "user":
-                if _is_notice_row(entry) and text_sha(_user_text(entry)) == shas[0]:
+                if _is_notice_row(entry) or text_sha(_user_text(entry)) in shas:
                     return ended
                 if (_origin_kind(entry)[0] == "human" and not _is_injected(entry)
-                        and not _user_text(entry).lstrip().startswith("<")
-                        and text_sha(_user_text(entry)) not in shas):
+                        and not _user_text(entry).lstrip().startswith("<")):
                     ended = True
     except (OSError, ValueError):
         return False
@@ -494,7 +498,9 @@ def _notice_rights(session: str, path, notices: list[str], bodies=(), *,
     mark = read_mark(session)
     waited = 0.0
     while True:
-        live = mark is not None and not _notice_over(path, mark)
+        live = holds(mark) and not _notice_over(path, mark)
+        if mark is not None and not holds(mark):
+            notices = [t for t in notices if text_sha(t) not in (mark.get("shas") or ())]
         if not live and not notices:
             return None
         if not wait or (live and (mark.get("waited") is True or not (
@@ -2917,7 +2923,7 @@ def _owners_turn(session: str, snap, path) -> bool:
     return (snap is not None and bool(snap.get("bypass_safety"))
             and snap.get("root") is None
             and not marked_for_verification(snap) and not verify_origin_flagged(session)
-            and read_mark(session) is None
+            and not holds(read_mark(session))
             and not _foreign_input_near_end(path))
 
 

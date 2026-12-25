@@ -380,7 +380,8 @@ def rights_since(session: str, asked: float, told: float) -> dict | None:
 # notice that started the session's turn. ``{"shas": [of its text], "start":
 # the transcript's size then, "rules": None when unproven, "authors",
 # "stopped": its Stop fired, "next": a prompt came since, "waited": a call
-# waited in vain for the turn's end to be written}``.
+# waited in vain for the turn's end to be written, "over": it holds nothing
+# any more, and says only that these notices had their turn}``.
 
 def text_sha(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()
@@ -449,13 +450,21 @@ def _change_mark(session: str, mark: dict, new: dict | None) -> None:
             _write_mark(session, new)
 
 
-def note_stop(session: str) -> None:
+def holds(mark: dict | None) -> bool:
+    """*mark* (:func:`read_mark`) says that a notice's turn may still run."""
+    return mark is not None and mark.get("over") is not True
+
+
+def note_stop(session: str, *, failed: bool = False) -> None:
     """The Stop of *session*'s turn fired. The mark stays: a Stop another
-    hook blocks sends the same turn on. One that cannot be read names no
-    turn the transcript could show the end of: it goes now."""
+    hook blocks sends the same turn on. Not a *failed* one (an API error's
+    StopFailure): that ends the turn for certain, and Claude Code may write
+    no row for its end (2.1.336). A mark that cannot be read names no turn
+    the transcript could show the end of: it goes now."""
     mark = read_mark(session)
-    if mark is not None:
-        _change_mark(session, mark, {**mark, "stopped": True, "waited": False}
+    if holds(mark):
+        _change_mark(session, mark, {**mark, "stopped": True, "waited": False,
+                                     "over": failed}
                      if mark.get("shas") else None)
 
 
@@ -464,10 +473,11 @@ def next_prompt(session: str, over, *, running: bool) -> None:
     mark) tells whether it starts a turn of its own: the notice's may still
     run, also after its Stop."""
     mark = read_mark(session)
-    if mark is None:
+    if not holds(mark):
         return
-    done = over(mark) if mark.get("shas") else not running
-    _change_mark(session, mark, None if done else {**mark, "next": True, "waited": False})
+    new = {**mark, "next": True, "waited": False}
+    done = over(new) if mark.get("shas") else not running
+    _change_mark(session, mark, None if done else new)
 
 
 def note_waited(session: str, mark: dict) -> None:
@@ -486,6 +496,8 @@ def settle(session: str, text: str, transcript_path) -> None:
         found = None
     try:
         start = os.stat(transcript_path).st_size
+    except FileNotFoundError:
+        start = 0
     except (OSError, TypeError, ValueError):
         start = None
     found = found or {"rules": None, "authors": []}
