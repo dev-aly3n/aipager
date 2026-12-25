@@ -1088,7 +1088,9 @@ message's: from who really sent it, never from what it says.
   refused tool does not stop the session, and the next message has its
   usual rights. The same goes for any other notice about another session.
   A Telegram message sent while any of these turns runs waits until it
-  ends.
+  ends. When a member's session is quoted while a job of the owner's is
+  still open, the rest of that job has the stricter rights too, until
+  someone sends the next message.
 - **An interrupt gives nothing.** When a turn is interrupted and a
   background task of it reports later, the session goes on with the rules
   that turn had.

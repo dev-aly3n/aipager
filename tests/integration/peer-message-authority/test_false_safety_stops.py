@@ -1106,6 +1106,13 @@ def test_a_notice_that_is_over_vouches_for_no_other(s):
     assert enforce._notice_rights(*args, [_notice(said="more")]) is enforce._NOTICE_UNPROVEN
 
 
+def test_a_later_turns_stop_does_not_bring_it_back(s):
+    idle_notice.settle(R, _notice(), str(s.path))
+    idle_notice.note_stop(R, failed=True)
+    idle_notice.note_stop(R)
+    assert idle_notice.holds(idle_notice.read_mark(R)) is False
+
+
 def test_the_owners_shortcut_is_back_after_one(s):
     _telegram(s, "go")
     idle_notice.settle(R, _notice(), str(s.path))
