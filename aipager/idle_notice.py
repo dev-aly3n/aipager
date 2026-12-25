@@ -25,9 +25,12 @@ no new agents, and ``enforce`` refuses softly, so the session is not halted.
 
 The hook works it out when the notice's own UserPromptSubmit fires
 (:func:`settle`; measured with 2.1.358: a notice never joins a running
-turn, it waits and starts one of its own, and the hook fires then), and
-``enforce`` reads the result (:func:`settled`) for every tool call of a turn
-whose transcript shows it (``enforce._turn_notices``).
+turn, it waits and starts one of its own, and the hook fires then) and marks
+the session. The mark holds every tool call from then on, whatever the
+transcript shows so far: the notice's row may not be written yet, and what
+the turn itself writes there is text the watched session can influence. It
+ends with the turn (``enforce._notice_over``) or at the next prompt after
+the turn's Stop (:func:`next_prompt`).
 
 Imported by the hook: standard library and other hook-side modules only,
 never ``aipager.i18n``. Nothing here raises.
@@ -62,7 +65,6 @@ _SOCKET_RE = re.compile(r"\Auds:.*/(\d{1,10})\.sock\Z", re.S)
 _RECORD_RE = re.compile(r"\A(\d{1,10})\.json\Z")
 
 REQUEST_PREFIX = "idle-"
-RESULT_PREFIX = "notice-"
 
 #: How many of a session's turns are remembered. A request older than all
 #: of them is unproven.
@@ -71,6 +73,7 @@ _TURNS_MAX_BYTES = 4 * 1024 * 1024
 #: Claude's session records read to find a target by its name.
 _RECORDS_MAX = 512
 _RECORD_MAX_BYTES = 256 * 1024
+_MARK_MAX_BYTES = 256 * 1024
 #: How much of the asking session's transcript is read for the time the
 #: notice was queued.
 _QUEUE_TAIL_BYTES = 4 * 1024 * 1024
@@ -126,9 +129,18 @@ def drop_request(session: str, tool_use_id) -> None:
 def _session_of(to: str) -> str | None:
     """The aipager session a SendMessage target names, or None when it is
     not exactly one that can be told (another machine, a plain Claude Code
-    session, two of one name, no ``/proc``)."""
+    session, two of one name, no ``/proc``). A name with a listing's
+    reference is one of several that had it: which one the reference means
+    is Claude Code's to know, and the name alone may be another's by now."""
+    if _REF_RE.search(to):
+        return None
     m = _SOCKET_RE.match(to)
-    pids = [int(m.group(1))] if m else _pids_named(_REF_RE.sub("", to))
+    if m:
+        rec = _record(int(m.group(1)))
+        pids = ([int(m.group(1))] if rec is not None
+                and rec.get("messagingSocketPath") == to[len("uds:"):] else [])
+    else:
+        pids = _pids_named(to)
     if len(pids) != 1:
         return None
     try:
@@ -145,6 +157,18 @@ def _sessions_dir() -> Path:
     return (Path(root) if root else Path.home() / ".claude") / "sessions"
 
 
+def _record(pid: int) -> dict | None:
+    """Claude Code's own record of its running process *pid*."""
+    try:
+        fd = os.open(_sessions_dir() / f"{pid}.json", os.O_RDONLY
+                     | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
+        with os.fdopen(fd, "rb") as fh:
+            rec = json.loads(fh.read(_RECORD_MAX_BYTES + 1))
+    except (OSError, ValueError, RecursionError):
+        return None
+    return rec if isinstance(rec, dict) else None
+
+
 def _pids_named(name: str) -> list[int]:
     """The running Claude Code processes whose session record has *name*.
     More records than are read: none (it cannot be told)."""
@@ -157,14 +181,8 @@ def _pids_named(name: str) -> list[int]:
     out = []
     for m in found:
         pid = int(m.group(1))
-        try:
-            fd = os.open(_sessions_dir() / m.group(0), os.O_RDONLY
-                         | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
-            with os.fdopen(fd, "rb") as fh:
-                rec = json.loads(fh.read(_RECORD_MAX_BYTES + 1))
-        except (OSError, ValueError, RecursionError):
-            continue
-        if (isinstance(rec, dict) and rec.get("name") == name
+        rec = _record(pid)
+        if (rec is not None and rec.get("name") == name
                 and os.path.exists(f"/proc/{pid}")):
             out.append(pid)
     return out
@@ -174,9 +192,10 @@ def _pids_named(name: str) -> list[int]:
 #
 # ``claude-policy-<session>.turns``, beside the session's snapshot and under
 # the same protected name: when each prompt came, and, once its turn ended,
-# the rights that turn had. ``{"rules": {key: rules}, "turns": [{"at", "end",
-# "key"}]}``: *end* None while it runs, *key* None when its rights are not
-# known. Written under the session's snapshot lock.
+# the rights that turn had and who drove it. ``{"rules": {key: rules},
+# "turns": [{"at", "end", "key", "authors"}]}``: *end* None while it runs,
+# *key* None when its rights are not known. Written under the session's
+# snapshot lock.
 
 def _turns_path(session: str) -> Path:
     from aipager.policy_snapshot import snapshot_path
@@ -187,15 +206,30 @@ def _is_time(v) -> bool:
     return isinstance(v, (int, float)) and not isinstance(v, bool)
 
 
+def _read_own(path: Path, limit: int):
+    """The JSON in *path*, a file of this user's; an ``OSError`` or a
+    ``ValueError`` when there is none to trust."""
+    fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+                 | getattr(os, "O_NONBLOCK", 0))
+    with os.fdopen(fd, "rb") as fh:
+        if os.fstat(fh.fileno()).st_uid != os.getuid():
+            raise PermissionError(str(path))
+        return json.loads(fh.read(limit + 1))
+
+
+def _write_own(path: Path, value) -> None:
+    tmp = path.with_suffix(f"{path.suffix}.{os.getpid()}.tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC
+                 | getattr(os, "O_NOFOLLOW", 0), 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        fh.write(json.dumps(value))
+    os.replace(tmp, path)
+
+
 def _read_turns(session: str) -> tuple[list[dict], dict]:
     """``(turns, rules)``; both empty when there is no usable file."""
     try:
-        fd = os.open(_turns_path(session), os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
-                     | getattr(os, "O_NONBLOCK", 0))
-        with os.fdopen(fd, "rb") as fh:
-            if os.fstat(fh.fileno()).st_uid != os.getuid():
-                return [], {}
-            raw = json.loads(fh.read(_TURNS_MAX_BYTES + 1))
+        raw = _read_own(_turns_path(session), _TURNS_MAX_BYTES)
     except (OSError, ValueError, RecursionError):
         return [], {}
     turns = raw.get("turns") if isinstance(raw, dict) else None
@@ -212,15 +246,9 @@ def _read_turns(session: str) -> tuple[list[dict], dict]:
 def _write_turns(session: str, turns: list[dict], rules: dict) -> None:
     turns = turns[-TURNS_MAX:]
     used = {t.get("key") for t in turns}
-    path = _turns_path(session)
-    tmp = path.with_suffix(f".turns.{os.getpid()}.tmp")
     try:
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC
-                     | getattr(os, "O_NOFOLLOW", 0), 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            fh.write(json.dumps({"turns": turns, "rules": {
-                k: v for k, v in rules.items() if k in used}}))
-        os.replace(tmp, path)
+        _write_own(_turns_path(session), {"turns": turns, "rules": {
+            k: v for k, v in rules.items() if k in used}})
     except OSError:
         # Never an old record beside a turn it does not name.
         log.debug("could not record a turn of %s", session, exc_info=True)
@@ -265,7 +293,38 @@ def note_prompt(session: str, *, running: bool) -> None:
         _update_turns(session, change)
 
 
-def note_turn_end(session: str, turn_rules: dict, earlier=None) -> None:
+def _rules_key(rules: dict) -> str:
+    return hashlib.sha256(json.dumps(rules, sort_keys=True).encode()).hexdigest()[:16]
+
+
+def narrow(session: str, narrowed) -> bool:
+    """Live reload: hold the rights kept here, of the turns that ended and
+    of a notice's own, to what their authors may still do. *narrowed*
+    ``(rules, authors)`` gives the narrower rules, or None. True when any
+    were."""
+    done = []
+
+    def change(turns, rules):
+        for t in turns:
+            new = narrowed(rules.get(t.get("key")), t.get("authors"))
+            if new is not None:
+                t["key"] = _rules_key(new)
+                rules[t["key"]] = new
+                done.append(t)
+    if _read_turns(session)[0]:
+        _update_turns(session, change)
+    from aipager.policy_snapshot import snapshot_lock
+    with snapshot_lock(session, timeout=1.0):
+        # Never an old mark written over the next notice's (:func:`settle`).
+        mark = read_mark(session)
+        new = narrowed(mark.get("rules"), mark.get("authors")) if mark else None
+        if new is not None:
+            _write_mark(session, {**mark, "rules": new})
+            done.append(mark)
+    return bool(done)
+
+
+def note_turn_end(session: str, turn_rules: dict, earlier=None, authors=()) -> None:
     """A turn of *session* ended (its Stop), having had *turn_rules*: those
     of every prompt that came since the last end (each joined the turn, or
     waits in Claude Code's queue and has narrowed it already). When several
@@ -283,14 +342,14 @@ def note_turn_end(session: str, turn_rules: dict, earlier=None) -> None:
         if kept.get("bypass_safety") is True and kept.get("root") is None:
             from aipager.peer_auth import UNRESTRICTED_RULES
             kept = safety_rules(UNRESTRICTED_RULES)  # its lists say nothing
-        key = hashlib.sha256(json.dumps(kept, sort_keys=True).encode()).hexdigest()[:16]
+        key = _rules_key(kept)
         rules[key] = kept
         if not ended:
             # A turn no prompt hook announced: a message out of the queue.
             ended = [{"at": now, "end": None, "key": None}]
             turns += ended
         for t in ended:
-            t["end"], t["key"] = now, key
+            t["end"], t["key"], t["authors"] = now, key, list(authors)[:8]
     if session:
         _update_turns(session, change)
 
@@ -317,26 +376,99 @@ def rights_since(session: str, asked: float, told: float) -> dict | None:
 
 
 # ---- the notice ------------------------------------------------------------------
+#
+# ``claude-policy-<session>.notice``, protected like the record above: the
+# notice that started the session's turn. ``{"shas": [of its text], "start":
+# the transcript's size then, "rules": None when unproven, "authors",
+# "stopped": its Stop fired}``.
 
-def _result_key(text: str) -> str:
-    return RESULT_PREFIX + hashlib.sha256(
-        text.encode("utf-8", "surrogatepass")).hexdigest()[:48]
+def text_sha(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()
+
+
+def _mark_path(session: str) -> Path:
+    from aipager.policy_snapshot import snapshot_path
+    return snapshot_path(session).with_suffix(".notice")
+
+
+def read_mark(session: str) -> dict | None:
+    """The mark of *session*'s notice turn, or None. ``{}`` when there is
+    one that cannot be read: it holds the session, unproven."""
+    if not session or "\0" in str(session):
+        return None  # no file can have that name
+    try:
+        mark = _read_own(_mark_path(session), _MARK_MAX_BYTES)
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError, RecursionError):
+        return {}
+    return mark if isinstance(mark, dict) else {}
+
+
+def _write_mark(session: str, mark: dict) -> bool:
+    try:
+        _write_own(_mark_path(session), mark)
+        return True
+    except OSError:
+        log.debug("could not mark a notice turn of %s", session, exc_info=True)
+        return False
+
+
+def clear_mark(session: str) -> None:
+    try:
+        _mark_path(session).unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+def marked_with(session: str, text: str) -> bool:
+    """The mark in place is the one of the notice *text*."""
+    return text_sha(text) in ((read_mark(session) or {}).get("shas") or ())
+
+
+def note_stop(session: str) -> None:
+    """The Stop of *session*'s turn fired. The mark stays: a Stop another
+    hook blocks sends the same turn on."""
+    mark = read_mark(session)
+    if mark is not None and mark.get("stopped") is not True:
+        _write_mark(session, {**mark, "stopped": True})
+
+
+def next_prompt(session: str, *, running: bool) -> None:
+    """A prompt came: one after the notice turn's Stop (or with no turn
+    *running*) starts a turn of its own."""
+    mark = read_mark(session)
+    if mark is not None and (mark.get("stopped") is True or not running):
+        clear_mark(session)
 
 
 def settle(session: str, text: str, transcript_path) -> None:
     """The notice *text* starts a turn of *session*: work out its rights and
-    keep them for ``enforce``. Uses up the request it answers. Whatever
+    mark the session with them. Uses up the request it answers. Whatever
     fails leaves it unproven."""
-    from aipager.policy_snapshot import drop_pin, write_pin
-    key = _result_key(text)
-    drop_pin(session, key)  # an earlier notice with this very text
+    from aipager.policy_snapshot import _strictest_rules, snapshot_lock, turn_is_open
     try:
         found = _rights_of(session, text, transcript_path)
-        if found is not None:
-            write_pin(session, key, {**found, "at": time.time()})
     except Exception:
         log.debug("could not settle a notice of %s", session, exc_info=True)
-        drop_pin(session, key)
+        found = None
+    try:
+        start = os.stat(transcript_path).st_size
+    except (OSError, TypeError, ValueError):
+        start = None
+    found = found or {"rules": None, "authors": []}
+    shas = [text_sha(text)]
+    old = read_mark(session)
+    if old is not None and old.get("stopped") is not True and turn_is_open(session):
+        # The notice before it: cut off with no Stop, or still running.
+        shas += [s for s in old.get("shas") or () if isinstance(s, str)][:7]
+        found = {"rules": _strictest_rules([found["rules"], old["rules"]])
+                 if found["rules"] and old.get("rules") else None,
+                 "authors": [*found["authors"], *(old.get("authors") or ())][:8]}
+    mark = {**found, "shas": shas, "start": start, "stopped": False}
+    with snapshot_lock(session, timeout=1.0):
+        if not _write_mark(session, mark):
+            clear_mark(session)  # the snapshot stays the floor (`marked_with`)
 
 
 def _rights_of(session: str, text: str, transcript_path) -> dict | None:
@@ -352,7 +484,9 @@ def _rights_of(session: str, text: str, transcript_path) -> dict | None:
     if not all(_well_formed_rules(r) for r in parts):
         return None
     if quotes:
-        told = _queued_at(transcript_path, text) or time.time()
+        told = _queued_at(transcript_path, text)
+        if told is None or any(told < r["at"] for r in asked):
+            told = time.time()  # that line is an older notice's, word for word
         for r in asked:
             watched, at = r.get("watched"), r.get("at")
             seen = (rights_since(watched, at, told)
@@ -410,17 +544,3 @@ def _queued_at(path, text: str) -> float | None:
         except (ValueError, KeyError, AttributeError, RecursionError):
             continue
     return None
-
-
-def settled(session: str, texts: list[str]) -> dict | None:
-    """The rights of a turn the notices *texts* started (the strictest, if
-    there are several), or None: unproven."""
-    from aipager.policy_snapshot import _strictest_rules, _well_formed_rules, read_pin
-    parts = []
-    for text in texts:
-        pin = read_pin(session, _result_key(text)) if session else None
-        rules = pin.get("rules") if isinstance(pin, dict) else None
-        if not _well_formed_rules(rules):
-            return None
-        parts.append(rules)
-    return _strictest_rules(parts) if parts else None

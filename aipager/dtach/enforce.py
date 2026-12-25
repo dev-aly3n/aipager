@@ -23,7 +23,7 @@ from typing import Iterator
 
 from aipager import peer_auth, safety, send_check
 from aipager.dtach import timed_check
-from aipager.idle_notice import is_notice, settled, unproven_rules
+from aipager.idle_notice import is_notice, read_mark, text_sha, unproven_rules
 from aipager.policy_snapshot import (
     JOINED_PEERS_MAX,
     LOOP_SENTINELS,
@@ -359,6 +359,16 @@ def _scheduled_fire(entry: dict) -> bool:
             and not entry.get("isCompactSummary"))
 
 
+def _is_interrupt(entry: dict) -> bool:
+    """The row Claude Code writes when a person interrupts a turn. It names
+    no origin and is not ``isMeta``, but nobody sent it as a prompt: read as
+    one it carries no Telegram marker, and what went on after it (a
+    background task's report into a member's open job) ran as a turn typed
+    in the terminal, with no rules (2026-12-25)."""
+    return (_origin_kind(entry)[0] == ""
+            and _INTERRUPTED.fullmatch(_user_text(entry).strip()) is not None)
+
+
 def _is_tool_result(entry: dict) -> bool:
     """True if a transcript entry is a tool-result carrier.
 
@@ -418,46 +428,83 @@ def _is_notice_row(entry: dict) -> bool:
             and is_notice(_user_text(entry)))
 
 
-def _turn_notices(path: str | None) -> list[str]:
-    """The texts of the notices about other sessions in the current turn,
-    newest first: the user rows back to where the turn before ended (Claude
-    Code's row for it, or an interrupt), or to a person's prompt. A notice
-    always starts a turn of its own (measured, 2.1.358)."""
-    out: list[str] = []
-    if not path:
-        return out
+def _is_turn_end(raw: bytes) -> bool:
+    """The line *raw* is Claude Code's row for a turn's end. Parsed: a tool
+    call's input is an object inside its row, so a turn can write the same
+    bytes itself."""
+    if b'"system"' not in raw or not _TURN_END_BYTES.search(raw):
+        return False
     try:
-        for raw in _iter_raw_lines_reversed(path):
-            if (b'"system"' in raw and _TURN_END_BYTES.search(raw)
-                    and _SYSTEM_TYPE.search(raw)):
-                return out
-            if b'"user"' not in raw or not _needs_parse(raw, sticky=False):
-                continue
-            try:
-                entry = json.loads(raw)
-            except (ValueError, RecursionError):
-                continue
-            if (not isinstance(entry, dict) or entry.get("type") != "user"
-                    or entry.get("isSidechain") is True or _is_tool_result(entry)):
-                continue
-            if _is_notice_row(entry):
-                out.append(_user_text(entry))
-            elif (_origin_kind(entry)[0] == "human"
-                    or _INTERRUPTED.fullmatch(_user_text(entry).strip())):
-                return out
-    except OSError:
-        pass
-    return out
+        entry = json.loads(raw)
+    except (ValueError, RecursionError):
+        return False
+    return (isinstance(entry, dict) and entry.get("type") == "system"
+            and entry.get("subtype") == _TURN_END_SUBTYPE
+            and entry.get("isSidechain") is not True)
 
 
-def _hold_to_notices(session: str, texts: list[str]) -> dict | None:
-    """The turn was started by the notices *texts*: None when they take
-    nothing from it; the session's snapshot, narrowed for as long as its job
-    runs (what this turn starts reports into it), when they do; or
-    :data:`_NOTICE_UNPROVEN`."""
-    rules = settled(session, texts)
-    if rules is None:
+def _notice_over(path, mark: dict) -> bool:
+    """The transcript proves that the turn of the notice *mark* names has
+    ended: after the notice's own row comes Claude Code's row for a turn's
+    end, an interrupt, or a prompt a person sent. The end of the turn
+    before it can be written late, so nothing counts until the notice's row
+    is there."""
+    shas, start = mark.get("shas"), mark.get("start")
+    if (not path or not isinstance(shas, list) or not shas
+            or not isinstance(start, int) or isinstance(start, bool)):
+        return False
+    ended = False
+    try:
+        size = os.stat(path).st_size
+        for _at, what, entry, _raw in _turn_rows(path, start, size):
+            if what == "turn_end":
+                ended = True
+            elif what == "user":
+                if _is_notice_row(entry) and text_sha(_user_text(entry)) == shas[0]:
+                    return ended
+                if (_origin_kind(entry)[0] == "human" and not _is_injected(entry)
+                        and not _user_text(entry).lstrip().startswith("<")
+                        and text_sha(_user_text(entry)) not in shas):
+                    ended = True
+    except (OSError, ValueError):
+        return False
+    # Written before the prompt hook read the size, if at all.
+    return ended and _own_row_before(path, start, shas[0]) is not None
+
+
+def _notice_rights(session: str, path, notices: list[str], bodies=(), *,
+                   wait: bool = False) -> dict | None:
+    """What a notice about another session leaves the current turn: None
+    (none started it), its rules, or :data:`_NOTICE_UNPROVEN`.
+
+    The prompt hook's mark decides (:mod:`aipager.idle_notice`). *notices*,
+    those the transcript shows in the turn, only ever make it stricter: one
+    no mark tells about is unproven. *wait*: once the notice turn's Stop
+    fired, give Claude Code a moment to write that it ended, before the
+    first call of the turn after it is taken for one of its."""
+    mark = read_mark(session)
+    waited = 0.0
+    while True:
+        live = mark is not None and not _notice_over(path, mark)
+        if not live and not notices:
+            return None
+        if (not wait or (live and mark.get("stopped") is not True)
+                or waited >= QUEUED_ROW_WAIT_SECONDS):
+            break
+        _queued_row_wait()
+        waited += SELF_ROW_WAIT_STEP
+        notices = _classify_turn(path, bodies)["notices"]
+    rules = mark.get("rules") if live else None
+    if (not peer_auth.well_formed_rules(rules)
+            or any(text_sha(t) not in mark["shas"] for t in notices)):
         return _NOTICE_UNPROVEN
+    return rules
+
+
+def _hold_to_notice(session: str, rules: dict) -> dict | None:
+    """A notice with the rights *rules* started the turn: None when they
+    take nothing from it, else the session's snapshot, narrowed for as long
+    as its job runs (what this turn starts reports into it)."""
     if rules.get("bypass_safety") is True and rules.get("root") is None:
         return None
     if _read_only():
@@ -475,7 +522,7 @@ def _hold_to_notices(session: str, texts: list[str]) -> dict | None:
         return new
 
 
-#: :func:`_hold_to_notices`: the rights are not known. This turn alone runs
+#: :func:`_notice_rights`: the rights are not known. This turn alone runs
 #: on the strictest rules, and its refusals are soft.
 _NOTICE_UNPROVEN: dict = {"unproven": True}
 
@@ -495,7 +542,7 @@ _QUEUE_LINE_BYTES = re.compile(rb'"type"\s*:\s*"queue-operation"')
 _TURN_END_BYTES = re.compile(rb'"subtype"\s*:\s*"turn_duration"')
 #: A notice about another session, as a row's or a queue line's own text (a
 #: quote inside a longer text is escaped and does not match).
-_NOTICE_BYTES = re.compile(rb'"content"\s*:\s*"\[Cross-session [a-z]')
+_NOTICE_BYTES = re.compile(rb'"(?:content|text)"\s*:\s*"\[Cross-session [a-z]')
 _QUEUED_COMMAND_BYTES = re.compile(rb'"type"\s*:\s*"queued_command"')
 #: A scheduled prompt firing: its rights are its own, never the owner
 #: turn's before it (the full path reads them). A compact summary of a
@@ -684,7 +731,7 @@ def _turn_region(path: str | None, start, note_bodies=(), wake_sha=None,
         if _scheduled_fire(entry):
             _region_fire(out, entry)
             continue
-        if _is_injected(entry):
+        if _is_injected(entry) or _is_interrupt(entry):
             continue
         text = _user_text(entry)
         if text.lstrip().startswith(_TASK_NOTIFICATION_PREFIX):
@@ -993,8 +1040,7 @@ def _turn_rows(path, start: int, size: int) -> Iterator[tuple[int, str, dict | N
         elif etype == "user":
             if _is_tool_result(entry):
                 yield at, "tool_result", entry, raw
-            elif (_origin_kind(entry)[0] == ""
-                    and _INTERRUPTED.fullmatch(_user_text(entry).strip())):
+            elif _is_interrupt(entry):
                 yield at, "turn_end", entry, raw
             else:
                 yield at, "user", entry, raw
@@ -1069,7 +1115,8 @@ def _queued_turn(path, snap: dict, tool_use_id) -> tuple[dict | None, bool]:
     after_end = 0            # where the turn before them had ended
     ended = written = False
     before: list[str] = []   # prompts of the turns before, newest first
-    typed_first = outside = False  # who sent the oldest of them; any from outside
+    typed_first = 0          # where the oldest of them ends, if a person sent it
+    outside = False          # anything from outside the session came with them
     ops: list[dict] = []
     peer_rows: list = []
     try:
@@ -1088,11 +1135,13 @@ def _queued_turn(path, snap: dict, tool_use_id) -> tuple[dict | None, bool]:
                     kind, origin = _origin_kind(entry)
                     if kind == "peer" and not _own_agent(origin):
                         peer_rows.append(_peer_sha(origin))
+                    elif _is_notice_row(entry) or _scheduled_fire(entry):
+                        outside = True
                     elif not _is_injected(entry):
                         sha, person = _own_prompt_sha(entry)
                         if sha is not None:
                             before.append(sha)
-                            typed_first = person
+                            typed_first = at + len(raw) if person else 0
                         elif (kind != "task-notification"
                                 or _foreign_notification(origin)):
                             outside = True
@@ -1124,7 +1173,9 @@ def _queued_turn(path, snap: dict, tool_use_id) -> tuple[dict | None, bool]:
     typed_before = False
     if isinstance(base, str) and before and before[-1] == base:
         before.pop()  # the turn before's own prompt, no message's
-        typed_before = typed_first and not outside and not peer_rows
+        typed_before = (typed_first > 0 and not outside and not peer_rows
+                        and not _outside_absorbed(ops)
+                        and _typed_by_a_person(path, end=typed_first))
     elif isinstance(base, str) and base in own:
         return None, written  # maybe that prompt itself, written late
     ops.reverse()
@@ -1337,6 +1388,7 @@ def _classify_turn(path: str | None, note_bodies=()) -> dict:
 def _scan_copy(scan: dict) -> dict:
     return {**scan, "peer_enqueues": list(scan["peer_enqueues"]),
             "peer_queued": list(scan.get("peer_queued") or ()),
+            "notices": list(scan["notices"]),
             "peer_absorbed": {k: {"count": v["count"],
                                   "origins": [dict(o) for o in v["origins"]]}
                               for k, v in (scan.get("peer_absorbed") or {}).items()}}
@@ -1376,11 +1428,14 @@ def _classify_turn_uncached(path: str | None, note_bodies=()) -> dict:
     - ``untrusted``: a continuation recorded as text from outside the
       session (a ``task-notification`` with a bridge ``subkind``) came
       after it.
+    - ``notices``: the texts of Claude Code's notices about other sessions
+      since the last turn that ended, newest first (:func:`_notice_rights`).
     (A turn a scheduled prompt may have started is read from its own bytes
     instead: :func:`_turn_region`.)
 
     Tool results, compact summaries and other meta entries are passed
-    over as before (8.51), and so are this session's own continuations
+    over as before (8.51), and so are the row of an interrupt
+    (:func:`_is_interrupt`) and this session's own continuations
     (``<task-notification>``)."""
     ops: list[dict] = []
     out = _classify_back(path, note_bodies, ops)
@@ -1396,11 +1451,13 @@ def _classify_back(path: str | None, note_bodies, ops: list) -> dict:
     every ``queue-operation`` line and every message Claude Code recorded
     as absorbed (a ``queued_command`` attachment)."""
     out = {"origin": "telegram", "entry_origin": {}, "peer_enqueues": [],
-           "untrusted": False}
+           "untrusted": False, "notices": []}
     if not path:
         return out
+    ended = False  # the turn before the current one was reached
     try:
         for raw in _iter_raw_lines_reversed(path):
+            ended = ended or _is_turn_end(raw)
             if not _needs_parse(raw, sticky=False):
                 continue
             line = raw.decode("utf-8", "replace").strip()
@@ -1438,7 +1495,14 @@ def _classify_back(path: str | None, note_bodies, ops: list) -> dict:
                 return out
             if _scheduled_fire(entry):
                 return _fire_origin(out, entry)
+            if _is_notice_row(entry):
+                if not ended and entry.get("isSidechain") is not True:
+                    out["notices"].append(_user_text(entry))
+                continue
             if _is_injected(entry):
+                continue
+            if _is_interrupt(entry):
+                ended = True
                 continue
             text = _user_text(entry)
             if text.lstrip().startswith(_TASK_NOTIFICATION_PREFIX):
@@ -1458,7 +1522,7 @@ def _classify_back(path: str | None, note_bodies, ops: list) -> dict:
     except OSError:
         ops.clear()
         return {"origin": "telegram", "entry_origin": {}, "peer_enqueues": [],
-                "untrusted": False}
+                "untrusted": False, "notices": []}
     return out
 
 
@@ -1735,7 +1799,8 @@ def telegram_in_turn(path: str | None) -> bool:
                 continue  # the job's own, or a relayed continuation
             if kind not in _LOCAL_KINDS or _scheduled_fire(entry):
                 return False  # the turn started with outside input or a fire
-            if _is_injected(entry) or text.lstrip().startswith(_TASK_NOTIFICATION_PREFIX):
+            if (_is_injected(entry) or _is_interrupt(entry)
+                    or text.lstrip().startswith(_TASK_NOTIFICATION_PREFIX)):
                 continue
             return False  # a prompt with no marker started the turn
     except OSError:
@@ -2725,14 +2790,18 @@ def turn_rules(data: dict) -> dict:
     """The rules the session's CURRENT turn runs under, as a background
     agent launched now must be pinned to (phase C): the snapshot's, or
     unrestricted for a turn typed in the terminal, never more than a notice
-    about another session that started it gives (:func:`_turn_notices`).
+    about another session that started it gives (:func:`_notice_rights`).
     Fails closed to the peer floor."""
-    rules = _turn_rules(data)
     try:
-        notices = _turn_notices(data.get("transcript_path"))
-        if notices:
-            held = settled(data.get("session", "") or "", notices)
-            rules = _strictest([rules, held if held is not None else unproven_rules()])
+        session, path = data.get("session", "") or "", data.get("transcript_path")
+        snap = _readable_snapshot(session)
+        if _owners_turn(session, snap, path):
+            return {**safety_rules(snap), "bypass_safety": True}
+        rules = _turn_rules(data)
+        held = _notice_rights(session, path, _classify_turn(path)["notices"])
+        if held is not None:
+            rules = _strictest([rules, unproven_rules()
+                                if held is _NOTICE_UNPROVEN else held])
         return rules
     except Exception:
         return safety_rules(peer_floor_snapshot())
@@ -2827,6 +2896,18 @@ def _fire_view(session: str, early, scan: dict, path):
     return scan, {**base, **_strictest([own, *fires])}
 
 
+def _owners_turn(session: str, snap, path) -> bool:
+    """The turn is the owner's whatever its transcript says further back
+    (:func:`_decide`'s short-circuit): the snapshot has the owner's rights,
+    nothing asks for a check of where the turn came from, and the
+    transcript's end shows no input from outside the session."""
+    return (snap is not None and bool(snap.get("bypass_safety"))
+            and snap.get("root") is None
+            and not marked_for_verification(snap) and not verify_origin_flagged(session)
+            and read_mark(session) is None
+            and not _foreign_input_near_end(path))
+
+
 def _decide(data: dict):
     info = _cur["info"]
     tool_name = data.get("tool_name", "")
@@ -2843,7 +2924,6 @@ def _decide(data: dict):
 
     early = _with_own_turn(session, _readable_snapshot(session), data)
     pin = read_pin(session, agent_id) if (session and agent_id) else None
-    marked = marked_for_verification(early) or verify_origin_flagged(session)
 
     # Owner short-circuit: an owner's turn is allowed whatever the origin,
     # so the transcript is not scanned. Not for a turn whose origin must
@@ -2857,10 +2937,7 @@ def _decide(data: dict):
     # Never for a role held to a members' root folder (a custom role with
     # bypass_safety but no can_manage): its turn takes the full path,
     # which holds its file tools to the root.
-    if (early is not None and early.get("bypass_safety")
-            and early.get("root") is None
-            and not marked and _pin_keeps_owner(pin)
-            and not _foreign_input_near_end(path)):
+    if _pin_keeps_owner(pin) and _owners_turn(session, early, path):
         info["origin"] = "telegram"
         info["snapshot"] = early
         owner_rules = safety_rules(early)
@@ -2880,6 +2957,7 @@ def _decide(data: dict):
               else None)
     scan = _classify_turn(path, bodies or ())
     scan["origin"] = _origin_from_transcript(path, bodies or ())
+    notices = scan["notices"]
     # A turn this session's own scheduled prompt may have started (a /loop,
     # a cron): read from its own bytes, whatever the turns before it were.
     read_only = _read_only()
@@ -2930,12 +3008,12 @@ def _decide(data: dict):
     # A notice about another session started this turn: never more than the
     # turn that asked for it and the session it quotes had. An agent that
     # already runs keeps to its own launch rights.
-    unproven = False
-    notices = _turn_notices(path) if not agent_id or pin is None else []
-    if notices:
-        held = _hold_to_notices(session, notices)
-        unproven = held is _NOTICE_UNPROVEN
-        if held is not None and not unproven:
+    rights = (_notice_rights(session, path, notices, bodies or (), wait=not read_only)
+              if not agent_id or pin is None else None)
+    unproven = rights is _NOTICE_UNPROVEN
+    if rights is not None and not unproven:
+        held = _hold_to_notice(session, rights)
+        if held is not None:
             snap = held
 
     # A Telegram message joined this turn (roadmap 8.77). Absorbed into a
@@ -3125,9 +3203,10 @@ def deny_decision_json(reason: str) -> str:
 TYPED_TAIL_BYTES = 1024 * 1024
 
 
-def _typed_by_a_person(path) -> bool:
-    """The prompt that governs the turn in *path* was typed (in the
-    terminal: ``enforce`` already read it as markerless and local), not
+def _typed_by_a_person(path, end: int | None = None) -> bool:
+    """The prompt that governs the turn in *path* (or in what it holds up
+    to *end*) was typed (in the terminal: ``enforce`` already read it as
+    markerless and local), not
     started by Claude Code itself: its row says ``promptSource: "typed"``
     when Claude Code records one, and no ``agents_killed`` line (the kill
     chord, after which Claude Code wakes itself with a plain prompt,
@@ -3139,7 +3218,7 @@ def _typed_by_a_person(path) -> bool:
     try:
         seen_prompt = False
         read = 0
-        for raw in _iter_raw_lines_reversed(path):
+        for raw in _iter_raw_lines_reversed(path, end=end):
             read += len(raw) + 1
             if read > TYPED_TAIL_BYTES:
                 return False
@@ -3172,7 +3251,8 @@ def _typed_by_a_person(path) -> bool:
             if entry.get("type") != "user" or _is_tool_result(entry):
                 continue
             kind, origin = _origin_kind(entry)
-            if _own_agent(origin) or kind == "task-notification" or _is_injected(entry):
+            if (_own_agent(origin) or kind == "task-notification" or _is_injected(entry)
+                    or _is_interrupt(entry)):
                 continue
             if _user_text(entry).lstrip().startswith(_TASK_NOTIFICATION_PREFIX):
                 continue

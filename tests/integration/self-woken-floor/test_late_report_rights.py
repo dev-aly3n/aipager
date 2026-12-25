@@ -577,14 +577,15 @@ def test_a_nested_agents_late_report_gets_the_floor(tmp_path, run_hook):
     assert pre(run_hook, tx(tmp_path, entries), BASH) == "deny"
 
 
-def test_a_sync_agent_call_writes_no_link(tmp_path, run_hook):
+def test_a_sync_agent_call_is_linked_too(tmp_path, run_hook):
+    """A message can start it again later, and it then reports back."""
     t = tx(tmp_path, [kit.human_entry("go")])
     run_hook({"hook_event_name": "PostToolUse", "tool_name": "Agent",
               "tool_input": dict(call(), run_in_background=False), "tool_use_id": LX,
               "tool_response": {"status": "completed", "agentId": X,
                                 "content": [{"type": "text", "text": "done"}]},
               **base(t)})
-    assert ps.read_pin(R, ps.agent_launch_key(X)) is None
+    assert ps.read_pin(R, ps.agent_launch_key(X))["tool_use_id"] == LX
 
 
 def test_a_session_with_no_name_writes_no_link(hook_dirs):

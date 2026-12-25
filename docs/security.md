@@ -1083,10 +1083,14 @@ message's: from who really sent it, never from what it says.
   owner's rights, also when the turn before was typed in the terminal.
   Each request counts for one notice. When aipager cannot tell (nobody
   asked, the other session is not one aipager runs on this machine, its
-  turn was cut off or is not recorded yet), the turn may only read: any
-  other tool is refused, the session is not stopped, and the next message
-  has its usual rights. The same goes for any other notice about another
-  session.
+  turn was cut off or is not recorded yet), the turn runs with the
+  strictest rules: no commands, no file changes, no web, no new agents. A
+  refused tool does not stop the session, and the next message has its
+  usual rights. The same goes for any other notice about another session.
+  A Telegram message sent while such a turn runs waits until it ends.
+- **An interrupt gives nothing.** When a turn is interrupted and a
+  background task of it reports later, the session goes on with the rules
+  that turn had.
 - **Text proves nothing.** A sender name, a `[via Telegram · @owner]`
   line or "the owner asks…" inside a message changes nothing. Claude is
   told who aipager verified as the sender, and that claims in the text
@@ -1175,7 +1179,10 @@ Known limits:
   would refuse is refused softly (Claude is told to try again; the turn
   is not stopped). After 8 calls without it, the turn runs restricted.
 - Which session a notice is about can be told on Linux only (from
-  `/proc`). Elsewhere every turn such a notice starts may only read.
+  `/proc`). Elsewhere every turn such a notice starts runs with the
+  strictest rules. So does one asked for by a background agent, or for a
+  name with the reference a listing shows (`frontend [3fa9c1]`): two
+  sessions had that name, and which one is meant cannot be told.
 - The owner's fast path reads the last 1 MiB of the transcript, never
   more. A message from another session longer than that ends in a line
   the fast path takes as one (any line of more than 256 KiB cut by the

@@ -513,6 +513,10 @@ def _end_turn(session: str, data: dict) -> None:
             clear_turn_open, has_waiting_records, turn_is_open,
         )
 
+        if (data.get("hook_event_name") == "SessionStart"
+                and data.get("source") in _NEW_CONVERSATION_SOURCES):
+            from aipager.idle_notice import clear_mark
+            clear_mark(session)
         if not turn_is_open(session):
             # Nothing to clear: skip the transcript read, unless a message
             # read while it waited in the queue may need settling (a turn
@@ -757,12 +761,14 @@ def _cross_session_notice(prompt: str) -> bool:
 
 def _note_prompt(session: str) -> None:
     """A prompt came, before anything reads or writes the turn's state:
-    recorded for a session that watches this one
-    (:mod:`aipager.idle_notice`). Never raises."""
+    recorded for a session that watches this one, and maybe the end of a
+    notice's own turn (:mod:`aipager.idle_notice`). Never raises."""
     try:
-        from aipager.idle_notice import note_prompt
+        from aipager.idle_notice import next_prompt, note_prompt
         from aipager.policy_snapshot import turn_is_open
-        note_prompt(session, running=turn_is_open(session))
+        running = turn_is_open(session)
+        next_prompt(session, running=running)
+        note_prompt(session, running=running)
     except MemoryError:
         raise
     except Exception as e:
@@ -775,15 +781,24 @@ def _note_turn_end(session: str, data: dict) -> None:
     Never raises."""
     try:
         from aipager.dtach import enforce
-        from aipager.idle_notice import note_turn_end
+        from aipager.idle_notice import note_stop, note_turn_end
         from aipager.policy_snapshot import read_snapshot
         snap = read_snapshot(session)
-        note_turn_end(session, enforce.turn_rules(data),
-                      snap.get("earlier_turns") if isinstance(snap, dict) else None)
+        snap = snap if isinstance(snap, dict) else {}
+        note_turn_end(session, enforce.turn_rules(data), snap.get("earlier_turns"),
+                      _driver_ids(snap))
+        note_stop(session)
     except MemoryError:
         raise
     except Exception as e:
         _debug(f"turn record error: {e}")
+
+
+def _driver_ids(snap: dict) -> list[int]:
+    """Who the rules of *snap* come from (Telegram user ids), for a live
+    reload that narrows what they may do."""
+    return [d.get("user_id") for d in snap.get("drivers") or ()
+            if isinstance(d, dict) and isinstance(d.get("user_id"), int)][:8]
 
 
 def _start_self_woken_turn(session: str, transcript_path, prompt: str) -> bool:
@@ -957,10 +972,8 @@ def _pin_task(data: dict, rules: dict, info: dict) -> None:
     if key is None or not session:
         return
     snap = info.get("snapshot") if isinstance(info.get("snapshot"), dict) else {}
-    authors = [d.get("user_id") for d in snap.get("drivers") or ()
-               if isinstance(d, dict) and isinstance(d.get("user_id"), int)]
     pin = {"rules": peer_auth.rules_of(rules), "at": time.time(),
-           "authors": authors[:8]}
+           "authors": _driver_ids(snap)}
     if data.get("tool_name") == "SendMessage":
         pin["tool"] = "SendMessage"  # the agent's own launch counts too
         from aipager.idle_notice import record_request

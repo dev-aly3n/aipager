@@ -274,38 +274,44 @@ def marked_for_peer(snap) -> bool:
 
 def narrow_task_pins(session_name: str, rules_for) -> int:
     """Live reload: hold every background task's launch rights (its pin,
-    :func:`task_pin_key`), and those kept for a cross-session notice
+    :func:`task_pin_key`), and what is kept for a cross-session notice
     (:mod:`aipager.idle_notice`), to what the authors of the turn that launched it
     may still do (*rules_for* as in :func:`narrow_triggers`). Returns how
     many were narrowed. Never raises."""
+    def narrowed(rules, authors):
+        """*rules* held to what *authors* may still do; None: no change."""
+        authors = [a for a in authors or () if _is_author(a)]
+        if not authors or not _well_formed_rules(rules):
+            return None
+        extra: list[dict] = []
+        for uid in authors:
+            extra += list(rules_for(uid) or ())
+        merged = _strictest_rules([safety_rules(rules), *extra]) if extra else None
+        return merged if merged != safety_rules(rules) else None
+
+    from aipager.idle_notice import narrow
+    n = 0
+    try:
+        n += narrow(session_name, narrowed)
+    except Exception:
+        log.debug("could not narrow the notice rights of %s", session_name,
+                  exc_info=True)
     d = pins_dir(session_name)
     if _pins_dir_state(d) != "ours":
-        return 0
-    n = 0
+        return n
     try:
         names = [f.name for f in d.iterdir()
                  if f.name.startswith(_RIGHTS_PREFIXES) and f.name.endswith(".json")]
     except OSError:
-        return 0
+        return n
     for name in names:
         try:
             key = name[:-len(".json")]
             pin = read_pin(session_name, key)
             if not isinstance(pin, dict):
                 continue
-            authors = [a for a in pin.get("authors") or () if _is_author(a)]
-            rules = pin.get("rules")
-            if not authors or not _well_formed_rules(rules):
-                continue
-            extra: list[dict] = []
-            for uid in authors:
-                r = rules_for(uid)
-                if r:
-                    extra += list(r)
-            if not extra:
-                continue
-            merged = _strictest_rules([safety_rules(rules), *extra])
-            if merged != safety_rules(rules):
+            merged = narrowed(pin.get("rules"), pin.get("authors"))
+            if merged is not None:
                 write_pin(session_name, key, {**pin, "rules": merged})
                 n += 1
         except Exception:
@@ -510,14 +516,16 @@ def self_woken_snapshot(session_name: str, current, turn_start_size,
     check, no joins, no note bodies, no reply context. ``enforce`` decides
     it from its own bytes since *turn_start_size*, narrowed by anything
     from outside the session in them."""
-    from aipager.idle_notice import is_notice
+    from aipager.idle_notice import is_notice, marked_with
     own = read_own_rights(session_name)
     own_rules = _own_rights_rules(own)
     agent = agent_message_sender(prompt)
     if is_notice(prompt):
-        # Like a goal check-in; the notice's own rights narrow it at every
-        # tool call (``enforce``). Before anything its quoted text says.
-        snap = own_rules if own_rules is not None else floor_snapshot()
+        # Like a goal check-in; the notice's own rights, which the session
+        # is marked with, narrow it at every tool call (``enforce``). Before
+        # anything its quoted text says. No mark, no own rights.
+        snap = (own_rules if own_rules is not None and marked_with(session_name, prompt)
+                else floor_snapshot())
     elif agent is not None:
         # One of the session's background agents sent its main thread a
         # message (SendMessage): never more than the turn that launched
@@ -3030,9 +3038,9 @@ def pins_dir(session_name: str) -> Path:
 PIN_KEEP_MAX = 256
 _LAUNCH_PREFIX = "launch-"
 _TASK_PREFIX = "task-"
-#: Every pin that holds a call's rights with their authors: a task's, a
-#: request for an idle notice and a notice's own (:mod:`aipager.idle_notice`).
-_RIGHTS_PREFIXES = (_TASK_PREFIX, "idle-", "notice-")
+#: Every pin that holds a call's rights with their authors: a task's and a
+#: request for an idle notice (:mod:`aipager.idle_notice`).
+_RIGHTS_PREFIXES = (_TASK_PREFIX, "idle-")
 #: The kinds of launch link kept apart (:func:`link_agent_launch`'s *tool*);
 #: anything else (an agent's, a link written before kinds) is "other".
 _LINK_KINDS = ("Monitor", "Bash")
@@ -3693,8 +3701,9 @@ def clear_session_files(session_name: str, *, keep_triggers: bool = False) -> No
         pass
     clear_own_rights(session_name)
     clear_pins(session_name)
-    from aipager.idle_notice import clear_turns
+    from aipager.idle_notice import clear_mark, clear_turns
     clear_turns(session_name)
+    clear_mark(session_name)
     if not keep_triggers:
         clear_triggers(session_name)
     clear_verify_origin(session_name)
