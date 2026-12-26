@@ -529,7 +529,7 @@ def test_the_sessions_own_input_is_decided_as_before(tmp_path, origin):
 # ---- the sticky block ------------------------------------------------------------------
 
 def _blocked():
-    return kit.tool_result(f"denied by the {enforce._BLOCK_MARKER}: rm")
+    return kit.tool_result(f"PreToolUse:Bash hook error: {enforce._BLOCK_MARKER}: rm")
 
 
 def _member_peer_snapshot():

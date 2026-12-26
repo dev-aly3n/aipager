@@ -372,7 +372,7 @@ def test_only_a_real_task_id_makes_a_message_the_jobs_own(tmp_path, sid):
 def test_an_own_agents_message_never_clears_a_block(tmp_path, entry):
     ps.write_merged_snapshot(R, {**ps.resolve_snapshot(kit.builtin_role("user"), None, None),
                                  "turn_origin": "telegram"})
-    blocked = kit.tool_result(f"denied by the {enforce._BLOCK_MARKER}: rm")
+    blocked = kit.tool_result(f"PreToolUse:Bash hook error: {enforce._BLOCK_MARKER}: rm")
     t = _tx(tmp_path, [kit.telegram_entry("x"), blocked, entry])
     out = _decide(t, READ)
     assert out is not None and "halted" in out["reason"]
@@ -526,7 +526,7 @@ def test_a_block_in_one_fire_does_not_halt_the_next_fire(tmp_path, run_hook, for
     _schedule(tmp_path, run_hook, "ScheduleWakeup")
     t = _fire(tmp_path, form=form)
     assert _decide(t, ("Bash", {"command": "ls"})) is not None
-    blocked = kit.tool_result(f"denied by the {enforce._BLOCK_MARKER}: Bash")
+    blocked = kit.tool_result(f"PreToolUse:Bash hook error: {enforce._BLOCK_MARKER}: Bash")
     first = [kit.telegram_entry("set up a loop"), kit.tool_result(),
              _fire_entry(form=form), blocked]
     t = _tx(tmp_path, first, "fire.jsonl")
@@ -977,7 +977,7 @@ def test_outside_input_during_an_owners_cron_turn_narrows_it(tmp_path, run_hook)
 
 
 def _blocked_result():
-    return kit.tool_result(f"denied by the {enforce._BLOCK_MARKER}: rm")
+    return kit.tool_result(f"PreToolUse:Bash hook error: {enforce._BLOCK_MARKER}: rm")
 
 
 def test_a_block_of_the_turn_before_never_halts_a_fire(tmp_path, run_hook):

@@ -424,7 +424,7 @@ def test_an_owner_message_never_widens_a_members_goal_continuation(tmp_path, run
                kit.tool_result()]
     _ups(run_hook, _tx(tmp_path, entries[:1]), "[via Telegram · @user]\nkeep the count going")
     assert _pre(run_hook, _tx(tmp_path, entries[:2]), BASH) == "deny"  # the member's rule
-    entries.append(kit.tool_result(f"denied by the {enforce._BLOCK_MARKER}"))
+    entries.append(kit.tool_result(f"PreToolUse:Bash hook error: {enforce._BLOCK_MARKER}"))
     _stop(run_hook, _tx(tmp_path, entries))
     entries += _continuation()
     t = _tx(tmp_path, entries)
