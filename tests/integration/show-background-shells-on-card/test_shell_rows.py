@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import asyncio
 
+import pytest
+
 from aipager import preferences as prefs
 from aipager import state as state_mod
 
@@ -344,8 +346,15 @@ def test_failed_shell_row_shows_exit_code(replay, vloop):
     assert f"❌ `shell: {DESC} - failed (exit 144)`" in _card_text(r)
 
 
-def test_killed_notification_marks_shell_stopped(replay, vloop):
-    """G10: a killed notification (the memory-pressure reap) is ⏹."""
+@pytest.mark.parametrize("status, summary", [
+    ("killed", f'Background command "{DESC}" was stopped'),
+    ("stopped", "Background shell command didn't finish before the previous "
+                "session ended"),
+], ids=["killed", "stopped"])
+def test_killed_or_stopped_notification_marks_shell_stopped(
+        replay, vloop, status, summary):
+    """G10: a killed notification (the memory-pressure reap) and a stopped
+    one (left unfinished by the session before) are ⏹, off the pin too."""
     _layout()
     r = replay
 
@@ -355,11 +364,14 @@ def test_killed_notification_marks_shell_stopped(replay, vloop):
         r.bg_bash(DESC, "bshell01")
         await asyncio.sleep(2)
         r.enqueue(r.notification(
-            "bshell01", "killed", f'Background command "{DESC}" was stopped'))
+            "bshell01", status, summary))
         await asyncio.sleep(10)
+        pin = r.bot._render_pinned(CHAT)[0]
         w.cancel()
+        return pin
 
-    _run(vloop, scenario())
+    pin = _run(vloop, scenario())
+    assert "shell" not in pin
     assert f"⏹ `shell: {DESC} - stopped (" in _card_text(r)
 
 

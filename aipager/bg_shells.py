@@ -23,8 +23,8 @@ from aipager.clockfmt import elapsed
 SHELL_ROW_PREFIX = "shell: "
 #: A label longer than this is cut, with an ellipsis.
 LABEL_MAX = 60
-#: The ``tool_history`` mark of a shell that was stopped (a ``killed``
-#: notification, TaskStop/KillShell) or whose end was never seen.
+#: The ``tool_history`` mark of a shell that was stopped (a ``killed`` or
+#: ``stopped`` notification, TaskStop/KillShell) or whose end was never seen.
 STOPPED = "stopped"
 
 _NOTIFICATION = "<task-notification>"
@@ -34,9 +34,11 @@ _TASK_ID_RE = re.compile(r"<task-id>\s*([A-Za-z0-9_-]+)\s*</task-id>")
 _STATUS_RE = re.compile(r"<status>\s*([A-Za-z_]+)\s*</status>")
 _SUMMARY_RE = re.compile(r"<summary>(.*?)</summary>", re.DOTALL)
 _EXIT_RE = re.compile(r"exit code (\d+)")
-#: The statuses that end a shell. A Monitor event carries no status at all,
-#: so it never matches.
-_END_STATUSES = frozenset({"completed", "failed", "killed"})
+#: The statuses that end a shell. ``stopped`` is what Claude Code writes for
+#: a task that "didn't finish before the previous session ended" (seen in
+#: 2.1.296 and 2.1.300, still in 2.1.358). A Monitor event carries no status
+#: at all, so it never matches.
+_END_STATUSES = frozenset({"completed", "failed", "killed", "stopped"})
 
 
 def duration(seconds: float) -> str:
@@ -66,7 +68,7 @@ def shell_label(tool_input: object) -> str:
 
 def parse_shell_ends(text: str) -> list[tuple[str, str, int | None]]:
     """``(task_id, status, exit_code)`` for every notification in *text*
-    that says a task ended (status completed, failed or killed).
+    that says a task ended (status completed, failed, killed or stopped).
 
     One prompt can carry several notifications, so each is read on its
     own, and only its tags BEFORE any ``<result>``: an agent's result is
@@ -119,8 +121,8 @@ def settled_row(label: str, outcome: str, seconds: float,
     """The row text and ``tool_history`` mark of a shell that ended.
 
     *outcome* is a notification status (``completed``, ``failed``,
-    ``killed``), ``stopped`` (TaskStop/KillShell) or ``lost`` (its end was
-    never seen within the max age)."""
+    ``killed``, ``stopped``; TaskStop/KillShell is ``stopped`` too) or
+    ``lost`` (its end was never seen within the max age)."""
     dur = duration(seconds)
     if outcome == "completed":
         return f"{SHELL_ROW_PREFIX}{label} - done ({dur})", True

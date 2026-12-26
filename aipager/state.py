@@ -3059,12 +3059,13 @@ class TrackedSession:
     def end_bg_shell(self, task_id: str, outcome: str, now: float,
                      exit_code: int | None = None) -> dict | None:
         """The ONE place a shell's end is applied. *outcome* is a
-        notification status (completed, failed, killed), ``stopped``
-        (TaskStop/KillShell) or ``lost`` (the max age). An id that is not
-        a running shell of this session (an agent's, a subagent's shell's,
-        a Monitor's, one already ended, or one whose launch is not handled
-        yet) changes nothing and returns ``None``; its end is remembered a
-        short while for a launch handled after it (bg_shell_started).
+        notification status (completed, failed, killed, stopped; a
+        TaskStop/KillShell is ``stopped`` too) or ``lost`` (the max age).
+        An id that is not a running shell of this session (an agent's, a
+        subagent's shell's, a Monitor's, one already ended, or one whose
+        launch is not handled yet) changes nothing and returns ``None``;
+        its end is remembered a short while for a launch handled after it
+        (bg_shell_started).
         Otherwise the popped entry, with its settled ``row`` (text, mark).
 
         Its card row settles to the outcome. A real end of the job's last

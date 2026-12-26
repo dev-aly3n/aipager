@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- aipager now asks for a version of its Telegram library that works with it: python-telegram-bot 22.7 or later, but not 23. With an older one its buttons failed, and an upgrade could keep an older one. Version 23 removes things, and a new install would have taken it on the day it came out.
+- A background command that never finished because its Claude session ended is now shown as stopped once Claude Code reports it. It stayed counted as running before.
+
 ## [1.10.5] - 2026-12-26
 
 ### Changed

@@ -55,6 +55,20 @@ def test_parse_each_status_and_exit_code():
         ("b1", "completed", 0), ("b2", "failed", 144), ("b3", "killed", None)]
 
 
+def test_parse_reads_a_shell_the_previous_session_left_unfinished():
+    """Claude Code's own text for a shell with no end on record when a
+    session is resumed (2.1.300): its note names other ends too, and none
+    of that is a status."""
+    text = ("<task-notification>\n<task-id>b5o49rtbn</task-id>\n"
+            "<tool-use-id>toolu_01</tool-use-id>\n<status>stopped</status>\n"
+            "<summary>Background shell command didn't finish before the "
+            "previous session ended</summary>\n<note>No completion record was "
+            "found for it in the previous session. It may have been stopped, "
+            "or it may have been running when the previous Claude Code process "
+            "exited.</note>\n</task-notification>")
+    assert bg_shells.parse_shell_ends(text) == [("b5o49rtbn", "stopped", None)]
+
+
 def test_parse_ignores_blocks_without_an_ending_status():
     text = (_block("b1", None, 'Monitor "m" event: tick')
             + _block("b2", "running")
