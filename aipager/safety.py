@@ -2395,6 +2395,14 @@ _SHAPE_HALTED = reason_shape("session", "halted", tail=".*")
 _SHAPE_UNCHECKED = reason_shape("this", "tool", "call", "could", "not", "be", "checked,", "so",
                                 "it", "was", "denied")
 
+#: Why a Claude Code started inside a session cannot send a file. Read by
+#: that Claude (``enforce.decide_nested``).
+NESTED_SEND_REASON = " ".join((
+    "aipager", "cannot", "send", "files", "from", "a", "Claude", "Code", "started",
+    "inside", "a", "session.", "Give", "the", "path", "to", "whoever", "started", "you,",
+    "so", "the", "session", "itself", "can", "send", "the", "file.",
+))
+
 #: A confined role a policy gave SendMessage wrote to a Claude session aipager
 #: does not run ("peer message authority"): enforce's reason.
 REASON_SEND_UNMANAGED = "send_unmanaged"

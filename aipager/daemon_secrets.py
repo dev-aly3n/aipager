@@ -35,6 +35,16 @@ DAEMON_ENV_PATH: Path = Path.home() / ".config" / "aipager" / "daemon.env"
 
 _KEY_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
+#: What says "inside that Claude Code session": Claude Code gives them to
+#: everything a session starts (read from 2.1.355 and 2.1.358), aipager's
+#: tag comes from the launch. None is a setting of the user's.
+SESSION_MARKERS = (
+    "CLAUDECODE", "CLAUDE_DTACH_SESSION", "CLAUDE_PID", "CLAUDE_JOB_DIR",
+    "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_CHILD_SESSION",
+    "CLAUDE_CODE_CHILD_NOTES_DIR", "CLAUDE_CODE_MESSAGING_SOCKET",
+    "CLAUDE_CODE_MESSAGING_TOKEN", "CLAUDE_CODE_SESSION_ATTENDED", "AI_AGENT",
+)
+
 
 def _parse_env_file(text: str) -> dict[str, str]:
     """Parse a strict ``KEY=VALUE`` env file. See module docstring for
@@ -125,8 +135,14 @@ def build_session_env(base_env: dict[str, str] | None = None) -> dict[str, str]:
     ``os.environ`` never contains the token — probing against it instead
     of this function would falsely report "not logged in" while sessions
     authenticate fine. Never raises.
+
+    :data:`SESSION_MARKERS` are left out: aipager itself may run inside a
+    session (``aipager doctor`` typed there), and a Claude it starts must
+    not report as that one.
     """
     env = dict(base_env if base_env is not None else os.environ)
+    for name in SESSION_MARKERS:
+        env.pop(name, None)
     try:
         env.update(read_daemon_credential())
     except Exception:

@@ -472,7 +472,9 @@ _PROBE_TIMEOUT = 20.0
 # Cheapest real round-trip: print mode, smallest model, one word out.
 # The `haiku` ALIAS rather than a pinned model id, so a model retirement
 # cannot silently turn every probe into "unknown".
-_PROBE_ARGS = ("-p", "say ok", "--model", "haiku")
+# Hooks off: this is no session of anyone's, aipager's own hook least of all.
+_PROBE_ARGS = ("-p", "say ok", "--model", "haiku",
+               "--settings", '{"disableAllHooks":true}')
 
 
 _PROBE_DIR_PREFIX = "aipager-authprobe-"

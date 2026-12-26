@@ -109,12 +109,14 @@ CLOSED = {
          b'"aipager\\u0020safety policy"')], ("telegram", True)),
     # The marker split across pieces, both shapes.
     "split_marker_list": ([TG, _SPLIT_LIST], ("telegram", True)),
-    "split_marker_blocks": ([TG, _SPLIT_BLOCKS], ("telegram", True)),
+    # Two results are two calls: a refusal is never spread over them.
+    "split_marker_blocks": ([TG, _SPLIT_BLOCKS], ("telegram", False)),
     "split_marker_bare_pieces": (
         [TG, cc(kit.tool_result(["aipager", "safety", "policy"]))],
         ("telegram", True)),
     "split_marker_text_list_value": (
-        [TG, cc(kit.tool_result([{"text": ["aipager safety policy"]}]))],
+        [TG, cc(kit.tool_result(["PreToolUse:Bash hook error:",
+                                 {"text": ["aipager safety policy"]}]))],
         ("telegram", True)),
 }
 
@@ -536,7 +538,8 @@ def test_huge_prompt_line_equals_166a3f6(tmp_path, old, which):
 
 
 def test_huge_line_halt_marker_at_the_far_end_is_found(tmp_path):
-    big = cc(kit.tool_result("w" * (3 << 20) + " " + kit.BLOCK_TEXT))
+    big = cc(kit.tool_result("PreToolUse:Bash hook error: " + "w" * (3 << 20) + " "
+                             + kit.BLOCK_TEXT))
     p = _file(tmp_path, [TG, big])
     assert enforce._turn_already_blocked(str(p)) is True
 

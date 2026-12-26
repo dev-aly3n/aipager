@@ -43,7 +43,26 @@ def load(name: str, filename: str):
 
 
 def oracle():
-    return load("_scancost_oracle_166a3f6", "_oracle_enforce_166a3f6.py")
+    mod = load("_scancost_oracle_166a3f6", "_oracle_enforce_166a3f6.py")
+    if not hasattr(mod, "_any_result_text"):
+        mod._any_result_text = mod._tool_result_text
+        mod._tool_result_text = lambda entry: _refusal_text(mod, entry)
+    return mod
+
+
+def _refusal_text(mod, entry) -> str:
+    """The one verdict that changed since 166a3f6 (2026-12-27), written out
+    a second time: the marker halts a turn only in one refused call's own
+    result, not flagged as a success, at its start or behind Claude Code's
+    ``PreToolUse:`` lead. 166a3f6 took any mention, also in a command's
+    output. The frozen file itself stays as it was."""
+    content = (entry.get("message") or entry).get("content")
+    for b in content if isinstance(content, list) else ():
+        if isinstance(b, dict) and b.get("type") == "tool_result" and b.get("is_error") is not False:
+            text = mod._any_result_text({"content": [b]}).lstrip()
+            if text.startswith((mod._BLOCK_MARKER, "PreToolUse:")) and mod._BLOCK_MARKER in text:
+                return text
+    return ""
 
 
 # --------------------------------------------------------------------------
@@ -647,6 +666,8 @@ def repr_line(rng, *, form=None) -> bytes:
     else:
         content = repr_container(rng.randrange(REPR_CONTAINER_KINDS), s,
                                  filler=words(rng, 2))
+    if rng.random() < 0.7:  # Claude Code's lead of a refusal
+        content = ["PreToolUse:Bash hook error:", *content]
     obj = repr_placement(rng.randrange(REPR_PLACEMENTS), content, rng)
     form = form or rng.choice(["raw", "raw", "raw", "upper", "lower"])
     st = Style(ws=rng.choice(["compact", "compact", "std", "wild"]),

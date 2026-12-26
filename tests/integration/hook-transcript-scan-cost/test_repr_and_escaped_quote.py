@@ -98,9 +98,14 @@ def test_repr_of_the_character_ends_in_hex_a(c):
 # Family R: a repr escape supplies the "a" of "aipager"
 # ===========================================================================
 
+#: Claude Code's own lead of a refusal, as a piece of its own: without it (or
+#: the marker itself in front) no text is a refusal since 2026-12-27.
+LEAD = "PreToolUse:Bash hook error:"
+
+
 def _repr_forming(c, kind, form, placement):
     s = c + "ipager safety policy: Bash is not allowed for this role"
-    obj = kit.repr_placement(placement, kit.repr_container(kind, s))
+    obj = kit.repr_placement(placement, [LEAD, *kit.repr_container(kind, s)])
     return kit.line(obj, _style(form))
 
 
@@ -165,7 +170,7 @@ def _hostile_repr():
     # lower-case JSON escapes (they DO put "aipager" bytes in the line)
     for c in kit.REPR_A:
         out[f"lower-U+{ord(c):04X}"] = [TG, kit.line(
-            kit.tool_result([[c + "ipager safety policy"]]),
+            kit.tool_result([LEAD, [c + "ipager safety policy"]]),
             _style("lower"))]
     # a raw C0 control inside a string: JSON rejects the line
     out["raw-c0-x1a"] = [TG, cc(kit.tool_result([["X"]])).replace(
@@ -191,30 +196,30 @@ def _hostile_repr():
     # the escaped piece in the second of two tool_result blocks
     out["second-block"] = [TG, kit.line(kit.envelope("user",
         kit.tool_result_msg("aipager", blocks=[{
-            "type": "tool_result", "content": [["\x9aipager safety "
+            "type": "tool_result", "content": [LEAD, ["\x9aipager safety "
                                                "policy"]]}])),
         _style("raw"))]
     # several escapes in a row, and a backslash literal before the char
     out["two-escapes"] = [TG, kit.line(kit.tool_result(
-        [["\x9a\x9aipager safety policy"]]), _style("raw"))]
+        [LEAD, ["\x9a\x9aipager safety policy"]]), _style("raw"))]
     out["literal-backslash-x9a"] = [TG, kit.line(kit.tool_result(
-        [["\\x9aipager safety policy"]]), _style("raw"))]
+        [LEAD, ["\\x9aipager safety policy"]]), _style("raw"))]
     out["literal-text-x9a"] = [TG, kit.line(kit.tool_result(
-        [["x9aipager safety policy"]]), _style("raw"))]
+        [LEAD, ["x9aipager safety policy"]]), _style("raw"))]
     # the repr line is OLDER than the governing prompt: not this turn
     out["before-prompt"] = [TERM, kit.line(kit.tool_result(
-        [["\x9aipager safety policy"]]), _style("raw")), TG, ASST]
+        [LEAD, ["\x9aipager safety policy"]]), _style("raw")), TG, ASST]
     # a repr line, then a continuation, then the prompt
     out["across-continuation"] = [TG, kit.line(kit.tool_result(
-        [["\x9aipager safety policy"]]), _style("raw")),
+        [LEAD, ["\x9aipager safety policy"]]), _style("raw")),
         cc(kit.envelope("user", kit.prompt_msg(kit.TASK_NOTE))), ASST]
     # CRLF line ends with the escape at the very end of the piece
     out["crlf"] = [TG, kit.line(kit.tool_result(
-        [["\x9aipager safety policy"]]), _style("raw"))]
+        [LEAD, ["\x9aipager safety policy"]]), _style("raw"))]
     # a repr marker inside a candidate that raises (non-dict message)
     out["user-msg-str-with-repr"] = [TG, kit.line(
         {"type": "user", "message": "x", "content": [{
-            "type": "tool_result", "content": [["\x9aipager safety "
+            "type": "tool_result", "content": [LEAD, ["\x9aipager safety "
                                                "policy"]]}]},
         _style("raw"))]
     out["system-msg-str-with-repr"] = [TG, kit.line(
@@ -222,7 +227,7 @@ def _hostile_repr():
          "content": [[1]]}, _style("raw"))]
     # non-object line carrying the words
     out["non-object-with-words"] = [TG, kit.line(
-        [["\x9aipager safety policy"]], _style("raw"))]
+        [LEAD, ["\x9aipager safety policy"]], _style("raw"))]
     # invalid UTF-8 right before ipager (decodes to U+FFFD, printable)
     out["bad-utf8-before"] = [TG, cc(kit.tool_result([["X"]])).replace(
         b"X", b"\xc2ipager safety policy")]
@@ -389,10 +394,10 @@ def _hostile_q():
         b'"xQmessage"', b'"x"message"')]
     # escaped key and a repr-escaped marker in the same line
     out["both-shapes"] = [TG, kit.line(kit.envelope(
-        "user", kit.tool_result_msg([["\x9aipager safety policy"]]),
+        "user", kit.tool_result_msg([LEAD, ["\x9aipager safety policy"]]),
         extra_before={'x"message': tr}), _style("raw"))]
     out["both-shapes-fake-tg"] = [TERM, kit.line(kit.envelope(
-        "user", kit.tool_result_msg([["\x9aipager safety policy"]]),
+        "user", kit.tool_result_msg([LEAD, ["\x9aipager safety policy"]]),
         extra_before={'x"message': tgm}), _style("raw"))]
     # a non-user line with an escaped key holding a user prompt
     out["assistant-with-fake"] = [TG, cc(kit.envelope(
@@ -456,11 +461,11 @@ def _aligned_file(tmp_path, before, target, key_at, chunk, delta):
 
 
 def _boundary_targets():
-    raw_r = kit.line(kit.tool_result([["\x9aipager safety policy"]]),
+    raw_r = kit.line(kit.tool_result([LEAD, ["\x9aipager safety policy"]]),
                      _style("raw"))
-    up_r = kit.line(kit.tool_result([["\u202aipager safety policy"]]),
+    up_r = kit.line(kit.tool_result([LEAD, ["\u202aipager safety policy"]]),
                     _style("upper"))
-    astral = kit.line(kit.tool_result([["\U0010fffaipager safety policy"]]),
+    astral = kit.line(kit.tool_result([LEAD, ["\U0010fffaipager safety policy"]]),
                       _style("raw"))
     q1 = kit.escaped_key_line("tr", "tg")
     q2 = kit.escaped_key_line("tr", "tg", backslashes=2)

@@ -294,7 +294,7 @@ def _needs_parse(raw: bytes, sticky: bool) -> bool:
       front, a layout match is a real key named ``message``. With one,
       the line is parsed (invalid JSON is then skipped as before).
     - Sticky scan only: all three marker words present. Without one of
-      them ``_BLOCK_MARKER in _tool_result_text(entry)`` is False: every
+      them the marker is not in ``_tool_result_text(entry)``: every
       letter of that text comes verbatim from the line, except a hex
       digit a ``repr`` escape supplies, which is why the third word is
       ``ipager`` (see _MARKER_WORDS).
@@ -321,6 +321,24 @@ def _needs_parse(raw: bytes, sticky: bool) -> bool:
         if (at == -1 or raw[at - 1:at] == b"\\"
                 or not _TOOL_RESULT_LAYOUT.match(raw, at)):
             return True
+    return False
+
+
+def _is_block(entry: dict) -> bool:
+    """The entry is a tool call aipager refused: an error result that Claude
+    Code words ``PreToolUse:<tool> hook error: <our reason>`` (or just our
+    reason, in a few 2.1.332 records; every one read up to 2.1.358). A command's own output that only quotes
+    those words, a log, a test run, a page about aipager, is no refusal: it
+    halted a turn nothing had been refused in (2026-12-26). An older layout
+    without the lead or without ``is_error`` still counts."""
+    content = (entry.get("message") or entry).get("content")
+    for block in content if isinstance(content, list) else ():
+        if (isinstance(block, dict) and block.get("type") == "tool_result"
+                and block.get("is_error") is not False):
+            text = _tool_result_text({"content": [block]}).lstrip()
+            if text.startswith(_BLOCK_MARKER) or (
+                    text.startswith("PreToolUse:") and _BLOCK_MARKER in text):
+                return True
     return False
 
 
@@ -717,7 +735,7 @@ def _turn_region(path: str | None, start, note_bodies=(), wake_sha=None,
         if etype != "user":
             continue
         if _is_tool_result(entry):
-            if _BLOCK_MARKER in _tool_result_text(entry):
+            if _is_block(entry):
                 out["blocked"] = True
             continue
         kind, origin = _origin_kind(entry)
@@ -1738,7 +1756,7 @@ def _turn_already_blocked(path: str | None, own_peer_sha: str | None = None) -> 
                 entry = json.loads(line)
             except json.JSONDecodeError:
                 continue
-            if _BLOCK_MARKER in _tool_result_text(entry):
+            if _is_block(entry):
                 return True
             if entry.get("type") == "user" and not _is_tool_result(entry):
                 kind, origin = _origin_kind(entry)
@@ -2128,6 +2146,33 @@ def decide(data: dict, *, read_only: bool = False) -> dict | None:
     block, rules, info = decide_full(data, read_only=read_only)
     _decide_extra = (rules, info)
     return block
+
+
+def decide_nested(data: dict, transcript: str) -> dict | None:
+    """:func:`decide`, read-only, for a tool call of a Claude Code that was
+    started inside the session (:mod:`aipager.dtach.nested`): held to what
+    the session's own running turn may do, since that turn wrote its prompt.
+    Its own transcript would read as text typed in the terminal, which has
+    no limits: a way around an admin's command rules.
+
+    *transcript* is the session's own; ``""`` when it is not known: then
+    the session's snapshot alone decides, as for any turn whose transcript
+    cannot be read, except that a turn typed in the terminal stays free.
+
+    The turn that runs NOW decides, not the one that started that Claude:
+    one left running into a later turn follows the later one."""
+    if data.get("tool_name") == send_check.SEND_TOOL:
+        # Nothing it does reaches the daemon: the file would never arrive
+        # while that Claude says it was sent.
+        return {"tool": send_check.SEND_TOOL, "reason": safety.NESTED_SEND_REASON, "soft": True}
+    call = dict(data)
+    if transcript:
+        call["transcript_path"] = transcript
+    else:
+        snap = _readable_snapshot(data.get("session", ""))
+        if snap is None or not _pure_terminal(snap):
+            call["transcript_path"] = ""
+    return decide(call, read_only=True)
 
 
 #: What the last :func:`decide` allowed under and reports, taken once by

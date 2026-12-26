@@ -1225,6 +1225,7 @@ def _isolate_session_tmp_files(tmp_path, monkeypatch):
     # (a test that wants one sets it).
     monkeypatch.delenv("CLAUDE_JOB_DIR", raising=False)
     monkeypatch.delenv("CLAUDE_PID", raising=False)
+    monkeypatch.delenv("CLAUDE_CODE_ENTRYPOINT", raising=False)
     # The terminal guard's parked probe and the Claude config folder the
     # daemon reads (aipager/claude_jobs.py) start fresh in every test: a
     # probe one test wired (the daemon wiring does) or a folder another

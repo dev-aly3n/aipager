@@ -108,6 +108,22 @@ def _tool_result_text(entry: dict) -> str:
     return " ".join(out)
 
 
+def _reads_as_refusal(entry: dict) -> bool:
+    """What marks a turn as halted since 2026-12-27, written out a second
+    time for the comparison (the frozen copy took any mention of the marker,
+    also in a command's own output): one tool result, not flagged as a
+    success, whose text begins with the marker or, after ``PreToolUse:``,
+    holds it."""
+    content = (entry.get("message") or entry).get("content")
+    if not isinstance(content, list):
+        return False
+    texts = [_tool_result_text({"content": [b]}).lstrip() for b in content
+             if isinstance(b, dict) and b.get("type") == "tool_result"
+             and b.get("is_error") is not False]
+    return any(t.startswith(_BLOCK_MARKER)
+               or (t.startswith("PreToolUse:") and _BLOCK_MARKER in t) for t in texts)
+
+
 def _is_injected(entry: dict) -> bool:
     """True for a ``type:"user"`` entry Claude Code wrote itself rather
     than a prompt someone sent: the compact summary ("This session is
@@ -214,7 +230,7 @@ def _turn_already_blocked(path: str | None) -> bool:
                 entry = json.loads(line)
             except json.JSONDecodeError:
                 continue
-            if _BLOCK_MARKER in _tool_result_text(entry):
+            if _reads_as_refusal(entry):
                 return True
             if entry.get("type") == "user" and not _is_tool_result(entry):
                 if _is_injected(entry):
@@ -311,7 +327,9 @@ def _old_and_new(monkeypatch, path, chunk):
 # ===========================================================================
 
 TG = "[via Telegram · @owner]\nhello"
-MARK = "denied: aipager safety policy blocked this"
+#: Claude Code's own lead of a refusal, as a piece of its own.
+LEAD = "PreToolUse:Bash hook error:"
+MARK = "PreToolUse:Bash hook error: aipager safety policy: Bash is in this role's deny_tools"
 SEPARATORS = ((",", ":"), (", ", ": "), ("\t,  ", "  :\t"))
 
 
@@ -341,11 +359,14 @@ def _asst(text):
         {"type": "text", "text": text}]}}
 
 
-def _real_tool_result(content, *, id_first=True):
-    """A tool-result line the way Claude Code writes one."""
+def _real_tool_result(content, *, id_first=True, is_error=None):
+    """A tool-result line the way Claude Code writes one: a refusal is an
+    error, a command's output is not."""
+    if is_error is None:
+        is_error = content == MARK
     block = ({"tool_use_id": "toolu_01AbC", "type": "tool_result"} if id_first
              else {"type": "tool_result", "tool_use_id": "toolu_01AbC"})
-    block.update({"content": content, "is_error": False})
+    block.update({"content": content, "is_error": is_error})
     return {
         "parentUuid": "0b6f1c2e-1111-2222-3333-444455556666",
         "isSidechain": False, "userType": "external", "cwd": "/home/u/proj",
@@ -392,7 +413,9 @@ def _repr_piece(r):
         [c + "ipager", "safety policy"],
         [{"type": "text", "text": "aipager"}, [c + "safety policy"]],
     ))
-    return r.choice((_tres(content), _real_tool_result(content)))
+    if r.random() < 0.7:
+        content = [LEAD, *content]
+    return r.choice((_tres(content), _real_tool_result(content, is_error=True)))
 
 
 def _escaped_message_key(r):
@@ -658,11 +681,11 @@ HAND_CASES = {
     "split_marker_list_content": (
         TG_LINE + "\n" + json.dumps(_real_tool_result(
             [{"type": "text", "text": "aipager"},
-             {"type": "text", "text": "safety policy"}])) + "\n",
+             {"type": "text", "text": "safety policy"}], is_error=True)) + "\n",
         ("telegram", True)),
     "split_marker_two_blocks": (
         TG_LINE + "\n" + json.dumps(_tres_blocks(["aipager safety", "policy"])) + "\n",
-        ("telegram", True)),
+        ("telegram", False)),
     # Candidate lines still raise exactly as before.
     "deep_user_prompt": (
         _deep('{"type":"user","message":{"content":"x"},"deep":') + "\n",
@@ -683,17 +706,17 @@ HAND_CASES = {
     # rev-iter1-001: repr of a list or non-str piece spells U+009A as
     # "\x9a", whose "a" completes a literal "ipager" to the marker.
     "repr_escape_completes_the_marker_utf8": (
-        TG_LINE + "\n" + json.dumps(_tres([["\u009aipager safety policy"]]),
+        TG_LINE + "\n" + json.dumps(_tres([LEAD, ["\u009aipager safety policy"]]),
                                     ensure_ascii=False) + "\n",
         ("telegram", True)),
     "repr_escape_completes_the_marker_uppercase_escape": (
-        TG_LINE + "\n" + json.dumps(_tres([["X"]])).replace(
+        TG_LINE + "\n" + json.dumps(_tres([LEAD, ["X"]])).replace(
             '"X"', '"\\u009Aipager safety policy"') + "\n",
         ("telegram", True)),
     # Raw UTF-8: JSON's own lowercase "\u009a" would put the bytes
     # "aipager" in the line and not tell the two words apart.
     "repr_escape_in_a_list_text": (
-        TG_LINE + "\n" + json.dumps(_tres([{"type": "text", "text": [
+        TG_LINE + "\n" + json.dumps(_tres([LEAD, {"type": "text", "text": [
             "\u009aipager safety policy"]}]), ensure_ascii=False) + "\n",
         ("telegram", True)),
     # rev-iter1-002: the first '"message"' run sits inside a key that ends
@@ -1074,7 +1097,8 @@ def _long_turn(tmp_path, first_line: str, marker: bool) -> Path:
     lines = [first_line]
     if marker:
         lines.append(json.dumps(_real_tool_result(
-            "aipager safety policy: protected path (deny_paths_no_access)")))
+            "PreToolUse:Read hook error: aipager safety policy: protected path "
+            "(deny_paths_no_access)", is_error=True)))
     p.write_text("\n".join(lines + filler) + "\n", encoding="utf-8")
     assert p.stat().st_size > 5_000_000
     return p

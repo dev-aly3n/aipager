@@ -48,7 +48,8 @@ TR_BLOCK = cc(kit.tool_result(kit.BLOCK_TEXT, is_error=True))
 # UTF-8 in a nested-list piece), and a Telegram prompt behind a key named
 # x"message that holds a tool-result layout.
 TR_REPR_BLOCK = kit.line(kit.tool_result(
-    [["\x9aipager safety policy: Bash is not allowed for this role"]],
+    ["PreToolUse:Bash hook error:",
+     ["\x9aipager safety policy: Bash is not allowed for this role"]],
     is_error=True), kit.Style())
 TG_BEHIND_ESCAPED_KEY = kit.escaped_key_line("tr", "tg")
 

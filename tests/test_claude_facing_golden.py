@@ -164,6 +164,8 @@ def send_corpus() -> dict[str, str]:
     out["send.turn_rules"] = sc.turn_rule_reason(
         "SendUserFile on protected path ~/.claude/**")
     out["send.unchecked"] = sc.SEND_UNCHECKED_REASON
+    from aipager import safety
+    out["send.nested"] = safety.NESTED_SEND_REASON
     out["pretool.soft_deny"] = enforce.soft_deny_json(
         sc.refusal_reason([sc.Refusal("a.png", "missing", sc._why("missing"))]))
     from aipager import claude_launch

@@ -670,11 +670,19 @@ def _prepare_cap_notifier(session: str, bg_job: str = "") -> tuple[socket.socket
 
 
 def _resolve_worker(inherited: str) -> dict | None:
-    """Who this hook counts for when Claude Code runs it in a background
-    worker (``CLAUDE_JOB_DIR`` set): ``{"role": "linked"|"foreign", "job",
-    "session"}`` (:mod:`aipager.dtach.bg_jobs`). None for the session's
-    own claude, which never imports that module. Any failure is foreign:
-    a worker never counts for the tag it merely inherited."""
+    """Who this hook counts for when it is not simply the session's own
+    claude (None): a claude started inside the session, ``"nested"``
+    (:mod:`aipager.dtach.nested`), or a background worker
+    (``CLAUDE_JOB_DIR`` set), ``{"role": "linked"|"foreign", "job",
+    "session"}`` (:mod:`aipager.dtach.bg_jobs`). A worker that cannot be
+    judged is foreign: it never counts for the tag it merely inherited."""
+    try:
+        from aipager.dtach import nested
+        inside = nested.find(inherited)
+    except Exception:
+        inside = None
+    if inside is not None:
+        return inside
     if not os.environ.get("CLAUDE_JOB_DIR", "").strip():
         return None
     try:
@@ -1216,12 +1224,15 @@ def _left_alone(session: str, data: dict) -> bool:
         return False
 
 
-def _run_foreign(session: str, data: dict, cap_slot: list) -> None:
-    """A foreign background worker's event: no datagram, no file written,
-    consumed or removed, no output, except a PreToolUse's deny or soft
-    deny. That one is decided from the inherited session's rules, read-only
-    (``enforce.decide(..., read_only=True)``: never looser than the writing
-    path), and printed exactly as for the session's own claude. An error
+def _run_foreign(session: str, data: dict, cap_slot: list, worker: dict) -> None:
+    """The event of a claude that is not the session's own (a foreign
+    background worker, a claude started inside the session): no datagram,
+    no file written, consumed or removed, no output, except a PreToolUse's
+    deny or soft deny. That one is decided from the inherited session's
+    rules, read-only (``enforce.decide(..., read_only=True)``: never looser
+    than the writing path; for a nested one by the session's own running
+    turn, ``enforce.decide_nested``), and printed exactly as for the
+    session's own claude. An error
     escapes to ``main``, which denies it (``_deny_unhandled_pre_tool_use``)
     and reports nothing for a foreign worker."""
     if data.get("hook_event_name") != "PreToolUse":
@@ -1234,7 +1245,10 @@ def _run_foreign(session: str, data: dict, cap_slot: list) -> None:
         data["session"] = session
     from aipager.dtach import enforce
     enforce.take_decide_extra()  # nothing stale from before
-    block = enforce.decide(data, read_only=True)
+    if worker.get("role") == "nested":
+        block = enforce.decide_nested(data, worker.get("transcript") or "")
+    else:
+        block = enforce.decide(data, read_only=True)
     enforce.take_decide_error()
     enforce.take_decide_extra()
     if block and block.get("soft"):
@@ -1295,7 +1309,7 @@ def _run(session: str, cap_slot: list, worker: dict | None = None) -> None:
     _ERROR_CONTEXT["tool"] = data.get("tool_name")
 
     if _foreign(worker):
-        _run_foreign(session, data, cap_slot)
+        _run_foreign(session, data, cap_slot, worker)
         return
     bg_job = worker.get("job", "") if worker is not None else ""
 

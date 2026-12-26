@@ -83,6 +83,13 @@ def _resolve_worker(inherited: str) -> dict | None:
     """As :func:`aipager.dtach.notify_hook._resolve_worker`: None for the
     session's own claude, else the background worker's record (any
     failure is foreign)."""
+    try:
+        from aipager.dtach import nested
+        inside = nested.find(inherited)
+    except Exception:
+        inside = None
+    if inside is not None:
+        return inside
     if not os.environ.get("CLAUDE_JOB_DIR", "").strip():
         return None
     try:

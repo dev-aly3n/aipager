@@ -561,7 +561,10 @@ They hold for `Monitor` and `PowerShell` commands as for `Bash` ones, but
 they are written for `bash`: PowerShell's own spellings (`$env:...`, `C:\...`)
 are not read.
 `aipager doctor` warns once for every such role a member holds. Only
-give Bash to someone you would give a shell on the machine.
+give Bash to someone you would give a shell on the machine. A
+Claude they start from that shell is held to the rules of the turn the
+session runs at that moment, but whoever starts it can hide where it came
+from: that is a safeguard against mix-ups, not a wall.
 
 **aipager's own commands and folders.** The command patterns keep a
 non-owner turn with Bash from changing who controls the machine. They
