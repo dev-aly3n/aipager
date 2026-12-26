@@ -906,7 +906,9 @@ def _upgrade_own_hook(entries: list, hook_cmd: str) -> bool:
     (:func:`aipager.hook_command.build`'s form), in place: an entry whose
     command is the bare name (found through ``PATH``, which a folder's
     settings can change) or runs the same script as *hook_cmd* in another
-    form (the plain path written before ``-E``). A wrapper
+    form (the plain path written before ``-E``), or an ``aipager-hook``
+    that no longer exists (aipager moved to another folder: nothing can run
+    it, and a session with members would refuse every message). A wrapper
     (``aipager-hook-capped.sh``) and another install's script are left
     as they are. True when anything changed."""
     script = hook_command.script_of(hook_cmd)
@@ -924,7 +926,9 @@ def _upgrade_own_hook(entries: list, hook_cmd: str) -> bool:
             if not isinstance(cmd, str) or cmd == hook_cmd:
                 continue
             own = hook_command.script_of(cmd)
-            if own == _HOOK_CMD or (os.path.isabs(own) and os.path.realpath(own) == real):
+            if own == _HOOK_CMD or (os.path.isabs(own) and (
+                    os.path.realpath(own) == real
+                    or (os.path.basename(own) == _HOOK_CMD and not os.path.exists(own)))):
                 hook["command"] = hook_cmd
                 changed = True
     return changed

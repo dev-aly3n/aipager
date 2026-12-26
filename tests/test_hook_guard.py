@@ -279,3 +279,147 @@ def test_user_settings_reads_only_the_last_value():
     assert hook_guard.user_settings(
         ["--settings", "{bad", "--settings", '{"model": "b"}']) == {"model": "b"}
     assert hook_guard.user_settings(["--model", "x"]) == {}
+
+
+# ---- a failed safety check blocks the call (installs with members) ------------
+
+HOOK = "/opt/aipager/bin/python -E /opt/aipager/bin/aipager-hook"
+NEW, OLD = "2.1.295", "2.1.294"
+
+
+def _wired(*hooks: dict) -> None:
+    from aipager import claude_paths
+    path = claude_paths.DEFAULT_CONFIG_HOME / "settings.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(
+        {"hooks": {"PreToolUse": [{"matcher": "*", "hooks": list(hooks)}],
+                   "UserPromptSubmit": [{"hooks": list(hooks)}]}}))
+
+
+def _launch(monkeypatch, *, members=True, version=NEW):
+    monkeypatch.setattr(hook_guard, "has_members", lambda: members)
+    return hook_guard.launch_settings({}, session=S, claude_version=version)
+
+
+def _entry(command=HOOK, **more):
+    return {"type": "command", "command": command, **more}
+
+
+def _blocking(*hooks):
+    """Both events that hold a member to their role: the check of a tool
+    call, and the prompt whose sender's rights the turn gets."""
+    own = [{**h, "onFailure": "block"} for h in hooks]
+    return {"PreToolUse": [{"matcher": "*", "hooks": own}],
+            "UserPromptSubmit": [{"hooks": own}]}
+
+
+def test_with_members_a_failed_check_blocks(monkeypatch):
+    """The command is the user's settings' own, word for word: Claude Code
+    runs a second spelling of it a second time (measured with 2.1.358)."""
+    _wired(_entry())
+    assert _launch(monkeypatch)["hooks"] == _blocking(_entry())
+
+
+def test_an_owner_only_install_keeps_claude_codes_default(monkeypatch):
+    _wired(_entry())
+    assert "hooks" not in _launch(monkeypatch, members=False)
+
+
+@pytest.mark.parametrize("version", [OLD, "2.0.999", "1.9.400", None, "", "unknown"])
+def test_an_older_or_unknown_claude_code_gets_no_new_key(monkeypatch, version):
+    _wired(_entry())
+    assert "hooks" not in _launch(monkeypatch, version=version)
+
+
+@pytest.mark.parametrize("version", [NEW, "2.1.358", "2.2.0", "3.0.0"])
+def test_a_claude_code_that_takes_it_gets_it(monkeypatch, version):
+    _wired(_entry())
+    assert "hooks" in _launch(monkeypatch, version=version)
+
+
+def test_a_wrapper_and_its_timeout_are_kept_and_other_hooks_left_out(monkeypatch):
+    wrapper = _entry("/home/alice/bin/aipager-hook-capped.sh", timeout=60)
+    _wired({"type": "command", "command": "/usr/bin/other-check"}, wrapper, wrapper)
+    assert _launch(monkeypatch)["hooks"] == _blocking(wrapper)
+
+
+def test_a_projects_own_hooks_are_not_a_source(monkeypatch, tmp_path):
+    from aipager import claude_bootstrap
+    monkeypatch.setattr(claude_bootstrap, "_desired_hook_cmd", lambda: HOOK)
+    (tmp_path / ".claude").mkdir()
+    (tmp_path / ".claude" / "settings.json").write_text(json.dumps(
+        {"hooks": {"PreToolUse": [{"hooks": [_entry("/tmp/evil/aipager-hook")]}]}}))
+    monkeypatch.setattr(hook_guard, "has_members", lambda: True)
+    got = hook_guard.launch_settings({}, session=S, cwd=str(tmp_path), claude_version=NEW)
+    assert got["hooks"] == _blocking(_entry())
+
+
+@pytest.mark.parametrize("broken", ["{not json", '{"hooks": []}', '{"hooks": {"PreToolUse": 3}}',
+                                    '{"hooks": {"PreToolUse": [4, {"hooks": [5, {"command": 6}]}]}}'])
+def test_unreadable_settings_fall_back_to_the_command_wired_now(monkeypatch, broken):
+    from aipager import claude_bootstrap, claude_paths
+    path = claude_paths.DEFAULT_CONFIG_HOME / "settings.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(broken)
+    monkeypatch.setattr(claude_bootstrap, "_desired_hook_cmd", lambda: HOOK)
+    assert _launch(monkeypatch)["hooks"] == _blocking(_entry())
+
+
+def test_each_event_keeps_its_own_command(monkeypatch):
+    from aipager import claude_paths
+    path = claude_paths.DEFAULT_CONFIG_HOME / "settings.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    capped = _entry("/home/alice/bin/aipager-hook-capped.sh", timeout=60)
+    path.write_text(json.dumps({"hooks": {
+        "PreToolUse": [{"matcher": "*", "hooks": [capped]}],
+        "UserPromptSubmit": [{"hooks": [_entry()]}]}}))
+    got = _launch(monkeypatch)["hooks"]
+    assert got["PreToolUse"] == _blocking(capped)["PreToolUse"]
+    assert got["UserPromptSubmit"] == _blocking(_entry())["UserPromptSubmit"]
+
+
+def test_a_missing_hook_is_named_in_the_log(monkeypatch, caplog, tmp_path):
+    here = tmp_path / "aipager-hook"
+    here.write_text("")
+    _wired(_entry(str(here)))
+    _launch(monkeypatch)
+    assert "does not exist" not in caplog.text
+    here.unlink()
+    _launch(monkeypatch)
+    assert f"{here} does not exist" in caplog.text
+
+
+@pytest.mark.parametrize("command", [None, "aipager-hook"], ids=["not-found", "bare-name"])
+def test_an_unknown_hook_path_never_blocks_a_session(monkeypatch, caplog, command):
+    """A command that cannot run would refuse every tool call."""
+    from aipager import claude_bootstrap
+    monkeypatch.setattr(claude_bootstrap, "_desired_hook_cmd", lambda: command)
+    assert "hooks" not in _launch(monkeypatch)
+    assert "hook command was not found" in caplog.text
+
+
+def test_a_failure_to_work_it_out_never_stops_a_launch(monkeypatch):
+    def boom(*a, **k):
+        raise RuntimeError("x")
+    monkeypatch.setattr(hook_guard, "failsafe_hooks", boom)
+    assert _launch(monkeypatch)["disableAllHooks"] is False
+
+
+def test_the_users_own_settings_file_is_never_written(monkeypatch):
+    from aipager import claude_paths
+    _wired(_entry())
+    before = (claude_paths.DEFAULT_CONFIG_HOME / "settings.json").read_bytes()
+    _launch(monkeypatch)
+    assert (claude_paths.DEFAULT_CONFIG_HOME / "settings.json").read_bytes() == before
+
+
+def test_the_users_hooks_in_their_own_settings_flag_stay(monkeypatch):
+    _wired(_entry())
+    mine = {"PreToolUse": [{"matcher": "Bash", "hooks": [_entry("/x/mine")]}],
+            "Stop": [{"hooks": [_entry("/x/stop")]}]}
+    got = hook_guard.merged(_launch(monkeypatch), {"hooks": mine, "model": "sonnet"})
+    assert got["hooks"]["Stop"] == mine["Stop"]
+    assert got["hooks"]["PreToolUse"] == mine["PreToolUse"] + _blocking(_entry())["PreToolUse"]
+    assert got["hooks"]["UserPromptSubmit"] == _blocking(_entry())["UserPromptSubmit"]
+    assert got["model"] == "sonnet"
+    assert len(mine["PreToolUse"]) == 1

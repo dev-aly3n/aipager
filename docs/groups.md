@@ -922,7 +922,8 @@ ones in [Custom roles](#custom-roles)):
   `Edit`, `Bash`, `WebFetch`).
 - `allow_tools`: if non-empty, an allow-list: everything else is
   denied for that role.
-- `deny_bash_patterns`: patterns matched against `Bash` inputs.
+- `deny_bash_patterns`: patterns matched against the commands of `Bash`,
+  `Monitor` and `PowerShell`.
 - `deny_paths_no_access` / `deny_paths_no_write`: path rules. For
   `user`, `read_only` and every role you define without
   `bypass_role_denies`, `deny_paths_no_access` starts as the credential
@@ -952,7 +953,7 @@ It is aipager's built-in list plus the `safety:` section of
 safety:
   deny_paths_no_access: [/srv/secrets/**]   # no read, write or search
   deny_paths_no_write: [~/notes/**]         # read, but no write
-  deny_bash_patterns: ['\bcurl\b']          # Bash commands to block
+  deny_bash_patterns: ['\bcurl\b']          # shell commands to block
 ```
 
 Every turn of every role except `owner` gets all of it, as do turns

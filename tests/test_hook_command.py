@@ -135,15 +135,29 @@ def test_bootstrap_upgrades_through_a_symlink(tmp_path):
     assert settings["hooks"]["Stop"][0]["hooks"][0]["command"] == want
 
 
-@pytest.mark.parametrize("kept", ["/home/alice/bin/aipager-hook-capped.sh",
-                                  "/other/venv/bin/aipager-hook"],
+@pytest.mark.parametrize("kept", ["/home/alice/bin/aipager-hook-capped.sh", "OTHER"],
                          ids=["wrapper", "another-install"])
 def test_bootstrap_leaves_wrappers_and_other_installs(tmp_path, kept):
     script = _script(tmp_path / "bin")
+    kept = _script(tmp_path / "other" / "bin") if kept == "OTHER" else kept
     want = hook_command.build(script)
     settings = {"hooks": {"Stop": [{"hooks": [{"type": "command", "command": kept}]}]}}
     claude_bootstrap._wire_hooks(settings, want, None)
     assert settings["hooks"]["Stop"][0]["hooks"][0]["command"] == kept
+
+
+@pytest.mark.parametrize("form", ["{0}", "/old/venv/bin/python -E {0}"],
+                         ids=["plain", "isolated"])
+def test_bootstrap_repoints_a_hook_that_no_longer_exists(tmp_path, form):
+    """aipager moved to another folder: the old path can run nothing, and a
+    session of an install with members would refuse every message."""
+    want = hook_command.build(_script(tmp_path / "bin"))
+    gone = form.format("/old/venv/bin/aipager-hook")
+    settings = {"hooks": {"PreToolUse": [{"matcher": "*", "hooks": [
+        {"type": "command", "command": gone}, {"type": "command", "command": "/x/other"}]}]}}
+    assert claude_bootstrap._wire_hooks(settings, want, None)
+    assert [h["command"] for h in settings["hooks"]["PreToolUse"][0]["hooks"]] == [
+        want, "/x/other"]
 
 
 def test_bootstrap_counts_the_isolated_form_as_wired(tmp_path):
@@ -188,7 +202,7 @@ def test_wizard_writes_and_repoints_to_isolated_form(tmp_path, monkeypatch):
 def test_doctor_sees_the_isolated_form(cmd):
     from aipager import doctor
     hooks = {"Stop": [{"hooks": [{"type": "command", "command": cmd}]}]}
-    assert doctor._has_aipager_hook(hooks)
+    assert doctor._aipager_hook_commands(hooks)
 
 
 def test_bootstrap_counts_a_quoted_isolated_form_as_wired(tmp_path):

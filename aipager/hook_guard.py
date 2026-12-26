@@ -27,6 +27,19 @@ name is the risk. ``PYTHONPATH`` and ``PATH`` are never pinned (repos set
 them for their own tools); the hook itself is immune to both
 (:mod:`aipager.hook_command`).
 
+An install with members gets one more key: aipager's own hook again on
+the two events that hold a member to their role (:data:`CHECK_EVENTS`),
+with ``"onFailure": "block"``. Claude Code goes on when a hook cannot
+start, dies or times out: the tool call runs unchecked, or the prompt
+runs with the rights of whoever wrote the one before it. Measured with
+2.1.358: the same command in the user's settings and here runs ONCE, and
+this entry's ``onFailure`` holds for it, whatever a project's settings say
+about that command (its own ``onFailure``, ``timeout``, ``async``, ``if``
+or ``once``). It is never written to the user's own settings file: a
+broken or removed aipager would then stop every Claude session on the
+machine. An owner-only install keeps Claude Code's default, since there a
+broken hook would lock its one user out for nothing.
+
 Claude Code keeps only the LAST ``--settings`` it is given, so the user's
 own (``aipager session x -- --settings ...``) are folded into this one:
 their keys kept, these keys ours (the user's own ``env`` values win, as
@@ -41,9 +54,10 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 from collections.abc import Mapping, Sequence
 
-from aipager import claude_paths
+from aipager import claude_paths, hook_command
 
 log = logging.getLogger(__name__)
 
@@ -83,6 +97,18 @@ MEMBERS_PINNED = (
 SESSION_VAR = "CLAUDE_DTACH_SESSION"
 
 SETTINGS_FLAG = "--settings"
+
+#: The first Claude Code release whose command hooks take ``onFailure``.
+#: What an older one makes of a key it does not know was not measured, so
+#: an older or unknown version gets none.
+MIN_ON_FAILURE_VERSION = (2, 1, 295)
+_VERSION_RE = re.compile(r"(\d+)\.(\d+)\.(\d+)")
+
+#: The events whose hook holds a member to their role, with the matcher
+#: each entry needs: ``PreToolUse`` checks the call; ``UserPromptSubmit``
+#: installs the rights of the person who sent the prompt, so without it
+#: the turn keeps those of the turn before.
+CHECK_EVENTS: dict[str, dict] = {"PreToolUse": {"matcher": "*"}, "UserPromptSubmit": {}}
 
 
 def has_members() -> bool:
@@ -138,11 +164,85 @@ def guard_settings(env: Mapping[str, str], *, members: bool, session: str,
     return {"disableAllHooks": False, "env": pins}
 
 
-def launch_settings(env: Mapping[str, str], *, session: str, cwd: str | None = None) -> dict:
+def _takes_on_failure(claude_version: str | None) -> bool:
+    m = _VERSION_RE.match(claude_version or "")
+    return bool(m) and tuple(int(g) for g in m.groups()) >= MIN_ON_FAILURE_VERSION
+
+
+def _own_hooks(event: str, layers: Sequence[tuple[str, dict]]) -> list[dict]:
+    """aipager's *event* hooks as the user's settings (or managed ones)
+    have them, word for word: Claude Code runs two entries with the same
+    command once, and two spellings of it twice. The command aipager would
+    wire now when none is found; empty when that is no absolute path."""
+    from aipager import claude_bootstrap
+    name = claude_bootstrap._HOOK_CMD
+    found: list[dict] = []
+    for _, settings in layers:
+        hooks = settings.get("hooks")
+        blocks = hooks.get(event) if isinstance(hooks, dict) else None
+        for block in blocks if isinstance(blocks, list) else ():
+            inner = block.get("hooks") if isinstance(block, dict) else None
+            for hook in inner if isinstance(inner, list) else ():
+                if (isinstance(hook, dict) and isinstance(hook.get("command"), str)
+                        and claude_bootstrap._has_hook_cmd([{"hooks": [hook]}], name)
+                        and hook["command"] not in [h["command"] for h in found]):
+                    found.append(dict(hook))
+    if not found:
+        command = claude_bootstrap._desired_hook_cmd()
+        if command and os.path.isabs(hook_command.script_of(command)):
+            found.append({"type": "command", "command": command})
+    return found
+
+
+def failsafe_hooks(env: Mapping[str, str], *, cwd: str | None = None) -> dict:
+    """The ``hooks`` settings that make Claude Code refuse a tool call or a
+    prompt when aipager's check of it fails to run; ``{}`` when aipager's
+    hook command is not known. The project's files are never a source."""
+    try:
+        paths = claude_paths.locate(env, cwd=cwd)
+        layers = claude_paths.settings_layers(paths, None, project=False)
+    except Exception:  # noqa: BLE001 - fall back to the command wired now
+        log.warning("hook guard: could not read aipager's hook in the user's settings",
+                    exc_info=True)
+        layers = []
+    out: dict = {}
+    for event, matcher in CHECK_EVENTS.items():
+        own = [{**hook, "onFailure": "block"} for hook in _own_hooks(event, layers)]
+        if own:
+            out[event] = [{**matcher, "hooks": own}]
+        for hook in own:
+            script = hook_command.script_of(hook["command"])
+            if os.path.isabs(script) and not os.path.exists(script):
+                log.warning("hook guard: aipager's %s hook %s does not exist: sessions "
+                            "started now refuse %s until it is back", event, script,
+                            "every tool call" if event == "PreToolUse" else "every message")
+    return out
+
+
+def launch_settings(env: Mapping[str, str], *, session: str, cwd: str | None = None,
+                    claude_version: str | None = None) -> dict:
     """:func:`guard_settings` for a launch now (:func:`has_members` read
     fresh, so a member added since the daemon started counts; a session
-    keeps the pins it started with until it starts again)."""
-    return guard_settings(env, members=has_members(), session=session, cwd=cwd)
+    keeps the settings it started with until it starts again), with
+    :func:`failsafe_hooks` when the install has members and
+    *claude_version* takes them. Never raises."""
+    members = has_members()
+    settings = guard_settings(env, members=members, session=session, cwd=cwd)
+    if members and not _takes_on_failure(claude_version):
+        log.info("[%s] Claude Code %s has no setting to refuse what aipager's hook could "
+                 "not check", session, claude_version or "(version unknown)")
+    elif members:
+        try:
+            hooks = failsafe_hooks(env, cwd=cwd)
+        except Exception:  # noqa: BLE001 - never stop a launch
+            hooks = {}
+            log.warning("hook guard: could not add the failed-check setting", exc_info=True)
+        if hooks:
+            settings["hooks"] = hooks
+        else:
+            log.warning("[%s] a tool call will go through if aipager's safety check cannot "
+                        "run: its hook command was not found", session)
+    return settings
 
 
 def _user_settings(value: str, cwd: str | None) -> dict:
@@ -171,12 +271,19 @@ def merged(guard: dict, user: dict) -> dict:
     """*user*'s settings with *guard*'s laid over them: every key of
     *guard* wins except inside ``env``, where a variable *user* sets keeps
     the user's value (it is the user's own choice, like their settings
-    file). ``disableAllHooks`` is always *guard*'s."""
+    file), and ``hooks``, where the user's stay and *guard*'s are added.
+    ``disableAllHooks`` is always *guard*'s."""
     out = dict(user)
     for key, value in guard.items():
         if key == "env" and isinstance(value, dict):
             user_env = user.get("env") if isinstance(user.get("env"), dict) else {}
             out["env"] = {**value, **user_env}
+        elif key == "hooks" and isinstance(user.get("hooks"), dict):
+            both = dict(user["hooks"])
+            for event, blocks in value.items():
+                theirs = both.get(event)
+                both[event] = [*(theirs if isinstance(theirs, list) else ()), *blocks]
+            out["hooks"] = both
         else:
             out[key] = value
     return out

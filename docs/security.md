@@ -145,6 +145,12 @@ this order:
    mark: it gets no Telegram input, so there is no one to hold it to.
    What it covers is below, under
    [team-mode enforcement](#team-mode-enforcement).
+   If the check itself cannot run (the hook is missing, crashes or takes
+   too long), Claude Code by default lets the call through, and a message
+   whose hook did not run keeps the rights of the turn before. In an
+   install with members, aipager tells Claude Code 2.1.295 and newer to
+   refuse both instead, in the sessions aipager starts
+   ([hooks](hooks.md)). On an owner-only install the default stays.
 2. **Claude Code's own rules** (`~/.claude/settings.json`, the
    session's permission mode). If they say ask, Claude Code fires
    `PermissionRequest`, and aipager shows the prompt in Telegram (see
@@ -551,6 +557,9 @@ their rules stay best-effort (below).
 any role `policy.yaml` gives it back to (`allow_tools` naming `Bash`,
 or a replaced `deny_tools`) - **is held to best-effort rules only**:
 the command patterns below, which a determined user can get around.
+They hold for `Monitor` and `PowerShell` commands as for `Bash` ones, but
+they are written for `bash`: PowerShell's own spellings (`$env:...`, `C:\...`)
+are not read.
 `aipager doctor` warns once for every such role a member holds. Only
 give Bash to someone you would give a shell on the machine.
 

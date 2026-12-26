@@ -470,9 +470,14 @@ def _settings_file_result(path: Path) -> CheckResult:
         return CheckResult(FAIL, _SETTINGS_ROW,
                            detail=[f"hooks key is {type(hooks).__name__}, expected dict"],
                            fix="back up settings.json and re-run `aipager config`")
-    if not _has_aipager_hook(hooks):
+    if not _aipager_hook_commands(hooks):
         return CheckResult(WARN, _SETTINGS_ROW,
                            detail=["no aipager-hook entry found"],
+                           fix=_FIX_CONFIG)
+    gone = _missing_hook_scripts(hooks)
+    if gone:
+        return CheckResult(FAIL, _SETTINGS_ROW,
+                           detail=[_missing(gone)],
                            fix=_FIX_CONFIG)
     if not data.get("statusLine"):
         return CheckResult(WARN, _SETTINGS_ROW,
@@ -491,9 +496,10 @@ def _read_error(e: BaseException) -> str:
     return f"cannot read: {e}"
 
 
-def _has_aipager_hook(hooks: dict) -> bool:
-    """An ``aipager-hook`` command anywhere in the hooks block. Entries of
-    the wrong shape are skipped, as Claude Code skips them."""
+def _aipager_hook_commands(hooks: dict) -> list[str]:
+    """Every ``aipager-hook`` command in the hooks block. Entries of the
+    wrong shape are skipped, as Claude Code skips them."""
+    found: list[str] = []
     for entries in hooks.values():
         if not isinstance(entries, list):
             continue
@@ -504,8 +510,19 @@ def _has_aipager_hook(hooks: dict) -> bool:
             for h in inner:
                 cmd = h.get("command") if isinstance(h, dict) else None
                 if isinstance(cmd, str) and hook_command.is_ours(cmd, "aipager-hook"):
-                    return True
-    return False
+                    found.append(cmd)
+    return found
+
+
+def _missing_hook_scripts(hooks: dict) -> list[str]:
+    """The ``aipager-hook`` paths wired there that do not exist (aipager
+    was moved or removed)."""
+    scripts = {hook_command.script_of(cmd) for cmd in _aipager_hook_commands(hooks)}
+    return sorted(s for s in scripts if os.path.isabs(s) and not os.path.exists(s))
+
+
+def _missing(names: list[str]) -> str:
+    return f"missing: {', '.join(names)}"
 
 
 def check_hook_scripts() -> CheckResult:
@@ -514,7 +531,7 @@ def check_hook_scripts() -> CheckResult:
     if missing:
         return CheckResult(
             FAIL, "hook scripts on PATH",
-            detail=[f"missing: {', '.join(missing)}"],
+            detail=[_missing(missing)],
             fix="uv tool install --reinstall aipager",
         )
     return CheckResult(OK, "hook scripts on PATH")

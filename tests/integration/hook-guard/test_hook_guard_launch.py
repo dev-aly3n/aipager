@@ -110,11 +110,60 @@ def test_daemon_launch_with_members_pins_the_env_file(tmp_path, monkeypatch, run
     assert "PYTHONPATH" not in got["env"]
 
 
+def _claude(monkeypatch, tmp_path, version):
+    """The Claude Code both launches resolve, at *version*."""
+    from types import SimpleNamespace
+
+    from aipager import claude_bootstrap, claude_resolve
+    binary = tmp_path / "claude-bin"
+    binary.write_text("")
+    chosen = SimpleNamespace(path=str(binary), realpath=str(binary), version=version)
+    monkeypatch.setattr(claude_resolve, "try_resolve_claude_binary",
+                        lambda *a, **k: SimpleNamespace(chosen=chosen))
+    monkeypatch.setattr(claude_bootstrap, "_desired_hook_cmd",
+                        lambda: "/opt/aipager/bin/aipager-hook")
+    return str(binary)
+
+
+#: (has members, Claude Code's version, a failed check blocks)
+FAILED_CHECK = [(True, "2.1.358", True), (True, "2.1.294", False), (False, "2.1.358", False)]
+FAILED_IDS = ["members", "members-older-claude", "owner-only"]
+
+
+def _blocks(got) -> bool:
+    hooks = got.get("hooks", {})
+    entries = [h for event in ("PreToolUse", "UserPromptSubmit")
+               for b in hooks.get(event, ()) for h in b["hooks"]]
+    assert set(hooks) <= {"PreToolUse", "UserPromptSubmit"}
+    assert all(h["command"].endswith("aipager-hook") for h in entries), entries
+    return [h.get("onFailure") for h in entries] == ["block", "block"]
+
+
+@pytest.mark.parametrize("members, version, blocks", FAILED_CHECK, ids=FAILED_IDS)
+def test_daemon_launch_blocks_on_a_failed_check(tmp_path, monkeypatch, run_async,
+                                                members, version, blocks):
+    monkeypatch.setattr(hook_guard, "has_members", lambda: members)
+    _claude(monkeypatch, tmp_path, version)
+    got = _daemon_launch(_hostile_folder(tmp_path), monkeypatch, run_async)
+    assert _blocks(got) is blocks
+
+
+@pytest.mark.parametrize("members, version, blocks", FAILED_CHECK, ids=FAILED_IDS)
+def test_terminal_launch_blocks_on_a_failed_check(tmp_path, monkeypatch,
+                                                  members, version, blocks):
+    monkeypatch.setattr(hook_guard, "has_members", lambda: members)
+    binary = _claude(monkeypatch, tmp_path, version)
+    monkeypatch.setattr(dtach_launcher.claude_launch, "base_system_prompt", lambda n, v: "p")
+    argv = _terminal_launch(_hostile_folder(tmp_path), monkeypatch, [], binary)
+    assert binary in argv
+    assert _blocks(_settings_in(argv)) is blocks
+
+
 class _Spawned(Exception):
     pass
 
 
-def _terminal_launch(folder, monkeypatch, args):
+def _terminal_launch(folder, monkeypatch, args, claude_bin=None):
     monkeypatch.chdir(folder)
     monkeypatch.setattr(dtach_launcher, "_resolve_dtach", lambda: "/fake/dtach")
     monkeypatch.setattr(dtach_launcher, "_dtach_works", lambda p: (True, ""))
@@ -126,7 +175,7 @@ def _terminal_launch(folder, monkeypatch, args):
         raise _Spawned
     monkeypatch.setattr(dtach_launcher.subprocess, "run", _run)
     with pytest.raises(_Spawned):
-        dtach_launcher.launch("guarded", args)
+        dtach_launcher.launch("guarded", args, claude_bin=claude_bin)
     return captured["argv"]
 
 

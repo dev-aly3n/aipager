@@ -3161,7 +3161,7 @@ def _decide(data: dict):
                               home_read_roots=home_read_roots,
                               root_cwd=root_cwd)
         or (timed_check.bash_violation(tool_input.get("command", ""), bash_pats)
-            if tool_name == "Bash" else None)
+            if tool_name in safety.SHELL_COMMAND_TOOLS else None)
         or safety.tool_violation(tool_name, deny_tools, allow_tools)
         # The claude.ai artifacts connector reads the owner's whole account:
         # only the owner's rights (the bypass above) may use it.

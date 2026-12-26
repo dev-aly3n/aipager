@@ -1281,6 +1281,14 @@ CODE_EXECUTION_TOOLS: tuple[str, ...] = (
     "self_hosted_runner_requeue_session",
 )
 
+#: The tools whose ``command`` is a shell command line: each is held to the
+#: role's command patterns (``deny_bash_patterns``), so a command refused
+#: through ``Bash`` is refused through the others too. ``Monitor`` runs its
+#: command in the same shell. The built-in patterns are written for bash:
+#: they catch a PowerShell command that names a protected file the same
+#: way, not PowerShell's own spellings (``$env:``, ``C:\\...``).
+SHELL_COMMAND_TOOLS: frozenset[str] = frozenset({"Bash", "PowerShell", "Monitor"})
+
 # What the built-in restricted roles deny: every code-running tool, plus
 # three that are not code execution but each gets a turn out of its box.
 # SendMessage can deliver a prompt to ANOTHER local Claude session

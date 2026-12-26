@@ -547,7 +547,8 @@ def launch(name: str, claude_args: list[str] | None = None,
     session_env = daemon_secrets.build_session_env()
     try:
         guarded_args = hook_guard.with_settings(
-            claude_args, hook_guard.launch_settings(session_env, session=session, cwd=here),
+            claude_args, hook_guard.launch_settings(session_env, session=session, cwd=here,
+                                                    claude_version=claude_version),
             cwd=here, private_file=lambda text: _private_settings(session, text))
     except (OSError, ValueError) as e:
         return _cannot_start(session, e)

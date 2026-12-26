@@ -184,9 +184,25 @@ def test_check_settings_odd_hook_entries_are_skipped(monkeypatch, tmp_path, hook
     assert r.status == doctor.WARN
     assert "no aipager-hook entry found" in r.detail
 
-    real = {"hooks": [{"type": "command", "command": "/x/bin/aipager-hook"}]}
+    script = tmp_path / "aipager-hook"
+    script.write_text("")
+    real = {"hooks": [{"type": "command", "command": str(script)}]}
     hooks = {k: [*v, real] for k, v in hooks.items()}
     p.write_text(json.dumps({"hooks": hooks, "statusLine": {"x": 1}}))
+    assert doctor.check_settings_json().status == doctor.OK
+
+
+@pytest.mark.parametrize("form", ["{0}", "/x/bin/python -E {0}"], ids=["plain", "isolated"])
+def test_check_settings_names_a_hook_that_does_not_exist(monkeypatch, tmp_path, form):
+    script = tmp_path / "bin" / "aipager-hook"
+    script.parent.mkdir()
+    entry = {"hooks": [{"type": "command", "command": form.format(script)}]}
+    _settings_bytes(tmp_path, monkeypatch,
+                    json.dumps({"hooks": {"Stop": [entry]}, "statusLine": {"x": 1}}).encode())
+    r = doctor.check_settings_json()
+    assert r.status == doctor.FAIL
+    assert str(script) in " ".join(r.detail) and "aipager config" in r.fix
+    script.write_text("")
     assert doctor.check_settings_json().status == doctor.OK
 
 

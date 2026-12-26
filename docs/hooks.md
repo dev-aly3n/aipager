@@ -62,7 +62,24 @@ one `--settings` of aipager's, which Claude Code applies over both:
   folder, where the hook lets them write. Without members only your own
   turns run in the session, and those already pass the safety checks.
   Who counts is read when a session starts: a member added later changes
-  a running session's pins at its next start.
+  a running session's pins at its next start;
+- when the install has members and Claude Code is 2.1.295 or newer,
+  aipager's own `PreToolUse` and `UserPromptSubmit` hooks once more, with
+  `"onFailure": "block"`. When a hook cannot start, dies or times out,
+  Claude Code goes on without it: the tool call runs unchecked, or the
+  message runs with the rights of the person who wrote before. With this
+  it refuses the tool call or the message: send the message again. What
+  Claude Code sends itself (a background task's report, a scheduled
+  prompt, another session's message) is refused the same way and is not
+  repeated. Each hook still runs once, and a project's settings cannot
+  weaken this. aipager never writes this setting to your own settings
+  file, so it does not reach your other Claude sessions. When a session
+  shows `blocking because onFailure is "block"`, or `can't open file
+  '.../aipager-hook'` (Python is there, the hook's file is not, which
+  Claude Code refuses in every session on the machine), aipager's hook is
+  missing, broken or too slow: `aipager doctor` names a missing one, and
+  `aipager uninstall` takes the hooks out. If aipager moved to another
+  folder, restart the session (`/restart`) once the new one runs.
 
 A `--settings` you pass yourself (`aipager session api -- --settings
 file.json`, inline JSON or a file) is folded into aipager's, since Claude

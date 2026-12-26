@@ -1852,7 +1852,8 @@ async def launch_session(
     # process rewriting ~/.claude.json at that moment (the daemon's start-up
     # auth probe) has the same small window as before.
     from aipager import hook_guard
-    guard = hook_guard.launch_settings(session_env, session=f"claude-{name}", cwd=launch_cwd)
+    guard = hook_guard.launch_settings(session_env, session=f"claude-{name}", cwd=launch_cwd,
+                                       claude_version=claude_version)
     guard_flag = f"{hook_guard.SETTINGS_FLAG} {shlex.quote(hook_guard.settings_json(guard))}"
     bash_cmd = (
         f"unset CLAUDECODE; "
