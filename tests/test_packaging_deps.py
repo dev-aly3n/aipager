@@ -180,6 +180,53 @@ def test_the_voice_extra_keeps_pyav_below_19():
     assert any(r.name == "faster-whisper" for r in voice)
 
 
+def _ptb_specifier(requirements):
+    from packaging.requirements import Requirement
+
+    found = [r for r in map(Requirement, requirements)
+             if r.name == "python-telegram-bot"]
+    assert len(found) == 1, requirements
+    return found[0].specifier
+
+
+def _snap_requirements() -> list[str]:
+    import yaml
+
+    snap = PYPROJECT.parent / "packaging" / "snap" / "snapcraft.yaml"
+    parts = yaml.safe_load(snap.read_text(encoding="utf-8"))["parts"]
+    return parts["aipager"]["python-packages"]
+
+
+@pytest.mark.parametrize("source", ["pyproject", "snap"])
+def test_the_telegram_library_range_holds_only_versions_that_work(source):
+    """python-telegram-bot 23 removes things (its milestone was due on
+    2026-12-25). Uncapped, every new install takes it on release day,
+    whether aipager works with it or not. 22.6 has no
+    ``InlineKeyboardButton(style=...)``, and an upgrade keeps an installed
+    library that still fits the range."""
+    from packaging.version import Version
+
+    spec = _ptb_specifier(_project()["dependencies"] if source == "pyproject"
+                          else _snap_requirements())
+    for tried in ("20.8", "22.6", "23.0", "23.1", "24.0"):
+        assert not spec.contains(Version(tried)), tried
+    for works in ("22.7", "22.8", "22.99"):
+        assert spec.contains(Version(works)), works
+
+
+def test_the_aur_package_states_the_same_telegram_library_range():
+    """pacman checks only the PKGBUILD's own list, never pyproject.toml,
+    and .SRCINFO is what the AUR reads."""
+    wanted = {str(s) for s in _ptb_specifier(_project()["dependencies"])}
+    assert len(wanted) == 2
+    for name, line in (("PKGBUILD", "  'python-telegram-bot{}'"),
+                       (".SRCINFO", "\tdepends = python-telegram-bot{}")):
+        lines = (PKGBUILD.parent / name).read_text(encoding="utf-8").splitlines()
+        stated = [ln for ln in lines if "python-telegram-bot" in ln
+                  and not ln.lstrip().startswith("#")]
+        assert sorted(stated) == sorted(line.format(s) for s in wanted), name
+
+
 def test_the_in_app_voice_install_asks_for_what_the_voice_extra_asks_for():
     """The Install voice button pip-installs ``install_source._EXTRA_PACKAGES``
     for Homebrew, editable, pip-user and unknown installs (no extras there).

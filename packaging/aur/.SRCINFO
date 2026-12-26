@@ -10,7 +10,8 @@ pkgbase = aipager
 	makedepends = python-hatchling
 	makedepends = python-wheel
 	depends = python>=3.10
-	depends = python-telegram-bot>=20
+	depends = python-telegram-bot>=22.7
+	depends = python-telegram-bot<23
 	depends = python-rich
 	depends = python-questionary
 	depends = python-aiohttp

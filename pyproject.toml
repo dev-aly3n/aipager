@@ -25,7 +25,13 @@ dependencies = [
     # optional in practice: without it every send hits Telegram unthrottled
     # and a flood-control penalty surfaces as an unhandled RetryAfter at each
     # of ~64 call sites. See bot/lifecycle.py's rate_limiter() call.
-    "python-telegram-bot[rate-limiter]>=20.8",
+    # From 22.7: the first with InlineKeyboardButton(style=...), which the
+    # keyboards use; older ones raise TypeError on the first button.
+    # Below 23: that major removes things, and an uncapped range gives it to
+    # every new install the day it comes out. Raise the cap after a full
+    # test run on it, in packaging/snap/snapcraft.yaml, packaging/aur/PKGBUILD
+    # and packaging/aur/.SRCINFO too.
+    "python-telegram-bot[rate-limiter]>=22.7,<23",
     "httpx>=0.24",
     "dtach-bin>=0.9.1",
     "rich>=14.0,<16",
