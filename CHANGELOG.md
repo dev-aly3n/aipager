@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.10.7] - 2026-12-27
+
 ### Security
 - A command that an admin's rules refuse through `Bash` is now refused through Claude's `Monitor` and `PowerShell` tools too. They were not checked, so an admin could have Claude print the bot token with `Monitor`. The same goes for a custom role's `deny_bash_patterns`. Members with the built-in `user` and `read_only` roles never had these tools.
 - When an install has members and aipager's hook cannot run (it is missing, crashes or takes too long), Claude Code now refuses the tool call or the message instead of going on. Before, the tool call ran unchecked, and a member's message could run with the rights of the person who wrote before them. This needs Claude Code 2.1.295 or newer and applies to sessions started from now on. Owner-only installs and Claude sessions aipager did not start are not affected.
