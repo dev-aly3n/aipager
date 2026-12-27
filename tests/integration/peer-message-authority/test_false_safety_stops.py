@@ -180,6 +180,180 @@ def test_a_restarted_agent_whose_launch_is_unknown_is_not_vouched_for(s):
     assert HALT in s.tool()
 
 
+# ---- a background shell one of the session's agents started ---------------------------
+
+def _agent_starts(s, agent=AGENT):
+    s.hook({"hook_event_name": "SubagentStart", "agent_id": agent,
+            "agent_type": "general-purpose", "transcript_path": str(s.path)})
+
+
+def _owners_job_after_a_restricted_turn(s):
+    """A task nothing is known about wakes the session (the floor); what the
+    owner typed meanwhile then runs as a turn of its own, which keeps that
+    floor apart as the rights of the turns before it."""
+    _report(s, "toolu_unknown", "b0000000000000009")
+    s.says()
+    s.queue("fix it")
+    s.stop()
+    s.own_row("fix it")
+    assert s.tool() is None
+    assert ps.read_snapshot(R)["earlier_turns"]["bypass_safety"] is False
+
+
+def _agents_shell_reports(s, agent=AGENT):
+    """*agent* runs a command that goes on in the background. Claude Code
+    hands its end to the agent, and writes in the session's own transcript
+    only that it left the queue. No prompt hook fires."""
+    assert s.tool("Bash", {"command": "make test"}, written=False, agent_id=agent) is None
+    call = f"toolu_{s.calls:04d}"
+    text = (f"<task-notification>\n<task-id>b0000001</task-id>\n"
+            f"<tool-use-id>{call}</tool-use-id>\n<status>completed</status>\n"
+            "<summary>Background command \"Run the tests\" completed</summary>\n"
+            "</task-notification>")
+    s.rows({"type": "queue-operation", "operation": "enqueue", "content": text})
+    s.absorb(text, ("queue",))
+
+
+def test_the_incident_an_agents_own_shell_does_not_halt_the_owners_turn(s):
+    """2026-12-26, 23:16 to 23:59: a /goal typed in an open job, an agent, and
+    the end of a shell that agent had started. The next Bash of the owner's
+    turn was refused, and the agent's too."""
+    _owners_job_after_a_restricted_turn(s)
+    _stop(s, job=True)
+    s.submit("/goal ship it")
+    s.own_row("<command-name>/goal</command-name>\n<command-message>goal</command-message>\n"
+              "<command-args>ship it</command-args>", dequeue=False)
+    _launch(s)
+    _agent_starts(s)
+    assert s.tool() is None
+    _agents_shell_reports(s)
+    assert s.tool() is None
+    assert s.tool(written=False, agent_id=AGENT) is None
+
+
+def _agent_pin(s, launcher, uid, name="Bash", tool_input=None, **kw):
+    """The rights kept for a command of an agent *launcher* started, run
+    while the owner's turn goes on."""
+    _telegram(s, "review it", launcher, uid)
+    _launch(s)
+    _agent_starts(s)
+    _stop(s)
+    _telegram(s, "and now this")
+    assert s.tool() is None
+    assert s.tool(name, tool_input or {"command": "make test"}, written=False,
+                  agent_id=AGENT, **kw) is None
+    return ps.read_pin(R, ps.task_pin_key(f"toolu_{s.calls:04d}"))
+
+
+def test_the_owners_agent_keeps_the_owners_rights_for_its_shell(s):
+    pin = _agent_pin(s, "owner", 1)
+    assert pin["rules"]["bypass_safety"] is True
+    assert pin["authors"] == [1]
+
+
+def test_a_command_of_someone_elses_agent_has_that_persons_rights(s):
+    """The launch counts although the agent itself was given more (its own
+    pin stands for a turn with the owner's rights)."""
+    _telegram(s, "review it", "admin", 2)
+    _launch(s)
+    _stop(s)
+    _telegram(s, "and now this")
+    ps.write_pin(R, AGENT, {"at": 1.0, "rules": dict(kit.OWNER_RULES)})
+    assert s.tool("Bash", {"command": "make test"}, written=False, agent_id=AGENT) is None
+    pin = ps.read_pin(R, ps.task_pin_key(f"toolu_{s.calls:04d}"))
+    assert pin["rules"]["deny_bash_patterns"]
+    assert pin["rules"]["bypass_safety"] is False
+    assert pin["authors"] == [2, 1]
+
+
+def test_a_live_reload_narrows_a_command_of_the_agent_its_launcher_started(s):
+    _agent_pin(s, "admin", 2)
+    key = ps.task_pin_key(f"toolu_{s.calls:04d}")
+    member = kit.member_rules()
+    assert ps.narrow_task_pins(R, lambda uid: [member] if uid == 2 else None)
+    assert ps.read_pin(R, key)["rules"]["allow_tools"] == ps.safety_rules(member)["allow_tools"]
+    assert ps.read_pin(R, key)["rules"]["deny_tools"] == ps.safety_rules(member)["deny_tools"]
+
+
+@pytest.mark.parametrize("launch", ["none", "unreadable", "no-authors"])
+def test_a_command_of_an_agent_whose_launch_is_not_known_is_not_pinned(s, launch):
+    _telegram(s, "go")
+    if launch != "none":
+        call = _launch(s)
+        pin = {"rules": {"deny_tools": "x"}, "authors": [1]} if launch == "unreadable" else {"rules": dict(kit.OWNER_RULES)}
+        ps.write_pin(R, ps.task_pin_key(call), pin)
+    _agent_starts(s)
+    assert s.tool("Bash", {"command": "make test"}, written=False, agent_id=AGENT) is None
+    assert ps.read_pin(R, ps.task_pin_key(f"toolu_{s.calls:04d}")) is None
+
+
+def test_an_agents_message_is_not_pinned_as_a_task(s):
+    _telegram(s, "go")
+    _launch(s)
+    _agent_starts(s)
+    s.tool("SendMessage", {"to": "main", "message": "done"}, written=False, agent_id=AGENT)
+    assert ps.read_pin(R, ps.task_pin_key(f"toolu_{s.calls:04d}")) is None
+
+
+@pytest.mark.parametrize("known", [True, False], ids=["agent-known", "agent-unknown"])
+def test_an_agents_monitor_is_linked_to_its_call_when_that_is_pinned(s, known):
+    """Its events name only the task."""
+    _telegram(s, "go")
+    if known:
+        _launch(s)
+    _agent_starts(s)
+    watch = {"command": "tail -f x.log", "description": "watch"}
+    assert s.tool("Monitor", watch, written=False, agent_id=AGENT) is None
+    s.hook({"hook_event_name": "PostToolUse", "tool_name": "Monitor", "tool_input": watch,
+            "tool_use_id": f"toolu_{s.calls:04d}", "tool_response": {"taskId": "bmon0001"},
+            "agent_id": AGENT, "transcript_path": str(s.path)})
+    assert (ps.read_pin(R, ps.agent_launch_key("bmon0001")) is not None) is known
+    pin = ps.launch_pin_for_agent(R, "bmon0001")
+    assert (pin is not None and pin["rules"]["bypass_safety"] is True) is known
+
+
+@pytest.mark.parametrize("own", ["fewer", "same"])
+def test_a_command_an_owners_agent_ran_with_fewer_rights_reports_with_those(s, own):
+    """The launch alone is not enough: the agent worked on while its rights
+    were a member's."""
+    _owners_job_after_a_restricted_turn(s)
+    _launch(s)
+    _agent_starts(s)
+    if own == "fewer":
+        ps.write_pin(R, AGENT, {"at": 1.0, "rules": {
+            **ps.safety_rules(ps.floor_snapshot()), "deny_tools": []}})
+    _agents_shell_reports(s)
+    pin = ps.read_pin(R, ps.task_pin_key(f"toolu_{s.calls:04d}"))
+    assert pin["rules"]["bypass_safety"] is (own == "same")
+    assert (s.tool("Bash", {"command": "sudo reboot"}) is None) is (own == "same")
+
+
+def test_a_shell_of_an_agent_nobody_vouches_for_holds_the_turn_to_the_earlier_rights(s):
+    _owners_job_after_a_restricted_turn(s)
+    _agents_shell_reports(s)
+    assert s.tool("Bash", {"command": "sudo reboot"}) is not None
+
+
+@pytest.mark.parametrize("name,tool_input,response", [
+    ("Bash", {"command": "make test"}, {"backgroundTaskId": "b0000001"}),
+    ("Agent", {"description": "Look", "prompt": "Look", "run_in_background": True},
+     {"isAsync": True, "status": "async_launched", "agentId": "b0000001"}),
+], ids=["shell", "agent"])
+def test_an_agents_shell_and_its_own_agent_are_not_linked(s, name, tool_input, response):
+    """Their notice names the call, which is pinned; what an agent of an
+    agent starts itself stays unvouched for."""
+    _telegram(s, "go")
+    _launch(s)
+    _agent_starts(s)
+    assert s.tool(name, tool_input, written=False, agent_id=AGENT) is None
+    call = f"toolu_{s.calls:04d}"
+    s.hook({"hook_event_name": "PostToolUse", "tool_name": name, "tool_input": tool_input,
+            "tool_use_id": call, "tool_response": response, "agent_id": AGENT,
+            "transcript_path": str(s.path)})
+    assert ps.read_pin(R, ps.task_pin_key(call))["rules"]["bypass_safety"] is True
+    assert ps.read_pin(R, ps.agent_launch_key("b0000001")) is None
+
+
 # ---- the turns before a queued message's own ------------------------------------------
 
 def _own_turn_after(s, first, *, between=lambda: None):

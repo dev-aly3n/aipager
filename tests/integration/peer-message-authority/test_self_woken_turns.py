@@ -817,7 +817,7 @@ def test_a_task_with_no_launch_record_is_held_to_the_snapshot_it_found(tmp_path,
     assert "Bash" in snap["deny_tools"]
 
 
-def test_only_a_main_thread_background_launch_is_pinned(tmp_path, run_hook):
+def test_a_background_launch_is_pinned_unless_its_agent_is_not_known(tmp_path, run_hook):
     entries = _owner_turn(tmp_path, run_hook, [])
     t = _tx(tmp_path, entries)
     base = {"transcript_path": t, "cwd": kit.PROJECT, "session_id": "s1"}

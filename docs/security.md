@@ -1073,6 +1073,11 @@ message's: from who really sent it, never from what it says.
   the session ends, for the 256 most recently started of each kind
   (Monitors, background shells, agents); a notice of an older one more
   than a day old gets the strictest rules.
+  A task one of the session's background agents started keeps the rights
+  that call ran with, never more than the turn that started the agent had
+  (a shell's for a day, a Monitor's until the session ends). A task of an
+  agent that another agent started, or of an agent whose start aipager
+  did not see, gets the strictest rules.
 - **A prompt the session scheduled runs with the rights of the turn that
   scheduled it.** When a turn sets up a `/loop` or a cron, aipager
   records that turn's rights for the prompt; when it fires later, it gets

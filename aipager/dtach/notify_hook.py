@@ -959,10 +959,12 @@ _BACKGROUND_TOOLS = frozenset({"Agent", "Task", "Monitor", "SendMessage"})
 
 
 def _launches_background_task(data: dict) -> bool:
-    """A main-thread call that starts (or can become) background work: a
-    tool that runs in the background by itself, any Bash call, or any call
-    with ``run_in_background``."""
-    if data.get("agent_id"):
+    """A call that starts (or can become) background work: a tool that runs
+    in the background by itself, any Bash call, or any call with
+    ``run_in_background``. An agent's calls too, but for SendMessage:
+    Claude Code takes the end of an agent's shell into the session's
+    running turn (:func:`_pin_task`)."""
+    if data.get("agent_id") and data.get("tool_name") == "SendMessage":
         return False
     tool_input = data.get("tool_input") if isinstance(data.get("tool_input"), dict) else {}
     # Every Bash call: one already running can be moved to the background
@@ -976,9 +978,19 @@ def _pin_task(data: dict, rules: dict, info: dict) -> None:
     """Pin the rights this call was allowed under to the background task it
     starts, keyed by its tool_use_id (its notification names it), for a
     turn that notification starts after the job ended
-    (:func:`aipager.policy_snapshot.self_woken_snapshot`)."""
+    (:func:`aipager.policy_snapshot.self_woken_snapshot`) or that takes it
+    in (:func:`aipager.policy_snapshot.narrow_for_continuation`).
+
+    A call of a background agent is held to the call that launched the
+    agent as well, whose authors a live reload may narrow later. When that
+    launch is not known (an agent an agent started, a lost record), nothing
+    is pinned: its task counts as one nobody vouches for, as it did when no
+    agent's task was pinned (one such shell, of the owner's own agent, held
+    the owner's running turn to the floor, 2026-12-26)."""
     from aipager import peer_auth
-    from aipager.policy_snapshot import task_pin_key, write_pin
+    from aipager.policy_snapshot import (
+        _strictest_rules, launch_pin_for_agent, task_pin_key, write_pin,
+    )
     key = task_pin_key(data.get("tool_use_id"))
     session = data.get("session", "") or ""
     if key is None or not session:
@@ -986,6 +998,15 @@ def _pin_task(data: dict, rules: dict, info: dict) -> None:
     snap = info.get("snapshot") if isinstance(info.get("snapshot"), dict) else {}
     pin = {"rules": peer_auth.rules_of(rules), "at": time.time(),
            "authors": _driver_ids(snap)}
+    if data.get("agent_id"):
+        launch = launch_pin_for_agent(session, data["agent_id"])
+        launched = launch.get("rules") if isinstance(launch, dict) else None
+        authors = launch.get("authors") if isinstance(launch, dict) else None
+        if not peer_auth.well_formed_rules(launched) or not isinstance(authors, list):
+            return
+        pin["rules"] = peer_auth.rules_of(_strictest_rules([pin["rules"], launched]))
+        # The launcher's first: a live reload must find them.
+        pin["authors"] = list(dict.fromkeys([*authors, *pin["authors"]]))[:16]
     if data.get("tool_name") == "SendMessage":
         pin["tool"] = "SendMessage"  # the agent's own launch counts too
         from aipager.idle_notice import record_request
@@ -1013,11 +1034,18 @@ def _link_agent_launch(data: dict) -> None:
     leads them to those rights
     (:func:`aipager.policy_snapshot.self_woken_snapshot`). A link also keeps
     those rights for the session's life, past the pins' 24 h, for a task
-    that reports days later."""
+    that reports days later.
+
+    Of an agent's own calls only a Monitor is linked, when its call was
+    pinned: its events name nothing else."""
     from aipager import agent_tree
-    from aipager.policy_snapshot import link_agent_launch, task_pin_key
+    from aipager.policy_snapshot import link_agent_launch, read_pin, task_pin_key
     session = data.get("session", "") or ""
-    if not session or data.get("agent_id"):
+    if not session:
+        return
+    if data.get("agent_id") and (
+            data.get("tool_name") != "Monitor"
+            or not read_pin(session, task_pin_key(data.get("tool_use_id")))):
         return
     if data.get("tool_name") in ("Monitor", "Bash"):
         # A Monitor's events (``<task-id>`` only, 2.1.345) and a shell's
