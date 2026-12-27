@@ -398,6 +398,7 @@
 {"k": "lang.offer.text", "src": "788b2767", "v": "🌐 aipager 现在支持 {language}。这只会改变 aipager 自己在这里和 Mini App 中的消息和按钮，不会改变你的 Claude 会话：Claude 仍会用你写给它的语言回答。"}
 {"k": "lang.row", "src": "69fc399f", "v": "🌐 语言：{language}"}
 {"k": "launch.invalid_effort", "src": "c2d67240", "v": "无效的思考强度"}
+{"k": "launch.mods_unknown", "src": "17d01f1e", "v": "会话没有启动：aipager 无法检查是否有 Claude Code 的 mod 会绕过安全检查。详情见 aipager 的日志。"}
 {"k": "life.daemon_restarted", "src": "7253e5d2", "v": "🔄 <b>{session}</b> · aipager 已重启"}
 {"k": "life.session_ended", "src": "84bf802a", "v": "🔴 <b>{session}</b> · 会话已结束"}
 {"k": "log.agent", "src": "ff163576", "v": {"other": "- 🤖 {agent}（{clock}，用了 {n} 次工具）"}}

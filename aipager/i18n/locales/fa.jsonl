@@ -398,6 +398,7 @@
 {"k": "lang.offer.text", "src": "788b2767", "v": "🌐 aipager حالا {language} هم حرف می‌زند. این فقط پیام‌ها و دکمه‌های خود aipager را اینجا و در Mini App عوض می‌کند، نه سشن‌های Claude را: Claude همچنان به همان زبانی جواب می‌دهد که برایش می‌نویسید."}
 {"k": "lang.row", "src": "69fc399f", "v": "🌐 زبان: {language}"}
 {"k": "launch.invalid_effort", "src": "c2d67240", "v": "سطح فکر نامعتبر است"}
+{"k": "launch.mods_unknown", "src": "17d01f1e", "v": "سشن شروع نشد: aipager نتوانست بررسی کند که آیا یک mod در Claude Code بررسی ایمنی را دور می‌زند یا نه. جزئیات در لاگ aipager است."}
 {"k": "life.daemon_restarted", "src": "7253e5d2", "v": "🔄 <b>{session}</b> · aipager ری‌استارت شد"}
 {"k": "life.session_ended", "src": "84bf802a", "v": "🔴 <b>{session}</b> · سشن بسته شد"}
 {"k": "log.agent", "src": "ff163576", "v": {"one": "- 🤖 {agent} ({clock}، {n} ابزار اجرا کرد)", "other": "- 🤖 {agent} ({clock}، {n} ابزار اجرا کرد)"}}

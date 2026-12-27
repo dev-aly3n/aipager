@@ -398,6 +398,7 @@
 {"k": "lang.offer.text", "src": "788b2767", "v": "🌐 Giờ aipager đã có {language}. Việc này chỉ đổi tin nhắn và nút của aipager ở đây và trong Mini App, không đổi các phiên Claude của bạn: Claude vẫn trả lời bằng ngôn ngữ bạn viết cho nó."}
 {"k": "lang.row", "src": "69fc399f", "v": "🌐 Ngôn ngữ: {language}"}
 {"k": "launch.invalid_effort", "src": "c2d67240", "v": "Mức nỗ lực không hợp lệ"}
+{"k": "launch.mods_unknown", "src": "17d01f1e", "v": "Phiên chưa được khởi động: aipager không kiểm tra được liệu có mod nào của Claude Code vượt qua bước kiểm tra an toàn hay không. Chi tiết có trong log của aipager."}
 {"k": "life.daemon_restarted", "src": "7253e5d2", "v": "🔄 <b>{session}</b> · aipager đã khởi động lại"}
 {"k": "life.session_ended", "src": "84bf802a", "v": "🔴 <b>{session}</b> · Phiên đã kết thúc"}
 {"k": "log.agent", "src": "ff163576", "v": {"one": "- 🤖 {agent} ({clock}, {n} công cụ đã chạy)", "other": "- 🤖 {agent} ({clock}, {n} công cụ đã chạy)"}}

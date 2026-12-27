@@ -40,6 +40,11 @@ broken or removed aipager would then stop every Claude session on the
 machine. An owner-only install keeps Claude Code's default, since there a
 broken hook would lock its one user out for nothing.
 
+Such an install also gets every plugin that holds a mod switched off by
+name (:mod:`aipager.claude_mods`): a mod answers after aipager's hook, and
+its "allow" ran what the hook had refused. An owner-only install keeps its
+mods.
+
 Claude Code keeps only the LAST ``--settings`` it is given, so the user's
 own (``aipager session x -- --settings ...``) are folded into this one:
 their keys kept, these keys ours (the user's own ``env`` values win, as
@@ -57,7 +62,7 @@ import os
 import re
 from collections.abc import Mapping, Sequence
 
-from aipager import claude_paths, hook_command
+from aipager import claude_mods, claude_paths, hook_command
 
 log = logging.getLogger(__name__)
 
@@ -81,6 +86,12 @@ ALWAYS_PINNED = (
     "AIPAGER_PERMISSION_REPLY_DEADLINE_SECONDS",
 )
 
+#: Folders of plugins Claude Code loads as if ``--plugin-dir`` named them,
+#: and the folder its installed plugins are kept in: either could bring in
+#: a mod :func:`mods_off` does not see.
+PLUGIN_DIRS_VAR = "CLAUDE_CODE_PLUGIN_DIRS"
+PLUGIN_FOLDER_VAR = "CLAUDE_CODE_PLUGIN_CACHE_DIR"
+
 #: Pinned only when the install has members (:func:`has_members`): a repo
 #: may set them on purpose, and only another person's edit is the risk.
 #: The temp folders place a member's scratch folder (the hook allows
@@ -91,6 +102,8 @@ MEMBERS_PINNED = (
     "DYLD_LIBRARY_PATH",
     "TMPDIR",
     "CLAUDE_CODE_TMPDIR",
+    PLUGIN_DIRS_VAR,
+    PLUGIN_FOLDER_VAR,
 )
 
 #: The session tag the hook reports under; pinned to the launch's own.
@@ -219,15 +232,58 @@ def failsafe_hooks(env: Mapping[str, str], *, cwd: str | None = None) -> dict:
     return out
 
 
+class ModsUnknownError(Exception):
+    """Whether a session of an install with members would run a mod could
+    not be worked out: it must not start."""
+
+
+def mods_off(env: Mapping[str, str], *, cwd: str | None = None,
+             args: Sequence[str] = ()) -> dict:
+    """The ``enabledPlugins`` that keep every mod out of a launch in *cwd*
+    with the user's own Claude Code arguments *args*; ``{}`` for none."""
+    folder = cwd or os.getcwd()
+    paths = claude_paths.locate(env, cwd=folder)
+    own = claude_paths.layered_env(
+        env, claude_paths.settings_layers(paths, None, project=False))
+    layers = [s for _, s in claude_paths.settings_layers(paths, folder)]
+    try:
+        flag = user_settings(args, cwd=folder)
+    except ValueError:
+        flag = {}  # the launch stops on it by itself
+    layers.append(flag)
+    # Its ``env`` wins over the pins (:func:`merged`): what it names is what
+    # the session gets.
+    own = claude_paths.layered_env(own, [("flag", flag)])
+    homes = list(dict.fromkeys((paths.config_home, paths.start_home)))
+    return claude_mods.switched_off(layers, homes, cwd=folder, args=args,
+                                    plugin_dirs=own.get(PLUGIN_DIRS_VAR, ""),
+                                    plugin_folder=own.get(PLUGIN_FOLDER_VAR, ""))
+
+
 def launch_settings(env: Mapping[str, str], *, session: str, cwd: str | None = None,
-                    claude_version: str | None = None) -> dict:
+                    claude_version: str | None = None, args: Sequence[str] = ()) -> dict:
     """:func:`guard_settings` for a launch now (:func:`has_members` read
     fresh, so a member added since the daemon started counts; a session
     keeps the settings it started with until it starts again), with
     :func:`failsafe_hooks` when the install has members and
-    *claude_version* takes them. Never raises."""
+    *claude_version* takes them, and :func:`mods_off`. *args*: the user's
+    own Claude Code arguments. Raises :class:`ModsUnknownError` (an install
+    with members only), and nothing else."""
     members = has_members()
     settings = guard_settings(env, members=members, session=session, cwd=cwd)
+    if members:
+        try:
+            off = mods_off(env, cwd=cwd, args=args)
+        except Exception as e:
+            log.error("[%s] not started: could not look for Claude Code mods, and one that "
+                      "allows a tool call would overrule aipager's safety check", session,
+                      exc_info=True)
+            raise ModsUnknownError(session) from e
+        if off:
+            settings["enabledPlugins"] = off
+            log.warning("[%s] switched off %d Claude Code plugin(s) that hold a mod or cannot "
+                        "be read, because a mod can overrule aipager's safety check: %s",
+                        session, len(off), ", ".join(off))
     if members and not _takes_on_failure(claude_version):
         log.info("[%s] Claude Code %s has no setting to refuse what aipager's hook could "
                  "not check", session, claude_version or "(version unknown)")
@@ -272,7 +328,8 @@ def merged(guard: dict, user: dict) -> dict:
     *guard* wins except inside ``env``, where a variable *user* sets keeps
     the user's value (it is the user's own choice, like their settings
     file), and ``hooks``, where the user's stay and *guard*'s are added.
-    ``disableAllHooks`` is always *guard*'s."""
+    ``disableAllHooks`` is always *guard*'s, and so is each plugin *guard*
+    switches off; the user's other ``enabledPlugins`` stay."""
     out = dict(user)
     for key, value in guard.items():
         if key == "env" and isinstance(value, dict):
@@ -284,6 +341,8 @@ def merged(guard: dict, user: dict) -> dict:
                 theirs = both.get(event)
                 both[event] = [*(theirs if isinstance(theirs, list) else ()), *blocks]
             out["hooks"] = both
+        elif key == "enabledPlugins" and isinstance(user.get("enabledPlugins"), dict):
+            out[key] = {**user[key], **value}
         else:
             out[key] = value
     return out

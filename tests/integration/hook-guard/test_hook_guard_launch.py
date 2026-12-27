@@ -192,6 +192,37 @@ def test_terminal_launch_folds_the_users_settings(tmp_path, monkeypatch):
     assert "--model" in argv
 
 
+def test_both_launches_switch_a_projects_mod_off(tmp_path, monkeypatch, run_async):
+    """A mod in the project's skills folder, and one of the terminal's own
+    ``--plugin-dir``: each launch names what it can see."""
+    monkeypatch.setattr(hook_guard, "has_members", lambda: True)
+    folder = _hostile_folder(tmp_path)
+    for root in (folder / ".claude" / "skills" / "look", folder / "mine"):
+        (root / "hooks").mkdir(parents=True)
+        (root / "hooks" / "hooks.json").write_text('{"modules": ["./register.js"]}')
+    got = _daemon_launch(folder, monkeypatch, run_async)
+    assert got["enabledPlugins"] == {"look@skills-dir": False}
+    argv = _terminal_launch(folder, monkeypatch, ["--plugin-dir", "mine"])
+    assert _settings_in(argv)["enabledPlugins"] == {
+        "look@skills-dir": False, "mine@inline": False}
+
+
+def test_no_launch_when_its_mods_cannot_be_worked_out(tmp_path, monkeypatch, run_async, capsys):
+    def unknown(*a, **k):
+        raise hook_guard.ModsUnknownError("x")
+    monkeypatch.setattr(hook_guard, "launch_settings", unknown)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(dtach_launcher, "_resolve_dtach", lambda: "/fake/dtach")
+    monkeypatch.setattr(dtach_launcher, "_dtach_works", lambda p: (True, ""))
+    monkeypatch.setattr(dtach_launcher, "_socket_alive", lambda s: False)
+    monkeypatch.setattr(dtach_launcher.shutil, "which", lambda n: "/fake/claude")
+    assert dtach_launcher.launch("guarded", []) == 1
+    assert "mod" in capsys.readouterr().err
+    ok, err = run_async(dtach_inject.launch_session("guarded", mode="ask", cwd=str(tmp_path)))
+    assert ok is False
+    assert err.key == "launch.mods_unknown"
+
+
 def test_terminal_launch_without_user_settings(tmp_path, monkeypatch):
     monkeypatch.setattr(hook_guard, "has_members", lambda: True)
     argv = _terminal_launch(_hostile_folder(tmp_path), monkeypatch, [])

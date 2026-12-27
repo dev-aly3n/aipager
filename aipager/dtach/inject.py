@@ -1601,6 +1601,15 @@ _PROBE_WAIT_SECONDS = 25.0
 _PROBE_WAIT_STEP = 0.2
 
 
+def mods_unknown():
+    """Why a launch stops when :class:`hook_guard.ModsUnknownError` says so."""
+    from aipager.i18n import Msg  # local: only on this refusal
+    return Msg("launch.mods_unknown",
+               "aipager could not check whether a Claude Code mod would get around its safety "
+               "check, so it did not start the session. aipager's log says why.",
+               note="A mod is a Claude Code plugin that can change what Claude Code does")
+
+
 async def launch_session(
     name: str,
     *,
@@ -1852,8 +1861,11 @@ async def launch_session(
     # process rewriting ~/.claude.json at that moment (the daemon's start-up
     # auth probe) has the same small window as before.
     from aipager import hook_guard
-    guard = hook_guard.launch_settings(session_env, session=f"claude-{name}", cwd=launch_cwd,
-                                       claude_version=claude_version)
+    try:
+        guard = hook_guard.launch_settings(session_env, session=f"claude-{name}",
+                                           cwd=launch_cwd, claude_version=claude_version)
+    except hook_guard.ModsUnknownError:
+        return False, mods_unknown()
     guard_flag = f"{hook_guard.SETTINGS_FLAG} {shlex.quote(hook_guard.settings_json(guard))}"
     bash_cmd = (
         f"unset CLAUDECODE; "

@@ -54,8 +54,9 @@ one `--settings` of aipager's, which Claude Code applies over both:
   `CLAUDE_JOB_DIR` and `CLAUDE_PID` itself over a project's value;
 - when the install has members (a chat member whose role is not the
   owner's, or a `team.yaml` with more than one user), also
-  `CLAUDE_ENV_FILE`, `LD_LIBRARY_PATH`, `DYLD_LIBRARY_PATH`, `TMPDIR` and
-  `CLAUDE_CODE_TMPDIR`. A project may use these on purpose (a venv
+  `CLAUDE_ENV_FILE`, `LD_LIBRARY_PATH`, `DYLD_LIBRARY_PATH`, `TMPDIR`,
+  `CLAUDE_CODE_TMPDIR`, `CLAUDE_CODE_PLUGIN_DIRS` and
+  `CLAUDE_CODE_PLUGIN_CACHE_DIR`. A project may use these on purpose (a venv
   activated before each command, a library folder), but a member could
   edit the script or library they name and have it run before every
   command, yours included; the temp folders place a member's scratch
@@ -79,12 +80,25 @@ one `--settings` of aipager's, which Claude Code applies over both:
   Claude Code refuses in every session on the machine), aipager's hook is
   missing, broken or too slow: `aipager doctor` names a missing one, and
   `aipager uninstall` takes the hooks out. If aipager moved to another
-  folder, restart the session (`/restart`) once the new one runs.
+  folder, restart the session (`/restart`) once the new one runs;
+- when the install has members, `enabledPlugins` with `false` for every
+  plugin that holds a [mod](https://code.claude.com/docs/en/plugins/mods/overview)
+  (a hooks module) or that aipager cannot look into. A mod answers after
+  the `PreToolUse` hooks, so one that says "allow" runs a call aipager
+  refused. This covers installed plugins, those a project enables,
+  `--plugin-dir` and `CLAUDE_CODE_PLUGIN_DIRS`, and plugins that lie in a
+  `.claude/skills` folder, which load without being installed. Ordinary
+  plugins and Claude Code's built-in ones stay on, and an owner-only
+  install keeps its mods. The daemon's log names what was switched off. If
+  aipager cannot work out which mods there are, the session does not
+  start. Not covered: `--plugin-url`, a plugin synced from claude.ai, a
+  mod that is added while a session runs (restart the session after adding
+  a plugin), and one that your organization's managed settings enable.
 
 A `--settings` you pass yourself (`aipager session api -- --settings
 file.json`, inline JSON or a file) is folded into aipager's, since Claude
 Code keeps only the last one: your keys and your `env` values stay, and
-`disableAllHooks` is aipager's. Settings from a file reach Claude Code as
+`disableAllHooks` and the mods switched off are aipager's. Settings from a file reach Claude Code as
 an owner-only copy in `~/.local/state/aipager/launch-settings/`, never on
 the command line; a value aipager cannot read stops the command. A
 session moved to Claude Code's background keeps the same settings (its

@@ -398,6 +398,7 @@
 {"k": "lang.offer.text", "src": "788b2767", "v": "🌐 Мова aipager тепер: {language}. Це змінює лише повідомлення й кнопки самого aipager тут і в Mini App, а не твої сесії Claude: Claude і далі відповідає мовою, якою ти йому пишеш."}
 {"k": "lang.row", "src": "69fc399f", "v": "🌐 Мова: {language}"}
 {"k": "launch.invalid_effort", "src": "c2d67240", "v": "Неправильний рівень зусиль"}
+{"k": "launch.mods_unknown", "src": "17d01f1e", "v": "Сесію не запущено: aipager не зміг перевірити, чи не обійде якийсь мод Claude Code перевірку безпеки. Подробиці в лозі aipager."}
 {"k": "life.daemon_restarted", "src": "7253e5d2", "v": "🔄 <b>{session}</b> · aipager перезапущено"}
 {"k": "life.session_ended", "src": "84bf802a", "v": "🔴 <b>{session}</b> · Сесію завершено"}
 {"k": "log.agent", "src": "ff163576", "v": {"few": "- 🤖 {agent} ({clock}, {n} інструменти)", "many": "- 🤖 {agent} ({clock}, {n} інструментів)", "one": "- 🤖 {agent} ({clock}, {n} інструмент)", "other": "- 🤖 {agent} ({clock}, {n} інструменти)"}}

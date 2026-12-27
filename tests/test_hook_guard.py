@@ -253,7 +253,8 @@ def test_settings_followed_by_double_dash_is_not_a_value():
 
 
 @pytest.mark.parametrize("name", ["CLAUDE_ENV_FILE", "LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH",
-                                  "TMPDIR", "CLAUDE_CODE_TMPDIR"])
+                                  "TMPDIR", "CLAUDE_CODE_TMPDIR", "CLAUDE_CODE_PLUGIN_DIRS",
+                                  "CLAUDE_CODE_PLUGIN_CACHE_DIR"])
 def test_members_only_names_spelled_out(name):
     """Listed by name, not read back from the module's own tuple."""
     assert name not in hook_guard.guard_settings({}, members=False, session=S)["env"]

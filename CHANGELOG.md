@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- When other people can use the bot, aipager now switches Claude Code mods (plugins with a hooks module) off when it starts a session. A mod answers after aipager's safety check, so one that says "allow" ran a command aipager had refused to an admin, or a tool a member's role does not have. That includes a mod that merely lies in the project's `.claude/skills` folder. Ordinary plugins stay on, and owner-only installs keep their mods. Restart running sessions to apply it, and restart a session after adding a plugin. `docs/hooks.md` lists the few ways to load a mod that this does not cover.
+
 ### Fixed
 - The end of a command that one of the session's background agents had started could stop the owner's running turn with "Bash command blocked by safety policy". aipager had not kept whose rights that command had, so it held the whole turn to the strictest rules. aipager now keeps them for the commands, monitors and agents such an agent starts: those of the call itself, never more than the call that started the agent had. What an agent started by another agent runs in the background still counts for the strictest rules, as does anything whose start aipager did not see.
 

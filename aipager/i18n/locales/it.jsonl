@@ -398,6 +398,7 @@
 {"k": "lang.offer.text", "src": "788b2767", "v": "🌐 aipager ora parla {language}. Cambiano solo i messaggi e i pulsanti di aipager, qui e nella Mini App, non le tue sessioni di Claude: Claude risponde sempre nella lingua in cui gli scrivi."}
 {"k": "lang.row", "src": "69fc399f", "v": "🌐 Lingua: {language}"}
 {"k": "launch.invalid_effort", "src": "c2d67240", "v": "Livello di impegno non valido"}
+{"k": "launch.mods_unknown", "src": "17d01f1e", "v": "La sessione non è partita: aipager non ha potuto controllare se un mod di Claude Code aggirerebbe il controllo di sicurezza. I dettagli sono nel log di aipager."}
 {"k": "life.daemon_restarted", "src": "7253e5d2", "v": "🔄 <b>{session}</b> · aipager si è riavviato"}
 {"k": "life.session_ended", "src": "84bf802a", "v": "🔴 <b>{session}</b> · Sessione terminata"}
 {"k": "log.agent", "src": "ff163576", "v": {"many": "- 🤖 {agent} ({clock}, {n} strumenti usati)", "one": "- 🤖 {agent} ({clock}, {n} strumento usato)", "other": "- 🤖 {agent} ({clock}, {n} strumenti usati)"}}

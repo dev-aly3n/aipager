@@ -398,6 +398,7 @@
 {"k": "lang.offer.text", "src": "788b2767", "v": "🌐 aipager artık {language} konuşuyor. Bu yalnızca aipager'ın burada ve Mini App'teki kendi mesajlarını ve düğmelerini değiştirir, Claude oturumlarını değil: Claude yine ona yazdığın dilde yanıt verir."}
 {"k": "lang.row", "src": "69fc399f", "v": "🌐 Dil: {language}"}
 {"k": "launch.invalid_effort", "src": "c2d67240", "v": "Geçersiz efor seviyesi"}
+{"k": "launch.mods_unknown", "src": "17d01f1e", "v": "Oturum başlatılmadı: aipager, bir Claude Code modunun güvenlik denetimini aşıp aşmayacağını kontrol edemedi. Ayrıntılar aipager günlüğünde."}
 {"k": "life.daemon_restarted", "src": "7253e5d2", "v": "🔄 <b>{session}</b> · aipager yeniden başlatıldı"}
 {"k": "life.session_ended", "src": "84bf802a", "v": "🔴 <b>{session}</b> · Oturum sona erdi"}
 {"k": "log.agent", "src": "ff163576", "v": {"one": "- 🤖 {agent} ({clock}, {n} araç)", "other": "- 🤖 {agent} ({clock}, {n} araç)"}}
