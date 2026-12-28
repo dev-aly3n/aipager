@@ -25,6 +25,16 @@ def _runtime_dir():
 
 
 @pytest.fixture
+def owner_alone(monkeypatch):
+    """An install the owner alone uses: the daemon told the hook so in the
+    floor file (absent, as in every other test, means "with members")."""
+    from aipager import policy_snapshot as ps
+    ps.write_floor_file(ps.safety_floor_lists(), members=False)
+    monkeypatch.setattr(ps, "_file_floor_lists", None)
+    assert ps.install_has_members() is False
+
+
+@pytest.fixture
 def run_hook(monkeypatch, tmp_path):
     """Run aipager-hook's body on a payload; returns its stdout. Datagrams
     go nowhere (no daemon socket exists)."""

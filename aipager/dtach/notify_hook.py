@@ -836,7 +836,7 @@ def _start_self_woken_turn(session: str, transcript_path, prompt: str) -> bool:
         # turn's and this wake-up reports an earlier turn's task (a notice
         # about another session reports none: ``enforce`` narrows its turn).
         if not _cross_session_notice(prompt):
-            narrow_for_continuation(session, prompt)
+            narrow_for_continuation(session, prompt, transcript_path)
         return False
     # Claude Code writes this prompt's row after this hook and before the
     # turn's first tool call (measured, 2.1.336): the turn starts here.
@@ -850,7 +850,7 @@ def _start_self_woken_turn(session: str, transcript_path, prompt: str) -> bool:
     with snapshot_lock(session, timeout=PICKUP_LOCK_SECONDS) as held:
         if held:
             snap = self_woken_snapshot(session, read_snapshot(session), start,
-                                       prompt)
+                                       prompt, transcript_path)
         else:
             snap = floor_snapshot()
             snap["turn_origin"] = "self"
@@ -974,36 +974,64 @@ def _launches_background_task(data: dict) -> bool:
             or tool_input.get("run_in_background") is True)
 
 
-def _pin_task(data: dict, rules: dict, info: dict) -> None:
+def _pin_task(data: dict, rules: dict, info: dict) -> bool | None:
     """Pin the rights this call was allowed under to the background task it
     starts, keyed by its tool_use_id (its notification names it), for a
     turn that notification starts after the job ended
     (:func:`aipager.policy_snapshot.self_woken_snapshot`) or that takes it
-    in (:func:`aipager.policy_snapshot.narrow_for_continuation`).
+    in (:func:`aipager.policy_snapshot.narrow_for_continuation`). An Agent
+    call's pin is the agent's launch: the agent's own calls are held to it
+    (:func:`aipager.policy_snapshot.agent_rights`).
 
-    A call of a background agent is held to the call that launched the
-    agent as well, whose authors a live reload may narrow later. When that
-    launch is not known (an agent an agent started, a lost record), nothing
-    is pinned: its task counts as one nobody vouches for, as it did when no
-    agent's task was pinned (one such shell, of the owner's own agent, held
-    the owner's running turn to the floor, 2026-12-26)."""
+    A call of a background agent is held to the agent's own launch as well
+    (its settled pin, else the launch link), whose authors a live reload may
+    narrow later. When that launch is not known (a lost record), a command
+    is not pinned: its task counts as one nobody vouches for, as it did when
+    no agent's task was pinned (one such shell, of the owner's own agent,
+    held the owner's running turn to the floor, 2026-12-26). An agent the
+    agent launches gets the agent's own rights, never more, whoever's turn
+    runs now (batch s2a).
+
+    True when written, False when the write failed, None when nothing is
+    to be pinned."""
     from aipager import peer_auth
     from aipager.policy_snapshot import (
-        _strictest_rules, launch_pin_for_agent, task_pin_key, write_pin,
+        AGENT_TOOLS, _strictest_rules, launch_pin_for_agent, launch_pin_key, task_pin_key,
+        write_pin,
     )
-    key = task_pin_key(data.get("tool_use_id"))
+    key = (launch_pin_key if data.get("tool_name") in AGENT_TOOLS
+           else task_pin_key)(data.get("tool_use_id"))
     session = data.get("session", "") or ""
     if key is None or not session:
-        return
+        return None
     snap = info.get("snapshot") if isinstance(info.get("snapshot"), dict) else {}
     pin = {"rules": peer_auth.rules_of(rules), "at": time.time(),
            "authors": _driver_ids(snap)}
+    if data.get("tool_name") in AGENT_TOOLS:
+        pin["tool"] = data["tool_name"]
     if data.get("agent_id"):
-        launch = launch_pin_for_agent(session, data["agent_id"])
+        own = info.get("agent_pin")
+        if isinstance(own, dict) and isinstance(own.get("launch"), str):
+            launch = own
+        else:
+            launch = launch_pin_for_agent(session, data["agent_id"])
         launched = launch.get("rules") if isinstance(launch, dict) else None
         authors = launch.get("authors") if isinstance(launch, dict) else None
+        if data.get("tool_name") in AGENT_TOOLS:
+            # The agent's own rights: its settled pin, else what its calls
+            # are held to (a stand-in, or the strictest when none is known).
+            if not peer_auth.well_formed_rules(launched):
+                # (What its calls are held to; the call's own rights, which
+                # already hold the strictest when nothing is known, else.)
+                launched = own.get("rules") if isinstance(own, dict) else None
+                authors = own.get("authors") if isinstance(own, dict) else None
+            if peer_auth.well_formed_rules(launched):
+                pin["rules"] = peer_auth.rules_of(launched)
+            pin["authors"] = list(dict.fromkeys(
+                [*(a for a in authors or () if isinstance(a, int)), *pin["authors"]]))[:16]
+            return write_pin(session, key, pin)
         if not peer_auth.well_formed_rules(launched) or not isinstance(authors, list):
-            return
+            return None
         pin["rules"] = peer_auth.rules_of(_strictest_rules([pin["rules"], launched]))
         # The launcher's first: a live reload must find them.
         pin["authors"] = list(dict.fromkeys([*authors, *pin["authors"]]))[:16]
@@ -1011,7 +1039,107 @@ def _pin_task(data: dict, rules: dict, info: dict) -> None:
         pin["tool"] = "SendMessage"  # the agent's own launch counts too
         from aipager.idle_notice import record_request
         record_request(session, data, pin["rules"], pin["authors"])
-    write_pin(session, key, pin)
+    return write_pin(session, key, pin)
+
+
+def _message_keys(data: dict) -> list[str] | None:
+    """The pin names a SendMessage call records its rights under, one set
+    for each agent of this session it goes to (:func:`_record_launch`):
+    ``[]`` for none (another session, the main thread), None for an agent
+    named that aipager does not know."""
+    from aipager.policy_snapshot import (
+        _pin_name, agent_message_keys, agent_name_calls, known_agent, message_key,
+        running_agents,
+    )
+    tool_input = data.get("tool_input") if isinstance(data.get("tool_input"), dict) else {}
+    to, kind = tool_input.get("to"), tool_input.get("recipient_kind")
+    session = data.get("session", "") or ""
+    if not isinstance(to, str) or to.startswith("uds:") or to == "main" or kind not in (
+            None, "agent", "name"):
+        return []
+    keys: list[str] = []
+    if to == "*":
+        agents = running_agents(session)
+    elif kind in ("name", None):
+        # By name (or, with no kind said, by whatever it may be): every
+        # agent so named, and the agent with that id.
+        calls = agent_name_calls(session, to) or []
+        keys = [k for k in (message_key(c) for c in calls) if k]
+        path = data.get("transcript_path")
+        agents = ([to] if kind is None and _pin_name(to) is not None
+                  and known_agent(session, to, path) else [])
+        if not keys and not agents:
+            return None  # an agent aipager cannot find: it cannot hold it
+    else:
+        agents = [to]
+    for agent in agents:
+        keys += [k for k in agent_message_keys(session, agent, data.get("transcript_path"))
+                 if k not in keys]
+    return keys
+
+
+def _record_launch(data: dict, rules: dict, info: dict) -> str | None:
+    """Before an allowed call goes on: keep the rights a background task it
+    starts reports back with (:func:`_pin_task`), an agent's launch, and a
+    message it sends into one of the session's agents (which holds that
+    agent's calls to them from then on). The reason to refuse the call when
+    one of those could not be kept, in an install with members only (an
+    owner alone notices nothing): an agent that would run on guessed rights
+    is not started; a background command of a turn without the owner's
+    rights does not run; such a message is not sent."""
+    from aipager import peer_auth
+    from aipager.peer_auth import (
+        AGENT_NOT_SAVED_REASON, MESSAGE_NOT_SAVED_REASON, TASK_NOT_SAVED_REASON,
+    )
+    from aipager.policy_snapshot import (
+        AGENT_TOOLS, install_has_members, note_agent_message, note_agent_name, note_spawn,
+    )
+    tool = data.get("tool_name")
+    session = data.get("session", "") or ""
+    owners = rules.get("bypass_safety") is True and rules.get("root") is None
+    failed = None
+    if _launches_background_task(data):
+        try:
+            pinned = _pin_task(data, rules, info)
+        except MemoryError:
+            raise
+        except Exception as e:
+            _debug(f"background task pin failed: {e}")
+            pinned = False
+        if pinned is False:
+            failed = (AGENT_NOT_SAVED_REASON if tool in AGENT_TOOLS
+                      else None if owners
+                      else MESSAGE_NOT_SAVED_REASON if tool == "SendMessage"
+                      else TASK_NOT_SAVED_REASON)
+    tool_input = data.get("tool_input") if isinstance(data.get("tool_input"), dict) else {}
+    try:
+        if tool in AGENT_TOOLS and failed is None:
+            if not note_agent_name(session, tool_input.get("name"), data.get("tool_use_id")):
+                failed = AGENT_NOT_SAVED_REASON
+            if data.get("agent_id") and not note_spawn(session, data.get("tool_use_id"),
+                                                        data.get("agent_id")):
+                failed = AGENT_NOT_SAVED_REASON
+        elif tool == "SendMessage" and not owners:
+            keys = _message_keys(data)
+            snap = info.get("snapshot") if isinstance(info.get("snapshot"), dict) else {}
+            own = info.get("agent_pin") if isinstance(info.get("agent_pin"), dict) else {}
+            authors = [*(own.get("authors") or ()), *_driver_ids(snap)]
+            if keys is None or (keys and not note_agent_message(
+                    session, keys, peer_auth.rules_of(rules), authors,
+                    data.get("tool_use_id"))):
+                failed = MESSAGE_NOT_SAVED_REASON
+    except MemoryError:
+        raise
+    except Exception as e:
+        _debug(f"agent record failed: {e}")
+        failed = AGENT_NOT_SAVED_REASON if tool in AGENT_TOOLS else (
+            MESSAGE_NOT_SAVED_REASON if tool == "SendMessage" else failed)
+    if failed is None:
+        return None
+    try:
+        return failed if install_has_members() else None
+    except Exception:
+        return failed
 
 
 def _started_task_id(data: dict):
@@ -1063,9 +1191,16 @@ def _link_agent_launch(data: dict) -> None:
 
 
 def _pin_agent(data: dict) -> None:
-    """Pin the launching turn's rights to a starting agent; unpin a
-    stopping one."""
-    from aipager.policy_snapshot import drop_pin, write_pin
+    """A starting agent (or one a message starts again) gets a stand-in pin
+    (``pending``), settled from its launch at its first tool call
+    (:func:`aipager.policy_snapshot.agent_rights`): SubagentStart names
+    neither the call nor the agent that launched it, and Claude Code writes
+    its record of them only after this hook. The stand-in (for an older
+    aipager after a rollback, and for an agent whose launch cannot be
+    found) is the session's current turn's rights, held to those of every
+    agent one of the agents launched just before. A stopping agent is
+    unpinned."""
+    from aipager.policy_snapshot import _strictest_rules, drop_pin, spawn_rules, write_pin
     session = data.get("session", "") or ""
     agent_id = data.get("agent_id")
     if not session or not agent_id:
@@ -1075,8 +1210,11 @@ def _pin_agent(data: dict) -> None:
         return
     from aipager.dtach import enforce
     main_turn = {k: v for k, v in data.items() if k != "agent_id"}
-    write_pin(session, agent_id, {"rules": enforce.turn_rules(main_turn),
-                                  "at": time.time()})
+    rules = enforce.turn_rules(main_turn)
+    spawned = spawn_rules(session)
+    if spawned:
+        rules = _strictest_rules([rules, *spawned])
+    write_pin(session, agent_id, {"rules": rules, "at": time.time(), "pending": True})
 
 
 def main():
@@ -1681,6 +1819,11 @@ def _run(session: str, cap_slot: list, worker: dict | None = None) -> None:
                     })
                 except Exception as e:
                     _debug(f"safety_blocked notify failed: {e}")
+            elif rules is not None and (refused := _record_launch(data, rules, info)):
+                # Its rights could not be kept: refused softly, so the turn
+                # goes on with what it may do (batch s2a).
+                print(enforce.soft_deny_json(refused))
+                sys.stdout.flush()
             else:
                 let_through = True
                 # Allowed. Only additionalContext, never an "allow"
@@ -1715,15 +1858,6 @@ def _run(session: str, cap_slot: list, worker: dict | None = None) -> None:
                         raise
                     except Exception as e:
                         _debug(f"scheduled prompt record failed: {e}")
-                if rules is not None and _launches_background_task(data):
-                    # Its notification may wake the session after this job
-                    # ended: never with more rights than this call had.
-                    try:
-                        _pin_task(data, rules, info)
-                    except MemoryError:
-                        raise
-                    except Exception as e:
-                        _debug(f"background task pin failed: {e}")
             if info.get("peer_resolved"):
                 try:
                     _udp({"hook_event_name": "peer_resolved",

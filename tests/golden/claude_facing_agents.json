@@ -1,0 +1,6 @@
+{
+ "agents.AGENT_NOT_SAVED_REASON": "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"aipager could not save the rights this agent would run with, so it was not started.\"}}",
+ "agents.AGENT_UNKNOWN_REASON": "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"aipager no longer knows whose rights this agent runs with, so it refused this call. Start the agent again to go on.\"}}",
+ "agents.MESSAGE_NOT_SAVED_REASON": "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"aipager could not save the rights this message gives the agent it goes to, so it was not sent.\"}}",
+ "agents.TASK_NOT_SAVED_REASON": "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"aipager could not save the rights this command would report back with, so it did not run.\"}}"
+}

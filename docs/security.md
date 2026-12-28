@@ -521,10 +521,15 @@ their rules stay best-effort (below).
   starting), Claude Code treats that as "allow". A restricted user
   cannot cause this; any error while deciding denies.
 - Tools that are not file tools but can send data out are not path-checked: `WebFetch` (anything the turn can read it can send to a URL) and Claude Code's other delivery tools. Deny them for a role in `policy.yaml` if that matters to you. `SendUserFile`, which sends files to the chat, is checked (see [files Claude sends](#files-claude-sends)).
-- A background agent a restricted turn started keeps running after the
-  turn ends, and its later tool calls are judged by whichever prompt
-  is newest in the session: a later owner or terminal prompt lifts its
-  restrictions.
+- A background agent is held to the rights of the call that started it
+  through Claude Code's own record of that call beside the transcript,
+  which Claude Code writes just after the agent starts (aipager waits up to
+  a second for it). aipager uses that record only when it names an Agent
+  call of this session that the transcript shows and is not older than
+  that call. Without it, aipager takes the one Agent call it let through
+  whose agent has not been matched yet; when several could be it, it
+  cannot tell whose agent this is (below). A program that runs with your
+  own rights can write such a record, as it can write aipager's own files.
 - A role you define with `can_manage` but without either bypass is
   not held to a root folder: it can still start in any project folder
   its chat already works in (a folder an earlier session used),
@@ -1074,10 +1079,14 @@ message's: from who really sent it, never from what it says.
   (Monitors, background shells, agents); a notice of an older one more
   than a day old gets the strictest rules.
   A task one of the session's background agents started keeps the rights
-  that call ran with, never more than the turn that started the agent had
-  (a shell's for a day, a Monitor's until the session ends). A task of an
-  agent that another agent started, or of an agent whose start aipager
-  did not see, gets the strictest rules.
+  that call ran with, never more than the agent had (a shell's for a day,
+  a Monitor's until the session ends), also for an agent another agent
+  started and for one that runs in the foreground. A task of an agent
+  whose start aipager did not see gets the strictest rules. When a
+  message that waited behind a turn runs as a turn of its own, the end of
+  a task whose record is gone holds it to the rights of the turns before
+  it, unless Claude's transcript shows that this turn (or a later one)
+  started the task.
 - **A prompt the session scheduled runs with the rights of the turn that
   scheduled it.** When a turn sets up a `/loop` or a cron, aipager
   records that turn's rights for the prompt; when it fires later, it gets
@@ -1168,6 +1177,23 @@ message's: from who really sent it, never from what it says.
   When a message starts a finished agent again, its next report has the
   stricter of two rights: those of the turn that sent the message, and
   those of the turn that launched the agent.
+  An agent another agent started has that agent's rights, never those of
+  the session's turn running when it started. A message sent into a
+  running agent (from the conversation or from another agent, to its id,
+  its name or to all of them) counts for it from then on: its calls, the
+  tasks it starts and its report have no more than the sender had.
+  In an install with members, an agent whose rights aipager cannot save
+  (a full disk, a folder it cannot write) is not started, and Claude is
+  told why and goes on with the rest. The same holds for a message into
+  an agent (also one to a name aipager never saw an agent get) and for a
+  command of a turn without the owner's rights, which could go on in the
+  background. An agent whose rights aipager does not know (none were
+  saved, they are gone, or several people's calls could have started it)
+  gets the strictest rules, never the current turn's; then only its own
+  calls are refused, the turn goes on, and Claude is told that this agent's
+  rights are no longer known and that it should start the agent again.
+  An install the owner alone uses refuses nothing of this and keeps such
+  an agent on the turn that ran when it started.
 - **When it gets stopped.** If a turn another session started is stopped
   by the safety rules, the busy card already shows who sent it, the stop
   notice says so, and whoever handed the task over hears about it, so it

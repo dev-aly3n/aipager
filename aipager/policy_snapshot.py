@@ -300,8 +300,11 @@ def narrow_task_pins(session_name: str, rules_for) -> int:
     if _pins_dir_state(d) != "ours":
         return n
     try:
+        # A task's, a request's, the messages into an agent, and an agent's
+        # own settled pin (the only others with authors).
         names = [f.name for f in d.iterdir()
-                 if f.name.startswith(_RIGHTS_PREFIXES) and f.name.endswith(".json")]
+                 if f.name.endswith(".json") and not f.name.startswith(
+                     (_LAUNCH_PREFIX, NAME_PREFIX, SPAWN_PREFIX))]
     except OSError:
         return n
     for name in names:
@@ -425,12 +428,15 @@ def _block_pins(session_name: str, block: str) -> list[dict | None]:
       launch was never recorded is then not known at all."""
     tid, task = _header_tool_use_id(block), _header_task_id(block)
     launch = launch_pin_for_agent(session_name, task) if task else None
+    # An agent's report: every message sent into it counts as well.
+    msgs = agent_message_pins(session_name, [
+        k for k in (message_key(tid), message_key(task)) if k is not None])
     if not tid:
-        return [launch]
+        return [launch, *msgs]
     pin = read_pin(session_name, task_pin_key(tid))
     if isinstance(pin, dict) and pin.get("tool") == "SendMessage":
-        return [pin, launch]
-    return [pin]
+        return [pin, launch, *msgs]
+    return [pin, *msgs]
 
 
 def _names_a_task(prompt) -> bool:
@@ -476,6 +482,18 @@ def task_pin_key(tool_use_id) -> str | None:
     return f"task-{tool_use_id}"
 
 
+def launch_pin_key(tool_use_id) -> str | None:
+    """The pin name an Agent call's rights (the launch of its agent) are
+    kept under: :func:`task_pin_key`, and for an id with letters a pin name
+    cannot hold, a name made from its hash (a call through a gateway may
+    have one): such a launch is still refused only when it cannot be
+    saved."""
+    if task_pin_key(tool_use_id) is not None and set(tool_use_id) <= _AGENT_ID_OK:
+        return task_pin_key(tool_use_id)
+    part = _id_part(tool_use_id)
+    return f"task-{part}" if part else None
+
+
 def _own_rights_rules(own) -> dict | None:
     if own == {"terminal": True}:
         from aipager.peer_auth import UNRESTRICTED_RULES
@@ -486,7 +504,7 @@ def _own_rights_rules(own) -> dict | None:
 
 
 def self_woken_snapshot(session_name: str, current, turn_start_size,
-                        prompt: str = "") -> dict:
+                        prompt: str = "", transcript_path=None) -> dict:
     """The snapshot of a turn Claude Code started by itself with no job of
     the session running (``turn_origin: "self"``).
 
@@ -536,7 +554,9 @@ def self_woken_snapshot(session_name: str, current, turn_start_size,
             # rights pinned for the agent when it started (SubagentStart),
             # which a sending agent, still running, always has.
             pin = read_pin(session_name, agent)
-        parts = []
+        # Every message sent into that agent counts too (batch s2a).
+        parts = [m["rules"] for m in agent_message_pins(
+            session_name, agent_message_keys(session_name, agent, transcript_path))]
         if pin is None:
             parts.append(safety_rules(current) if isinstance(current, dict)
                          else safety_rules(floor_snapshot()))
@@ -567,22 +587,30 @@ def self_woken_snapshot(session_name: str, current, turn_start_size,
         # block gets the member's rules.
         parts: list[dict] = []
         unpinned = False
+        earlier = False
         blocks = _task_blocks(prompt)
         # A resumed agent's report, and a Monitor's event or expiry notice,
         # can name only the agent or the task: the call that launched it is
         # read from the link its PostToolUse left (never from text quoted
         # further on).
-        for pin in [p for block in blocks for p in _block_pins(session_name, block)]:
-            if pin is None:
-                unpinned = True
-                continue
-            rules = pin.get("rules") if isinstance(pin, dict) else None
-            parts.append(safety_rules(rules) if _well_formed_rules(rules)
-                         else safety_rules(peer_floor_snapshot()))
+        for block in blocks:
+            for pin in _block_pins(session_name, block):
+                if pin is None:
+                    unpinned = True
+                    # A task launched after the turns before *current*'s own
+                    # ended is none of theirs (batch s2a).
+                    earlier = earlier or not (isinstance(current, dict) and launched_since(
+                        transcript_path, _header_tool_use_id(block),
+                        current.get("reports_from")))
+                    continue
+                rules = pin.get("rules") if isinstance(pin, dict) else None
+                parts.append(safety_rules(rules) if _well_formed_rules(rules)
+                             else safety_rules(peer_floor_snapshot()))
         if unpinned or not blocks:
             parts.append(safety_rules(current) if isinstance(current, dict)
                          else safety_rules(floor_snapshot()))
-            if isinstance(current, dict) and isinstance(current.get("earlier_turns"), dict):
+            if (isinstance(current, dict) and isinstance(current.get("earlier_turns"), dict)
+                    and (earlier or not blocks)):
                 # The turn found is a queued message's own; the task may be
                 # one of the turns before it.
                 parts.append(safety_rules(current["earlier_turns"]))
@@ -713,6 +741,9 @@ _live_floor_lists: dict | None = None
 #: The floor lists read from :func:`floor_path` (a process with no live
 #: policy, i.e. the hook), cached for the process.
 _file_floor_lists: dict | None = None
+#: Whether the install has members, as that file says (None: it does not
+#: say, or cannot be read), read with the lists (:func:`install_has_members`).
+_file_members: bool | None = None
 
 
 def floor_path() -> Path:
@@ -755,7 +786,10 @@ def _read_floor_file() -> dict:
     built-ins; the built-ins alone when the file is missing, not ours
     (another user could have created the name first in ``/tmp``), too
     big, not JSON, not a mapping, or fails in any other way: fail
-    closed, never less, and never raises."""
+    closed, never less, and never raises. Sets :data:`_file_members`
+    from the same read."""
+    global _file_members
+    _file_members = None
     try:
         with open(floor_path(), "rb") as f:
             if os.fstat(f.fileno()).st_uid != _own_uid():
@@ -765,8 +799,11 @@ def _read_floor_file() -> dict:
             raise ValueError("floor file too big")
         data = json.loads(raw)
         # Not a mapping: ``.get`` raises below, which reads as corrupt.
-        return {f: _with_builtins(_BASE_FLOOR_LISTS[f], data.get(f))
-                for f, _attr in _FLOOR_LIST_ATTRS}
+        lists = {f: _with_builtins(_BASE_FLOOR_LISTS[f], data.get(f))
+                 for f, _attr in _FLOOR_LIST_ATTRS}
+        if data.get("members") is False:
+            _file_members = False
+        return lists
     except Exception:
         # Anything at all (a parser RecursionError on deeply nested
         # brackets included): the built-in floor.
@@ -787,15 +824,21 @@ def safety_floor_lists(policy=None) -> dict:
     return _file_floor_lists
 
 
-def write_floor_file(lists: dict) -> None:
+#: Whether the daemon's install has members (:func:`set_live_policy`).
+_live_members: bool | None = None
+
+
+def write_floor_file(lists: dict, members: bool | None = None) -> None:
     """Atomic-write the effective floor lists for the hook (best-effort,
-    0600, like the snapshots)."""
+    0600, like the snapshots), and whether the install has members when
+    *members* is known (an older hook ignores the key)."""
     path = floor_path()
     tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    out: dict = {f: list(lists[f]) for f, _a in _FLOOR_LIST_ATTRS}
+    if isinstance(members, bool):
+        out["members"] = members
     try:
-        tmp.write_text(json.dumps({f: list(lists[f])
-                                   for f, _a in _FLOOR_LIST_ATTRS}),
-                       encoding="utf-8")
+        tmp.write_text(json.dumps(out), encoding="utf-8")
         try:
             os.chmod(tmp, 0o600)
         except OSError:
@@ -810,14 +853,16 @@ def write_floor_file(lists: dict) -> None:
             pass
 
 
-def set_live_policy(policy) -> None:
+def set_live_policy(policy, members: bool | None = None) -> None:
     """Make *policy*'s safety section the floor of every snapshot this
     process writes from now on, and hand it to the hook
-    (:func:`write_floor_file`). Called by the daemon at start and after
-    every live reload."""
-    global _live_floor_lists
+    (:func:`write_floor_file`), with whether the install has members
+    (``hook_guard.has_members``; None: unknown, which the hook takes as
+    yes). Called by the daemon at start and after every live reload."""
+    global _live_floor_lists, _live_members
     _live_floor_lists = policy_floor_lists(policy)
-    write_floor_file(_live_floor_lists)
+    _live_members = members
+    write_floor_file(_live_floor_lists, members)
 
 
 def floor_snapshot(policy=None) -> dict:
@@ -2760,7 +2805,7 @@ def record_own_turn(session_name: str, own: list[dict], waiting: list[dict]) -> 
         "authors": authors[:8]})
 
 
-def narrow_for_continuation(session_name: str, prompt: str) -> None:
+def narrow_for_continuation(session_name: str, prompt: str, transcript_path=None) -> None:
     """A task notification, a background agent's message or a goal
     check-in wakes the session while a queued message's own turn
     (:func:`own_turn_snapshot`) is the one its snapshot is for. The task may
@@ -2770,15 +2815,20 @@ def narrow_for_continuation(session_name: str, prompt: str) -> None:
     (``earlier_turns``). A task that message's own turn started is pinned to
     that turn's rights, so it narrows nothing. Called when its prompt hook
     fires and again from the transcript (``enforce._later_continuations``):
-    one taken into a running turn may fire none."""
-    pins: list = []
+    one taken into a running turn may fire none. A task the session's own
+    transcript (*transcript_path*) shows launched after the turns before
+    ended is none of theirs: it narrows nothing (batch s2a)."""
+    pins: list = []   # (pin, the call that launched its task)
     agent = agent_message_sender(prompt)
     if agent is not None:
-        pins.append(launch_pin_for_agent(session_name, agent)
-                    or read_pin(session_name, agent))
+        pins.append((launch_pin_for_agent(session_name, agent)
+                     or read_pin(session_name, agent), None))
+        pins += [(m, None) for m in agent_message_pins(
+            session_name, agent_message_keys(session_name, agent, transcript_path))]
     elif _names_a_task(prompt):
         for block in _task_blocks(prompt):
-            pins += _block_pins(session_name, block)
+            pins += [(p, _header_tool_use_id(block))
+                     for p in _block_pins(session_name, block)]
     # Without the lock it goes ahead: a narrowing must not wait on a stuck
     # one, and it reads back what is there (:func:`narrow_snapshot`).
     with snapshot_lock(session_name, timeout=5.0):
@@ -2787,10 +2837,15 @@ def narrow_for_continuation(session_name: str, prompt: str) -> None:
             if not isinstance(cur, dict) or not isinstance(cur.get("earlier_turns"), dict):
                 return
             parts = []
-            for pin in pins or [None]:
+            for pin, tid in pins or [(None, None)]:
                 rules = pin.get("rules") if isinstance(pin, dict) else None
-                parts.append(safety_rules(rules) if _well_formed_rules(rules)
-                             else safety_rules(cur["earlier_turns"]))
+                if _well_formed_rules(rules):
+                    parts.append(safety_rules(rules))
+                elif not (pin is None and launched_since(
+                        transcript_path, tid, cur.get("reports_from"))):
+                    parts.append(safety_rules(cur["earlier_turns"]))
+            if not parts:
+                return
             new = narrowed_snapshot(cur, parts)
             if safety_rules(new) == safety_rules(cur):
                 return
@@ -3063,6 +3118,7 @@ def _purge_pins(d: Path, now: float) -> None:
     still-running background task may need (PIN_KEEP_MAX). Never raises."""
     links: list[tuple[float, Path]] = []
     agents: list[tuple[float, Path]] = []
+    kept: dict[str, list[tuple[float, Path]]] = {"names": []}
     rest: list[tuple[float, Path]] = []
     try:
         entries = list(d.iterdir())
@@ -3080,17 +3136,22 @@ def _purge_pins(d: Path, now: float) -> None:
             rest.append((mtime, p))  # a write's leftover temp file
         elif name.startswith(_LAUNCH_PREFIX):
             links.append((mtime, p))
-        elif name.startswith(_RIGHTS_PREFIXES):
+        elif name.startswith((*_RIGHTS_PREFIXES, SPAWN_PREFIX)):
             rest.append((mtime, p))
+        elif name.startswith((MSG_PREFIX, MSGS_PREFIX)):
+            continue  # an agent may be started again days later: kept with the session
+        elif name.startswith(NAME_PREFIX):
+            kept["names"].append((mtime, p))
         else:
             # An agent's own pin (_pin_agent): every other pin name has
             # one of the prefixes above, and an agent id is hex.
             agents.append((mtime, p))
     old = [p for mtime, p in rest if now - mtime > PIN_TTL_SECONDS]
-    if not old and all(now - mtime <= PIN_TTL_SECONDS for mtime, _ in links + agents):
+    if not old and all(now - mtime <= PIN_TTL_SECONDS for mtime, _ in
+                       links + agents + kept["names"]):
         return
     read = {p: _read_link(p) for _, p in links}
-    groups: dict[str, list[tuple[float, Path]]] = {"agents": agents}
+    groups: dict[str, list[tuple[float, Path]]] = {"agents": agents, **kept}
     for mtime, p in links:
         tool = read[p].get("tool")
         kind = tool if tool in _LINK_KINDS else "other"
@@ -3135,8 +3196,10 @@ def _pin_name(agent_id) -> str | None:
     return f"{agent_id}.json"
 
 
-def write_pin(session_name: str, agent_id, pin: dict) -> bool:
-    """Pin *pin* (``{"rules": …, "terminal": bool}``) for *agent_id*."""
+def write_pin(session_name: str, agent_id, pin: dict, *, exclusive: bool = False) -> bool:
+    """Pin *pin* (``{"rules": …, "terminal": bool}``) for *agent_id*.
+    *exclusive*: only when no pin of that name exists (one that does counts
+    as written)."""
     name = _pin_name(agent_id)
     if name is None or not session_name:
         return False
@@ -3166,6 +3229,24 @@ def write_pin(session_name: str, agent_id, pin: dict) -> bool:
                 pass
         path = d / name
         tmp = path.with_suffix(f".{os.getpid()}.tmp")
+        if exclusive:
+            # Written whole under another name first, then put in place only
+            # if nothing is there: a full disk leaves no empty pin behind.
+            try:
+                fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC
+                             | getattr(os, "O_NOFOLLOW", 0), 0o600)
+                with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                    fh.write(json.dumps(pin))
+                try:
+                    os.link(tmp, path)
+                except FileExistsError:
+                    pass
+                return True
+            finally:
+                try:
+                    os.unlink(tmp)
+                except OSError:
+                    pass
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC
                      | getattr(os, "O_NOFOLLOW", 0), 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
@@ -3264,6 +3345,464 @@ def clear_pins(session_name: str) -> None:
         d.rmdir()
     except OSError:
         pass
+
+
+# ---- An agent's own rights (batch s2a) ---------------------------------------
+#
+# An agent runs with the rights of the call that launched it, never the
+# session's current turn's: SubagentStart names only the agent, so its pin is
+# written there as a stand-in (``pending``) and settled at the agent's first
+# tool call from Claude Code's own record of the launch, the agent's meta file
+# beside the transcript (``toolUseId``: the Agent call, whose pin holds the
+# rights it ran with, an agent's own launches included). Every message sent
+# into the agent counts too (``msg-`` pins): the strictest of all of them.
+
+#: The mark that messages went into an agent, named by the call that
+#: launched it (or the agent's id when that is not known), and the files of
+#: those messages, one per message (:func:`note_agent_message`).
+MSG_PREFIX = "msg-"
+MSGS_PREFIX = "msgs-"
+#: An agent's name (Agent ``name``) -> the calls that launched one so named.
+NAME_PREFIX = "name-"
+#: An Agent call let through whose agent is not settled yet
+#: (:func:`note_spawn`).
+SPAWN_PREFIX = "spawn-"
+#: How long after its call an agent's own launch counts for the stand-in.
+SPAWN_WINDOW_SECONDS = 120.0
+#: The largest meta file read.
+_META_MAX_BYTES = 64 * 1024
+#: Tools whose call launches an agent.
+AGENT_TOOLS = ("Agent", "Task")
+#: Pin names that are no agent's own pin.
+_NOT_AGENT_PREFIXES = ("launch-", "task-", "idle-", MSG_PREFIX, MSGS_PREFIX, NAME_PREFIX,
+                       SPAWN_PREFIX)
+
+
+def install_has_members() -> bool:
+    """Someone other than the owner can use this install, as the daemon
+    wrote it into the floor file (``members``). Unknown (no file, an older
+    daemon's, unreadable) counts as yes, the stricter answer."""
+    if _live_floor_lists is not None:
+        return _live_members is not False
+    safety_floor_lists()
+    return _file_members is not False
+
+
+def agent_meta(transcript_path, agent_id) -> dict:
+    """Claude Code's meta file of agent *agent_id* (2.1.358:
+    ``<session transcript without .jsonl>/subagents/agent-<id>.meta.json``):
+    ``toolUseId`` is the call that launched it, ``parentAgentId`` the agent
+    that made that call. ``{}`` when it is not there yet (it is written 0.1
+    to 0.25 s after SubagentStart, before the agent's first tool call:
+    measured) or cannot be trusted (an id that is no agent's, a link, not
+    ours, too big, not an object; opened without waiting, so a pipe in its
+    place is read as nothing). The file's time is kept as ``_mtime``."""
+    if (_pin_name(agent_id) is None or not isinstance(transcript_path, str)
+            or not transcript_path.endswith(".jsonl") or "\x00" in transcript_path):
+        return {}
+    path = os.path.join(transcript_path[:-len(".jsonl")], "subagents",
+                        f"agent-{agent_id}.meta.json")
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+                     | getattr(os, "O_NONBLOCK", 0))
+        with os.fdopen(fd, "rb") as fh:
+            st = os.fstat(fh.fileno())
+            if st.st_uid != _own_uid():
+                return {}
+            meta = json.loads(fh.read(_META_MAX_BYTES + 1))
+    except (OSError, ValueError, RecursionError):
+        return {}
+    return {**meta, "_mtime": st.st_mtime} if isinstance(meta, dict) else {}
+
+
+#: How long an agent's first tool call waits for Claude Code's meta file of
+#: the agent (measured 0.10 to 0.25 s after SubagentStart, the first call
+#: 0.2 to 0.3 s after it), and how often it looks.
+META_WAIT_SECONDS = 1.0
+META_WAIT_STEP = 0.02
+#: How far back in a transcript the row of an agent's launch is looked for.
+LAUNCH_ROW_BYTES = 8 * 1024 * 1024
+
+
+def _meta_wait() -> None:
+    """One step of the wait for a meta file (a seam for the tests)."""
+    time.sleep(META_WAIT_STEP)
+
+
+def _launch_row_in(path, tool_use_id) -> bool:
+    """The transcript at *path* (its last :data:`LAUNCH_ROW_BYTES`) holds an
+    assistant row whose own ``tool_use`` of an Agent tool has the id
+    *tool_use_id*."""
+    if not isinstance(path, str) or not isinstance(tool_use_id, str) or not tool_use_id:
+        return False
+    try:
+        with open(path, "rb") as fh:
+            size = os.fstat(fh.fileno()).st_size
+            fh.seek(max(0, size - LAUNCH_ROW_BYTES))
+            data = fh.read(LAUNCH_ROW_BYTES)
+    except (OSError, ValueError):
+        return False
+    return _assistant_call_in(data, tool_use_id, AGENT_TOOLS)
+
+
+def _assistant_call_in(data: bytes, tool_use_id: str, tools=None) -> bool:
+    needle = tool_use_id.encode("utf-8", "surrogatepass")
+    for line in data.split(b"\n"):
+        if needle not in line or b'"assistant"' not in line:
+            continue
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(entry, dict) or entry.get("type") != "assistant":
+            continue
+        message = entry.get("message")
+        content = message.get("content") if isinstance(message, dict) else None
+        if not isinstance(content, list):
+            continue
+        if any(isinstance(b, dict) and b.get("type") == "tool_use"
+               and b.get("id") == tool_use_id
+               and (tools is None or b.get("name") in tools) for b in content):
+            return True
+    return False
+
+
+def meta_launch(session_name: str, transcript_path, agent_id) -> tuple:
+    """``(call id, its pin)`` of agent *agent_id*'s launch as Claude Code's
+    meta file names it, only when everything agrees: the pin was written for
+    an Agent call (``tool``), the transcript of whoever launched it (this
+    session's, or the parent agent's beside it) holds that call, and the
+    file is not older than the call. ``(None, None)`` otherwise."""
+    meta = agent_meta(transcript_path, agent_id)
+    tid = meta.get("toolUseId")
+    key = launch_pin_key(tid) if isinstance(tid, str) else None
+    if key is None:
+        return None, None
+    pin = read_pin(session_name, key)
+    if not (_launch_pin(pin) and pin.get("tool") in AGENT_TOOLS):
+        return None, None
+    at = pin.get("at")
+    if not isinstance(at, (int, float)) or meta["_mtime"] < at - 2.0:
+        return None, None
+    parent = meta.get("parentAgentId")
+    if parent is None:
+        where = transcript_path
+    elif _pin_name(parent) is not None:
+        where = os.path.join(transcript_path[:-len(".jsonl")], "subagents",
+                             f"agent-{parent}.jsonl")
+    else:
+        return None, None
+    if not _launch_row_in(where, tid):
+        return None, None
+    return tid, pin
+
+
+def _launch_pin(pin) -> bool:
+    """*pin* can stand for an agent's launch: well-formed rules with
+    authors, written for a call that launches (not a message's, not a
+    request for a notice)."""
+    return (isinstance(pin, dict) and _well_formed_rules(pin.get("rules"))
+            and isinstance(pin.get("authors"), list)
+            and pin.get("tool") in (None, *AGENT_TOOLS))
+
+
+def _authors(*lists) -> list:
+    out: list = []
+    for a in (x for lst in lists if isinstance(lst, list) for x in lst):
+        if _is_author(a) and a not in out:
+            out.append(a)
+    return out[:16]
+
+
+def _id_part(ident, room: int = 59) -> str | None:
+    """*ident* as part of a pin name: as it is when it fits the names'
+    letters and *room*, else under a hash of it."""
+    if not isinstance(ident, str) or not ident:
+        return None
+    if len(ident) <= room and set(ident) <= _AGENT_ID_OK:
+        return ident
+    return "h" + hashlib.sha256(ident.encode("utf-8", "surrogatepass")).hexdigest()[:40]
+
+
+def message_key(ident) -> str | None:
+    """The name of the mark that messages went into the agent known by
+    *ident* (the call that launched it, or its own id)."""
+    part = _id_part(ident)
+    return f"{MSG_PREFIX}{part}" if part else None
+
+
+def agent_message_keys(session_name: str, agent_id, transcript_path=None,
+                       launch=None) -> list[str]:
+    """The names the messages sent into agent *agent_id* are kept under: by
+    the call that launched it (*launch*, else its meta file, else its launch
+    link) and by its own id."""
+    keys = []
+    if launch is None:
+        launch = agent_meta(transcript_path, agent_id).get("toolUseId")
+        if launch_pin_key(launch) is None:
+            link = read_pin(session_name, agent_launch_key(agent_id))
+            launch = link.get("tool_use_id") if isinstance(link, dict) else None
+    for ident in (launch, agent_id):
+        key = message_key(ident)
+        if key is not None and key not in keys:
+            keys.append(key)
+    return keys
+
+
+def _message_file_prefix(key: str) -> str:
+    return f"{MSGS_PREFIX}{hashlib.sha256(key.encode()).hexdigest()[:20]}-"
+
+
+def agent_message_pins(session_name: str, keys) -> list[dict]:
+    """The messages recorded under *keys* (:func:`note_agent_message`): each
+    its rules (an unreadable one the peer floor), with ``authors``. A key's
+    mark comes first; without it nothing was sent."""
+    out = []
+    names = None
+    floor = {"rules": safety_rules(peer_floor_snapshot()), "authors": []}
+    for key in keys:
+        mark = read_pin(session_name, key)
+        if mark is None:
+            continue
+        if not isinstance(mark, dict) or mark == {}:
+            out.append(floor)
+            continue
+        if _well_formed_rules(mark.get("rules")):
+            out.append(mark)   # written by this batch before one file per message
+        if names is None:
+            try:
+                names = [p.name for p in pins_dir(session_name).iterdir()]
+            except OSError:
+                out.append(floor)
+                names = []
+        prefix = _message_file_prefix(key)
+        for name in names:
+            if not (name.startswith(prefix) and name.endswith(".json")):
+                continue
+            pin = read_pin(session_name, name[:-len(".json")])
+            out.append(pin if isinstance(pin, dict) and _well_formed_rules(pin.get("rules"))
+                       else floor)
+    return out
+
+
+def agent_rights(session_name: str, agent_id, transcript_path, *,
+                 write: bool = True) -> dict | None:
+    """The pin agent *agent_id*'s calls are held to (Phase C), settled.
+
+    - Settled already (``launch``): it, with every message sent into the
+      agent (:func:`agent_message_pins`).
+    - A stand-in (``pending``, SubagentStart's), one an older aipager wrote
+      (no ``launch``), or none: settled from what is certain about its
+      launch: the call its meta file names (:func:`meta_launch`; a stand-in
+      younger than :data:`META_WAIT_SECONDS` waits for the file), else its
+      launch link (never a guess from the calls made around its start). With
+      the messages
+      sent into it; an older aipager's pin counts too. Written back when
+      *write*, and that call's mark taken away.
+    - Not settled: the stand-in or the older pin as it is, with the
+      messages; a stand-in is marked ``unknown`` (``enforce`` then holds the
+      agent to the strictest rules in an install with members, refused
+      softly), as is no pin with messages sent in (their rules). None when
+      there is no pin and nothing is found; ``{}`` when the pin cannot be
+      read.
+    """
+    pin = read_pin(session_name, agent_id)
+    if isinstance(pin, dict) and isinstance(pin.get("launch"), str):
+        msgs = agent_message_pins(session_name,
+                                  agent_message_keys(session_name, agent_id,
+                                                     launch=pin["launch"]))
+        if not msgs:
+            return pin
+        rules = _strictest_rules([pin["rules"], *(m["rules"] for m in msgs)])
+        if rules == safety_rules(pin["rules"]):
+            return pin
+        new = {**pin, "rules": rules,
+               "authors": _authors(pin.get("authors"), *(m.get("authors") for m in msgs))}
+        if write:
+            write_pin(session_name, agent_id, new)
+        return new
+    pending = isinstance(pin, dict) and pin.get("pending") is True
+    launch_id, launch = meta_launch(session_name, transcript_path, agent_id)
+    if launch is None and pending and isinstance(pin.get("at"), (int, float)):
+        # Claude Code writes the file just after SubagentStart.
+        while launch is None and time.time() < pin["at"] + META_WAIT_SECONDS:
+            _meta_wait()
+            launch_id, launch = meta_launch(session_name, transcript_path, agent_id)
+    if launch is None:
+        link = read_pin(session_name, agent_launch_key(agent_id))
+        linked = link.get("tool_use_id") if isinstance(link, dict) else None
+        found = read_pin(session_name, task_pin_key(linked)) if task_pin_key(linked) else None
+        if _launch_pin(found):
+            launch_id, launch = linked, found
+    msgs = agent_message_pins(session_name, agent_message_keys(
+        session_name, agent_id, transcript_path, launch=launch_id if launch else None))
+    if launch is None:
+        if pin is None and msgs:
+            # Nothing saved for it, but messages went in: they hold it.
+            return {"rules": _strictest_rules([m["rules"] for m in msgs]), "unknown": True}
+        if not isinstance(pin, dict) or pin == {}:
+            return pin
+        rules = (pin["rules"] if _well_formed_rules(pin.get("rules"))
+                 else safety_rules(peer_floor_snapshot()))
+        out = {**pin, "rules": _strictest_rules([rules, *(m["rules"] for m in msgs)])
+               if msgs else rules}
+        if pending:
+            out["unknown"] = True
+        return out
+    parts = [launch["rules"], *(m["rules"] for m in msgs)]
+    if isinstance(pin, dict) and not pending:
+        # An older aipager's pin (the turn running when the agent started),
+        # or one that cannot be read.
+        parts.append(pin["rules"] if _well_formed_rules(pin.get("rules"))
+                     else safety_rules(peer_floor_snapshot()))
+    new = {"rules": _strictest_rules(parts), "at": time.time(), "launch": launch_id,
+           "authors": _authors(launch.get("authors"), *(m.get("authors") for m in msgs))}
+    if write:
+        write_pin(session_name, agent_id, new)
+        _claim_spawn(session_name, launch_id)
+    return new
+
+
+def note_agent_message(session_name: str, keys, rules: dict, authors,
+                       send_id=None) -> bool:
+    """A message with *rules* (its sender's) goes into the agent whose
+    message keys are *keys*: for each, a mark that messages went in, then a
+    file of its own for this message (*send_id*, the send's tool_use_id),
+    created only once, so two sends at the same moment never lose one. False
+    when one could not be written."""
+    ok = True
+    ident = send_id if isinstance(send_id, str) and send_id else secrets.token_hex(12)
+    pin = {"rules": safety_rules(rules), "at": time.time(),
+           "authors": _authors(list(authors or ()))}
+    for key in keys:
+        if read_pin(session_name, key) is None:
+            ok = write_pin(session_name, key, {"at": time.time(), "messages": True}) and ok
+        name = (_message_file_prefix(key)
+                + hashlib.sha256(ident.encode("utf-8", "surrogatepass")).hexdigest()[:20])
+        ok = write_pin(session_name, name, pin, exclusive=True) and ok
+    return ok
+
+
+def note_agent_name(session_name: str, name, tool_use_id) -> bool:
+    """An Agent call *tool_use_id* names its agent *name*: a message sent
+    to that name later is counted for it. The last 8 such calls."""
+    part = _id_part(name, 58) if isinstance(name, str) else None
+    if part is None or launch_pin_key(tool_use_id) is None:
+        return True
+    key = f"{NAME_PREFIX}{part}"
+    cur = read_pin(session_name, key)
+    calls = [c for c in (cur.get("calls") if isinstance(cur, dict) else None) or ()
+             if isinstance(c, str)]
+    return write_pin(session_name, key, {"calls": [*calls, tool_use_id][-8:],
+                                         "at": time.time()})
+
+
+def agent_name_calls(session_name: str, name) -> list[str] | None:
+    """The calls that launched an agent named *name*; None when none is
+    known (or the record cannot be read)."""
+    part = _id_part(name, 58) if isinstance(name, str) else None
+    if part is None:
+        return None
+    cur = read_pin(session_name, f"{NAME_PREFIX}{part}")
+    calls = [c for c in (cur.get("calls") if isinstance(cur, dict) else None) or ()
+             if launch_pin_key(c) is not None]
+    return calls or None
+
+
+def known_agent(session_name: str, agent_id, transcript_path) -> bool:
+    """*agent_id* is one of this session's agents: it has a pin, a launch
+    link or a meta file."""
+    return (read_pin(session_name, agent_id) is not None
+            or read_pin(session_name, agent_launch_key(agent_id)) is not None
+            or bool(agent_meta(transcript_path, agent_id)))
+
+
+def running_agents(session_name: str) -> list[str]:
+    """Every agent with a pin of its own (one that runs, as SubagentStop
+    drops it)."""
+    d = pins_dir(session_name)
+    if _pins_dir_state(d) != "ours":
+        return []
+    try:
+        names = [p.name[:-len(".json")] for p in d.iterdir() if p.name.endswith(".json")]
+    except OSError:
+        return []
+    return [n for n in names if not n.startswith(_NOT_AGENT_PREFIXES)]
+
+
+def note_spawn(session_name: str, tool_use_id, by=None) -> bool:
+    """Agent *by* made the Agent call *tool_use_id*, let through: its pin
+    holds the rights. Until the agent it starts is settled (which takes the
+    mark away), the stand-in of an agent starting now holds those rights too
+    (:func:`spawn_rules`)."""
+    part = _id_part(tool_use_id, 58)
+    if part is None:
+        return False
+    return write_pin(session_name, f"{SPAWN_PREFIX}{part}",
+                     {"tool_use_id": tool_use_id, "at": time.time(), "by": by or ""})
+
+
+def _claim_spawn(session_name: str, tool_use_id) -> None:
+    part = _id_part(tool_use_id, 58)
+    if part is not None:
+        drop_pin(session_name, f"{SPAWN_PREFIX}{part}")
+
+
+def _spawns(session_name: str) -> list[tuple]:
+    """``(call id, its pin)`` of every Agent call an agent made in the last
+    :data:`SPAWN_WINDOW_SECONDS` whose agent is not settled yet. An
+    unreadable pin is ``{}``."""
+    d = pins_dir(session_name)
+    if _pins_dir_state(d) != "ours":
+        return []
+    now = time.time()
+    out = []
+    try:
+        entries = [p for p in d.iterdir()
+                   if p.name.startswith(SPAWN_PREFIX) and p.name.endswith(".json")]
+    except OSError:
+        return []
+    for p in entries:
+        mark = read_pin(session_name, p.name[:-len(".json")])
+        at = mark.get("at") if isinstance(mark, dict) else None
+        tid = mark.get("tool_use_id") if isinstance(mark, dict) else None
+        if not isinstance(at, (int, float)) or now - at > SPAWN_WINDOW_SECONDS:
+            continue
+        key = launch_pin_key(tid)
+        pin = read_pin(session_name, key) if key else {}
+        out.append((tid, pin if pin is not None else {}))
+    return out
+
+
+def spawn_rules(session_name: str) -> list[dict]:
+    """The rights of the Agent calls agents made in the last
+    :data:`SPAWN_WINDOW_SECONDS` whose agents are not settled yet: an agent
+    that starts now may be one of them (the stand-in, for an older aipager
+    and an install with the owner alone). An unreadable one is the peer
+    floor."""
+    out = []
+    for _tid, pin in _spawns(session_name):
+        out.append(safety_rules(pin["rules"]) if _launch_pin(pin)
+                   else safety_rules(peer_floor_snapshot()))
+    return out
+
+
+
+def launched_since(path, tool_use_id, start) -> bool:
+    """The session's own transcript at *path* holds the call *tool_use_id*
+    (an assistant row's own ``tool_use``) at or after byte *start*: the task
+    it launched began after that point. False when it cannot be read or
+    proven."""
+    if (not isinstance(path, str) or task_pin_key(tool_use_id) is None
+            or not isinstance(start, int) or isinstance(start, bool) or start < 0):
+        return False
+    try:
+        with open(path, "rb") as fh:
+            fh.seek(start)
+            data = fh.read(8 * 1024 * 1024)
+    except (OSError, ValueError):
+        return False
+    return _assistant_call_in(data, tool_use_id)
 
 
 # ---- Scheduled prompts ("peer message authority", review 2) -----------------

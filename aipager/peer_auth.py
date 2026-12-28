@@ -867,6 +867,21 @@ SOFT_DENY_REASON = (
     "session; try this tool again in a moment"
 )
 
+#: What Claude reads when aipager could not keep the rights a call needs
+#: (batch s2a): an agent's launch, a background command's, a message into
+#: one of the session's agents (``notify_hook._record_launch``). Refused
+#: softly, in an install with members only.
+AGENT_NOT_SAVED_REASON = ("aipager could not save the rights this agent would run with, "
+                          "so it was not started.")
+TASK_NOT_SAVED_REASON = ("aipager could not save the rights this command would report back "
+                         "with, so it did not run.")
+MESSAGE_NOT_SAVED_REASON = ("aipager could not save the rights this message gives the agent "
+                            "it goes to, so it was not sent.")
+#: An agent whose rights are no longer known (or never were, or could have
+#: been either of several people's): only its call is refused.
+AGENT_UNKNOWN_REASON = ("aipager no longer knows whose rights this agent runs with, so it "
+                        "refused this call. Start the agent again to go on.")
+
 
 #: A turn a cross-session notice started whose rights could not be told
 #: (:mod:`aipager.idle_notice`): refused, never halted.

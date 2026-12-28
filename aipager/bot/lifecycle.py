@@ -252,8 +252,9 @@ class LifecycleMixin:
                 self.policy = new_policy
                 # The new safety section holds from the next message on
                 # (roadmap 8.96), for the daemon and the hook alike.
+                from aipager.hook_guard import has_members
                 from aipager.policy_snapshot import set_live_policy
-                set_live_policy(new_policy)
+                set_live_policy(new_policy, members=has_members())
                 reloaded = self.scopes is not None
                 log.info("Scope reload: %s scope(s)",
                          len(self.scopes) if self.scopes else 0)
@@ -280,6 +281,15 @@ class LifecycleMixin:
         old = self.team
         self.team = new_team
         card_owner.prune(self)
+        if old is not None or new_team is not None:
+            # A legacy team with more than one user has members too.
+            try:
+                from aipager.hook_guard import has_members
+                from aipager.policy_snapshot import set_live_policy
+                set_live_policy(self.policy, members=has_members())
+            except Exception:  # noqa: BLE001 - the hook then takes it as yes
+                log.warning("could not tell the hook whether the install has members",
+                            exc_info=True)
 
         if old is None and new_team is None:
             log.info("Team reload: no change (still personal mode)")

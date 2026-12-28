@@ -54,6 +54,7 @@ HALT = "Bash is in this role's deny_tools"
 def _fast(monkeypatch):
     monkeypatch.setattr(enforce, "_queued_row_wait", lambda: None)
     monkeypatch.setattr(enforce, "_self_row_wait", lambda: None)
+    monkeypatch.setattr(ps, "META_WAIT_SECONDS", 0.0)
 
 
 @pytest.fixture
@@ -276,7 +277,8 @@ def test_a_live_reload_narrows_a_command_of_the_agent_its_launcher_started(s):
 
 
 @pytest.mark.parametrize("launch", ["none", "unreadable", "no-authors"])
-def test_a_command_of_an_agent_whose_launch_is_not_known_is_not_pinned(s, launch):
+def test_a_command_of_an_agent_whose_launch_is_not_known_is_not_pinned(s, launch, owner_alone):
+    """(With members its calls are refused softly: test_agent_launch_rights.py.)"""
     _telegram(s, "go")
     if launch != "none":
         call = _launch(s)
@@ -296,7 +298,7 @@ def test_an_agents_message_is_not_pinned_as_a_task(s):
 
 
 @pytest.mark.parametrize("known", [True, False], ids=["agent-known", "agent-unknown"])
-def test_an_agents_monitor_is_linked_to_its_call_when_that_is_pinned(s, known):
+def test_an_agents_monitor_is_linked_to_its_call_when_that_is_pinned(s, known, owner_alone):
     """Its events name only the task."""
     _telegram(s, "go")
     if known:
@@ -328,10 +330,27 @@ def test_a_command_an_owners_agent_ran_with_fewer_rights_reports_with_those(s, o
     assert (s.tool("Bash", {"command": "sudo reboot"}) is None) is (own == "same")
 
 
-def test_a_shell_of_an_agent_nobody_vouches_for_holds_the_turn_to_the_earlier_rights(s):
+def test_a_shell_of_an_agent_nobody_vouches_for_holds_the_turn_to_the_earlier_rights(
+        s, owner_alone):
+    """With the owner alone, an agent whose rights were never saved still runs
+    with the session's current ones (as before), and its shell's end counts as
+    nobody's."""
     _owners_job_after_a_restricted_turn(s)
     _agents_shell_reports(s)
     assert s.tool("Bash", {"command": "sudo reboot"}) is not None
+
+
+def test_an_agent_whose_rights_were_never_saved_has_the_strictest(s):
+    """In an install with members it never runs on the current turn's rights,
+    here the owner's (batch s2a), and Claude reads why: only that call is
+    refused."""
+    _owners_job_after_a_restricted_turn(s)
+    from aipager import peer_auth
+    assert s.tool("Bash", {"command": "make test"}, written=False,
+                  agent_id=AGENT) == peer_auth.AGENT_UNKNOWN_REASON
+    assert s.tool("Read", {"file_path": "/srv/proj/README.md"}, written=False,
+                  agent_id=AGENT) is None
+    assert s.tool() is None   # the owner's turn goes on
 
 
 @pytest.mark.parametrize("name,tool_input,response", [

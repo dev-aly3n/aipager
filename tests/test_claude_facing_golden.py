@@ -176,6 +176,31 @@ def send_corpus() -> dict[str, str]:
     return out
 
 
+#: What Claude reads when aipager could not keep the rights an agent, a
+#: background command or a message into an agent needs (batch s2a), kept
+#: apart like :data:`SEND_GOLDEN`.
+AGENTS_GOLDEN = Path(__file__).parent / "golden" / "claude_facing_agents.json"
+
+
+def agents_corpus() -> dict[str, str]:
+    from aipager import peer_auth
+    from aipager.dtach import enforce
+    out = {}
+    for name in ("AGENT_NOT_SAVED_REASON", "TASK_NOT_SAVED_REASON", "MESSAGE_NOT_SAVED_REASON",
+                 "AGENT_UNKNOWN_REASON"):
+        out[f"agents.{name}"] = enforce.soft_deny_json(getattr(peer_auth, name))
+    return out
+
+
+def test_agent_rights_text_claude_reads_is_byte_identical():
+    corpus = agents_corpus()
+    if os.environ.get("AIPAGER_RECORD_CLAUDE_GOLDEN") == "1":
+        AGENTS_GOLDEN.write_text(_dump(corpus), encoding="utf-8")
+        pytest.skip("agents golden recorded")
+    golden = json.loads(AGENTS_GOLDEN.read_text(encoding="utf-8"))
+    assert corpus == golden
+
+
 def _defaults() -> dict[str, str]:
     from aipager import config
     out = {}

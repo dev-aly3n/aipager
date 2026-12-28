@@ -38,7 +38,11 @@ from aipager.policy_snapshot import (
     adopt_loop_rules,
     agent_message_sender,
     PRIOR_TURN,
+    agent_message_keys,
+    agent_message_pins,
+    agent_rights,
     floor_snapshot,
+    install_has_members,
     join_absorbed_peer,
     joined_record,
     joined_record_for,
@@ -1331,7 +1335,7 @@ def _with_own_turn(session: str, early, data: dict):
     if isinstance(early, dict) and isinstance(early.get("earlier_turns"), dict):
         reports = _later_continuations(path, early)
         for text in reports:
-            narrow_for_continuation(session, text)
+            narrow_for_continuation(session, text, path)
         if reports:
             early = _readable_snapshot(session)
     return early
@@ -2106,7 +2110,15 @@ def fail_closed(data: dict) -> dict | None:
         agent_id = data.get("agent_id")
         if agent_id:
             try:
-                pin = read_pin(str(data.get("session") or ""), agent_id)
+                session = str(data.get("session") or "")
+                pin = read_pin(session, agent_id)
+                if ((pin is None or (isinstance(pin, dict) and pin.get("pending")))
+                        and install_has_members()):
+                    pin = {"rules": {}}  # its rights were never settled
+                elif agent_message_pins(session, agent_message_keys(
+                        session, agent_id, data.get("transcript_path"),
+                        launch=pin.get("launch") if isinstance(pin, dict) else None)):
+                    pin = {"rules": {}}  # someone sent it a message
             except Exception:
                 pin = {"rules": {}}
         if pin is None or (isinstance(pin.get("rules"), dict)
@@ -2828,6 +2840,28 @@ def _target_is_aipager_session(to) -> bool:
                for part in env.split(b"\0"))
 
 
+def _agent_pin(session: str, agent_id: str, path) -> dict | None:
+    """The pin a call of agent *agent_id* is held to, settled from its launch
+    (:func:`aipager.policy_snapshot.agent_rights`). An agent with no rights
+    saved for it gets the strictest (``{}``, the peer floor) in an install
+    with members, never the session's current ones; in one with the owner
+    alone, None (the current turn's) as before. The same for an agent whose
+    launch cannot be told (``unknown``): its refusals are soft
+    (:data:`peer_auth.AGENT_UNKNOWN_REASON`)."""
+    pin = agent_rights(session, agent_id, path, write=not _read_only())
+    unknown = pin is None or (isinstance(pin, dict) and pin.get("unknown") is True)
+    if unknown and install_has_members():
+        # The strictest, and never less than anything known about it (its
+        # stand-in, every message sent into it).
+        parts = [safety_rules(peer_floor_snapshot())]
+        if isinstance(pin, dict) and peer_auth.well_formed_rules(pin.get("rules")):
+            parts.append(safety_rules(pin["rules"]))
+        return {"rules": _strictest(parts), "unknown": True}
+    if isinstance(pin, dict) and "unknown" in pin:
+        pin = {k: v for k, v in pin.items() if k != "unknown"}
+    return pin
+
+
 def _pin_keeps_owner(pin) -> bool:
     """No pin, or a readable pin of the owner's own rights: the owner
     short-circuit may still apply (the strictest of two bypasses is a
@@ -2972,6 +3006,66 @@ def _owners_turn(session: str, snap, path) -> bool:
             and not _foreign_input_near_end(path))
 
 
+def _reason_under(snap: dict, data: dict, session) -> str | None:
+    """Why the rules *snap* refuse this call (paths, commands, tools, the
+    artifacts connector, SendMessage to a session aipager does not run), or
+    None. :func:`_decide`'s last step, and for an agent whose rights are
+    unknown, whether its turn alone would refuse it too."""
+    tool_name = data.get("tool_name", "")
+    tool_input = data.get("tool_input", {}) or {}
+    no_access = tuple(snap.get("deny_paths_no_access", ()))
+    no_write = tuple(snap.get("deny_paths_no_write", ()))
+    bash_pats = tuple(snap.get("deny_bash_patterns", ()))
+    deny_tools = tuple(snap.get("deny_tools", ()))
+    allow_tools = tuple(snap.get("allow_tools", ()))
+
+    cwd = data.get("cwd") if isinstance(data.get("cwd"), str) else None
+    # Roles without the owner's bypass or an admin's role-deny bypass
+    # write only inside the session's folder and scratchpad (roadmap
+    # 8.50). The folder is the hook payload's cwd — Claude Code's, never
+    # the tool input's. A snapshot that predates the field is confined.
+    confined = snap.get("confine_writes") is not False
+    wide_cwd = confined and _cwd_is_wide(cwd)
+    write_roots = (
+        _write_roots(cwd, data.get("session_id"), wide_cwd)
+        if confined else None
+    )
+    # The one control file a turn may read: its own session's reply
+    # context, which the prompt tells Claude to Read (session_ops).
+    readable = (str(reply_context_path(session)),) if session else ()
+    # A role without can_manage is held to its members' root folder: no
+    # write outside it, no read in the home folder outside it.
+    home_read_roots = None
+    root_cwd = False
+    root = snap.get("root")
+    if root is not None:
+        write_roots, home_read_roots, root_cwd = _root_bounds(
+            cwd, data.get("session_id"), root, confined, wide_cwd, readable)
+
+    reason = (
+        safety.path_violation(tool_name, tool_input, no_access, no_write,
+                              cwd=cwd, write_roots=write_roots,
+                              readable=readable,
+                              wide_cwd=wide_cwd,
+                              home_read_roots=home_read_roots,
+                              root_cwd=root_cwd)
+        or (timed_check.bash_violation(tool_input.get("command", ""), bash_pats)
+            if tool_name in safety.SHELL_COMMAND_TOOLS else None)
+        or safety.tool_violation(tool_name, deny_tools, allow_tools)
+        # The claude.ai artifacts connector reads the owner's whole account:
+        # only the owner's rights (the bypass above) may use it.
+        or safety.artifacts_violation(tool_name, tool_input)
+    )
+    if (not reason and tool_name == "SendMessage" and confined
+            and not _target_is_aipager_session(tool_input.get("to"))):
+        # A confined role a policy gave SendMessage may only write to a
+        # session aipager runs, where its message is held to its own
+        # rights. A Claude session aipager does not manage would run the
+        # text with no rules at all.
+        reason = safety.SEND_UNMANAGED_REASON
+    return reason
+
+
 def _decide(data: dict):
     info = _cur["info"]
     tool_name = data.get("tool_name", "")
@@ -2987,7 +3081,8 @@ def _decide(data: dict):
                 "soft": True}
 
     early = _with_own_turn(session, _readable_snapshot(session), data)
-    pin = read_pin(session, agent_id) if (session and agent_id) else None
+    pin = _agent_pin(session, agent_id, path) if (session and agent_id) else None
+    info["agent_pin"] = pin
 
     # Owner short-circuit: an owner's turn is allowed whatever the origin,
     # so the transcript is not scanned. Not for a turn whose origin must
@@ -3127,6 +3222,7 @@ def _decide(data: dict):
 
     # Phase C: a background agent is held to the strictest of the rights
     # it was launched with (its pin) and the session's current ones.
+    before_pin = current
     pinned = _pin_rules(pin)
     if pinned is not None:
         current = safety_rules(merge_snapshots([current, pinned]))
@@ -3160,65 +3256,27 @@ def _decide(data: dict):
     if halted is not None:
         return halted
 
-    no_access = tuple(snap.get("deny_paths_no_access", ()))
-    no_write = tuple(snap.get("deny_paths_no_write", ()))
-    bash_pats = tuple(snap.get("deny_bash_patterns", ()))
-    deny_tools = tuple(snap.get("deny_tools", ()))
-    allow_tools = tuple(snap.get("allow_tools", ()))
-
     cwd = data.get("cwd") if isinstance(data.get("cwd"), str) else None
-    # Roles without the owner's bypass or an admin's role-deny bypass
-    # write only inside the session's folder and scratchpad (roadmap
-    # 8.50). The folder is the hook payload's cwd — Claude Code's, never
-    # the tool input's. A snapshot that predates the field is confined.
     confined = snap.get("confine_writes") is not False
-    wide_cwd = confined and _cwd_is_wide(cwd)
-    write_roots = (
-        _write_roots(cwd, data.get("session_id"), wide_cwd)
-        if confined else None
-    )
-    # The one control file a turn may read: its own session's reply
-    # context, which the prompt tells Claude to Read (session_ops).
-    readable = (str(reply_context_path(session)),) if session else ()
-    # A role without can_manage is held to its members' root folder: no
-    # write outside it, no read in the home folder outside it.
-    home_read_roots = None
-    root_cwd = False
     root = snap.get("root")
-    if root is not None:
-        write_roots, home_read_roots, root_cwd = _root_bounds(
-            cwd, data.get("session_id"), root, confined, wide_cwd, readable)
-        if tool_name == send_check.SEND_TOOL:
-            # A member sends only files inside its own folder: no
-            # scratchpad and no outside-home exception, unlike its reads.
-            sent = _send_root_block(data, root, confined, wide_cwd)
-            if sent is not None:
-                if info.get("peer_waiting") or info.get("loop_waiting"):
-                    return {"tool": tool_name,
-                            "reason": peer_auth.SOFT_DENY_REASON, "soft": True}
-                return sent
+    if root is not None and tool_name == send_check.SEND_TOOL:
+        # A member sends only files inside its own folder: no scratchpad
+        # and no outside-home exception, unlike its reads.
+        sent = _send_root_block(data, root, confined, confined and _cwd_is_wide(cwd))
+        if sent is not None:
+            if info.get("peer_waiting") or info.get("loop_waiting"):
+                return {"tool": tool_name,
+                        "reason": peer_auth.SOFT_DENY_REASON, "soft": True}
+            return sent
 
-    reason = (
-        safety.path_violation(tool_name, tool_input, no_access, no_write,
-                              cwd=cwd, write_roots=write_roots,
-                              readable=readable,
-                              wide_cwd=wide_cwd,
-                              home_read_roots=home_read_roots,
-                              root_cwd=root_cwd)
-        or (timed_check.bash_violation(tool_input.get("command", ""), bash_pats)
-            if tool_name in safety.SHELL_COMMAND_TOOLS else None)
-        or safety.tool_violation(tool_name, deny_tools, allow_tools)
-        # The claude.ai artifacts connector reads the owner's whole account:
-        # only the owner's rights (the bypass above) may use it.
-        or safety.artifacts_violation(tool_name, tool_input)
-    )
-    if (not reason and tool_name == "SendMessage" and confined
-            and not _target_is_aipager_session(tool_input.get("to"))):
-        # A confined role a policy gave SendMessage may only write to a
-        # session aipager runs, where its message is held to its own
-        # rights. A Claude session aipager does not manage would run the
-        # text with no rules at all.
-        reason = safety.SEND_UNMANAGED_REASON
+    reason = _reason_under(snap, data, session)
+    if (reason and isinstance(pin, dict) and pin.get("unknown") is True
+            and (before_pin.get("bypass_safety") is True
+                 or _reason_under(before_pin, data, session) is None)):
+        # Nobody can say whose this agent is, and the turn itself would let
+        # the call through: only this call is refused. One the turn forbids
+        # anyway is refused as such.
+        return {"tool": tool_name, "reason": peer_auth.AGENT_UNKNOWN_REASON, "soft": True}
     if reason and info.get("notice_unproven"):
         return {"tool": tool_name, "reason": peer_auth.NOTICE_UNPROVEN_REASON,
                 "soft": True}
