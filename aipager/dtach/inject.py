@@ -1600,6 +1600,18 @@ def _describe_dtach_failure(returncode: int, stderr: str) -> str:
 _PROBE_WAIT_SECONDS = 25.0
 _PROBE_WAIT_STEP = 0.2
 
+# A Claude Code that is closing reads ~/.claude.json, changes its copy and
+# writes it back: one that read it just before aipager wrote the start-up
+# answers puts the old file over them, 19 ms later when it was measured
+# (2026-12-28, 2.1.358). The new session then asks "Trust this folder?", the
+# first message lands on "No, exit", and the session is gone. So the answers
+# have to stay in the file for _ANSWERS_KEEP_STEPS looks in a row before the
+# session starts; lost ones are written again, for at most _ANSWERS_MAX_STEPS
+# looks in all.
+_ANSWERS_STEP = 0.05
+_ANSWERS_KEEP_STEPS = 8
+_ANSWERS_MAX_STEPS = 60
+
 
 def mods_unknown():
     """Why a launch stops when :class:`hook_guard.ModsUnknownError` says so."""
@@ -1608,6 +1620,33 @@ def mods_unknown():
                "aipager could not check whether a Claude Code mod would get around its safety "
                "check, so it did not start the session. aipager's log says why.",
                note="A mod is a Claude Code plugin that can change what Claude Code does")
+
+
+async def _keep_start_answers(name: str, trust: str | None, env: dict, cwd: str) -> None:
+    """Right before a session starts, after its start-up answers were
+    written: wait until they stay written. Only the answers
+    :func:`aipager.claude_bootstrap.prepare_session_start` gives anyway are
+    written again, by the same rules. The first look reads the file; after
+    that it is read only when it changed since the last look that found the
+    answers in it."""
+    from aipager import claude_bootstrap
+    kept, seen = 0, None
+    for _ in range(_ANSWERS_MAX_STEPS):
+        await asyncio.sleep(_ANSWERS_STEP)
+        now = claude_bootstrap.global_config_stamp(env, cwd)    # before the read
+        if now is None or now != seen:
+            again = claude_bootstrap.prepare_session_start(trust, env, cwd=cwd)
+            if again:
+                log.info("[%s] another Claude Code overwrote the start-up answers (%s); "
+                         "written again", name, ", ".join(again))
+                kept = 0
+                continue
+            seen = now
+        kept += 1
+        if kept >= _ANSWERS_KEEP_STEPS:
+            return
+    log.warning("[%s] the start-up answers for Claude Code keep being overwritten - "
+                "starting anyway", name)
 
 
 async def launch_session(
@@ -1829,6 +1868,8 @@ async def launch_session(
     if waited:
         log.info("[%s] waited %.1fs for Claude Code's credential check before starting",
                  name, waited)
+    answered = False
+    trust = None
     try:
         claude_bootstrap.ensure_session_hooks(paths)
         trust = launch_cwd
@@ -1838,6 +1879,7 @@ async def launch_session(
                      "- not marked trusted for Claude Code", name)
         for change in claude_bootstrap.prepare_session_start(trust, session_env,
                                                              cwd=launch_cwd):
+            answered = True
             if change == "trusted":
                 log.info("[%s] marked the session's folder trusted for Claude Code", name)
             elif change == "key-approved":
@@ -1856,10 +1898,8 @@ async def launch_session(
     exit_prefix, exit_suffix = claude_launch.exit_record(_EXIT_VAR)
     # Hooks on and the variables that could fake or skip them pinned, over
     # whatever the folder's own Claude Code settings say (aipager.hook_guard).
-    # Worked out after the start-up answers above are written: the folder's
-    # trust is written as late before the start as it was, so a Claude Code
-    # process rewriting ~/.claude.json at that moment (the daemon's start-up
-    # auth probe) has the same small window as before.
+    # Worked out after the start-up answers above are written; right before
+    # the start they are looked at once more (_keep_start_answers).
     from aipager import hook_guard
     try:
         guard = hook_guard.launch_settings(session_env, session=f"claude-{name}",
@@ -1890,6 +1930,13 @@ async def launch_session(
         f"--append-system-prompt {shlex.quote(sys_prompt)} ; "
         f"{exit_suffix}"
     )
+
+    if answered:
+        try:
+            await _keep_start_answers(name, trust, session_env, launch_cwd)
+        except Exception:
+            log.warning("[%s] could not look after Claude Code's start-up answers", name,
+                        exc_info=True)
 
     try:
         proc = await _create_subprocess_exec(

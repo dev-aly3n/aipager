@@ -716,6 +716,16 @@ def prepare_session_start(folder: str | None, env: Mapping[str, str], *,
     return list(done) if wrote else []
 
 
+def global_config_stamp(env: Mapping[str, str], cwd: str) -> tuple[int, int, int] | None:
+    """What tells one state of Claude Code's global config for *env* from
+    the next (the file :func:`prepare_session_start` writes); None when
+    there is none or it cannot be looked at."""
+    try:
+        return _stamp(Path(os.path.realpath(claude_paths.locate(env, cwd=cwd).global_config)))
+    except OSError:
+        return None
+
+
 def _log_relative(paths: claude_paths.ClaudePaths) -> None:
     """A relative CLAUDE_CONFIG_DIR puts Claude Code's files inside each
     session's own folder: aipager writes none of them there."""

@@ -734,3 +734,112 @@ def test_launch_goes_on_when_trusting_raises(claude_json, tmp_path, monkeypatch,
 
     assert ok, err
     assert seen["cwd"] == str(tmp_path)
+
+
+# ---- a closing Claude Code writes its old copy over the answers ------------------
+
+class _Closing:
+    """Another Claude Code that writes *old* back right before the looks in
+    *at* (1 is the first look after the answers were written)."""
+
+    def __init__(self, monkeypatch, path: Path, old: bytes, at):
+        self.looks = 0
+        real = claude_bootstrap.global_config_stamp
+
+        def look(env, cwd):
+            self.looks += 1
+            if self.looks in at:
+                temp = path.with_name("other")
+                temp.write_bytes(old)
+                os.replace(temp, path)
+            return real(env, cwd)
+        monkeypatch.setattr(claude_bootstrap, "global_config_stamp", look)
+        monkeypatch.setattr(dtach_inject, "_ANSWERS_STEP", 0)
+
+
+@pytest.mark.parametrize("at", [{1}, {2}, {8}, {1, 2, 3}, {8, 16}],
+                         ids=["at once", "later", "at the last look", "three times", "twice, late"])
+def test_an_answer_written_over_is_there_again_when_the_session_starts(
+        claude_json, tmp_path, monkeypatch, run_async, at):
+    """Measured 2026-12-28: a session started in the second another one ended
+    asked "Trust this folder?" and was gone with the first message."""
+    old = _write(claude_json, {"oauthAccount": {"x": 1}, "numStartups": 7})
+    other = _Closing(monkeypatch, claude_json, old, at)
+    seen: dict = {}
+    _spawn_recorder(monkeypatch, seen, claude_json)
+
+    ok, err = run_async(dtach_inject.launch_session("ft6", mode="ask", cwd=str(tmp_path)))
+
+    assert ok, err
+    at_spawn = json.loads(seen["claude_json_at_spawn"])
+    assert at_spawn["projects"][str(tmp_path)]["hasTrustDialogAccepted"] is True
+    assert at_spawn["numStartups"] == 7
+    # As many quiet looks as ever after the last time.
+    assert other.looks == max(at) + dtach_inject._ANSWERS_KEEP_STEPS
+
+
+def test_what_another_claude_writes_beside_the_answers_stays(
+        claude_json, tmp_path, monkeypatch, run_async):
+    _write(claude_json, {"numStartups": 7})
+    theirs = json.dumps({"numStartups": 8, "projects": {str(tmp_path): {
+        "hasTrustDialogAccepted": True, "lastCost": 3}}}).encode()
+    _Closing(monkeypatch, claude_json, theirs, {3})
+    seen: dict = {}
+    _spawn_recorder(monkeypatch, seen, claude_json)
+
+    ok, err = run_async(dtach_inject.launch_session("ft7", mode="ask", cwd=str(tmp_path)))
+
+    assert ok, err
+    assert seen["claude_json_at_spawn"] == theirs
+
+
+def test_no_wait_when_there_was_nothing_to_answer(claude_json, tmp_path, monkeypatch, run_async):
+    raw = _write(claude_json, {"hasCompletedOnboarding": True, "projects": {
+        str(tmp_path): {"hasTrustDialogAccepted": True}}})
+    other = _Closing(monkeypatch, claude_json, raw, set())
+    seen: dict = {}
+    _spawn_recorder(monkeypatch, seen, claude_json)
+
+    ok, err = run_async(dtach_inject.launch_session("ft8", mode="ask", cwd=str(tmp_path)))
+
+    assert ok, err
+    assert other.looks == 0 and seen["claude_json_at_spawn"] == raw
+
+
+def test_a_file_that_is_always_written_over_does_not_hold_the_start(
+        claude_json, tmp_path, monkeypatch, run_async, caplog):
+    old = _write(claude_json, {"numStartups": 7})
+    other = _Closing(monkeypatch, claude_json, old, set(range(1, 1000)))
+    seen: dict = {}
+    _spawn_recorder(monkeypatch, seen, claude_json)
+
+    with caplog.at_level(logging.WARNING):
+        ok, err = run_async(dtach_inject.launch_session("ft9", mode="ask", cwd=str(tmp_path)))
+
+    assert ok, err
+    assert other.looks == dtach_inject._ANSWERS_MAX_STEPS
+    assert "keep being overwritten" in caplog.text
+
+
+def test_a_folder_not_trusted_on_purpose_is_not_trusted_by_the_second_look(
+        claude_json, tmp_path, monkeypatch, run_async):
+    raw = _write(claude_json, {"hasCompletedOnboarding": True})
+    _Closing(monkeypatch, claude_json, raw, {2})
+    run_async(dtach_inject._keep_start_answers("ft10", None, {}, str(tmp_path)))
+    assert claude_json.read_bytes() == raw
+
+
+def test_a_failing_look_does_not_stop_the_start(claude_json, tmp_path, monkeypatch, run_async):
+    _write(claude_json, {})
+
+    def _boom(env, cwd):
+        raise RuntimeError("boom")
+    monkeypatch.setattr(claude_bootstrap, "global_config_stamp", _boom)
+    monkeypatch.setattr(dtach_inject, "_ANSWERS_STEP", 0)
+    seen: dict = {}
+    _spawn_recorder(monkeypatch, seen, claude_json)
+
+    ok, err = run_async(dtach_inject.launch_session("ft11", mode="ask", cwd=str(tmp_path)))
+
+    assert ok, err
+    assert json.loads(seen["claude_json_at_spawn"])["projects"][str(tmp_path)]
