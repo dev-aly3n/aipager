@@ -54,6 +54,18 @@ def _reactions_send_at_once(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def real_answers_step(monkeypatch):
+    """A launch watches Claude Code's start-up answers for about 0.4 s when
+    it had to write them (``inject._keep_start_answers``). No pause between
+    the looks here, or every launch in a test would take that long; the
+    value is the real pause."""
+    from aipager.dtach import inject
+    real = inject._ANSWERS_STEP
+    monkeypatch.setattr(inject, "_ANSWERS_STEP", 0)
+    return real
+
+
+@pytest.fixture(autouse=True)
 def _forget_tasks_a_test_left_running():
     """Drop the background tasks a test left pending when its event loop
     stopped. ``notify._BACKGROUND_TASKS`` and ``animation._CARD_TASKS`` are

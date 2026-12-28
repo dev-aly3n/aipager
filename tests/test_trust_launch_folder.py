@@ -754,7 +754,6 @@ class _Closing:
                 os.replace(temp, path)
             return real(env, cwd)
         monkeypatch.setattr(claude_bootstrap, "global_config_stamp", look)
-        monkeypatch.setattr(dtach_inject, "_ANSWERS_STEP", 0)
 
 
 @pytest.mark.parametrize("at", [{1}, {2}, {8}, {1, 2, 3}, {8, 16}],
@@ -809,7 +808,8 @@ def test_no_wait_when_there_was_nothing_to_answer(claude_json, tmp_path, monkeyp
 def test_a_file_that_is_always_written_over_does_not_hold_the_start(
         claude_json, tmp_path, monkeypatch, run_async, caplog):
     old = _write(claude_json, {"numStartups": 7})
-    other = _Closing(monkeypatch, claude_json, old, set(range(1, 1000)))
+    monkeypatch.setattr(dtach_inject, "_ANSWERS_MAX_SECONDS", 0.2)
+    other = _Closing(monkeypatch, claude_json, old, range(1, 5000))     # then it would be left alone
     seen: dict = {}
     _spawn_recorder(monkeypatch, seen, claude_json)
 
@@ -817,8 +817,73 @@ def test_a_file_that_is_always_written_over_does_not_hold_the_start(
         ok, err = run_async(dtach_inject.launch_session("ft9", mode="ask", cwd=str(tmp_path)))
 
     assert ok, err
-    assert other.looks == dtach_inject._ANSWERS_MAX_STEPS
+    assert other.looks > 1
     assert "keep being overwritten" in caplog.text
+
+
+@pytest.mark.parametrize("at", [1, 4])
+def test_a_file_gone_during_the_looks_is_written_again(claude_json, tmp_path, monkeypatch,
+                                                       run_async, at):
+    _write(claude_json, {})
+    looks = []
+    real = claude_bootstrap.global_config_stamp
+
+    def look(env, cwd):
+        looks.append(1)
+        if len(looks) == at:
+            claude_json.unlink()
+        return real(env, cwd)
+    monkeypatch.setattr(claude_bootstrap, "global_config_stamp", look)
+    seen: dict = {}
+    _spawn_recorder(monkeypatch, seen, claude_json)
+
+    ok, err = run_async(dtach_inject.launch_session("ft12", mode="ask", cwd=str(tmp_path)))
+
+    assert ok, err
+    at_spawn = json.loads(seen["claude_json_at_spawn"])
+    assert at_spawn["projects"][str(tmp_path)]["hasTrustDialogAccepted"] is True
+
+
+@pytest.mark.parametrize("stat_fails", [False, True])
+def test_a_quiet_file_is_read_once_more_not_at_every_look(claude_json, tmp_path, monkeypatch,
+                                                          run_async, stat_fails):
+    """It holds Claude Code's whole config and can be megabytes."""
+    _write(claude_json, {})
+    reads = []
+    real = claude_bootstrap.prepare_session_start
+    monkeypatch.setattr(claude_bootstrap, "prepare_session_start",
+                        lambda *a, **kw: reads.append(1) or real(*a, **kw))
+    if stat_fails:
+        real_stamp = claude_bootstrap._stamp
+
+        def stamp(path):
+            if not writing:
+                raise PermissionError("no")
+            return real_stamp(path)
+        writing: list = []
+        real_update = claude_bootstrap._update_json
+
+        def update(*a, **kw):
+            writing.append(1)
+            try:
+                return real_update(*a, **kw)
+            finally:
+                writing.pop()
+        monkeypatch.setattr(claude_bootstrap, "_stamp", stamp)
+        monkeypatch.setattr(claude_bootstrap, "_update_json", update)
+    seen: dict = {}
+    _spawn_recorder(monkeypatch, seen, claude_json)
+
+    ok, err = run_async(dtach_inject.launch_session("ft13", mode="ask", cwd=str(tmp_path)))
+
+    assert ok, err
+    assert len(reads) == 2      # the answers themselves, and the first look
+
+
+def test_the_answers_are_watched_long_enough(real_answers_step):
+    """A closing Claude Code wrote 19 ms after them (2026-12-28)."""
+    assert real_answers_step * dtach_inject._ANSWERS_KEEP_STEPS >= 0.3
+    assert dtach_inject._ANSWERS_MAX_SECONDS >= 5 * real_answers_step
 
 
 def test_a_folder_not_trusted_on_purpose_is_not_trusted_by_the_second_look(
@@ -835,7 +900,6 @@ def test_a_failing_look_does_not_stop_the_start(claude_json, tmp_path, monkeypat
     def _boom(env, cwd):
         raise RuntimeError("boom")
     monkeypatch.setattr(claude_bootstrap, "global_config_stamp", _boom)
-    monkeypatch.setattr(dtach_inject, "_ANSWERS_STEP", 0)
     seen: dict = {}
     _spawn_recorder(monkeypatch, seen, claude_json)
 

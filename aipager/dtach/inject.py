@@ -1606,11 +1606,10 @@ _PROBE_WAIT_STEP = 0.2
 # (2026-12-28, 2.1.358). The new session then asks "Trust this folder?", the
 # first message lands on "No, exit", and the session is gone. So the answers
 # have to stay in the file for _ANSWERS_KEEP_STEPS looks in a row before the
-# session starts; lost ones are written again, for at most _ANSWERS_MAX_STEPS
-# looks in all.
+# session starts; lost ones are written again, for at most _ANSWERS_MAX_SECONDS.
 _ANSWERS_STEP = 0.05
 _ANSWERS_KEEP_STEPS = 8
-_ANSWERS_MAX_STEPS = 60
+_ANSWERS_MAX_SECONDS = 5.0
 
 
 def mods_unknown():
@@ -1631,7 +1630,8 @@ async def _keep_start_answers(name: str, trust: str | None, env: dict, cwd: str)
     answers in it."""
     from aipager import claude_bootstrap
     kept, seen = 0, None
-    for _ in range(_ANSWERS_MAX_STEPS):
+    until = time.monotonic() + _ANSWERS_MAX_SECONDS
+    while time.monotonic() < until:
         await asyncio.sleep(_ANSWERS_STEP)
         now = claude_bootstrap.global_config_stamp(env, cwd)    # before the read
         if now is None or now != seen:
