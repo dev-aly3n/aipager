@@ -436,29 +436,30 @@ def _stand_in(tmp_path, binary, url):
 
 
 def _run_guard(pid, record, token, binary, url):
-    """Run the real guard and wait until its backgrounded body is done
-    (no process left whose command line names this test's record; a /proc
-    scan, so Linux only, like its callers)."""
-    subprocess.run(["sh", "-c", tm._GUARD_SCRIPT, "guard", str(pid), str(record),
-                    token, "0", binary, url], timeout=10, check=False)
-    needle = str(record).encode()
+    """Run the real guard and wait until its backgrounded body is done: no
+    process left in the session it was started in (/proc, so Linux only,
+    like its callers). Not by looking for its command line: that is empty
+    for a moment while a process starts its next program, and the body's
+    last step was then still to come, in 1 of 100 runs on a busy machine."""
+    outer = subprocess.Popen(["sh", "-c", tm._GUARD_SCRIPT, "guard", str(pid), str(record),
+                              token, "0", binary, url], start_new_session=True)
+    session = str(outer.pid).encode()       # its first process gives it its number
+    outer.wait(timeout=10)
     end = time.monotonic() + 10
     while time.monotonic() < end:
-        busy = False
-        for entry in os.listdir("/proc"):
-            if not entry.isdigit():
-                continue
-            try:
-                with open(f"/proc/{entry}/cmdline", "rb") as fh:
-                    if needle in fh.read():
-                        busy = True
-                        break
-            except OSError:
-                continue
-        if not busy:
+        if not any(_session_of(entry) == session for entry in os.listdir("/proc")
+                   if entry.isdigit()):
             return
         time.sleep(0.01)
     raise AssertionError("the guard never finished")
+
+
+def _session_of(pid: str) -> bytes | None:
+    try:
+        with open(f"/proc/{pid}/stat", "rb") as fh:
+            return fh.read().rpartition(b")")[2].split()[3]     # state ppid pgrp session
+    except (OSError, IndexError):
+        return None
 
 
 @linux_only
