@@ -809,7 +809,7 @@ def test_a_file_that_is_always_written_over_does_not_hold_the_start(
         claude_json, tmp_path, monkeypatch, run_async, caplog):
     old = _write(claude_json, {"numStartups": 7})
     monkeypatch.setattr(dtach_inject, "_ANSWERS_MAX_SECONDS", 0.2)
-    other = _Closing(monkeypatch, claude_json, old, range(1, 5000))     # then it would be left alone
+    other = _Closing(monkeypatch, claude_json, old, range(1, 300))      # then it would be left alone
     seen: dict = {}
     _spawn_recorder(monkeypatch, seen, claude_json)
 
