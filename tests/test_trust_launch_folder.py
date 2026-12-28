@@ -880,6 +880,47 @@ def test_a_quiet_file_is_read_once_more_not_at_every_look(claude_json, tmp_path,
     assert len(reads) == 2      # the answers themselves, and the first look
 
 
+def test_with_the_real_pause_a_write_100_ms_later_is_noticed(
+        claude_json, tmp_path, monkeypatch, run_async, real_answers_step):
+    """Without the pause all the looks would be over in a millisecond."""
+    import threading
+    monkeypatch.setattr(dtach_inject, "_ANSWERS_STEP", real_answers_step)
+    old = _write(claude_json, {"numStartups": 7})
+    timers = []
+    written_over = threading.Event()
+
+    def write_over():
+        temp = claude_json.with_name("other")
+        temp.write_bytes(old)
+        os.replace(temp, claude_json)
+        written_over.set()
+    real = claude_bootstrap.prepare_session_start
+
+    def prepare(*a, **kw):
+        done = real(*a, **kw)
+        if not timers:
+            timers.append(threading.Timer(0.1, write_over))
+            timers[0].start()
+        return done
+    monkeypatch.setattr(claude_bootstrap, "prepare_session_start", prepare)
+    seen: dict = {}
+    _spawn_recorder(monkeypatch, seen, claude_json)
+    spawn = dtach_inject._create_subprocess_exec
+
+    async def spawned(*a, **kw):
+        seen["after the write"] = written_over.is_set()
+        return await spawn(*a, **kw)
+    monkeypatch.setattr(dtach_inject, "_create_subprocess_exec", spawned)
+
+    ok, err = run_async(dtach_inject.launch_session("ft14", mode="ask", cwd=str(tmp_path)))
+    timers[0].join()
+
+    assert ok, err
+    assert seen["after the write"] is True
+    at_spawn = json.loads(seen["claude_json_at_spawn"])
+    assert at_spawn["projects"][str(tmp_path)]["hasTrustDialogAccepted"] is True
+
+
 def test_the_answers_are_watched_long_enough(real_answers_step):
     """A closing Claude Code wrote 19 ms after them (2026-12-28)."""
     assert real_answers_step * dtach_inject._ANSWERS_KEEP_STEPS >= 0.3
