@@ -1,6 +1,6 @@
 pkgbase = aipager
 	pkgdesc = Telegram remote-control daemon for Claude Code CLI sessions
-	pkgver = 1.10.7
+	pkgver = 1.10.8
 	pkgrel = 1
 	url = https://aipager.run
 	arch = any
@@ -20,7 +20,7 @@ pkgbase = aipager
 	depends = dtach
 	optdepends = claude-code: required at runtime; install separately via npm
 	optdepends = faster-whisper: optional voice input transcription
-	source = https://files.pythonhosted.org/packages/source/a/aipager/aipager-1.10.7.tar.gz
-	sha256sums = 19021bc0912fd909b0f75c07aaf1ee09f8c50f62e1f27738a3be402b077b44df
+	source = https://files.pythonhosted.org/packages/source/a/aipager/aipager-1.10.8.tar.gz
+	sha256sums = 3c821d3d7a9a66dc9d05d550988e0afafdccf18966885b812a22bd16f2ea1b75
 
 pkgname = aipager
