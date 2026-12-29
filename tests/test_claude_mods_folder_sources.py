@@ -42,13 +42,13 @@ def place(tmp_path):
         "plugins": [{"name": "modal", "source": "./modal", "description": "d"}]})
     copy = _plugin(tmp_path / "cache" / "modal", PLAIN)
 
-    def install(*, source="directory", rel="./modal", where=market):
+    def install(*, source="directory", rel="./modal", where=market, listing=None):
         rec = {"scope": "user", "installPath": str(copy),
                "entryDeclarations": {"strict": True, **({"relativeSource": rel} if rel else {})}}
         _json(home / "plugins" / "installed_plugins.json",
               {"version": 2, "plugins": {"modal@team": [rec]}})
-        path = str(market / ".claude-plugin" / "marketplace.json") if source == "file" \
-            else str(market)
+        path = str(listing or market / ".claude-plugin" / "marketplace.json") \
+            if source == "file" else str(market)
         _json(home / "plugins" / "known_marketplaces.json", {"team": {
             "source": {"source": source, "path": path}, "installLocation": str(where)}})
 
@@ -120,3 +120,62 @@ def test_a_marketplace_folder_that_is_not_an_absolute_path_counts_as_a_mod(
     _plugin(place.market / "modal", PLAIN)
     place.install(where=Path("market"))
     assert place.off() == {"modal@team": False}
+
+
+def _listing(path, source):
+    _json(path, {"name": "team", "owner": {"name": "x"},
+                 "plugins": [{"name": "modal", "source": source, "description": "d"}]})
+    return path
+
+
+def test_a_marketplace_file_at_a_place_of_its_own_is_the_one_read(place, tmp_path):
+    """An older install (no relative path recorded) of a marketplace added
+    as a file that is not ``.claude-plugin/marketplace.json``."""
+    _plugin(place.market / "elsewhere", MOD)
+    own = _listing(tmp_path / "lists" / "team.json", "./elsewhere")
+    place.install(source="file", rel=None, listing=own)
+    assert place.off() == {"modal@team": False}
+
+
+def test_a_plugin_the_marketplace_moved_after_the_install_is_looked_at_in_both_places(place):
+    _plugin(place.market / "modal", PLAIN)
+    _plugin(place.market / "new", MOD)
+    _listing(place.market / ".claude-plugin" / "marketplace.json", "./new")
+    place.install()
+    assert place.off() == {"modal@team": False}
+    _plugin(place.market / "modal", MOD)
+    _plugin(place.market / "new", PLAIN)
+    assert place.off() == {"modal@team": False}
+
+
+def test_a_marketplace_file_nobody_can_read_hides_the_folder(place):
+    """With the relative path recorded the folder is known all the same."""
+    _plugin(place.market / "modal", PLAIN)
+    (place.market / ".claude-plugin" / "marketplace.json").write_text("{")
+    place.install()
+    assert place.off() == {}
+    place.install(rel=None)
+    assert place.off() == {"modal@team": False}
+
+
+def test_a_list_of_marketplaces_nobody_can_read_counts_every_plugin_as_a_mod(place, caplog):
+    place.install()
+    known = place.home / "plugins" / "known_marketplaces.json"
+    known.write_text("{")
+    assert place.off() == {"modal@team": False}
+    assert "list of marketplaces" in caplog.text
+    known.unlink()
+    assert place.off() == {}
+
+
+def test_a_marketplace_file_is_read_once_for_all_its_plugins(place, monkeypatch):
+    """A big one took a second and a half with 300 plugins."""
+    place.install(rel=None)
+    listed = place.home / "plugins" / "installed_plugins.json"
+    data = json.loads(listed.read_text())
+    data["plugins"] = {f"p{n}@team": data["plugins"]["modal@team"] for n in range(5)}
+    listed.write_text(json.dumps(data))
+    reads, real = [], claude_mods._object
+    monkeypatch.setattr(claude_mods, "_object", lambda p: reads.append(p.name) or real(p))
+    assert place.off() == {}
+    assert reads.count("marketplace.json") == 1

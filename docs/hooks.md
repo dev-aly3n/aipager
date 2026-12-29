@@ -93,9 +93,10 @@ one `--settings` of aipager's, which Claude Code applies over both:
   aipager cannot work out which mods there are, the session does not
   start. A plugin installed from a marketplace added as a folder or as its
   `marketplace.json` file is looked at in that folder too, since Claude
-  Code reads it from there and not from its installed copy. Not covered: `--plugin-url`, a plugin synced from claude.ai, a
-  mod that is added while a session runs (restart the session after adding
-  a plugin), and one that your organization's managed settings enable.
+  Code reads it from there and not from its installed copy. Not covered:
+  `--plugin-url`, a plugin synced from claude.ai, a mod that is added while
+  a session runs (restart the session after adding a plugin), and one that
+  your organization's managed settings enable.
 
 A `--settings` you pass yourself (`aipager session api -- --settings
 file.json`, inline JSON or a file) is folded into aipager's, since Claude

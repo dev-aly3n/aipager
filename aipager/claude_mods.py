@@ -135,11 +135,17 @@ def _names(root: Path) -> set[str]:
 _LOCAL_SOURCES = ("directory", "file")
 
 
-def _folder_sources(home: Path) -> dict[str, tuple[Path, Path] | None]:
+def _folder_sources(home: Path) -> dict[str, tuple[Path, Path] | None] | None:
     """The marketplaces of *home* that are files on this machine, by name:
     their folder (``installLocation``) and their ``marketplace.json``;
-    None for one whose folder is not an absolute path."""
-    data = _object_or_empty(home / "known_marketplaces.json")
+    None for one whose folder is not an absolute path. None for all of them
+    when the list is there and cannot be read."""
+    try:
+        data = _object(home / "known_marketplaces.json") or {}
+    except _Unreadable:
+        log.warning("cannot read Claude Code's list of marketplaces in %s: every "
+                    "installed plugin counts as a mod", home)
+        return None
     out: dict[str, tuple[Path, Path] | None] = {}
     for name, rec in data.items():
         source = rec.get("source") if isinstance(rec, dict) else None
@@ -158,9 +164,9 @@ def _folder_sources(home: Path) -> dict[str, tuple[Path, Path] | None]:
     return out
 
 
-def _listed_source(listing: Path, plugin: str) -> str | None:
-    """Where in its marketplace's folder the marketplace file *listing*
-    puts the plugin named *plugin* now, as a relative path, or None.
+def _listed_source(data: Mapping, plugin: str) -> str | None:
+    """Where in its marketplace's folder the marketplace file (its object
+    *data*) puts the plugin named *plugin* now, as a relative path, or None.
 
     Measured with 2.1.358 (release harness test_82): a source ``./x`` is
     relative to the marketplace's folder, also when ``metadata.pluginRoot``
@@ -168,7 +174,6 @@ def _listed_source(listing: Path, plugin: str) -> str | None:
     without one Claude Code refuses the install). An absolute path and an
     object source of a kind Claude Code does not know are refused at the
     install; an object source (git, a URL) runs the installed copy."""
-    data = _object_or_empty(listing)
     plugins = data.get("plugins")
     for item in plugins if isinstance(plugins, list) else ():
         if not (isinstance(item, dict) and item.get("name") == plugin):
@@ -187,14 +192,18 @@ def _listed_source(listing: Path, plugin: str) -> str | None:
 
 
 def _roots(home: Path, key: str, rec: dict,
-           sources: Mapping[str, tuple[Path, Path] | None]) -> list[Path] | None:
+           sources: Mapping[str, tuple[Path, Path] | None] | None,
+           listings: dict[Path, Mapping | None]) -> list[Path] | None:
     """The folders Claude Code may read the installed plugin *key* from:
     its installed copy, and for a marketplace that is a folder or a file
     here the plugin's folder there (only when it is a folder: one that is
-    gone leaves the copy). The folder comes from the install record's
-    ``relativeSource``, else from the marketplace file's entry now (an
-    older install has no ``relativeSource`` and Claude Code still reads
-    the folder). None when that folder cannot be known."""
+    gone leaves the copy). That folder is named by the install record's
+    ``relativeSource`` (an older install has none) and by the marketplace
+    file's entry now; both are looked at, since the entry may have moved
+    after the install. *listings*: the marketplace files read so far (None:
+    one that cannot be read). None when the folder cannot be known."""
+    if sources is None:
+        return None
     out = []
     path = rec.get("installPath")
     if isinstance(path, str) and os.path.isabs(path):
@@ -206,13 +215,20 @@ def _roots(home: Path, key: str, rec: dict,
         return None
     folder, listing = sources[market]
     entry = rec.get("entryDeclarations")
-    rel = entry.get("relativeSource") if isinstance(entry, dict) else None
-    if not isinstance(rel, str):
-        rel = _listed_source(listing, plugin)
-    if isinstance(rel, str):
-        where = Path(os.path.normpath(folder / rel))
-        if where.is_dir():
-            out.append(where)
+    recorded = entry.get("relativeSource") if isinstance(entry, dict) else None
+    if listing not in listings:
+        try:
+            listings[listing] = _object(listing) or {}
+        except _Unreadable:
+            listings[listing] = None
+    data = listings[listing]
+    if data is None and not isinstance(recorded, str):
+        return None
+    for rel in (recorded, _listed_source(data or {}, plugin)):
+        if isinstance(rel, str):
+            where = Path(os.path.normpath(folder / rel))
+            if where not in out and where.is_dir():
+                out.append(where)
     return out
 
 
@@ -228,6 +244,7 @@ def _installed(plugin_folders: Iterable[Path]) -> dict[str, bool]:
             continue
         plugins = (data or {}).get("plugins")
         sources = _folder_sources(home) if plugins else {}
+        listings: dict[Path, Mapping | None] = {}
         for key, records in (plugins.items() if isinstance(plugins, dict) else ()):
             for rec in records if isinstance(records, list) else [records]:
                 if not isinstance(rec, dict):
@@ -235,12 +252,10 @@ def _installed(plugin_folders: Iterable[Path]) -> dict[str, bool]:
                     continue
                 entry = rec.get("entryDeclarations")
                 entry = entry if isinstance(entry, dict) else None
-                roots = _roots(home, key, rec, sources)
-                unknown = roots is None
-                roots = roots or []
+                roots = _roots(home, key, rec, sources, listings)
                 path = rec.get("installPath")
-                mod = (unknown or not roots or not isinstance(path, str)
-                       or not os.path.isabs(path) or any(has_mod(r, entry) for r in roots))
+                mod = (not roots or not isinstance(path, str) or not os.path.isabs(path)
+                       or any(has_mod(r, entry) for r in roots))
                 out[key] = out.get(key, False) or mod
     return out
 
