@@ -108,12 +108,29 @@ def protected_globs() -> tuple[str, ...]:
 
 
 def spill_globs() -> tuple[str, ...]:
-    """The hook spill folder a restricted turn may not touch: its files
-    hold other turns' events for a moment (``dtach/hook_spill.py``). It
-    sits beside the control socket, so it follows it whether or not the
-    instance is set. No ``/**``: an anchored ``**`` glob is matched as a
-    literal prefix, while ``*`` here also spans the ``/`` below it."""
-    return (os.path.join(os.path.dirname(control_socket_path()), "aipager-spill-*"),)
+    """What lies beside the control socket and a restricted turn may not
+    touch: the hook spill folder, whose files hold other turns' events for a
+    moment (``dtach/hook_spill.py``), and the flood signals, which name other
+    chats. They follow the socket whether or not the instance is set. No
+    ``/**``: an anchored ``**`` glob is matched as a literal prefix, while
+    ``*`` here also spans the ``/`` below it."""
+    folder = os.path.dirname(control_socket_path())
+    return tuple(os.path.join(folder, name)
+                 for name in ("aipager-spill-*", "aipager-flood-*"))
+
+
+def no_write_globs() -> tuple[str, ...]:
+    """What else lies there and a restricted turn may not write: the control
+    socket itself (a folder in its place keeps aipager from starting), the
+    typing gates and the model-switch markers (one it writes itself holds the
+    session's calls up, or answers for aipager). Nothing in them is anyone
+    else's, so they are not hidden. (``/**`` after a full path is the thing
+    itself and all below it.)"""
+    socket = control_socket_path()
+    folder = os.path.dirname(socket) or "/tmp"      # as the hook and the daemon do
+    return (os.path.join(socket, "**"),
+            *(os.path.join(folder, name) for name in ("aipager-gate-*",
+                                                      "aipager-modelswitch-*")))
 
 
 def _real_home() -> str:

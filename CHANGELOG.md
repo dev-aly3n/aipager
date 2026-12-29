@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- In a session whose folder also holds aipager's control socket (`/tmp` on a system without `XDG_RUNTIME_DIR`, such as macOS or a container), a member's turn could write the small files aipager keeps beside that socket, or put a folder in the socket's place, which kept aipager from starting the next time. It could not gain rights that way. Those files and the socket can no longer be written by a restricted turn, and the ones that name other chats can no longer be read.
+
 ## [1.10.10] - 2026-12-29
 
 ### Security

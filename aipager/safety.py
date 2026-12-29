@@ -60,7 +60,8 @@ DENY_PATHS_NO_ACCESS: tuple[str, ...] = (
 ) + _instance.protected_globs() + (
     # The hook spill folder beside the control socket (roadmap 8.138): for
     # a moment its files hold other turns' whole prompts, tool inputs and
-    # answers. Present for a normal install too.
+    # answers. And the flood signals, which name other chats. Present for a
+    # normal install too.
     _instance.spill_globs()
 )
 
@@ -93,10 +94,11 @@ CREDENTIAL_PATHS: tuple[str, ...] = (
 )
 
 # ---------------------------------------------------------------------------
-# B2 — no-write paths (READ ok, block WRITE). Empty by default; reserved
-# for operator-declared project paths.
+# B2 — no-write paths (READ ok, block WRITE). aipager's control socket and
+# what else lies beside it that a turn could answer or hold a session up
+# with; the operator's own project paths are added in policy.yaml.
 # ---------------------------------------------------------------------------
-DENY_PATHS_NO_WRITE: tuple[str, ...] = ()
+DENY_PATHS_NO_WRITE: tuple[str, ...] = _instance.no_write_globs()
 
 # ---------------------------------------------------------------------------
 # Recursive searches and listings of the whole home folder or above

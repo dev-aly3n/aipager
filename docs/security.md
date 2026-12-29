@@ -991,6 +991,12 @@ Inbound:
   refuses. Files left by a daemon that stopped are deleted at the next
   start once older than 5 minutes. Restricted turns' file tools are kept
   off the folder, as off the `/tmp/claude-*` control files.
+- Restricted turns' file tools cannot write the socket itself, nor what
+  else aipager keeps beside it for a moment: the marks that keep typing and
+  tool calls apart (`aipager-gate-<session>`), the note that a model switch
+  is aipager's own (`aipager-modelswitch-<session>.json`) and the files that
+  say which chats Telegram slows down (`aipager-flood-*.json`). Those last
+  ones name other chats, so they cannot be read either.
 
 This means: the daemon is not a remote attack surface. A network-
 level attacker cannot reach it without a foothold on the host.

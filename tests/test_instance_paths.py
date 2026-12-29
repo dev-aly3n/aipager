@@ -119,8 +119,10 @@ def test_parity_with_instance_unset(tmp_path, xdg):
     env = {"XDG_RUNTIME_DIR": xdg} if xdg else {}
     out = _probe(env, tmp_path)
     assert out["runtime"] == _expected_unset(xdg or "/tmp")
-    # The hook spill folder beside the control socket (roadmap 8.138).
-    assert out["deny_no_access"] == BASE_DENY + [f"{xdg or '/tmp'}/aipager-spill-*"]
+    # The hook spill folder beside the control socket (roadmap 8.138), and the
+    # flood signals.
+    assert out["deny_no_access"] == BASE_DENY + [f"{xdg or '/tmp'}/aipager-spill-*",
+                                                 f"{xdg or '/tmp'}/aipager-flood-*"]
     assert out["spill_denied"] == dict.fromkeys(("Read", "Write", "Edit"), True)
 
 
