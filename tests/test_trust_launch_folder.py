@@ -14,6 +14,7 @@ whole, and never replaces one that changed since it read it.
 
 from __future__ import annotations
 
+import itertools
 import json
 import logging
 import os
@@ -808,7 +809,10 @@ def test_no_wait_when_there_was_nothing_to_answer(claude_json, tmp_path, monkeyp
 def test_a_file_that_is_always_written_over_does_not_hold_the_start(
         claude_json, tmp_path, monkeypatch, run_async, caplog):
     old = _write(claude_json, {"numStartups": 7})
-    monkeypatch.setattr(dtach_inject, "_ANSWERS_MAX_SECONDS", 0.2)
+    # A clock that only the looks move: a slow machine changes nothing.
+    monkeypatch.setattr(dtach_inject, "_ANSWERS_MAX_SECONDS", 5.0)
+    ticks = itertools.count()
+    monkeypatch.setattr(dtach_inject, "_answers_clock", lambda: float(next(ticks)))
     other = _Closing(monkeypatch, claude_json, old, range(1, 300))      # then it would be left alone
     seen: dict = {}
     _spawn_recorder(monkeypatch, seen, claude_json)
@@ -817,7 +821,7 @@ def test_a_file_that_is_always_written_over_does_not_hold_the_start(
         ok, err = run_async(dtach_inject.launch_session("ft9", mode="ask", cwd=str(tmp_path)))
 
     assert ok, err
-    assert other.looks > 1
+    assert other.looks == 4
     assert "keep being overwritten" in caplog.text
 
 
