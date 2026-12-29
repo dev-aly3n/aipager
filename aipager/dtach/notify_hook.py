@@ -817,13 +817,14 @@ def _start_self_woken_turn(session: str, transcript_path, prompt: str) -> bool:
     """A ``<task-notification>`` prompt with no job of *session* running
     (no turn-open mark, the last turn end settled): write the self-woken
     turn's snapshot (:func:`aipager.policy_snapshot.self_woken_snapshot`)
-    and return True. With a job running: False, nothing written (the
-    job's snapshot stays). Without the lock: the floor, as a failed
+    and return True. With a job running: False, the job's snapshot held to
+    what the wake-up reports
+    (:func:`aipager.policy_snapshot.hold_wake_in_job`). Without the lock: the floor, as a failed
     pick-up writes. An error propagates to the caller (which has already
     marked the turn for an origin check)."""
     from aipager.policy_snapshot import (
         floor_snapshot,
-        narrow_for_continuation,
+        hold_wake_in_job,
         read_snapshot,
         self_woken_snapshot,
         snapshot_lock,
@@ -832,11 +833,12 @@ def _start_self_woken_turn(session: str, transcript_path, prompt: str) -> bool:
         write_merged_snapshot,
     )
     if turn_is_open(session) or turn_ended_lately(session):
-        # The job's snapshot stays, unless it is a queued message's own
-        # turn's and this wake-up reports an earlier turn's task (a notice
-        # about another session reports none: ``enforce`` narrows its turn).
+        # The job's snapshot stays, held for this wake-up's turn to the
+        # launch rights of what it reports, worked out from the job's own
+        # rules (a stricter report never narrows the next one). A notice
+        # about another session reports none: ``enforce`` narrows its turn.
         if not _cross_session_notice(prompt):
-            narrow_for_continuation(session, prompt, transcript_path)
+            hold_wake_in_job(session, prompt, transcript_path)
         return False
     # Claude Code writes this prompt's row after this hook and before the
     # turn's first tool call (measured, 2.1.336): the turn starts here.

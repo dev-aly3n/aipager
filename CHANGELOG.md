@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- A background task's report that wakes the session, or a background agent's message to it, now runs with no more than the rights of the call that started that task. When it came less than 10 seconds after another person's turn ended, or while a job of the owner's was still waiting for a task of its own, it ran with the rights of that turn or job, so an admin's Monitor or background command could have Claude run a command with the owner's rights that the admin's own turn was refused. The owner's own work goes on as before: a stricter report holds only the turn it starts, and the next report of the owner's own task, the next `/goal` check-in and the owner's background agents keep the owner's rights. A task whose start aipager did not record keeps the rights the session has at that moment, as before.
+
 ## [1.10.8] - 2026-12-29
 
 ### Security

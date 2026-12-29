@@ -1117,6 +1117,22 @@ message's: from who really sent it, never from what it says.
   ends. When a member's session is quoted while a job of the owner's is
   still open, the rest of that job has the stricter rights too, until
   someone sends the next message.
+- **A report starts a turn of its own.** When a background task's report,
+  or a background agent's message to the conversation, wakes the session,
+  that turn has no more than the rights of the call that started the task
+  (the strictest of every task it reports) and no more than the job's own
+  rights. That holds when it comes seconds after another person's turn
+  ended and while a job of the owner's is still open. A stricter report
+  holds only the turn it starts: the next report of the owner's own task,
+  the next `/goal` check-in and the next job have their usual rights again,
+  and a background agent of the job keeps the job's rights meanwhile.
+  Whatever narrows the job (a second sender, a message from another
+  session, a policy change) still holds after such a turn. A task whose
+  start aipager did not record keeps the rights the session has at that
+  moment. Known limit: a report Claude Code takes into a turn that is
+  already running, with no prompt event of its own, does not change that
+  turn's rights (it is text the turn reads, like a file it opens), except
+  in a queued message's own turn (below).
 - **An interrupt gives nothing.** When a turn is interrupted and a
   background task of it reports later, the session goes on with the rules
   that turn had.

@@ -43,6 +43,7 @@ from aipager.policy_snapshot import (
     agent_rights,
     floor_snapshot,
     install_has_members,
+    job_rules,
     join_absorbed_peer,
     joined_record,
     joined_record_for,
@@ -3218,6 +3219,12 @@ def _decide(data: dict):
         for f in ("deny_paths_no_access", "deny_paths_no_write",
                   "deny_bash_patterns", "deny_tools", "allow_tools"):
             current[f] = list(snap.get(f) or [])
+        job = job_rules(snap) if agent_id else None
+        if job is not None:
+            # A background agent of the job is no part of the turn a report
+            # woke (``policy_snapshot.wake_in_job_snapshot``): it is held to
+            # the job's own rules, and to its own launch below.
+            current = job
     info["snapshot"] = snap
 
     # Phase C: a background agent is held to the strictest of the rights

@@ -631,6 +631,12 @@ def self_woken_snapshot(session_name: str, current, turn_start_size,
     if own is not None and "authors" in own:
         snap["drivers"] = [{"user_id": a, "label": "", "role": ""}
                            for a in own["authors"]]
+    # A wake-up that comes while this turn's job runs starts from the own
+    # rights, as one would with no job running (:func:`wake_in_job_snapshot`),
+    # not from what this wake-up's reports took away.
+    base = _with_floor_lists(safety_rules(own_rules) if own_rules is not None
+                             else safety_rules(floor_snapshot()))
+    snap[JOB_RULES_FIELD] = base
     snap["turn_origin"] = "self"
     snap["verify_origin"] = True
     sha = wake_sha(prompt)
@@ -2196,6 +2202,11 @@ def _join_running_turn(
         # none: its answer is only the running turn's own snapshot.)
         merged["loop_joins"] = [*_rule_list(cur.get("loop_joins")),
                                 safety_rules(answer)]
+    kept = job_rules(cur)
+    if kept is not None and not pure_terminal_turn(cur):
+        # The message joins the job, not only the wake-up's turn: the next
+        # wake-up starts from the job's rules with it.
+        merged[JOB_RULES_FIELD] = _strictest_rules([kept, safety_rules(answer)])
     drivers = _merge_drivers(cur.get("drivers"), answer.get("drivers"))
     if drivers:
         merged["drivers"] = drivers
@@ -2847,10 +2858,161 @@ def narrow_for_continuation(session_name: str, prompt: str, transcript_path=None
             if not parts:
                 return
             new = narrowed_snapshot(cur, parts)
-            if safety_rules(new) == safety_rules(cur):
+            if _held_rules(new) == _held_rules(cur):
                 return
             write_merged_snapshot(session_name, new)
     log.warning("could not hold %s to the rights of an earlier turn's task",
+                session_name)
+
+
+# ---------------------------------------------------------------------------
+# A wake-up inside a job.
+#
+# A task notification or a background agent's message that wakes the session
+# while a job runs (its turn-open mark is there) or moments after a turn
+# ended (:func:`turn_ended_lately`) starts a turn of its own, as one with no
+# job running does (:func:`self_woken_snapshot`). Its rights are the
+# strictest of the job's own rules and the launch rights of every task it
+# reports: an admin's Monitor that reports seconds after the owner's turn,
+# or while the owner's job waits for an agent of its own, never runs with
+# the owner's rights. They are worked out at every wake-up from the job's
+# own rules (``job_rules``), so a stricter report does not narrow what comes
+# after it: the next report of the owner's own task, or the next /goal
+# check-in, has the job's rules again. Everything else that narrows a turn
+# (a second sender joining, a message from another session, live reload,
+# the floor of a failed pick-up) narrows ``job_rules`` too
+# (:func:`narrowed_snapshot`, :func:`_join_running_turn`). A task whose
+# launch is not known keeps today's treatment: the snapshot as it stands.
+# A queued message's own turn (``earlier_turns``) keeps its own rule
+# (:func:`narrow_for_continuation`).
+# ---------------------------------------------------------------------------
+
+#: The job's own rules, without what the last wake-up's reports took away.
+#: Only in a snapshot a wake-up narrowed, or a self-woken turn's (its own
+#: rights); gone with the next fresh turn.
+JOB_RULES_FIELD = "job_rules"
+
+
+def _held_rules(snap) -> tuple:
+    """What a narrowing of *snap* changes: its rules and the job's own
+    (:func:`job_rules`), which a wake-up's reports may have made wider
+    than its rules."""
+    return safety_rules(snap), job_rules(snap)
+
+
+def job_rules(snap) -> dict | None:
+    """The job's own rules kept in *snap* (:data:`JOB_RULES_FIELD`), or
+    None (none kept, or malformed)."""
+    v = snap.get(JOB_RULES_FIELD) if isinstance(snap, dict) else None
+    return safety_rules(v) if _well_formed_rules(v) else None
+
+
+def _with_floor_lists(rules: dict) -> dict:
+    out = dict(rules)
+    if out.get("bypass_safety") is not True:
+        lists = safety_floor_lists()
+        for f in ("deny_paths_no_access", "deny_paths_no_write",
+                  "deny_bash_patterns"):
+            out[f] = sorted(set(out.get(f) or []) | set(lists[f]))
+    return out
+
+
+def wake_report_rules(session_name: str, prompt: str,
+                      transcript_path=None) -> tuple[list[dict], bool]:
+    """The launch rights of every task, and of the agent, a wake-up
+    *prompt* reports (each block's, as :func:`self_woken_snapshot` reads
+    them; a link that cannot be trusted counts the peer floor), and True
+    when the launch of one of them is not known. A /goal check-in reports
+    none."""
+    pins: list = []
+    agent = agent_message_sender(prompt)
+    if agent is not None:
+        pin = launch_pin_for_agent(session_name, agent)
+        if pin is None:
+            pin = read_pin(session_name, agent)
+        pins.append(pin)
+        pins += agent_message_pins(
+            session_name, agent_message_keys(session_name, agent, transcript_path))
+    elif _names_a_task(prompt):
+        blocks = _task_blocks(prompt)
+        if not blocks:
+            pins.append(None)
+        for block in blocks:
+            pins += _block_pins(session_name, block)
+    parts: list[dict] = []
+    unknown = False
+    for pin in pins:
+        if pin is None:
+            unknown = True
+            continue
+        rules = pin.get("rules") if isinstance(pin, dict) else None
+        parts.append(safety_rules(rules) if _well_formed_rules(rules)
+                     else safety_rules(peer_floor_snapshot()))
+    return parts, unknown
+
+
+def wake_in_job_snapshot(cur: dict, parts: list[dict], unknown: bool) -> dict:
+    """*cur* (the job's snapshot) as the turn a wake-up starts: its rules
+    the strictest of the job's own (``job_rules``, else *cur*'s) and
+    *parts* (:func:`wake_report_rules`). With a launch not known
+    (*unknown*), *cur*'s rules as they stand instead of the job's, narrowed
+    by *parts*. Everything that is not a rule is kept. Pure."""
+    from aipager.peer_auth import UNRESTRICTED_RULES
+    terminal = pure_terminal_turn(cur)
+    kept = job_rules(cur)
+    own = _with_floor_lists(safety_rules(UNRESTRICTED_RULES) if terminal
+                            else safety_rules(cur))
+    base = _with_floor_lists(kept) if kept is not None else own
+    start = own if unknown else base
+    rules = _with_floor_lists(_strictest_rules([start, *parts]) if parts else dict(start))
+    new = {k: v for k, v in cur.items()
+           if k not in SAFETY_FIELDS and k != JOB_RULES_FIELD}
+    if rules == base:
+        if kept is None:
+            return dict(cur)  # nothing to narrow, nothing to give back
+        new.update(base)
+        return new
+    new.update(rules)
+    new[JOB_RULES_FIELD] = base
+    if terminal:
+        # Its rules are this turn's now, no placeholder: ``enforce`` reads
+        # the turn as one a message joined (the job's rules, the
+        # terminal's, stay kept).
+        new["joined_from_telegram"] = True
+    if parts and isinstance(cur.get("peer"), dict) and cur["peer"].get("status") == "pending":
+        new["pending_joins"] = [*_rule_list(cur.get("pending_joins")), *parts]
+    if parts and "loop_rules" in cur:
+        new["loop_joins"] = [*_rule_list(cur.get("loop_joins")), *parts]
+    return new
+
+
+def hold_wake_in_job(session_name: str, prompt: str, transcript_path=None) -> None:
+    """A task notification or a background agent's message wakes the
+    session while a job runs, or moments after a turn ended: the snapshot
+    becomes that wake-up's turn (:func:`wake_in_job_snapshot`). A queued
+    message's own turn (``earlier_turns``) is held as before
+    (:func:`narrow_for_continuation`). Without the lock it goes ahead, and
+    reads back what it wrote."""
+    cur = read_snapshot(session_name)
+    if isinstance(cur, dict) and isinstance(cur.get("earlier_turns"), dict):
+        narrow_for_continuation(session_name, prompt, transcript_path)
+        return
+    parts, unknown = wake_report_rules(session_name, prompt, transcript_path)
+    with snapshot_lock(session_name, timeout=5.0):
+        for _attempt in range(3):
+            cur = read_snapshot(session_name)
+            if not isinstance(cur, dict) or isinstance(cur.get("earlier_turns"), dict):
+                # No snapshot: the hook holds the turn to the floor. A
+                # queued message's own turn meanwhile: ``enforce`` reads
+                # this report again (``_later_continuations``).
+                return
+            new = wake_in_job_snapshot(cur, parts, unknown)
+            if new == cur:
+                return
+            write_merged_snapshot(session_name, new)
+            if read_snapshot(session_name) == new:
+                return
+    log.warning("could not hold %s to the rights of the task that woke it",
                 session_name)
 
 
@@ -4011,7 +4173,7 @@ def adopt_loop_rules(session_name: str) -> dict | None:
         if rights is None:
             return None
         new = {k: v for k, v in cur.items()
-               if k not in ("loop_rules", "loop_joins", "loop_waited")}
+               if k not in ("loop_rules", "loop_joins", "loop_waited", JOB_RULES_FIELD)}
         new.update(rights)
         new["scheduled"] = True
         new["turn_origin"] = "scheduled"
@@ -4111,6 +4273,12 @@ def narrowed_snapshot(current, rules: list[dict]) -> dict:
         for k in _KEPT_ON_NARROW:
             if k in current:
                 merged[k] = current[k]
+        kept = job_rules(current)
+        if kept is not None:
+            # What narrows the turn narrows the job's own rules too: the
+            # next wake-up starts from them (:func:`wake_in_job_snapshot`).
+            merged[JOB_RULES_FIELD] = _strictest_rules(
+                [kept, *(safety_rules(r) for r in rules)])
         peer = current.get("peer")
         if isinstance(peer, dict) and peer.get("status") == "pending":
             # Still being checked: the narrowing must outlive the check's
@@ -4153,14 +4321,14 @@ def _narrow_snapshot_locked(session_name: str, rules: list[dict]) -> bool:
         if not isinstance(current, dict):
             return False
         new = narrowed_snapshot(current, rules)
-        if safety_rules(new) == safety_rules(current):
+        if _held_rules(new) == _held_rules(current):
             # Nothing to narrow; on the retry, the snapshot on disk now
             # carries the narrowing (the hook's write kept it).
             return attempt > 0
         write_merged_snapshot(session_name, new)
         on_disk = read_snapshot(session_name)
-        if isinstance(on_disk, dict) and safety_rules(
-                narrowed_snapshot(on_disk, rules)) == safety_rules(on_disk):
+        if isinstance(on_disk, dict) and _held_rules(
+                narrowed_snapshot(on_disk, rules)) == _held_rules(on_disk):
             return True
     log.warning("could not narrow the policy snapshot of %s: it changed "
                 "or could not be written", session_name)
