@@ -401,6 +401,7 @@
 {"k": "launch.env_trap", "src": "ea8934ac", "v": "لم تبدأ الجلسة: يضبط المشروع {names} تحت env في .claude/settings.json أو settings.local.json، وهذا يعطّل فحص الأمان في aipager. احذفه ثم ابدأ من جديد."}
 {"k": "launch.invalid_effort", "src": "c2d67240", "v": "مستوى تفكير غير صالح"}
 {"k": "launch.mods_unknown", "src": "17d01f1e", "v": "لم تبدأ الجلسة: لم يتمكن aipager من التحقق من وجود إضافات mod في Claude Code قد تتجاوز فحص الأمان. التفاصيل في سجل aipager."}
+{"k": "launch.repository", "src": "59c6fed6", "v": "لم تبدأ الجلسة: يسأل Claude Code أولًا إن كنت تثق بالمستودع {repo}. أجب في المحادثة، أو شغّل claude هناك مرة واحدة، ثم ابدأها من جديد."}
 {"k": "launch.rules_unknown", "src": "9eb055b1", "v": "لم تبدأ الجلسة: لم يتمكن aipager من إعداد قواعد الأمان لها. التفاصيل في سجل aipager."}
 {"k": "life.daemon_restarted", "src": "7253e5d2", "v": "🔄 <b>{session}</b> · أُعيد تشغيل aipager"}
 {"k": "life.session_ended", "src": "84bf802a", "v": "🔴 <b>{session}</b> · انتهت الجلسة"}
@@ -731,6 +732,10 @@
 {"k": "rep.status.note_refused", "src": "c92adef7", "v": "تعذّرت إضافة تلك الملاحظة. يمكنك تجربة ملاحظة أقصر وأبسط."}
 {"k": "rep.status.send_failed", "src": "ff84d63e", "v": "تعذّر إرسال هذا التقرير بسبب مشكلة داخل aipager. لم يُرسل شيء."}
 {"k": "rep.status.sending", "src": "c338c191", "v": "يجري الإرسال..."}
+{"k": "repotrust.ask", "src": "6224a93f", "v": "❓ هل تثق بمستودع git <b>{repo}</b>؟ يسأل Claude Code هذا قبل أن يبدأ في جزء منه. الموافقة تشمل المستودع كله: يمكن عندها لإعداداته وخطافاته وخوادم أدواته أن تشغّل برامج على هذا الكمبيوتر دون سؤال."}
+{"k": "repotrust.ask_home", "src": "5eec6fec", "v": "❓ هذا المجلد جزء من مستودع git <b>{repo}</b> الذي يضم مجلدك الرئيسي. لا يمنح aipager الثقة له نيابة عنك. شغّل claude هناك مرة واحدة في الطرفية وأجب عن سؤاله."}
+{"k": "repotrust.btn_yes", "src": "b6fea041", "v": "نعم، أثق به"}
+{"k": "repotrust.done", "src": "bff6867e", "v": "✅ أصبح Claude Code يثق بالمستودع <b>{repo}</b>. ابدأ الجلسة من جديد."}
 {"k": "resume.header", "src": "74554c53", "v": "{icon} <b>[{session}]</b> · {state}"}
 {"k": "resume.header_clock", "src": "b1522d3c", "v": "{icon} <b>[{session}]</b> · {state} {clock}"}
 {"k": "resume.more_no_transcript", "src": "d8f1f6e8", "v": {"few": "<i>وهناك {n} جلسات أخرى بلا محادثة محفوظة للاستئناف.</i>", "many": "<i>وهناك {n} جلسة أخرى بلا محادثة محفوظة للاستئناف.</i>", "one": "<i>وهناك جلسة أخرى بلا محادثة محفوظة للاستئناف.</i>", "other": "<i>وهناك {n} جلسة أخرى بلا محادثة محفوظة للاستئناف.</i>", "two": "<i>وهناك جلستان أخريان بلا محادثة محفوظة للاستئناف.</i>", "zero": "<i>لا جلسات أخرى بلا محادثة محفوظة للاستئناف.</i>"}}
@@ -1132,6 +1137,9 @@
 {"k": "toast.rep.not_opened", "src": "8841123f", "v": "تعذّر فتح معاينة التقرير الآن. يمكنك المحاولة لاحقًا."}
 {"k": "toast.rep.not_owner", "src": "ed142ea6", "v": "لا يبلّغ عن المشكلات إلا مالك aipager هذا."}
 {"k": "toast.rep.offer_stale", "src": "f5aa4d59", "v": "هذا العرض لم يعد مفتوحًا."}
+{"k": "toast.repotrust_admin", "src": "0163a87b", "v": "يمكن للمشرف فقط الرد على هذا."}
+{"k": "toast.repotrust_failed", "src": "3a73a7a1", "v": "تعذّرت كتابة الإجابة. شغّل claude هناك مرة واحدة في الطرفية."}
+{"k": "toast.repotrust_gone", "src": "46d6465d", "v": "انتهى هذا السؤال. ابدأ الجلسة من جديد."}
 {"k": "toast.retry_failed", "src": "8954b4b9", "v": "تعذّرت إعادة الإرسال"}
 {"k": "toast.retry_not_alive", "src": "807834ac", "v": "الجلسة «{session}» لا تعمل"}
 {"k": "toast.retry_nothing", "src": "def91a40", "v": "لا شيء لإعادة إرساله"}

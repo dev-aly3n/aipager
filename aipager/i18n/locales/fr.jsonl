@@ -401,6 +401,7 @@
 {"k": "launch.env_trap", "src": "ea8934ac", "v": "La session n'a pas démarré : le projet définit {names} sous env, dans .claude/settings.json ou settings.local.json, ce qui couperait le contrôle de sécurité d'aipager. Retirez-le et recommencez."}
 {"k": "launch.invalid_effort", "src": "c2d67240", "v": "Niveau d'effort non valide"}
 {"k": "launch.mods_unknown", "src": "17d01f1e", "v": "La session n'a pas démarré : aipager n'a pas pu vérifier si un mod de Claude Code contournerait le contrôle de sécurité. Les détails sont dans le journal d'aipager."}
+{"k": "launch.repository", "src": "59c6fed6", "v": "La session n'a pas démarré : Claude Code demande d'abord si vous faites confiance au dépôt {repo}. Répondez dans la discussion, ou lancez claude une fois dans ce dossier, puis relancez-la."}
 {"k": "launch.rules_unknown", "src": "9eb055b1", "v": "La session n'a pas démarré : aipager n'a pas pu préparer ses règles de sécurité. Les détails sont dans le journal d'aipager."}
 {"k": "life.daemon_restarted", "src": "7253e5d2", "v": "🔄 <b>{session}</b> · aipager a redémarré"}
 {"k": "life.session_ended", "src": "84bf802a", "v": "🔴 <b>{session}</b> · Session terminée"}
@@ -731,6 +732,10 @@
 {"k": "rep.status.note_refused", "src": "c92adef7", "v": "Cette note n'a pas pu être ajoutée. Essayez-en une plus courte et plus simple."}
 {"k": "rep.status.send_failed", "src": "ff84d63e", "v": "Ce rapport n'a pas pu être envoyé à cause d'un problème interne à aipager. Rien n'a été envoyé."}
 {"k": "rep.status.sending", "src": "c338c191", "v": "Envoi..."}
+{"k": "repotrust.ask", "src": "6224a93f", "v": "❓ Faites-vous confiance au dépôt git <b>{repo}</b> ? Claude Code le demande avant de démarrer dans une partie de ce dépôt. Un oui vaut pour tout le dépôt : ses paramètres, ses hooks et ses serveurs d'outils pourront lancer des programmes sur cet ordinateur sans demander."}
+{"k": "repotrust.ask_home", "src": "5eec6fec", "v": "❓ Le dossier fait partie du dépôt git <b>{repo}</b>, qui contient votre dossier personnel. aipager ne lui fait pas confiance à votre place. Lancez claude une fois dans ce dossier, dans un terminal, et répondez à sa question."}
+{"k": "repotrust.btn_yes", "src": "b6fea041", "v": "Oui, faire confiance"}
+{"k": "repotrust.done", "src": "bff6867e", "v": "✅ Claude Code fait maintenant confiance au dépôt <b>{repo}</b>. Relancez la session."}
 {"k": "resume.header", "src": "74554c53", "v": "{icon} <b>[{session}]</b> · {state}"}
 {"k": "resume.header_clock", "src": "b1522d3c", "v": "{icon} <b>[{session}]</b> · {state} {clock}"}
 {"k": "resume.more_no_transcript", "src": "d8f1f6e8", "v": {"many": "<i>Encore {n} sessions sans conversation enregistrée à reprendre.</i>", "one": "<i>Encore {n} session sans conversation enregistrée à reprendre.</i>", "other": "<i>Encore {n} sessions sans conversation enregistrée à reprendre.</i>"}}
@@ -1132,6 +1137,9 @@
 {"k": "toast.rep.not_opened", "src": "8841123f", "v": "Impossible d'ouvrir l'aperçu du rapport pour le moment. Réessayez plus tard."}
 {"k": "toast.rep.not_owner", "src": "ed142ea6", "v": "Seul le propriétaire de cet aipager peut signaler un problème."}
 {"k": "toast.rep.offer_stale", "src": "f5aa4d59", "v": "Cette proposition n'est plus ouverte."}
+{"k": "toast.repotrust_admin", "src": "0163a87b", "v": "Seul un admin peut répondre à ceci."}
+{"k": "toast.repotrust_failed", "src": "3a73a7a1", "v": "Impossible d'enregistrer la réponse. Lancez claude une fois dans ce dossier, dans un terminal."}
+{"k": "toast.repotrust_gone", "src": "46d6465d", "v": "Cette question n'est plus d'actualité. Relancez la session."}
 {"k": "toast.retry_failed", "src": "8954b4b9", "v": "Impossible de renvoyer"}
 {"k": "toast.retry_not_alive", "src": "807834ac", "v": "La session « {session} » ne tourne plus"}
 {"k": "toast.retry_nothing", "src": "def91a40", "v": "Rien à renvoyer"}

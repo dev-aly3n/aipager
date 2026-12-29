@@ -1721,6 +1721,33 @@ def env_trap(names):
         eg={"names": "LD_SHOW_AUXV"}), names=", ".join(names))
 
 
+class RepositoryQuestion(str):
+    """Why a launch stops: Claude Code would ask whether the repository
+    :attr:`root` is trusted, and nobody could answer it there. The chat
+    offers the answer (``bot/repo_trust.py``)."""
+
+    root = ""
+
+
+def repository_question(root: str):
+    """The launch's answer for :func:`claude_bootstrap.repository_to_trust`:
+    a sentence (a Phrase) that carries the root. The chat may be a group's,
+    so it names the repository's folder only, not where it is."""
+    from aipager.i18n import Msg  # local: only on this refusal
+    from aipager.miniapp.phrase import Phrase
+
+    class _Question(Phrase, RepositoryQuestion):
+        pass
+    said = _Question(Msg(
+        "launch.repository",
+        "The session was not started: Claude Code asks first whether you trust the repository "
+        "{repo}. Answer in the chat, or run claude there once, then start it again.",
+        note="{repo}: a folder's name. claude: the command, never translated",
+        eg={"repo": "shop"}), repo=os.path.basename(root) or root)
+    said.root = root
+    return said
+
+
 def rules_unknown():
     """Why a launch stops when :class:`hook_guard.RulesUnknownError` says so."""
     from aipager.i18n import Msg  # local: only on this refusal
@@ -1986,6 +2013,16 @@ async def launch_session(
     if waited:
         log.info("[%s] waited %.1fs for Claude Code's credential check before starting",
                  name, waited)
+    try:
+        root = await asyncio.to_thread(
+            claude_bootstrap.repository_to_trust, launch_cwd, paths, claude_version)
+    except Exception:  # noqa: BLE001 - as before: Claude Code asks then
+        log.debug("[%s] could not look at the repository's trust", name, exc_info=True)
+        root = None
+    if root:
+        log.warning("[%s] not started: Claude Code would ask whether the repository %s is "
+                    "trusted", name, root)
+        return False, repository_question(root)
     answered = False
     trust = None
     try:

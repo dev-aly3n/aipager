@@ -233,8 +233,17 @@ person's tap. Three things let calls run with no prompt to a person:
   commands, which is why members without `can_manage` can never write
   those files (unless `policy.yaml` gives their role a shell back).
   Claude Code applies a folder's trust to the folders under it that are
-  not inside a git repository; a repository still gets its own
-  question. The home folder is marked when a session starts there,
+  not inside a git repository; a repository gets its own question ("Trust
+  this repository?", seen since Claude Code 2.1.355), also when the
+  session starts in a subfolder or in a linked worktree of it, and then for
+  its main checkout. A session that starts in the repository's own folder
+  is answered like any folder. For a part of a repository aipager does not
+  answer by itself, because a yes gives more than that part: the hooks of
+  the root's `settings.local.json` run in the session, and every folder
+  of the repository is trusted from then on. The session is not started,
+  and an admin gets the question in the chat; after a yes, start the
+  session again. A repository that holds the home folder is only
+  trusted in a terminal. The home folder is marked when a session starts there,
   since Claude Code keeps a yes given in the home folder for that one
   session only. After that, Claude Code asks nothing in a folder under
   your home folder that is not inside a git repository, in the

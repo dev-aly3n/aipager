@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A member could learn something about files he may not read, aipager's own configuration included. When other people can use the bot, sessions now start with rules that keep Claude's edits out of aipager's own files and Claude Code's login. They hold for the owner's turns too: Claude can still read aipager's files, but no longer edit them, and Claude Code also refuses it `sed -i`, `>`, `tee`, `cp`, `mv` and `rm` there. Change aipager's settings with `aipager config` in a terminal, or open the file in your own editor. For every other file, aipager's hook now hears of an edit Claude Code answered by itself (with Claude Code 2.1.358 or newer) and counts one about a file the turn may not read as a refused read: the turn stops and the chat says why. Restart running sessions to apply it. See `docs/security.md` for what stays possible.
 - A project's Claude Code settings (`env` in `.claude/settings.json` or `settings.local.json`) could keep aipager's safety check from running. When other people can use the bot, aipager now takes the values that matter for its check back, does not start a session in a project that sets a variable it cannot take back, and closes a running one when that happens; the message names the variable, so you can remove it and start again. In an install only the owner uses, every project starts as before. Update if other people can use your bot. See `docs/hooks.md`.
 
+### Fixed
+- A session started in a git repository did not come up when Claude Code had been told to trust a folder above it but not the repository itself. aipager now answers for the repository's own folder. For a subfolder or a linked worktree of a repository Claude Code does not trust yet, where a yes covers more than the folder you chose, the chat asks you first: tap **Yes, trust it**, then start the session again.
+
 ## [1.10.9] - 2026-12-29
 
 ### Security

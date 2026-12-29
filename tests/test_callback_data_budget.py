@@ -112,6 +112,8 @@ ALLOWED_NAME_SIGNATURES = frozenset({
 # f-string (JoinedStr) callback_data= values, keyed by the normalized
 # template described above.
 ALLOWED_JOINEDSTR_SIGNATURES = frozenset({
+    # repo_trust.py: a counter of the daemon's (a few digits), no name.
+    "_:trepo{_next}",
     # new_flow.py wizard tokens — out of scope for this ship
     # (design.md: "never embed a session"). `entry['section']` / `idx`
     # / `section` / `token` all come from a fixed schema or a small

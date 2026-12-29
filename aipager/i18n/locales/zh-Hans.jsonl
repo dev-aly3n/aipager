@@ -401,6 +401,7 @@
 {"k": "launch.env_trap", "src": "ea8934ac", "v": "会话没有启动：项目在 .claude/settings.json 或 settings.local.json 的 env 中设置了 {names}，这会关闭 aipager 的安全检查。请删除它再重新启动。"}
 {"k": "launch.invalid_effort", "src": "c2d67240", "v": "无效的思考强度"}
 {"k": "launch.mods_unknown", "src": "17d01f1e", "v": "会话没有启动：aipager 无法检查是否有 Claude Code 的 mod 会绕过安全检查。详情见 aipager 的日志。"}
+{"k": "launch.repository", "src": "59c6fed6", "v": "会话没有启动：Claude Code 会先问你是否信任仓库 {repo}。请在聊天中回答，或在那里运行一次 claude，然后重新启动。"}
 {"k": "launch.rules_unknown", "src": "9eb055b1", "v": "会话没有启动：aipager 无法为它准备安全规则。详情见 aipager 的日志。"}
 {"k": "life.daemon_restarted", "src": "7253e5d2", "v": "🔄 <b>{session}</b> · aipager 已重启"}
 {"k": "life.session_ended", "src": "84bf802a", "v": "🔴 <b>{session}</b> · 会话已结束"}
@@ -731,6 +732,10 @@
 {"k": "rep.status.note_refused", "src": "c92adef7", "v": "无法添加这条备注。请试试更短、更简单的。"}
 {"k": "rep.status.send_failed", "src": "ff84d63e", "v": "由于 aipager 内部的问题，这份报告无法发送。没有发送任何内容。"}
 {"k": "rep.status.sending", "src": "c338c191", "v": "正在发送…"}
+{"k": "repotrust.ask", "src": "6224a93f", "v": "❓ 你信任 git 仓库 <b>{repo}</b> 吗？Claude Code 在仓库的某个部分启动之前会问这个问题。回答“是”适用于整个仓库：它的设置、钩子和工具服务器之后可以不经询问就在这台电脑上运行程序。"}
+{"k": "repotrust.ask_home", "src": "5eec6fec", "v": "❓ 这个文件夹属于 git 仓库 <b>{repo}</b>，你的主文件夹也在其中。aipager 不会替你信任它。请在终端里到那里运行一次 claude 并回答它的问题。"}
+{"k": "repotrust.btn_yes", "src": "b6fea041", "v": "是，信任它"}
+{"k": "repotrust.done", "src": "bff6867e", "v": "✅ Claude Code 现在信任仓库 <b>{repo}</b>。请重新启动会话。"}
 {"k": "resume.header", "src": "74554c53", "v": "{icon} <b>[{session}]</b> · {state}"}
 {"k": "resume.header_clock", "src": "b1522d3c", "v": "{icon} <b>[{session}]</b> · {state} {clock}"}
 {"k": "resume.more_no_transcript", "src": "d8f1f6e8", "v": {"other": "<i>另有 {n} 个会话没有可恢复的已保存对话。</i>"}}
@@ -1132,6 +1137,9 @@
 {"k": "toast.rep.not_opened", "src": "8841123f", "v": "现在无法打开报告预览。请稍后再试。"}
 {"k": "toast.rep.not_owner", "src": "ed142ea6", "v": "只有这个 aipager 的所有者才能报告问题。"}
 {"k": "toast.rep.offer_stale", "src": "f5aa4d59", "v": "这个提议已不再打开。"}
+{"k": "toast.repotrust_admin", "src": "0163a87b", "v": "只有管理员可以处理。"}
+{"k": "toast.repotrust_failed", "src": "3a73a7a1", "v": "无法保存回答。请在终端里到那里运行一次 claude。"}
+{"k": "toast.repotrust_gone", "src": "46d6465d", "v": "这个问题已经结束。请重新启动会话。"}
 {"k": "toast.retry_failed", "src": "8954b4b9", "v": "无法重新发送"}
 {"k": "toast.retry_not_alive", "src": "807834ac", "v": "会话“{session}”已不在运行"}
 {"k": "toast.retry_nothing", "src": "def91a40", "v": "没有可重新发送的内容"}

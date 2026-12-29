@@ -401,6 +401,7 @@
 {"k": "launch.env_trap", "src": "ea8934ac", "v": "سشن شروع نشد: پروژه {names} را زیر env در .claude/settings.json یا settings.local.json تنظیم می‌کند که بررسی ایمنی aipager را خاموش می‌کند. آن را بردارید و دوباره شروع کنید."}
 {"k": "launch.invalid_effort", "src": "c2d67240", "v": "سطح فکر نامعتبر است"}
 {"k": "launch.mods_unknown", "src": "17d01f1e", "v": "سشن شروع نشد: aipager نتوانست بررسی کند که آیا یک mod در Claude Code بررسی ایمنی را دور می‌زند یا نه. جزئیات در لاگ aipager است."}
+{"k": "launch.repository", "src": "59c6fed6", "v": "سشن شروع نشد: Claude Code اول می‌پرسد که به ریپازیتوری {repo} اعتماد دارید یا نه. در چت جواب بدهید، یا یک بار claude را آنجا اجرا کنید، بعد دوباره شروعش کنید."}
 {"k": "launch.rules_unknown", "src": "9eb055b1", "v": "سشن شروع نشد: aipager نتوانست قوانین ایمنی آن را آماده کند. جزئیات در لاگ aipager است."}
 {"k": "life.daemon_restarted", "src": "7253e5d2", "v": "🔄 <b>{session}</b> · aipager ری‌استارت شد"}
 {"k": "life.session_ended", "src": "84bf802a", "v": "🔴 <b>{session}</b> · سشن بسته شد"}
@@ -731,6 +732,10 @@
 {"k": "rep.status.note_refused", "src": "c92adef7", "v": "این توضیح اضافه نشد. یک توضیح کوتاه‌تر و ساده‌تر امتحان کنید."}
 {"k": "rep.status.send_failed", "src": "ff84d63e", "v": "به خاطر مشکلی داخل خود aipager این گزارش فرستاده نشد؛ هیچ چیزی ارسال نشد."}
 {"k": "rep.status.sending", "src": "c338c191", "v": "در حال ارسال..."}
+{"k": "repotrust.ask", "src": "6224a93f", "v": "❓ به ریپازیتوری گیت <b>{repo}</b> اعتماد دارید؟ Claude Code قبل از شروع در بخشی از آن این را می‌پرسد. جواب بله برای کل ریپازیتوری است: بعد از آن تنظیمات، هوک‌ها و سرورهای ابزارش می‌توانند بدون پرسیدن روی این کامپیوتر برنامه اجرا کنند."}
+{"k": "repotrust.ask_home", "src": "5eec6fec", "v": "❓ این پوشه بخشی از ریپازیتوری گیت <b>{repo}</b> است که پوشهٔ خانهٔ شما داخل آن است. aipager به‌جای شما به آن اعتماد نمی‌کند. یک بار claude را آنجا در ترمینال اجرا کنید و به سؤالش جواب بدهید."}
+{"k": "repotrust.btn_yes", "src": "b6fea041", "v": "بله، اعتماد دارم"}
+{"k": "repotrust.done", "src": "bff6867e", "v": "✅ Claude Code حالا به ریپازیتوری <b>{repo}</b> اعتماد دارد. سشن را دوباره شروع کنید."}
 {"k": "resume.header", "src": "74554c53", "v": "{icon} <b>[{session}]</b> · {state}"}
 {"k": "resume.header_clock", "src": "b1522d3c", "v": "{icon} <b>[{session}]</b> · {state} {clock}"}
 {"k": "resume.more_no_transcript", "src": "d8f1f6e8", "v": {"one": "<i>{n} سشن دیگر هم هست که گفتگوی ذخیره‌شده‌ای برای ادامه ندارد.</i>", "other": "<i>{n} سشن دیگر هم هست که گفتگوی ذخیره‌شده‌ای برای ادامه ندارد.</i>"}}
@@ -1132,6 +1137,9 @@
 {"k": "toast.rep.not_opened", "src": "8841123f", "v": "الان پیش‌نمایش گزارش باز نشد. بعداً دوباره امتحان کنید."}
 {"k": "toast.rep.not_owner", "src": "ed142ea6", "v": "فقط مالک این aipager می‌تواند مشکلی را گزارش کند."}
 {"k": "toast.rep.offer_stale", "src": "f5aa4d59", "v": "این پیشنهاد دیگر باز نیست."}
+{"k": "toast.repotrust_admin", "src": "0163a87b", "v": "فقط ادمین می‌تواند به این جواب بدهد."}
+{"k": "toast.repotrust_failed", "src": "3a73a7a1", "v": "نشد جواب را ذخیره کرد. یک بار claude را آنجا در ترمینال اجرا کنید."}
+{"k": "toast.repotrust_gone", "src": "46d6465d", "v": "این سؤال تمام شده. سشن را دوباره شروع کنید."}
 {"k": "toast.retry_failed", "src": "8954b4b9", "v": "دوباره ارسال نشد"}
 {"k": "toast.retry_not_alive", "src": "807834ac", "v": "سشن «{session}» دیگر اجرا نمی‌شود"}
 {"k": "toast.retry_nothing", "src": "def91a40", "v": "چیزی برای ارسال دوباره نیست"}

@@ -401,6 +401,7 @@
 {"k": "launch.env_trap", "src": "ea8934ac", "v": "La sesión no se inició: el proyecto define {names} en env, en .claude/settings.json o settings.local.json, y eso desactivaría el control de seguridad de aipager. Quítalo y vuelve a empezar."}
 {"k": "launch.invalid_effort", "src": "c2d67240", "v": "Nivel de esfuerzo no válido"}
 {"k": "launch.mods_unknown", "src": "17d01f1e", "v": "La sesión no se inició: aipager no pudo comprobar si algún mod de Claude Code se saltaría el control de seguridad. Los detalles están en el registro de aipager."}
+{"k": "launch.repository", "src": "59c6fed6", "v": "La sesión no se inició: Claude Code pregunta antes si confías en el repositorio {repo}. Responde en el chat o ejecuta claude allí una vez, y vuelve a iniciarla."}
 {"k": "launch.rules_unknown", "src": "9eb055b1", "v": "La sesión no se inició: aipager no pudo preparar las reglas de seguridad para ella. Los detalles están en el registro de aipager."}
 {"k": "life.daemon_restarted", "src": "7253e5d2", "v": "🔄 <b>{session}</b> · aipager se reinició"}
 {"k": "life.session_ended", "src": "84bf802a", "v": "🔴 <b>{session}</b> · Sesión terminada"}
@@ -731,6 +732,10 @@
 {"k": "rep.status.note_refused", "src": "c92adef7", "v": "No se pudo añadir esa nota. Prueba con una más corta y sencilla."}
 {"k": "rep.status.send_failed", "src": "ff84d63e", "v": "Este informe no se pudo enviar por un problema dentro de aipager. No se envió nada."}
 {"k": "rep.status.sending", "src": "c338c191", "v": "Enviando..."}
+{"k": "repotrust.ask", "src": "6224a93f", "v": "❓ ¿Confías en el repositorio git <b>{repo}</b>? Claude Code lo pregunta antes de empezar en una parte de él. Un sí vale para todo el repositorio: sus ajustes, hooks y servidores de herramientas podrán ejecutar programas en este ordenador sin preguntar."}
+{"k": "repotrust.ask_home", "src": "5eec6fec", "v": "❓ La carpeta es parte del repositorio git <b>{repo}</b>, que contiene tu carpeta personal. aipager no confía en él por ti. Ejecuta claude allí una vez en una terminal y responde a su pregunta."}
+{"k": "repotrust.btn_yes", "src": "b6fea041", "v": "Sí, confío"}
+{"k": "repotrust.done", "src": "bff6867e", "v": "✅ Claude Code ya confía en el repositorio <b>{repo}</b>. Vuelve a iniciar la sesión."}
 {"k": "resume.header", "src": "74554c53", "v": "{icon} <b>[{session}]</b> · {state}"}
 {"k": "resume.header_clock", "src": "b1522d3c", "v": "{icon} <b>[{session}]</b> · {state} {clock}"}
 {"k": "resume.more_no_transcript", "src": "d8f1f6e8", "v": {"many": "<i>Hay {n} sesiones más sin conversación guardada para continuar.</i>", "one": "<i>Hay {n} sesión más sin conversación guardada para continuar.</i>", "other": "<i>Hay {n} sesiones más sin conversación guardada para continuar.</i>"}}
@@ -1132,6 +1137,9 @@
 {"k": "toast.rep.not_opened", "src": "8841123f", "v": "No se pudo abrir la vista previa del informe ahora. Vuelve a intentarlo más tarde."}
 {"k": "toast.rep.not_owner", "src": "ed142ea6", "v": "Solo el propietario de este aipager puede informar de un problema."}
 {"k": "toast.rep.offer_stale", "src": "f5aa4d59", "v": "Esta propuesta ya no está abierta."}
+{"k": "toast.repotrust_admin", "src": "0163a87b", "v": "Solo un administrador puede responder a esto."}
+{"k": "toast.repotrust_failed", "src": "3a73a7a1", "v": "No se pudo guardar la respuesta. Ejecuta claude allí una vez en una terminal."}
+{"k": "toast.repotrust_gone", "src": "46d6465d", "v": "Esta pregunta ya pasó. Vuelve a iniciar la sesión."}
 {"k": "toast.retry_failed", "src": "8954b4b9", "v": "No se pudo volver a enviar"}
 {"k": "toast.retry_not_alive", "src": "807834ac", "v": "La sesión «{session}» ya no está en marcha"}
 {"k": "toast.retry_nothing", "src": "def91a40", "v": "No hay nada que volver a enviar"}

@@ -163,6 +163,9 @@ NUMBERED_CAPS: tuple[tuple[str, Cap], ...] = (
     # (Escape) answer a dialog Claude Code waits on, like Allow and Deny.
     ("pdlv", APPROVE),
     ("pdcl", APPROVE),
+    # "Trust this repository?" (bot/repo_trust.py): an admin, checked
+    # inside again.
+    ("trepo", MANAGE),
 )
 
 # Verb families by prefix (checked after the exact and numbered ones).

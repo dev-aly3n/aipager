@@ -29,6 +29,7 @@ from aipager.config import RESUME_GUARD_SECONDS
 from aipager.i18n import Command, Msg, Safe, Span
 from aipager.dtach import inject
 from aipager.bot import card_rows, reactions, rich_read, stop_text
+from aipager.bot import repo_trust
 from aipager.bot import setting_args as _setting_args
 from aipager.bot.sibling_text import shown
 from aipager.miniapp import sessions as _mini_sessions
@@ -2574,6 +2575,8 @@ class SessionOpsMixin:
             effort=effort or None,
         )
         if not ok:
+            await repo_trust.offer(self, resolve_chat_id_int(
+                SimpleNamespace(scope_chat_id=scope_chat_id or 0)), err)
             return "", err
 
         sess = self.registry.get_or_create(session_name)
@@ -3784,6 +3787,7 @@ class SessionOpsMixin:
                 # whatever broke (e.g. removing a stale socket).
                 sess.claude_session_id = resume_id
                 self.registry.mark_dirty()
+                await repo_trust.offer(self, resolve_chat_id_int(sess), err)
                 return ResumeOutcome(ok=False, reason="launch_failed", err=err)
 
             # Resume succeeded — recover state.
@@ -4394,6 +4398,7 @@ class SessionOpsMixin:
             # The relaunch failed, so the session really is gone — stop
             # suppressing, or the caller is left believing it survived.
             sess.restarting_until = earlier_window
+            await repo_trust.offer(self, resolve_chat_id_int(sess), err)
             return RestartOutcome(
                 ok=False, reason="launch_failed", label=label, err=err,
             )

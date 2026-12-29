@@ -48,6 +48,7 @@ import contextlib
 import json
 import logging
 import os
+import re
 import shutil
 import stat
 import sys
@@ -298,8 +299,15 @@ def _ensure_bypass_accepted(paths: claude_paths.ClaudePaths) -> bool:
 
 
 def _trusted(projects: dict, folder: str) -> bool:
-    """*folder* or a folder above it is trusted: Claude Code asks about no
-    folder under a trusted one (checked with 2.1.301)."""
+    """Claude Code asks no trust question for a session in *folder*. In a
+    git repository only the repository's own entry counts, that of its main
+    checkout in a linked worktree (measured with 2.1.355 to 2.1.358, release
+    harness test_105); elsewhere *folder*'s or that of a folder above it
+    (checked with 2.1.301)."""
+    root = claude_paths.repository_root(Path(folder))
+    if root is not None:
+        entry = projects.get(str(root))
+        return isinstance(entry, dict) and entry.get("hasTrustDialogAccepted") is True
     path = folder
     while True:
         entry = projects.get(path)
@@ -320,6 +328,44 @@ def _already_trusted(folder: str, paths: claude_paths.ClaudePaths) -> bool:
         return False
     projects = data.get("projects") if isinstance(data, dict) else None
     return isinstance(projects, dict) and _trusted(projects, os.path.realpath(folder))
+
+
+#: The first Claude Code release seen to ask about a session's repository and
+#: not only its folder; an older or unknown one is started as before.
+REPOSITORY_QUESTION_VERSION = (2, 1, 355)
+
+
+def repository_to_trust(folder: str, paths: claude_paths.ClaudePaths,
+                        claude_version: str | None) -> str | None:
+    """The repository Claude Code would ask about ("Trust this
+    repository?") when a session starts in *folder*, when *folder* is only a
+    part of it (a subfolder, a linked worktree). None when it would not ask,
+    or asks about *folder* itself, which :func:`prepare_session_start`
+    answers. Trusting the repository gives more than its folder: the hooks
+    in its root's settings.local.json run and its other folders are trusted
+    too (measured), so aipager asks the person."""
+    m = re.match(r"(\d+)\.(\d+)\.(\d+)", claude_version or "")
+    if not m or tuple(int(g) for g in m.groups()) < REPOSITORY_QUESTION_VERSION:
+        return None
+    if paths.global_relative:
+        return None
+    root = claude_paths.repository_root(Path(folder))
+    if root is None or str(root) == os.path.realpath(folder) or _already_trusted(folder, paths):
+        return None
+    return str(root)
+
+
+def trust_repository(root: str) -> bool:
+    """A person said yes: what Claude Code writes for a yes on "Trust this
+    repository?" (its root's entry). True when Claude Code trusts it now."""
+    from aipager import daemon_secrets, safety
+    if safety.holds_home_folder(root):
+        return False
+    paths = claude_paths.locate(daemon_secrets.build_session_env(), cwd=root)
+    if paths.global_relative:
+        return False
+    _update_json(paths.global_config, lambda data: _trust_in(data, root), empty_ok=paths.legacy)
+    return _already_trusted(root, paths)
 
 
 def ensure_folder_trusted(folder: str, env: Mapping[str, str] | None = None) -> bool:

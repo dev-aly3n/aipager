@@ -377,13 +377,13 @@ def project_settings_files(folder: str | Path) -> list[Path]:
     nothing from the folders between)."""
     base = Path(folder)
     files = [base / ".claude" / "settings.json", base / ".claude" / "settings.local.json"]
-    root = _repository_root(base)
+    root = repository_root(base)
     if root is not None and root != base:
         files.append(root / ".claude" / "settings.local.json")
     return files
 
 
-def _repository_root(folder: Path) -> Path | None:
+def repository_root(folder: Path) -> Path | None:
     """The main checkout of the git repository *folder* is in, or None."""
     try:
         here = Path(os.path.realpath(folder))

@@ -401,6 +401,7 @@
 {"k": "launch.env_trap", "src": "ea8934ac", "v": "Sesi tidak dimulai: proyek menetapkan {names} di bawah env pada .claude/settings.json atau settings.local.json, dan itu akan mematikan pemeriksaan keamanan aipager. Hapus lalu mulai lagi."}
 {"k": "launch.invalid_effort", "src": "c2d67240", "v": "Tingkat effort tidak valid"}
 {"k": "launch.mods_unknown", "src": "17d01f1e", "v": "Sesi tidak dimulai: aipager tidak bisa memeriksa apakah ada mod Claude Code yang akan melewati pemeriksaan keamanan. Detailnya ada di log aipager."}
+{"k": "launch.repository", "src": "59c6fed6", "v": "Sesi tidak dimulai: Claude Code bertanya dulu apakah kamu memercayai repositori {repo}. Jawab di chat, atau jalankan claude di sana sekali, lalu mulai lagi."}
 {"k": "launch.rules_unknown", "src": "9eb055b1", "v": "Sesi tidak dimulai: aipager tidak bisa menyiapkan aturan keamanannya. Detailnya ada di log aipager."}
 {"k": "life.daemon_restarted", "src": "7253e5d2", "v": "🔄 <b>{session}</b> · aipager dimulai ulang"}
 {"k": "life.session_ended", "src": "84bf802a", "v": "🔴 <b>{session}</b> · Sesi berakhir"}
@@ -731,6 +732,10 @@
 {"k": "rep.status.note_refused", "src": "c92adef7", "v": "Catatan itu tidak bisa ditambahkan. Coba yang lebih pendek dan sederhana."}
 {"k": "rep.status.send_failed", "src": "ff84d63e", "v": "Laporan ini tidak bisa dikirim karena masalah di dalam aipager. Tidak ada yang dikirim."}
 {"k": "rep.status.sending", "src": "c338c191", "v": "Mengirim..."}
+{"k": "repotrust.ask", "src": "6224a93f", "v": "❓ Apakah kamu memercayai repositori git <b>{repo}</b>? Claude Code menanyakan ini sebelum mulai di salah satu bagiannya. Jawaban ya berlaku untuk seluruh repositori: pengaturan, hook, dan server alatnya bisa menjalankan program di komputer ini tanpa bertanya."}
+{"k": "repotrust.ask_home", "src": "5eec6fec", "v": "❓ Folder ini bagian dari repositori git <b>{repo}</b> yang memuat folder home kamu. aipager tidak memercayainya atas namamu. Jalankan claude di sana sekali di terminal dan jawab pertanyaannya."}
+{"k": "repotrust.btn_yes", "src": "b6fea041", "v": "Ya, percaya"}
+{"k": "repotrust.done", "src": "bff6867e", "v": "✅ Claude Code sekarang memercayai repositori <b>{repo}</b>. Mulai sesinya lagi."}
 {"k": "resume.header", "src": "74554c53", "v": "{icon} <b>[{session}]</b> · {state}"}
 {"k": "resume.header_clock", "src": "b1522d3c", "v": "{icon} <b>[{session}]</b> · {state} {clock}"}
 {"k": "resume.more_no_transcript", "src": "d8f1f6e8", "v": {"other": "<i>Ada {n} sesi lain yang tidak punya percakapan tersimpan untuk dilanjutkan.</i>"}}
@@ -1132,6 +1137,9 @@
 {"k": "toast.rep.not_opened", "src": "8841123f", "v": "Pratinjau laporan tidak bisa dibuka sekarang. Coba lagi nanti."}
 {"k": "toast.rep.not_owner", "src": "ed142ea6", "v": "Hanya pemilik aipager ini yang bisa melaporkan masalah."}
 {"k": "toast.rep.offer_stale", "src": "f5aa4d59", "v": "Tawaran ini sudah tidak terbuka."}
+{"k": "toast.repotrust_admin", "src": "0163a87b", "v": "Hanya admin yang bisa menjawab ini."}
+{"k": "toast.repotrust_failed", "src": "3a73a7a1", "v": "Jawabannya gagal disimpan. Jalankan claude di sana sekali di terminal."}
+{"k": "toast.repotrust_gone", "src": "46d6465d", "v": "Pertanyaan ini sudah selesai. Mulai sesinya lagi."}
 {"k": "toast.retry_failed", "src": "8954b4b9", "v": "Tidak bisa dikirim ulang"}
 {"k": "toast.retry_not_alive", "src": "807834ac", "v": "Sesi “{session}” sudah tidak berjalan"}
 {"k": "toast.retry_nothing", "src": "def91a40", "v": "Tidak ada yang perlu dikirim ulang"}

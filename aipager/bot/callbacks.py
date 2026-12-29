@@ -43,6 +43,7 @@ from aipager.bot import (
     language_menu,
     language_offer,
     new_flow,
+    repo_trust,
     report_flow,
     session_parity,
     settings_menu,
@@ -1139,6 +1140,9 @@ class CallbackDispatchMixin:
         # namespace, so every pre-existing callback below is unaffected.
         # `_:up:` (self-update) re-checks the admin rule on every tap.
         if await update_flow.handle_callback(self, update, query, session_name, action):
+            return
+        # `_:trepo<n>` (bot/repo_trust.py): a repository Claude Code asks about.
+        if await repo_trust.handle_callback(self, update, query, session_name, action):
             return
         # `_:rp:` (problem reports) re-checks the owner on every tap.
         if await report_flow.handle_callback(self, update, query, session_name, action):

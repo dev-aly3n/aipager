@@ -401,6 +401,7 @@
 {"k": "launch.env_trap", "src": "ea8934ac", "v": "Oturum başlatılmadı: proje .claude/settings.json veya settings.local.json içinde env altında {names} ayarlıyor; bu, aipager'ın güvenlik denetimini kapatırdı. Onu çıkarıp yeniden başlat."}
 {"k": "launch.invalid_effort", "src": "c2d67240", "v": "Geçersiz efor seviyesi"}
 {"k": "launch.mods_unknown", "src": "17d01f1e", "v": "Oturum başlatılmadı: aipager, bir Claude Code modunun güvenlik denetimini aşıp aşmayacağını kontrol edemedi. Ayrıntılar aipager günlüğünde."}
+{"k": "launch.repository", "src": "59c6fed6", "v": "Oturum başlatılmadı: Claude Code önce {repo} deposuna güvenip güvenmediğini soruyor. Sohbette yanıtla ya da orada bir kez claude çalıştır, sonra yeniden başlat."}
 {"k": "launch.rules_unknown", "src": "9eb055b1", "v": "Oturum başlatılmadı: aipager bu oturumun güvenlik kurallarını hazırlayamadı. Ayrıntılar aipager günlüğünde."}
 {"k": "life.daemon_restarted", "src": "7253e5d2", "v": "🔄 <b>{session}</b> · aipager yeniden başlatıldı"}
 {"k": "life.session_ended", "src": "84bf802a", "v": "🔴 <b>{session}</b> · Oturum sona erdi"}
@@ -731,6 +732,10 @@
 {"k": "rep.status.note_refused", "src": "c92adef7", "v": "Bu not eklenemedi. Daha kısa ve sade bir not dene."}
 {"k": "rep.status.send_failed", "src": "ff84d63e", "v": "Bu rapor aipager içindeki bir sorun yüzünden gönderilemedi. Hiçbir şey gönderilmedi."}
 {"k": "rep.status.sending", "src": "c338c191", "v": "Gönderiliyor..."}
+{"k": "repotrust.ask", "src": "6224a93f", "v": "❓ <b>{repo}</b> git deposuna güveniyor musun? Claude Code, deponun bir bölümünde başlamadan önce bunu sorar. Evet yanıtı tüm depo için geçerlidir: ayarları, hook'ları ve araç sunucuları bu bilgisayarda sormadan program çalıştırabilir."}
+{"k": "repotrust.ask_home", "src": "5eec6fec", "v": "❓ Klasör, ev klasörünü içeren <b>{repo}</b> git deposunun parçası. aipager buna senin adına güvenmez. Orada terminalde bir kez claude çalıştır ve sorusunu yanıtla."}
+{"k": "repotrust.btn_yes", "src": "b6fea041", "v": "Evet, güveniyorum"}
+{"k": "repotrust.done", "src": "bff6867e", "v": "✅ Claude Code artık <b>{repo}</b> deposuna güveniyor. Oturumu yeniden başlat."}
 {"k": "resume.header", "src": "74554c53", "v": "{icon} <b>[{session}]</b> · {state}"}
 {"k": "resume.header_clock", "src": "b1522d3c", "v": "{icon} <b>[{session}]</b> · {state} {clock}"}
 {"k": "resume.more_no_transcript", "src": "d8f1f6e8", "v": {"one": "<i>Devam ettirilecek kayıtlı konuşması olmayan {n} oturum daha var.</i>", "other": "<i>Devam ettirilecek kayıtlı konuşması olmayan {n} oturum daha var.</i>"}}
@@ -1132,6 +1137,9 @@
 {"k": "toast.rep.not_opened", "src": "8841123f", "v": "Rapor önizlemesi şu an açılamadı. Daha sonra tekrar dene."}
 {"k": "toast.rep.not_owner", "src": "ed142ea6", "v": "Sorun bildirmeyi yalnızca bu aipager'ın sahibi yapabilir."}
 {"k": "toast.rep.offer_stale", "src": "f5aa4d59", "v": "Bu teklif artık geçerli değil."}
+{"k": "toast.repotrust_admin", "src": "0163a87b", "v": "Bunu yalnızca bir yönetici yanıtlayabilir."}
+{"k": "toast.repotrust_failed", "src": "3a73a7a1", "v": "Yanıt kaydedilemedi. Orada terminalde bir kez claude çalıştır."}
+{"k": "toast.repotrust_gone", "src": "46d6465d", "v": "Bu soru artık geçerli değil. Oturumu yeniden başlat."}
 {"k": "toast.retry_failed", "src": "8954b4b9", "v": "Tekrar gönderilemedi"}
 {"k": "toast.retry_not_alive", "src": "807834ac", "v": "“{session}” oturumu artık çalışmıyor"}
 {"k": "toast.retry_nothing", "src": "def91a40", "v": "Tekrar gönderilecek bir şey yok"}

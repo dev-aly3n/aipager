@@ -401,6 +401,7 @@
 {"k": "launch.env_trap", "src": "ea8934ac", "v": "Phiên chưa được khởi động: dự án đặt {names} trong env ở .claude/settings.json hoặc settings.local.json, việc đó sẽ tắt bước kiểm tra an toàn của aipager. Hãy bỏ nó rồi khởi động lại."}
 {"k": "launch.invalid_effort", "src": "c2d67240", "v": "Mức nỗ lực không hợp lệ"}
 {"k": "launch.mods_unknown", "src": "17d01f1e", "v": "Phiên chưa được khởi động: aipager không kiểm tra được liệu có mod nào của Claude Code vượt qua bước kiểm tra an toàn hay không. Chi tiết có trong log của aipager."}
+{"k": "launch.repository", "src": "59c6fed6", "v": "Phiên chưa được khởi động: Claude Code hỏi trước xem bạn có tin kho mã {repo} không. Hãy trả lời trong chat, hoặc chạy claude ở đó một lần, rồi khởi động lại."}
 {"k": "launch.rules_unknown", "src": "9eb055b1", "v": "Phiên chưa được khởi động: aipager không chuẩn bị được các quy tắc an toàn cho phiên này. Chi tiết có trong log của aipager."}
 {"k": "life.daemon_restarted", "src": "7253e5d2", "v": "🔄 <b>{session}</b> · aipager đã khởi động lại"}
 {"k": "life.session_ended", "src": "84bf802a", "v": "🔴 <b>{session}</b> · Phiên đã kết thúc"}
@@ -731,6 +732,10 @@
 {"k": "rep.status.note_refused", "src": "c92adef7", "v": "Không thể thêm ghi chú đó. Hãy thử một ghi chú ngắn và đơn giản hơn."}
 {"k": "rep.status.send_failed", "src": "ff84d63e", "v": "Không gửi được báo cáo này do lỗi bên trong aipager. Không có gì được gửi."}
 {"k": "rep.status.sending", "src": "c338c191", "v": "Đang gửi..."}
+{"k": "repotrust.ask", "src": "6224a93f", "v": "❓ Bạn có tin kho git <b>{repo}</b> không? Claude Code hỏi điều này trước khi bắt đầu ở một phần của kho. Đồng ý là cho cả kho: cài đặt, hook và máy chủ công cụ của nó có thể chạy chương trình trên máy này mà không hỏi."}
+{"k": "repotrust.ask_home", "src": "5eec6fec", "v": "❓ Thư mục này thuộc kho git <b>{repo}</b>, nơi chứa thư mục home của bạn. aipager không tin nó thay bạn. Hãy chạy claude ở đó một lần trong terminal và trả lời câu hỏi."}
+{"k": "repotrust.btn_yes", "src": "b6fea041", "v": "Có, tôi tin"}
+{"k": "repotrust.done", "src": "bff6867e", "v": "✅ Claude Code giờ đã tin kho mã <b>{repo}</b>. Hãy khởi động lại phiên."}
 {"k": "resume.header", "src": "74554c53", "v": "{icon} <b>[{session}]</b> · {state}"}
 {"k": "resume.header_clock", "src": "b1522d3c", "v": "{icon} <b>[{session}]</b> · {state} {clock}"}
 {"k": "resume.more_no_transcript", "src": "d8f1f6e8", "v": {"one": "<i>Còn {n} phiên khác không có cuộc trò chuyện đã lưu để tiếp tục.</i>", "other": "<i>Còn {n} phiên khác không có cuộc trò chuyện đã lưu để tiếp tục.</i>"}}
@@ -1132,6 +1137,9 @@
 {"k": "toast.rep.not_opened", "src": "8841123f", "v": "Hiện không mở được bản xem trước báo cáo. Hãy thử lại sau."}
 {"k": "toast.rep.not_owner", "src": "ed142ea6", "v": "Chỉ chủ sở hữu của aipager này mới báo cáo sự cố được."}
 {"k": "toast.rep.offer_stale", "src": "f5aa4d59", "v": "Đề nghị này không còn mở."}
+{"k": "toast.repotrust_admin", "src": "0163a87b", "v": "Chỉ quản trị viên mới trả lời được."}
+{"k": "toast.repotrust_failed", "src": "3a73a7a1", "v": "Không lưu được câu trả lời. Hãy chạy claude ở đó một lần trong terminal."}
+{"k": "toast.repotrust_gone", "src": "46d6465d", "v": "Câu hỏi này đã qua. Hãy khởi động lại phiên."}
 {"k": "toast.retry_failed", "src": "8954b4b9", "v": "Không gửi lại được"}
 {"k": "toast.retry_not_alive", "src": "807834ac", "v": "Phiên “{session}” không còn chạy"}
 {"k": "toast.retry_nothing", "src": "def91a40", "v": "Không có gì để gửi lại"}

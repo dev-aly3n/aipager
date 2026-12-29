@@ -401,6 +401,7 @@
 {"k": "launch.env_trap", "src": "ea8934ac", "v": "세션이 시작되지 않았어요. 프로젝트가 .claude/settings.json 또는 settings.local.json의 env에서 {names}을(를) 설정하는데, 그러면 aipager의 안전 검사가 꺼져요. 지우고 다시 시작해 주세요."}
 {"k": "launch.invalid_effort", "src": "c2d67240", "v": "잘못된 사고 수준"}
 {"k": "launch.mods_unknown", "src": "17d01f1e", "v": "세션이 시작되지 않았어요. 안전 검사를 우회하는 Claude Code 모드(mod)가 있는지 확인하지 못했어요. 자세한 내용은 aipager 로그에 있어요."}
+{"k": "launch.repository", "src": "59c6fed6", "v": "세션이 시작되지 않았어요. Claude Code가 먼저 {repo} 저장소를 신뢰하는지 물어봐요. 채팅에서 답하거나 그곳에서 claude를 한 번 실행한 뒤 다시 시작해 주세요."}
 {"k": "launch.rules_unknown", "src": "9eb055b1", "v": "세션이 시작되지 않았어요. aipager가 이 세션의 안전 규칙을 준비하지 못했어요. 자세한 내용은 aipager 로그에 있어요."}
 {"k": "life.daemon_restarted", "src": "7253e5d2", "v": "🔄 <b>{session}</b> · aipager 재시작됨"}
 {"k": "life.session_ended", "src": "84bf802a", "v": "🔴 <b>{session}</b> · 세션 종료됨"}
@@ -731,6 +732,10 @@
 {"k": "rep.status.note_refused", "src": "c92adef7", "v": "그 메모는 추가할 수 없어요. 더 짧고 단순하게 써 보세요."}
 {"k": "rep.status.send_failed", "src": "ff84d63e", "v": "aipager 내부 문제로 이 보고서를 보낼 수 없었어요. 아무것도 보내지 않았어요."}
 {"k": "rep.status.sending", "src": "c338c191", "v": "보내는 중..."}
+{"k": "repotrust.ask", "src": "6224a93f", "v": "❓ git 저장소 <b>{repo}</b>를 신뢰하나요? Claude Code는 저장소의 일부에서 시작하기 전에 이것을 물어봐요. 예라고 하면 저장소 전체에 적용돼요. 저장소의 설정, 훅, 도구 서버가 묻지 않고 이 컴퓨터에서 프로그램을 실행할 수 있어요."}
+{"k": "repotrust.ask_home", "src": "5eec6fec", "v": "❓ 이 폴더는 홈 폴더가 들어 있는 git 저장소 <b>{repo}</b>의 일부예요. aipager는 대신 신뢰해 주지 않아요. 터미널에서 claude를 그곳에서 한 번 실행하고 질문에 답해 주세요."}
+{"k": "repotrust.btn_yes", "src": "b6fea041", "v": "네, 신뢰해요"}
+{"k": "repotrust.done", "src": "bff6867e", "v": "✅ 이제 Claude Code가 <b>{repo}</b> 저장소를 신뢰해요. 세션을 다시 시작해 주세요."}
 {"k": "resume.header", "src": "74554c53", "v": "{icon} <b>[{session}]</b> · {state}"}
 {"k": "resume.header_clock", "src": "b1522d3c", "v": "{icon} <b>[{session}]</b> · {state} {clock}"}
 {"k": "resume.more_no_transcript", "src": "d8f1f6e8", "v": {"other": "<i>저장된 대화가 없어 재개할 수 없는 세션이 {n}개 더 있어요.</i>"}}
@@ -1132,6 +1137,9 @@
 {"k": "toast.rep.not_opened", "src": "8841123f", "v": "지금은 보고서 미리 보기를 열 수 없어요. 나중에 다시 시도해 주세요."}
 {"k": "toast.rep.not_owner", "src": "ed142ea6", "v": "이 aipager의 소유자만 문제를 신고할 수 있어요."}
 {"k": "toast.rep.offer_stale", "src": "f5aa4d59", "v": "이 제안은 더 이상 열려 있지 않아요."}
+{"k": "toast.repotrust_admin", "src": "0163a87b", "v": "관리자만 답할 수 있어요."}
+{"k": "toast.repotrust_failed", "src": "3a73a7a1", "v": "답을 저장하지 못했어요. 터미널에서 claude를 그곳에서 한 번 실행해 주세요."}
+{"k": "toast.repotrust_gone", "src": "46d6465d", "v": "이 질문은 끝났어요. 세션을 다시 시작해 주세요."}
 {"k": "toast.retry_failed", "src": "8954b4b9", "v": "다시 보내지 못했어요"}
 {"k": "toast.retry_not_alive", "src": "807834ac", "v": "“{session}” 세션이 실행 중이 아니에요"}
 {"k": "toast.retry_nothing", "src": "def91a40", "v": "다시 보낼 것이 없어요"}
