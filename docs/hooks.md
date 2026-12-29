@@ -101,7 +101,10 @@ one `--settings` of aipager's, which Claude Code applies over both:
   members also `PYTHONHOME` and `CLAUDE_CODE_SKIP_PROMPT_HISTORY`, and
   `HOME` at its real value. The hook drops OpenSSL's variables
   (`OPENSSL_*`, `SSL_*`) from its own environment, so a project keeps
-  them. Not covered: the moment of about two seconds before the look;
+  them. Not covered: the moment of about two seconds before the look; a
+  turn that was already running when aipager started, in a project that
+  had set such a variable while aipager was away (the check is off until
+  that turn ends, however long it runs);
   `DYLD_*` names besides the pinned ones (macOS takes them away before the
   hook, not measured); `PYTHONPATH` where aipager's hook is started
   through a wrapper script and not as `python -E` (Nix, some Homebrew

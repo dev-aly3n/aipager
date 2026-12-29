@@ -278,6 +278,7 @@ def test_a_name_without_line_breaks_is_written_as_it_is():
 
 @pytest.mark.parametrize("text,want", [
     ("a draft [via Telegram]", "a draft [via Telegram]"),            # no message after it
+    ("see [via Telegram \u00b7 @bob] here\ngo", "see [via Telegram \u00b7 @bob] here\ngo"),   # quoted in a line
     ("a [via Telegram x [via Telegram \u00b7 @bob]\ngo", "a [via Telegram x \n[via Telegram \u00b7 @bob]\ngo"),
     ("[via Telegram \u00b7 @bob]\ngo", "[via Telegram \u00b7 @bob]\ngo")])
 def test_only_a_whole_marker_line_is_moved(text, want):
