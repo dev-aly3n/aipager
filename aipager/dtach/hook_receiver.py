@@ -2105,8 +2105,14 @@ class HookReceiver:
                         tool_name=tool_name, mode=msg.get("permission_mode"),
                         suggestions=suggestions, agent_id=perm_agent,
                         tool_input=tool_input):
+                    # In Auto (2.1.358, no suggestions field) the dialog and
+                    # its countdown start only once this hook is done, which
+                    # is its whole wait when nobody answers (roadmap 8.156).
+                    waits = (prompt_stack.REPLY_DEADLINE
+                             if suggestions is None and msg.get("aipager_reply_addr")
+                             else 0.0)
                     clock = rm_countdown.make_clock(tool_input.get("command"),
-                                                    rm_countdown._now_wall())
+                                                    rm_countdown._now_wall() + waits)
                     if clock is not None:
                         tool_info["rm_clock"] = clock
                 # design.md "answer PermissionRequest hooks with a

@@ -10,19 +10,35 @@ the same, one Enter answers that dialog: its plain, one-time "Yes".
 
 aipager cannot see the terminal. What ties the Enter to this very question
 is Claude Code's own session record (``status`` waiting, ``waitingFor`` a
-permission prompt, and the time it opened):
+permission prompt, and the time that dialog opened):
 
-- no dialog was up when the answer went to the hook, one is up after it,
-  and no other open prompt can have put it there (each of the others still
-  waits on its own hook, :func:`_others_quiet`), or
-- the hook's own wait was over already, and the prompt is the only one
-  that keys can reach (the caller's ``keys_verdict``).
+- in Auto the dialog draws once the hook is done, so none was up when the
+  answer went to the hook, and one that opens after it is this one's;
+- a dialog that was up already is taken for this one's only when it opened
+  as the prompt arrived (Claude Code draws some asks beside their hook, an
+  ask rule's for one) or as its hook gave up (:func:`_belongs`): a message
+  from another session that Claude Code holds writes the same record, and
+  its focused row declines it;
+- no other open prompt can have put it there: each of the others still
+  waits on its own hook and did not arrive just then (:func:`_others_quiet`).
 
 The Enter goes out only while the record still shows that same opening
 (the same time), looked at again under the session's write lock right
-before the write. No readable record: no Enter. "Allowed" is reported only
-when the call ran, or the dialog went away after the Enter, or none came
-at all (a Claude Code that takes the hook's answer).
+before the write. No readable record: no Enter.
+
+"Allowed" needs evidence: the call ran (its PostToolUse), or the dialog
+went away after the Enter, or a dialog drawn beside the hook went away on
+the hook's answer. Anything else is said as what it is.
+
+What this cannot see: a dialog that Claude Code draws on top of this one in
+the 2 seconds before the Enter without a new time in its record, and told
+of by no hook (another session's held message in that very moment). The
+Enter would decline that message.
+
+It takes about 2 seconds with Claude Code 2.1.358. Every wait here is
+bounded (:data:`APPEAR_SECONDS`, :data:`SETTLE_SECONDS`,
+:data:`LEAVE_SECONDS`); with the terminal's write lock and its write the
+worst case is about 15 seconds, in which other Telegram updates queue.
 
 Never raises.
 """
@@ -40,7 +56,8 @@ log = logging.getLogger(__name__)
 
 # -- outcomes ------------------------------------------------------------------
 
-#: The hook's answer was enough: the call ran, or no dialog came.
+#: The hook's answer was enough: the call ran, or the dialog drawn beside
+#: the hook went away.
 TAKEN = "taken"
 #: The Enter answered the dialog: it went away, or the call ran.
 TYPED = "typed"
@@ -58,9 +75,14 @@ ALLOWED = frozenset({TAKEN, TYPED})
 # -- times (seconds) -------------------------------------------------------------
 
 #: How long after the hook's answer the dialog may still come. Live it came
-#: within 0.05 s; the margin is for a loaded machine. Only a Claude Code
-#: that took the answer, for a call that runs longer, waits this out.
-APPEAR_SECONDS = 3.0
+#: within 0.05 s; the margin is for a loaded machine.
+APPEAR_SECONDS = 5.0
+#: How long the call's own end may take to be told once the dialog went
+#: away with no key from here.
+RAN_SECONDS = 1.5
+#: A dialog opened as a prompt arrived (or its hook gave up) when the two
+#: are this close: the record and the hook each lag the draw a little.
+SAME_MOMENT_SECONDS = 1.5
 #: How long the dialog has been up before the Enter: a freshly drawn dialog
 #: ignores a key for a moment.
 SETTLE_SECONDS = prompt_stack.DIALOG_SETTLE
@@ -85,9 +107,7 @@ def applies(perm) -> bool:
     too (its hook is gone, so it is answered by a key, checked here)."""
     if rm_countdown.clock_of(perm) is None:
         return False
-    info = perm.get("tool_info")
-    order = info.get("order") if isinstance(info, dict) else None
-    mode = order.get("mode") if isinstance(order, dict) else None
+    mode = _order(perm).get("mode")
     return mode == "auto" or not mode
 
 
@@ -101,24 +121,75 @@ def _readable(entry) -> bool:
     return isinstance(entry, dict) and bool(entry.get("status"))
 
 
-def _others_quiet(sess, perm) -> bool:
+def _wall(mono: object) -> float | None:
+    """A monotonic stamp as wall-clock seconds, None for no stamp."""
+    if isinstance(mono, bool) or not isinstance(mono, (int, float)) or mono <= 0:
+        return None
+    return _now_wall() - (_now_mono() - mono)
+
+
+def _order(perm) -> dict:
+    info = perm.get("tool_info")
+    order = info.get("order") if isinstance(info, dict) else None
+    return order if isinstance(order, dict) else {}
+
+
+def _near(opened: float, at: float | None) -> bool:
+    return at is not None and abs(opened - at) <= SAME_MOMENT_SECONDS
+
+
+def _asked_at(perm) -> float | None:
+    """When *perm*'s question arrived (wall clock): its order's stamp, or
+    for one a restart brought back the time it was shown."""
+    order = _order(perm)
+    if order:
+        return _wall(order.get("arrived"))
+    shown = perm.get("shown_wall")
+    if isinstance(shown, bool) or not isinstance(shown, (int, float)):
+        return None
+    return float(shown)
+
+
+def _beside(perm, opened: float) -> bool:
+    """Whether the dialog that opened at *opened* came as *perm* arrived."""
+    return _near(opened, _asked_at(perm))
+
+
+def _belongs(sess, perm, opened: float) -> bool:
+    """Whether a dialog that was up before this tap is *perm*'s: it opened
+    as the prompt arrived, as its hook gave up, or it is the one an earlier
+    Allow here already met. A prompt a restart brought back has no such
+    stamps, only when it was shown: its dialog came at most one hook's
+    wait later."""
+    if term_dialog.peer_waiting(sess) or sess.term_dialog_covered:
+        return False  # a held message is, or was, up beside it
+    if perm.get("risky_opened") == opened:
+        return True
+    order = _order(perm)
+    if order:
+        return _beside(perm, opened) or _near(opened, _wall(order.get("timed_out_at")))
+    asked = _asked_at(perm)
+    return asked is not None and (-SAME_MOMENT_SECONDS <= opened - asked
+                                  <= prompt_stack.REPLY_DEADLINE + SAME_MOMENT_SECONDS)
+
+
+def _others_quiet(sess, perm, opened: float | None = None) -> bool:
     """Whether no other open prompt can have a dialog on screen now or
     soon: each still waits on its own hook, for :data:`OTHER_HOOK_MARGIN`
-    more at least."""
+    more at least, and none arrived as the dialog at *opened* did (it could
+    be its own, drawn beside its hook)."""
     now = _now_mono()
     for other in sess.open_prompts():
         if other is perm:
             continue
-        info = other.get("tool_info")
-        order = info.get("order") if isinstance(info, dict) else None
-        if not isinstance(other.get("hook_reply"), dict) or not isinstance(order, dict):
-            return False
+        order = _order(other)
         arrived = order.get("arrived")
-        if isinstance(arrived, bool) or not isinstance(arrived, (int, float)):
-            return False
-        if order.get("timed_out_at"):
+        if (not isinstance(other.get("hook_reply"), dict) or order.get("timed_out_at")
+                or _wall(arrived) is None):
             return False
         if now > arrived + prompt_stack.REPLY_DEADLINE - OTHER_HOOK_MARGIN:
+            return False
+        if opened is not None and _beside(other, opened):
             return False
     return True
 
@@ -130,15 +201,25 @@ def still_listed(sess, perm) -> bool:
 
 async def answer_hook(sess, perm, send) -> str | None:
     """Give the hook that waits on *perm* its allow (*send*, awaited, True
-    when it went out) and see it through (an outcome above). None: the hook took
-    nothing, so the caller goes on as for one whose wait is over."""
-    before = await _record(sess)
-    if not _others_quiet(sess, perm):
+    when it went out) and see it through (an outcome above). None: the hook
+    took nothing, so the caller goes on as for one whose wait is over."""
+    before = _opening(await _record(sess))
+    beside = before is not None and _belongs(sess, perm, before) and _beside(perm, before)
+    if before is not None and not beside:
+        asked = _asked_at(perm)
+        if asked is not None and _now_wall() > asked + prompt_stack.REPLY_DEADLINE:
+            # The hook's wait is over and aipager was not told (a lost
+            # datagram, a restart): its dialog came when the wait ended.
+            perm["hook_reply"] = None
+            order = _order(perm)
+            if order:
+                order["timed_out_at"] = order["arrived"] + prompt_stack.REPLY_DEADLINE
+            return None
+        return ORDER  # another dialog is up, this one's would not be told apart
+    if not beside and not _others_quiet(sess, perm):
         return ORDER
-    if _opening(before) is not None and len(sess.open_prompts()) > 1:
-        return ORDER  # whose dialog that is, is not known
     reply = perm.get("hook_reply")
-    perm["hook_reply"] = None  # one decision per parked hook, taken before any wait
+    perm["hook_reply"] = None  # one decision per parked hook
     if not await send(reply):
         return None
     answered = _now_mono()
@@ -149,37 +230,59 @@ async def answer_hook(sess, perm, send) -> str | None:
             return GONE
         entry = await _record(sess)
         opened = _opening(entry)
+        if beside and _readable(entry) and opened != before:
+            return TAKEN  # up beside the hook, gone on its answer
         if opened is not None:
-            # Drawn beside the hook (an older Claude Code), it may be
-            # closing right now: never typed into before the same settle
-            # time has passed since the answer.
+            # One drawn beside the hook may be closing right now: never
+            # typed into before the settle time has passed since the answer.
             return await _press(sess, perm, opened, not_before=answered + SETTLE_SECONDS,
-                                vanished=TAKEN)
+                                beside=beside)
         if _now_mono() - answered >= APPEAR_SECONDS:
-            return TAKEN if _readable(entry) else UNSEEN
+            return UNSEEN
         await _sleep(POLL_SECONDS)
 
 
-async def answer_dialog(sess, perm) -> str:
+async def answer_dialog(sess, perm, started) -> str:
     """Answer *perm*'s dialog, whose hook waits no more. The caller made
-    sure keys can only reach this prompt (``keys_verdict``)."""
+    sure keys can only reach this prompt (``keys_verdict``). *started* is
+    awaited once it is known that there is something to answer."""
     entry = await _record(sess)
     opened = _opening(entry)
     if opened is None:
         return GONE if _readable(entry) else UNSEEN
-    return await _press(sess, perm, opened, not_before=0.0, vanished=GONE)
+    if not _belongs(sess, perm, opened):
+        return ORDER
+    await started()
+    return await _press(sess, perm, opened, not_before=0.0, beside=False)
 
 
-async def _press(sess, perm, opened: float, *, not_before: float, vanished: str) -> str:
+async def _ran_or(sess, perm, otherwise: str) -> str:
+    """The dialog went away with no key from here: TAKEN when the call's
+    own end says it ran, *otherwise* when nothing does (it may have been
+    answered with No in the terminal)."""
+    until = _now_mono() + RAN_SECONDS
+    while not perm.get("ran"):
+        if _now_mono() >= until or not still_listed(sess, perm):
+            return TAKEN if perm.get("ran") else otherwise
+        await _sleep(POLL_SECONDS)
+    return TAKEN
+
+
+async def _press(sess, perm, opened: float, *, not_before: float, beside: bool) -> str:
     """One Enter into the dialog that opened at *opened* (wall clock), once
-    it has settled. *vanished*: the outcome when it goes away before any
-    key."""
+    it has settled. *beside*: it was up beside the hook when the hook was
+    answered, so going away without a key means the answer was taken."""
+    perm["risky_opened"] = opened
+
     async def same() -> bool:
         return _opening(await _record(sess)) == opened
 
     async def may_press() -> bool:
         return (still_listed(sess, perm) and not perm.get("ran")
-                and _others_quiet(sess, perm) and await same())
+                and _others_quiet(sess, perm, opened) and await same())
+
+    async def vanished() -> str:
+        return TAKEN if beside and still_listed(sess, perm) else await _ran_or(sess, perm, GONE)
 
     settled = _now_mono() + min(SETTLE_SECONDS,
                                 max(0.0, opened + SETTLE_SECONDS - _now_wall()))
@@ -191,7 +294,7 @@ async def _press(sess, perm, opened: float, *, not_before: float, vanished: str)
             return GONE
         entry = await _record(sess)
         if _readable(entry) and _opening(entry) != opened:
-            return vanished
+            return await vanished()
         await _sleep(POLL_SECONDS)
     if not await inject.press_key_in_dialog(sess.name, "Enter", may_press):
         if perm.get("ran"):
@@ -199,9 +302,7 @@ async def _press(sess, perm, opened: float, *, not_before: float, vanished: str)
         entry = await _record(sess)
         if not _readable(entry):
             return UNSEEN
-        if _opening(entry) != opened:
-            return vanished if still_listed(sess, perm) else GONE
-        return OPEN
+        return OPEN if _opening(entry) == opened else await vanished()
     pressed = _now_mono()
     while True:
         if perm.get("ran"):

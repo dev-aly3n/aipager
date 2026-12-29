@@ -588,11 +588,15 @@ that question for you with its plain **Yes**, once, so the tap still
 works from your phone. The pop-up says `Passing your Allow to Claude
 Code…`, and about 2 seconds later the chat says it was allowed. aipager
 presses the key only after your tap, and only while Claude Code's own
-record shows that very question open; if another prompt could be the one
-on screen, it presses nothing and says so. If Claude Code does not take
-the answer, the chat says that the command hasn't run, and the buttons
-stay. Deny needs none of this. When a background agent wants such a
-removal in Auto, Claude Code refuses it by itself and asks nobody.
+record shows a question that opened in answer to it (or together with
+this prompt). When another prompt or a message from another session may
+be on screen, it presses nothing and says so. The chat says "Allowed"
+only when the command ran or the question went away after the key;
+otherwise it says that the command hasn't run, that the question is gone,
+or that aipager can't see which, and the buttons stay. Deny needs none of
+this. When a background agent wants such a removal in Auto, Claude Code
+refuses it by itself and asks nobody. This covers Bash commands, not yet
+a Monitor's.
 
 **A message from another session.** When another Claude session sends
 this one a message and the two run in different permission modes (Full

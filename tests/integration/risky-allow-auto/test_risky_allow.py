@@ -118,11 +118,29 @@ def test_another_calls_end_does_not(env):
 
 # -- a Claude Code that takes the hook's answer --------------------------------------
 
-def test_no_dialog_after_the_answer_means_the_hook_was_enough(env):
+def test_no_dialog_and_no_end_of_the_call_is_not_known(env):
+    """The hook may have been enough and the rm still runs, or the dialog
+    is late: aipager does not say "Allowed", and says it cannot see."""
     ask(env)
     env.rig.tap(CARD, "allow")
-    assert env.claude.enters == []
-    assert [a["via"] for a in allowed(env)] == ["hook_decision"]
+    assert env.claude.enters == [] and allowed(env) == []
+    assert any(UNSEEN in t for t in lines(env))
+
+
+def test_a_dialog_that_comes_late_is_still_answered(env):
+    env.claude.ignores_the_hook(delay=3.2)
+    ask(env)
+    env.rig.tap(CARD, "allow")
+    assert len(env.claude.enters) == 1 and len(allowed(env)) == 1
+
+
+def test_a_record_with_no_status_is_not_readable(env, monkeypatch):
+    async def blank(_sess):
+        return {"status": "", "waitingFor": "", "statusAt": None}
+    ask(env, hook=False)
+    monkeypatch.setattr(risky_allow, "_record", blank)
+    env.rig.tap(CARD, "allow")
+    assert any(UNSEEN in t for t in lines(env)) and not any(GONE in t for t in lines(env))
 
 
 def test_the_dialog_drawn_beside_the_hook_closes_without_a_key(env):
@@ -140,6 +158,59 @@ def test_a_dialog_the_answer_closed_is_not_waited_out(env):
     env.claude.after(0.3, env.claude.close)
     env.rig.tap(CARD, "allow")
     assert env.claude.t < 1.0
+
+
+def closing_on_the_answer(env, close):
+    """*close* runs as the hook's answer goes out."""
+    real = env.rig.bot._safe_answer
+
+    async def answer(query, text=None, **kw):
+        if env.rig.decisions:
+            close()
+        await real(query, text, **kw)
+    env.rig.bot._safe_answer = answer
+
+
+def test_a_dialog_gone_at_once_on_the_answer_was_taken(env):
+    env.claude.open()
+    ask(env)
+    closing_on_the_answer(env, env.claude.close)
+    env.rig.tap(CARD, "allow")
+    assert [a["via"] for a in allowed(env)] == ["hook_decision"]
+    assert env.claude.t < 1.0
+
+
+def test_a_record_unreadable_right_after_the_answer_proves_nothing(env):
+    env.claude.open()
+    ask(env)
+    closing_on_the_answer(env, lambda: setattr(env.claude, "readable", False))
+    env.rig.tap(CARD, "allow")
+    assert allowed(env) == [] and any(UNSEEN in t for t in lines(env))
+
+
+def test_a_stop_as_the_dialog_beside_the_hook_closes_is_not_an_allow(env, monkeypatch):
+    env.claude.open()
+    ask(env)
+
+    async def chord(_s):
+        env.rig.sess.close_all_prompts()
+        env.claude.close()
+    monkeypatch.setattr("aipager.dtach.inject._await_chord", chord)
+    env.rig.tap(CARD, "allow")
+    assert env.claude.enters == [] and allowed(env) == []
+
+
+def test_a_call_that_ran_and_closed_its_prompt_before_the_enter_was_allowed(env):
+    env.claude.ignores_the_hook()
+    ask(env)
+    perm = env.rig.sess.open_prompts()[0]
+
+    def ended():
+        perm["ran"] = True
+        env.rig.sess.close_all_prompts()
+    env.claude.after(1.0, ended)
+    env.rig.tap(CARD, "allow")
+    assert env.claude.enters == [] and len(allowed(env)) == 1
 
 
 def test_a_call_that_ran_at_once_was_allowed(env):
@@ -194,6 +265,66 @@ def test_a_question_that_is_no_permission_prompt_gets_no_enter(env):
     ask(env)
     env.rig.tap(CARD, "allow")
     assert env.claude.enters == []
+
+
+def test_a_no_in_the_terminal_before_the_enter_is_not_an_allow(env):
+    """The dialog came after the hook's answer and went away with no key
+    from here: only the call's own end would prove that it ran."""
+    env.claude.ignores_the_hook()
+    ask(env)
+    env.claude.after(1.0, env.claude.close)
+    env.rig.tap(CARD, "allow")
+    assert env.claude.enters == [] and allowed(env) == []
+    assert any(GONE in t for t in lines(env))
+
+
+def test_a_yes_in_the_terminal_before_the_enter_is(env):
+    env.claude.ignores_the_hook()
+    ask(env)
+    perm = env.rig.sess.open_prompts()[0]
+    env.claude.after(1.0, env.claude.close)
+    env.claude.after(1.6, lambda: perm.update(ran=True))
+    env.rig.tap(CARD, "allow")
+    assert env.claude.enters == [] and len(allowed(env)) == 1
+
+
+def test_a_dialog_up_before_the_question_came_is_not_its_own(env):
+    """Another session's held message writes the same record: an Enter
+    would decline it. Nothing is sent, the hook still waits."""
+    env.claude.open()
+    env.claude.opened -= 5.0
+    ask(env)
+    q = env.rig.tap(CARD, "allow")
+    assert answers(q)[0].startswith(ORDER)
+    assert env.rig.decisions == [] and env.claude.enters == [] and allowed(env) == []
+    assert not any("Claude Code" in t or "aipager can't" in t for t in lines(env))
+    assert env.rig.sess.open_prompts()[0]["hook_reply"]
+
+
+@pytest.mark.parametrize("late", [False, True], ids=["hook", "late"])
+@pytest.mark.parametrize("known", ["covered", "open"])
+def test_a_held_message_known_beside_it_stops_the_answer(env, late, known):
+    """Even when it came in the same moment as the question."""
+    ask(env, hook=not late)
+    env.claude.open()
+    if known == "covered":
+        env.rig.sess.term_dialog_covered = {"pid": 1, "status_at": 1.0, "peer": {}, "since": 0.0}
+    else:
+        env.rig.sess.term_dialog = {"kind": "peer_message"}
+    q = env.rig.tap(CARD, "allow")
+    assert answers(q)[0].startswith(ORDER)
+    assert env.claude.enters == [] and env.rig.decisions == []
+
+
+def test_a_late_allow_never_answers_an_unrelated_dialog(env):
+    """The dialog on screen opened neither as the prompt arrived nor as its
+    hook gave up."""
+    ask(env, request_id="req-1")
+    env.rig.timeout("req-1")
+    env.claude.t = 9.0
+    env.claude.open()
+    q = env.rig.tap(CARD, "allow")
+    assert answers(q)[0].startswith(ORDER) and env.claude.enters == []
 
 
 def test_a_prompt_closed_meanwhile_gets_no_enter(env):
@@ -273,6 +404,7 @@ def two(env, *, other_hook=True):
 def test_the_other_one_still_waiting_on_its_hook_is_no_obstacle(env):
     env.claude.ignores_the_hook()
     two(env)
+    env.claude.t = 3.0
     env.rig.tap(CARD, "allow")
     assert [r["request_id"] for r, _d in env.rig.decisions] == ["req-1"]
     assert len(env.claude.enters) == 1
@@ -297,12 +429,25 @@ def test_one_whose_dialog_may_be_up_stops_the_answer(env, how):
     assert env.rig.sess.open_prompts()[0]["hook_reply"]  # its hook still waits
 
 
-def test_a_dialog_already_up_beside_another_prompt_stops_the_answer(env):
+def test_a_dialog_that_may_be_the_other_prompts_gets_no_enter(env):
+    """Both arrived as it opened: the hook is answered, no key is typed."""
     env.claude.open()
     two(env)
-    q = env.rig.tap(CARD, "allow")
-    assert answers(q)[0].startswith(ORDER)
-    assert env.rig.decisions == [] and env.claude.enters == []
+    env.claude.t = 3.0
+    env.rig.tap(CARD, "allow")
+    assert [r["request_id"] for r, _d in env.rig.decisions] == ["req-1"]
+    assert env.claude.enters == [] and allowed(env) == []
+    assert any(OPEN in t for t in lines(env))
+
+
+def test_a_prompt_that_arrived_as_the_dialog_opened_stops_the_enter(env):
+    """It asked in the very moment of the tap: the dialog may be its own."""
+    env.claude.ignores_the_hook()
+    two(env)
+    env.claude.t = 3.0
+    env.rig.sess.open_prompts()[1]["tool_info"]["order"]["arrived"] = env.claude.mono()
+    env.rig.tap(CARD, "allow")
+    assert env.claude.enters == [] and allowed(env) == []
 
 
 def test_the_other_ones_hook_ending_before_the_write_stops_the_enter(env, monkeypatch):
@@ -332,6 +477,7 @@ def test_a_dialog_that_stays_is_told_and_the_buttons_work_again(env):
     env.claude.ignores_the_hook()
     env.claude.on_enter = env.claude.stay
     ask(env)
+    env.claude.t = 10.0  # its dialog opens long after the prompt came
     env.rig.tap(CARD, "allow")
     assert allowed(env) == [] and answer_lines(env) == []
     assert [OPEN in t for t in lines(env)] == [True]
@@ -340,6 +486,14 @@ def test_a_dialog_that_stays_is_told_and_the_buttons_work_again(env):
     env.rig.tap(CARD, "allow")
     assert len(env.claude.enters) == 2 and len(allowed(env)) == 1
     assert len(env.rig.decisions) == 1  # the hook was answered once
+
+
+def test_a_dialog_that_closes_a_while_after_the_enter_was_allowed(env):
+    env.claude.ignores_the_hook()
+    env.claude.on_enter = lambda: env.claude.after(1.0, env.claude.close)
+    ask(env)
+    env.rig.tap(CARD, "allow")
+    assert len(allowed(env)) == 1
 
 
 def test_a_key_that_could_not_be_written_is_told(env):
@@ -414,12 +568,32 @@ def test_a_hook_that_took_nothing_goes_on_as_a_late_allow(env):
     assert env.claude.enters == [5.0] and len(allowed(env)) == 1
 
 
-def test_a_prompt_a_restart_brought_back_is_checked_too(env, mk_bot, monkeypatch, run_async):
+def test_a_hook_whose_end_was_never_told_goes_on_as_a_late_allow(env):
+    """The timeout's datagram was lost; the dialog came when the wait ended."""
+    ask(env)
+    env.claude.t = 20.0
+    env.claude.open()
+    env.claude.t = 25.0
+    env.rig.tap(CARD, "allow")
+    assert env.rig.decisions == [] and env.claude.enters == [25.0]
+    assert len(allowed(env)) == 1
+
+
+@pytest.mark.parametrize("opened,typed", [(0.5, True), (20.5, True), (-5.0, False), (40.0, False)],
+                         ids=["as-shown", "after-the-hook", "before", "much-later"])
+def test_a_prompt_a_restart_brought_back_answers_only_its_own_dialog(
+        env, mk_bot, monkeypatch, run_async, opened, typed):
     env.call()
     ask(env)
     again = restart(env, mk_bot, monkeypatch, run_async)
     perm = again.rig.sess.open_prompts()[0]
     assert risky_allow.applies(perm) is True
+    env.claude.opened = perm["shown_wall"] + opened
+    env.claude.wall = lambda: perm["shown_wall"] + 60.0 + env.claude.t
+    monkeypatch.setattr(risky_allow, "_now_wall", env.claude.wall)
+    again.rig.tap(CARD, "allow")
+    assert bool(env.claude.enters) is typed
+    assert bool(allowed(env)) is typed
 
 
 # -- only that question ------------------------------------------------------------------

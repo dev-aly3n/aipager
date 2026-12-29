@@ -2683,15 +2683,15 @@ class CallbackDispatchMixin:
         outcome = None
         if perm.get("hook_reply"):
             outcome = await risky_allow.answer_hook(sess, perm, send)
-        if outcome == risky_allow.ORDER:
-            await self._safe_answer(query, person.text(PROMPT_ORDER_UNKNOWN))
-            return ""
         if outcome is None:
             if await self._keys_refused(query, person, sess, perm):
                 return ""
-            await self._safe_answer(query, sending)
-            outcome = await risky_allow.answer_dialog(sess, perm)
+            outcome = await risky_allow.answer_dialog(
+                sess, perm, lambda: self._safe_answer(query, sending))
         log.info("[%s] Allow on a risky removal in Auto: %s", sess.label, outcome)
+        if outcome == risky_allow.ORDER:  # nothing was sent, no pop-up yet
+            await self._safe_answer(query, person.text(PROMPT_ORDER_UNKNOWN))
+            return ""
         if outcome in risky_allow.ALLOWED:
             return "hook_decision" if outcome == risky_allow.TAKEN else "keystroke_fallback"
         line = {risky_allow.OPEN: RISKY_ALLOW_OPEN,
