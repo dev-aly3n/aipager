@@ -686,6 +686,16 @@ def test_an_earlier_call_of_the_same_command_does_not_count(env):
     assert env.rig.decisions == [] and allowed(env) == []
 
 
+@pytest.mark.parametrize("before,own", [(9.5, True), (10.5, False)])
+def test_how_long_a_call_may_take_to_ask(env, before, own):
+    ask(env)
+    shift(env.rig.sess.open_prompts()[0], before, 0.0)
+    env.claude.open()
+    closing_on_the_answer(env, env.claude.close)
+    env.rig.tap(CARD, "allow")
+    assert bool(allowed(env)) is own
+
+
 def test_the_same_command_again_counts_from_its_latest_call(env):
     call(env)
     env.rig.sess.removal_calls = {k: v - 300.0 for k, v in env.rig.sess.removal_calls.items()}
@@ -713,7 +723,7 @@ def test_a_dialog_that_may_be_an_agents_proves_nothing_by_going_away(env, when):
     env.rig.tap(rm, "allow")
     assert [d["behavior"] for _r, d in env.rig.decisions] == ["allow"]
     assert env.claude.enters == [] and allowed(env) == []
-    assert any(GONE in t for t in lines(env))
+    assert any(UNSEEN in t for t in lines(env))
 
 
 def test_a_dialog_up_before_the_first_answer_does_not_count_on_the_second_tap(env):

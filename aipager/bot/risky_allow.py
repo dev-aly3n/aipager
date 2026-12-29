@@ -289,9 +289,11 @@ async def _went_away(sess, perm, opened: float) -> str:
     """The dialog that was up beside *perm*'s hook went away on the hook's
     answer: taken, when it can only have been this prompt's; else only the
     call's own end proves it."""
-    if still_listed(sess, perm) and _others_quiet(sess, perm, opened):
+    if not still_listed(sess, perm):
+        return await _ran_or(sess, perm, GONE)
+    if _others_quiet(sess, perm, opened):
         return TAKEN
-    return await _ran_or(sess, perm, GONE)
+    return await _ran_or(sess, perm, UNSEEN)  # its own dialog may be up now
 
 
 async def _press(sess, perm, opened: float, *, not_before: float, beside: bool) -> str:
