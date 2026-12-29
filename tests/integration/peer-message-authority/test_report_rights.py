@@ -1054,3 +1054,14 @@ def test_the_mark_of_a_held_turn_outlives_a_join_or_a_narrowing(s, how):
     fs._stop(s, job=True)
     _wake(s, _agent_text(call, OTHER))
     assert s.tool("Bash", BASH) is None
+
+
+def test_an_owners_unlinked_agents_message_keeps_the_owners_rights(s):
+    """No link, but the pin it got when it started: the owner's."""
+    fs._telegram(s, "review it")
+    assert s.tool("Agent", {"description": "Review", "prompt": "Review it"}) is None
+    fs._agent_starts(s)
+    s.says()
+    fs._stop(s, job=True)
+    _agent_message(s)
+    assert s.tool("Bash", RISKY) is None
