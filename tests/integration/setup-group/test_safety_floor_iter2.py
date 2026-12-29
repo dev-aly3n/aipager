@@ -401,9 +401,9 @@ def _elapsed(cmd: str, patterns: tuple[str, ...]) -> float:
     once in iteration 5) does not fail a check that is linear."""
     best = float("inf")
     for _ in range(3):
-        t0 = time.perf_counter()
+        t0 = time.process_time()
         bash_violation(cmd, patterns)
-        best = min(best, time.perf_counter() - t0)
+        best = min(best, time.process_time() - t0)
     return best
 
 

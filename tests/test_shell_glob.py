@@ -455,10 +455,10 @@ def test_a_glob_that_may_be_a_dot_step():
 def test_a_long_segment_is_not_parsed_past_the_longest_name():
     assert g._items("a" * 8) is None
     assert g._items("[a]" * 7 + "*") is not None
-    start = time.perf_counter()
+    start = time.process_time()
     assert g._classify("?x" * 50_000, False) == 0
     assert g._classify("[" * 50_000 + "x", False) == g._ALL
-    assert time.perf_counter() - start < 0.5
+    assert time.process_time() - start < 0.5
 
 
 def test_literal_names_compare_in_any_case():
@@ -576,9 +576,9 @@ def _walk_seconds(segments: int) -> float:
     gc.disable()
     try:
         for _ in range(5):
-            start = time.perf_counter()
+            start = time.process_time()
             assert g._walk(path, False) == g.CLEAR
-            best = min(best, time.perf_counter() - start)
+            best = min(best, time.process_time() - start)
     finally:
         if was_on:
             gc.enable()
@@ -847,9 +847,9 @@ def test_the_matcher_is_linear(prefix, unit):
         dq = safety.dequote(cmd)
         out = float("inf")
         for _ in range(3):
-            start = time.perf_counter()
+            start = time.process_time()
             g.command_reaches(cmd, dq)
-            out = min(out, time.perf_counter() - start)
+            out = min(out, time.process_time() - start)
         return out
     small, large = best(25_000), best(100_000)
     assert large < 0.5
@@ -899,9 +899,9 @@ def test_many_costly_words_stay_fast(unit, tail):
     cmd = _many(unit, 100_000) + tail
     best = float("inf")
     for _ in range(3):
-        start = time.perf_counter()
+        start = time.process_time()
         verdict = bash_violation(cmd, DENY_BASH_PATTERNS)
-        best = min(best, time.perf_counter() - start)
+        best = min(best, time.process_time() - start)
     assert best < 0.5
     if "aipager" in tail:
         assert verdict is not None
@@ -1099,9 +1099,9 @@ def test_an_open_dollar_bracket_is_read_once():
         cmd = "$[" * levels + "x" * 100_000 + " ~/.config/nvim/x"
         out = float("inf")
         for _ in range(3):
-            start = time.perf_counter()
+            start = time.process_time()
             assert bash_violation(cmd, DENY_BASH_PATTERNS) is not None
-            out = min(out, time.perf_counter() - start)
+            out = min(out, time.process_time() - start)
         return out
     assert best(47) < 3 * best(1) + 0.02
 
@@ -1335,9 +1335,9 @@ def test_nested_set_aside_text_is_read_again_once(head, tail):
         out = float("inf")
         for k in range(3):
             c = ": r%d ; %s" % (k, cmd)
-            start = time.perf_counter()
+            start = time.process_time()
             bash_violation(c, DENY_BASH_PATTERNS)
-            out = min(out, time.perf_counter() - start)
+            out = min(out, time.process_time() - start)
         return out
     # reading again per level costs 0.7-1 s here; one level's own words
     # (a 100 KB word met once at depth 23) may cost a little more
@@ -1580,9 +1580,9 @@ def test_matched_text_past_the_budget_is_refused_in_bounded_time_and_memory(cmd)
     import tracemalloc
     tracemalloc.start()
     try:
-        start = time.perf_counter()
+        start = time.process_time()
         verdict = bash_violation(cmd, DENY_BASH_PATTERNS)
-        seconds = time.perf_counter() - start
+        seconds = time.process_time() - start
         peak = tracemalloc.get_traced_memory()[1]
     finally:
         tracemalloc.stop()

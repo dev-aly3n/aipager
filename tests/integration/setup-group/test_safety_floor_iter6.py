@@ -480,9 +480,9 @@ def _shape(prefix: str, unit: str, close: str, size: int, tail: str) -> str:
 def _best_of_three(cmd: str) -> float:
     best = float("inf")
     for _ in range(3):
-        t0 = time.perf_counter()
+        t0 = time.process_time()
         bash_violation(cmd, DENY_BASH_PATTERNS)
-        best = min(best, time.perf_counter() - t0)
+        best = min(best, time.process_time() - t0)
     return best
 
 

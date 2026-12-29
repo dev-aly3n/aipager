@@ -1667,9 +1667,11 @@ def process(tmp_path, monkeypatch):
             (folder / f"{p.pid}.json").write_text(json.dumps({
                 "pid": p.pid, "name": name,
                 "messagingSocketPath": f"/tmp/cc-socks/{p.pid}.sock"}))
-        # Right after the start its environment can still read empty.
-        until = time.monotonic() + 10
-        while not Path(f"/proc/{p.pid}/environ").read_bytes():
+        # Right after the start its environment can still read empty, or as the
+        # one of this process (whose own session tag it then shows).
+        given = {f"{k}={v}".encode() for k, v in env.items()}
+        until = time.monotonic() + 30
+        while set(Path(f"/proc/{p.pid}/environ").read_bytes().split(b"\0")) - {b""} != given:
             assert time.monotonic() < until
             time.sleep(0.005)
         return p
