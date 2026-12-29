@@ -54,7 +54,8 @@ def test_members_add_the_venv_style_vars():
     with_members = hook_guard.guard_settings({}, members=True, session=S)["env"]
     for name in hook_guard.MEMBERS_PINNED:
         assert name not in without
-        assert with_members[name] == ""
+        if name != "HOME":          # never blank: test_env_traps
+            assert with_members[name] == ""
 
 
 def test_user_own_values_are_kept():

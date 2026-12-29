@@ -325,6 +325,7 @@
 {"k": "effort.switching", "src": "b1ae02cd", "v": "⚡ <b>{session}</b> → 思考强度 {level}"}
 {"k": "effort.usage", "src": "e8c43569", "v": "⚠️ /effort 需要一个会话名称和一个强度（low、medium、high、xhigh、max 或 default），例如 {example}；新会话用 {example_new}。"}
 {"k": "effort.which_to", "src": "8652d9da", "v": "要把哪个会话切换到思考强度 {level}？"}
+{"k": "envtrap.closed", "src": "82fd0f7e", "v": "项目的 Claude Code 设置现在在 {session} 中设置了 {names}。这会关闭 aipager 的安全检查，所以我关闭了会话。重新启动会话前，请从 .claude/settings.json 或 .claude/settings.local.json 的 env 中删除它。"}
 {"k": "fin.agent_lost", "src": "5c7b76b6", "v": "⚠️ <b>{session}</b> · 已结束（后台代理已消失）"}
 {"k": "fin.agent_lost_after", "src": "3cb77bc5", "v": "⚠️ <b>{session}</b> · 已结束（{clock}，后台代理已消失）"}
 {"k": "fin.finished", "src": "6f65069e", "v": "{lead} · 已完成（{stats}）"}
@@ -397,7 +398,7 @@
 {"k": "lang.offer.keep", "src": "c383d509", "v": "保留英文"}
 {"k": "lang.offer.text", "src": "788b2767", "v": "🌐 aipager 现在支持 {language}。这只会改变 aipager 自己在这里和 Mini App 中的消息和按钮，不会改变你的 Claude 会话：Claude 仍会用你写给它的语言回答。"}
 {"k": "lang.row", "src": "69fc399f", "v": "🌐 语言：{language}"}
-{"k": "launch.env_trap", "src": "d189014b", "v": "会话没有启动：项目的 .claude/settings.json 或 settings.local.json 中 env 下的一个变量会关闭 aipager 的安全检查。变量名见 aipager 的日志。"}
+{"k": "launch.env_trap", "src": "ea8934ac", "v": "会话没有启动：项目在 .claude/settings.json 或 settings.local.json 的 env 中设置了 {names}，这会关闭 aipager 的安全检查。请删除它再重新启动。"}
 {"k": "launch.invalid_effort", "src": "c2d67240", "v": "无效的思考强度"}
 {"k": "launch.mods_unknown", "src": "17d01f1e", "v": "会话没有启动：aipager 无法检查是否有 Claude Code 的 mod 会绕过安全检查。详情见 aipager 的日志。"}
 {"k": "launch.rules_unknown", "src": "9eb055b1", "v": "会话没有启动：aipager 无法为它准备安全规则。详情见 aipager 的日志。"}
@@ -571,7 +572,6 @@
 {"k": "notice.compacted_from", "src": "debf2105", "v": "📦 <b>{session}</b> · 对话已压缩（压缩前 {before}）"}
 {"k": "notice.compacted_plain", "src": "c2cf16ad", "v": "📦 <b>{session}</b> · 对话已压缩"}
 {"k": "notice.context", "src": "ae5791e1", "v": "⚠️ <b>{session}</b> · 上下文已用 {percent}，即将自动压缩"}
-{"k": "notice.env_trap", "src": "82fd0f7e", "v": "项目的 Claude Code 设置现在在 {session} 中设置了 {names}。这会关闭 aipager 的安全检查，所以我关闭了会话。重新启动会话前，请从 .claude/settings.json 或 .claude/settings.local.json 的 env 中删除它。"}
 {"k": "notice.memcap_head", "src": "7a7e07f4", "v": "⚠️ <b>{session}</b> · 达到内存上限"}
 {"k": "notice.memcap_head_tool", "src": "d02739f6", "v": "⚠️ <b>{session}</b> · 运行 <code>{tool}</code> 时达到内存上限"}
 {"k": "notice.memcap_hook", "src": "657f02c3", "v": "<code>{hook}</code> 超出了 {limit} GB 的内存上限，已被停止。如果它当时正在检查某个工具，Claude Code 很可能拒绝了这个工具，Claude 可以再试一次；否则只是跳过了那一个事件。会话会继续运行。"}

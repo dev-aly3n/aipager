@@ -26,7 +26,7 @@
  "aipager/bot/report_flow.py": 7,
  "aipager/bot/rich_message.py": 9,
  "aipager/bot/send_now.py": 8,
- "aipager/bot/session_ops.py": 30,
+ "aipager/bot/session_ops.py": 26,
  "aipager/bot/session_parity.py": 7,
  "aipager/bot/transport.py": 11,
  "aipager/bot/update_flow.py": 7,

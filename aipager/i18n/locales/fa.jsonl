@@ -325,6 +325,7 @@
 {"k": "effort.switching", "src": "b1ae02cd", "v": "⚡ <b>{session}</b> ← سطح فکر {level}"}
 {"k": "effort.usage", "src": "e8c43569", "v": "⚠️ /effort یک نام سشن و یک سطح (low، medium، high، xhigh، max یا default) می‌گیرد، مثلاً {example}، یا برای سشن‌های جدید {example_new}."}
 {"k": "effort.which_to", "src": "8652d9da", "v": "کدام سشن به سطح فکر {level} برود؟"}
+{"k": "envtrap.closed", "src": "82fd0f7e", "v": "تنظیمات Claude Code پروژه حالا {names} را در {session} تنظیم می‌کند. این کار بررسی ایمنی aipager را خاموش می‌کند، برای همین سشن را بستم. قبل از شروع دوبارهٔ سشن، آن را از env در .claude/settings.json یا .claude/settings.local.json بردارید."}
 {"k": "fin.agent_lost", "src": "5c7b76b6", "v": "⚠️ <b>{session}</b> · تمام شد (ایجنت پس‌زمینه از بین رفت)"}
 {"k": "fin.agent_lost_after", "src": "3cb77bc5", "v": "⚠️ <b>{session}</b> · تمام شد ({clock}، ایجنت پس‌زمینه از بین رفت)"}
 {"k": "fin.finished", "src": "6f65069e", "v": "{lead} · تمام شد ({stats})"}
@@ -397,7 +398,7 @@
 {"k": "lang.offer.keep", "src": "c383d509", "v": "انگلیسی بماند"}
 {"k": "lang.offer.text", "src": "788b2767", "v": "🌐 aipager حالا {language} هم حرف می‌زند. این فقط پیام‌ها و دکمه‌های خود aipager را اینجا و در Mini App عوض می‌کند، نه سشن‌های Claude را: Claude همچنان به همان زبانی جواب می‌دهد که برایش می‌نویسید."}
 {"k": "lang.row", "src": "69fc399f", "v": "🌐 زبان: {language}"}
-{"k": "launch.env_trap", "src": "d189014b", "v": "سشن شروع نشد: متغیری زیر env در .claude/settings.json یا settings.local.json پروژه بررسی ایمنی aipager را خاموش می‌کند. نامش در لاگ aipager است."}
+{"k": "launch.env_trap", "src": "ea8934ac", "v": "سشن شروع نشد: پروژه {names} را زیر env در .claude/settings.json یا settings.local.json تنظیم می‌کند که بررسی ایمنی aipager را خاموش می‌کند. آن را بردارید و دوباره شروع کنید."}
 {"k": "launch.invalid_effort", "src": "c2d67240", "v": "سطح فکر نامعتبر است"}
 {"k": "launch.mods_unknown", "src": "17d01f1e", "v": "سشن شروع نشد: aipager نتوانست بررسی کند که آیا یک mod در Claude Code بررسی ایمنی را دور می‌زند یا نه. جزئیات در لاگ aipager است."}
 {"k": "launch.rules_unknown", "src": "9eb055b1", "v": "سشن شروع نشد: aipager نتوانست قوانین ایمنی آن را آماده کند. جزئیات در لاگ aipager است."}
@@ -571,7 +572,6 @@
 {"k": "notice.compacted_from", "src": "debf2105", "v": "📦 <b>{session}</b> · گفتگو وقتی به {before} رسید کامپکت شد"}
 {"k": "notice.compacted_plain", "src": "c2cf16ad", "v": "📦 <b>{session}</b> · گفتگو کامپکت شد"}
 {"k": "notice.context", "src": "ae5791e1", "v": "⚠️ <b>{session}</b> · کانتکست {percent} پر شده - به‌زودی خودکار کامپکت می‌شود"}
-{"k": "notice.env_trap", "src": "82fd0f7e", "v": "تنظیمات Claude Code پروژه حالا {names} را در {session} تنظیم می‌کند. این کار بررسی ایمنی aipager را خاموش می‌کند، برای همین سشن را بستم. قبل از شروع دوبارهٔ سشن، آن را از env در .claude/settings.json یا .claude/settings.local.json بردارید."}
 {"k": "notice.memcap_head", "src": "7a7e07f4", "v": "⚠️ <b>{session}</b> · به سقف حافظه رسید"}
 {"k": "notice.memcap_head_tool", "src": "d02739f6", "v": "⚠️ <b>{session}</b> · هنگام <code>{tool}</code> به سقف حافظه رسید"}
 {"k": "notice.memcap_hook", "src": "657f02c3", "v": "<code>{hook}</code> از سقف {limit} گیگابایتی حافظه‌اش جلوتر رفت و متوقف شد. اگر داشت یک ابزار را چک می‌کرد، احتمالاً Claude Code آن را رد کرده و Claude می‌تواند دوباره امتحانش کند؛ وگرنه فقط همان یک رویداد جا افتاد. سشن به کارش ادامه می‌دهد."}

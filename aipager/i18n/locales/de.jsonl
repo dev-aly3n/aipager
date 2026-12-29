@@ -325,6 +325,7 @@
 {"k": "effort.switching", "src": "b1ae02cd", "v": "⚡ <b>{session}</b> → Denkaufwand {level}"}
 {"k": "effort.usage", "src": "e8c43569", "v": "⚠️ /effort nimmt einen Sitzungsnamen und eine Stufe (low, medium, high, xhigh, max oder default), zum Beispiel {example}, oder {example_new} für neue Sitzungen."}
 {"k": "effort.which_to", "src": "8652d9da", "v": "Welche Sitzung soll auf Denkaufwand {level} wechseln?"}
+{"k": "envtrap.closed", "src": "82fd0f7e", "v": "Die Einstellungen von Claude Code im Projekt setzen jetzt {names} in {session}. Das schaltet die Sicherheitsprüfung von aipager ab, deshalb habe ich die Sitzung geschlossen. Nimm es unter env in .claude/settings.json oder .claude/settings.local.json heraus, bevor du die Sitzung wieder startest."}
 {"k": "fin.agent_lost", "src": "5c7b76b6", "v": "⚠️ <b>{session}</b> · Fertig (Hintergrund-Agent ist weg)"}
 {"k": "fin.agent_lost_after", "src": "3cb77bc5", "v": "⚠️ <b>{session}</b> · Fertig ({clock}, Hintergrund-Agent ist weg)"}
 {"k": "fin.finished", "src": "6f65069e", "v": "{lead} · Fertig ({stats})"}
@@ -397,7 +398,7 @@
 {"k": "lang.offer.keep", "src": "c383d509", "v": "Englisch behalten"}
 {"k": "lang.offer.text", "src": "788b2767", "v": "🌐 aipager spricht jetzt {language}. Das ändert nur die eigenen Nachrichten und Buttons von aipager hier und in der Mini App, nicht deine Claude-Sitzungen: Claude antwortet weiter in der Sprache, in der du schreibst."}
 {"k": "lang.row", "src": "69fc399f", "v": "🌐 Sprache: {language}"}
-{"k": "launch.env_trap", "src": "d189014b", "v": "Sitzung nicht gestartet: Eine Variable unter env in .claude/settings.json oder settings.local.json des Projekts würde die Sicherheitsprüfung von aipager abschalten. Name: siehe Log von aipager."}
+{"k": "launch.env_trap", "src": "ea8934ac", "v": "Sitzung nicht gestartet: Das Projekt setzt {names} unter env in .claude/settings.json oder settings.local.json. Das würde die Sicherheitsprüfung von aipager abschalten. Bitte entfernen."}
 {"k": "launch.invalid_effort", "src": "c2d67240", "v": "Ungültiger Denkaufwand"}
 {"k": "launch.mods_unknown", "src": "17d01f1e", "v": "Die Sitzung wurde nicht gestartet: aipager konnte nicht prüfen, ob ein Mod von Claude Code die Sicherheitsprüfung umgehen würde. Näheres steht im Log von aipager."}
 {"k": "launch.rules_unknown", "src": "9eb055b1", "v": "Die Sitzung wurde nicht gestartet: aipager konnte die Sicherheitsregeln dafür nicht einrichten. Näheres steht im Log von aipager."}
@@ -571,7 +572,6 @@
 {"k": "notice.compacted_from", "src": "debf2105", "v": "📦 <b>{session}</b> · Unterhaltung bei {before} komprimiert"}
 {"k": "notice.compacted_plain", "src": "c2cf16ad", "v": "📦 <b>{session}</b> · Unterhaltung komprimiert"}
 {"k": "notice.context", "src": "ae5791e1", "v": "⚠️ <b>{session}</b> · Kontext bei {percent} - wird bald automatisch komprimiert"}
-{"k": "notice.env_trap", "src": "82fd0f7e", "v": "Die Einstellungen von Claude Code im Projekt setzen jetzt {names} in {session}. Das schaltet die Sicherheitsprüfung von aipager ab, deshalb habe ich die Sitzung geschlossen. Nimm es unter env in .claude/settings.json oder .claude/settings.local.json heraus, bevor du die Sitzung wieder startest."}
 {"k": "notice.memcap_head", "src": "7a7e07f4", "v": "⚠️ <b>{session}</b> · Speicherlimit erreicht"}
 {"k": "notice.memcap_head_tool", "src": "d02739f6", "v": "⚠️ <b>{session}</b> · Speicherlimit erreicht bei <code>{tool}</code>"}
 {"k": "notice.memcap_hook", "src": "657f02c3", "v": "<code>{hook}</code> hat sein Speicherlimit von {limit} GB überschritten und wurde gestoppt. Falls es gerade ein Tool geprüft hat, hat Claude Code das sehr wahrscheinlich abgelehnt, und Claude kann es noch mal versuchen; sonst wurde nur dieses eine Ereignis übersprungen. Die Sitzung läuft weiter."}

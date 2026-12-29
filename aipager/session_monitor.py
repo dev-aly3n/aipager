@@ -736,10 +736,22 @@ def kill_unconfirmed(sess, now: float) -> bool:
     return bool(until) and now >= until
 
 
+#: How long a session :mod:`aipager.bot.env_trap` could not close is left
+#: before the next try.
+ENV_RETRY_SECONDS = 30.0
+
+
 class SessionMonitor:
     """Periodically discovers dtach sessions and marks dead ones GONE."""
 
     def __init__(self, registry: SessionRegistry, notify_fn):
+        # The env looks that run, the sessions that ran before the first one
+        # and showed no clean project since, and when a failed close is
+        # tried again.
+        self._env_looks: dict[str, asyncio.Task] = {}
+        self._env_before: set[str] | None = None
+        self._env_retry_at: dict[str, float] = {}
+        self._clock = time.monotonic
         self.registry = registry
         self.notify_fn = notify_fn
         self._task: asyncio.Task | None = None
@@ -822,19 +834,39 @@ class SessionMonitor:
     async def env_pass(self) -> None:
         """Every live session of an install with members whose project now
         sets a variable that silences aipager's hook is closed
-        (``hook_guard.env_traps``, ``bot/env_trap.py``). Never raises."""
-        from aipager import hook_guard, policy_snapshot
+        (``hook_guard.env_traps``, ``bot/env_trap.py``): at once when it was
+        set while aipager watched, else (it was there when aipager started)
+        when its turn is over. Each look is a task of its own, one at a time
+        per session, so neither a slow folder nor a slow Telegram holds up
+        the scan or another session's look. Never raises."""
+        from aipager import policy_snapshot
         if not policy_snapshot.install_has_members():
             return
-        for name, sess in list(self.registry.all_sessions().items()):
-            if sess.status == Status.GONE or sess.relaunch_in_flight or not sess.cwd:
+        live = self.registry.all_sessions()
+        if self._env_before is None:
+            self._env_before = set(live)
+        for name, sess in list(live.items()):
+            running = self._env_looks.get(name)
+            if (sess.status == Status.GONE or sess.relaunch_in_flight or not sess.cwd
+                    or running is not None and not running.done()):
                 continue
-            try:
-                traps = await asyncio.to_thread(hook_guard.env_traps_now, sess.cwd)
-                if traps:
-                    await self.notify_fn(sess, "env_trap", {"names": traps})
-            except Exception:
-                log.warning("env look failed for %s", name, exc_info=True)
+            self._env_looks[name] = asyncio.create_task(self._env_look(name, sess))
+
+    async def _env_look(self, name: str, sess: TrackedSession) -> None:
+        from aipager import hook_guard
+        try:
+            traps = await asyncio.to_thread(hook_guard.env_traps, sess.cwd)
+            if not traps:
+                self._env_before.discard(name)
+                return
+            if name in self._env_before and sess.status != Status.IDLE:
+                return
+            if self._clock() < self._env_retry_at.get(name, 0.0):
+                return
+            self._env_retry_at[name] = self._clock() + ENV_RETRY_SECONDS
+            await self.notify_fn(sess, "env_trap", {"names": traps})
+        except Exception:
+            log.warning("env look failed for %s", name, exc_info=True)
 
     def _dialog_transcript_changed(self, name: str, sess: TrackedSession) -> bool:
         """Whether the transcript of a session waiting on a dialog changed

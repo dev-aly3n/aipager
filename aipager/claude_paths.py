@@ -369,6 +369,45 @@ def for_sessions(*, cwd: str | None = None) -> ClaudePaths:
     return locate(daemon_secrets.build_session_env(), cwd=cwd)
 
 
+def project_settings_files(folder: str | Path) -> list[Path]:
+    """The project settings files Claude Code reads for a session in
+    *folder*: its own two, and the ``settings.local.json`` of the
+    repository's root, in a linked worktree the main checkout's (measured
+    with 2.1.358, release harness test_103: no ``settings.json`` there, and
+    nothing from the folders between)."""
+    base = Path(folder)
+    files = [base / ".claude" / "settings.json", base / ".claude" / "settings.local.json"]
+    root = _repository_root(base)
+    if root is not None and root != base:
+        files.append(root / ".claude" / "settings.local.json")
+    return files
+
+
+def _repository_root(folder: Path) -> Path | None:
+    """The main checkout of the git repository *folder* is in, or None."""
+    try:
+        here = Path(os.path.realpath(folder))
+        for at in (here, *here.parents):
+            dot = at / ".git"
+            if dot.is_dir():
+                return at
+            if not dot.is_file():
+                continue
+            # A linked worktree (or a submodule, which has no commondir):
+            # "gitdir: <main>/.git/worktrees/<name>".
+            with open(dot, encoding="utf-8", errors="replace") as f:
+                line = f.read(4096).strip()
+            gitdir = at / line.removeprefix("gitdir:").strip()
+            try:
+                with open(gitdir / "commondir", encoding="utf-8", errors="replace") as f:
+                    return Path(os.path.realpath(gitdir / f.read(4096).strip())).parent
+            except OSError:
+                return at
+    except (OSError, ValueError):
+        pass
+    return None
+
+
 def settings_layers(paths: ClaudePaths, folder: str | None, *,
                     project: bool = True) -> list[tuple[str, dict]]:
     """The settings files whose ``env`` a session gets, lowest first:

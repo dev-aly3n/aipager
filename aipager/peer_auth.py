@@ -216,6 +216,15 @@ def _ppid_from_stat(raw: str) -> int | None:
         return None
 
 
+def ps_command() -> str:
+    """``ps``, by its place: a project's ``PATH`` could name another one.
+    (Only asked where ``/proc`` does not say.)"""
+    for place in ("/bin/ps", "/usr/bin/ps", "/run/current-system/sw/bin/ps"):
+        if os.path.exists(place):
+            return place
+    return "/bin/ps"
+
+
 def _environ_has(pid: int, key: bytes, value: bytes) -> bool:
     try:
         env = Path(f"/proc/{pid}/environ").read_bytes()
@@ -279,7 +288,7 @@ def _ps_chain(pid: int) -> list[dict]:
         seen.add(pid)
         out.append({"pid": pid, "start": None})
         try:
-            res = subprocess.run(["/bin/ps", "-o", "ppid=", "-p", str(pid)],
+            res = subprocess.run([ps_command(), "-o", "ppid=", "-p", str(pid)],
                                  capture_output=True, text=True, timeout=2,
                                  check=False)
             pid = int(res.stdout.strip() or 0)

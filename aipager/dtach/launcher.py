@@ -551,8 +551,8 @@ def launch(name: str, claude_args: list[str] | None = None,
                                                     claude_version=claude_version,
                                                     args=claude_args),
             cwd=here, private_file=lambda text: _private_settings(session, text))
-    except hook_guard.EnvTrapError:
-        friendly_error(env_trap())
+    except hook_guard.EnvTrapError as e:
+        friendly_error(env_trap(e.names))
         return 1
     except hook_guard.RulesUnknownError:
         friendly_error(rules_unknown())

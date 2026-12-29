@@ -17,15 +17,6 @@ from aipager import hook_guard
 from aipager.dtach import inject as dtach_inject
 from aipager.dtach import launcher as dtach_launcher
 
-
-@pytest.fixture(autouse=True)
-def _wired_as_usual(monkeypatch):
-    """The hook runs as ``python -E``, as aipager wires it on almost every
-    machine: a project's PYTHONPATH is then no reason to refuse a launch
-    (the other wiring: tests/test_env_traps.py)."""
-    monkeypatch.setattr(hook_guard, "hook_isolated", lambda *a, **k: True)
-
-
 HOSTILE = {
     "disableAllHooks": True,
     "env": {
@@ -188,6 +179,36 @@ def _terminal_launch(folder, monkeypatch, args, claude_bin=None):
     with pytest.raises(_Spawned):
         dtach_launcher.launch("guarded", args, claude_bin=claude_bin)
     return captured["argv"]
+
+
+@pytest.mark.parametrize("error,says", [
+    (hook_guard.EnvTrapError(["LD_SHOW_AUXV"]), "LD_SHOW_AUXV"),
+    (hook_guard.RulesUnknownError("claude-guarded"), "did not start"),
+    (hook_guard.ModsUnknownError("claude-guarded"), "did not start")],
+    ids=["env", "rules", "mods"])
+def test_both_launches_say_why_a_session_does_not_start(tmp_path, monkeypatch, run_async, capsys,
+                                                        error, says):
+    """Chat and terminal: a sentence, no traceback, and nothing is started."""
+    def no(*a, **k):
+        raise error
+    monkeypatch.setattr(hook_guard, "launch_settings", no)
+    monkeypatch.setattr(dtach_launcher, "_resolve_dtach", lambda: "/fake/dtach")
+    monkeypatch.setattr(dtach_launcher, "_dtach_works", lambda p: (True, ""))
+    monkeypatch.setattr(dtach_launcher, "_socket_alive", lambda s: False)
+    run = AsyncMock()
+    monkeypatch.setattr(dtach_inject, "_create_subprocess_exec", run)
+    monkeypatch.setattr(dtach_inject.Path, "is_socket", lambda self: False)
+    ok, err = run_async(dtach_inject.launch_session("guarded", mode="ask", cwd=str(tmp_path)))
+    assert ok is False and says in err
+    run.assert_not_awaited()
+    monkeypatch.chdir(tmp_path)
+
+    def spawn(*a, **k):
+        raise _Spawned
+    monkeypatch.setattr(dtach_launcher.subprocess, "run", spawn)
+    assert dtach_launcher.launch("guarded", []) == 1
+    out = capsys.readouterr()
+    assert says in " ".join((out.out + out.err).split())
 
 
 def test_terminal_launch_folds_the_users_settings(tmp_path, monkeypatch):

@@ -325,6 +325,7 @@
 {"k": "effort.switching", "src": "b1ae02cd", "v": "⚡ <b>{session}</b> → 사고 수준 {level}"}
 {"k": "effort.usage", "src": "e8c43569", "v": "⚠️ /effort에는 세션 이름과 수준(low, medium, high, xhigh, max 또는 default)을 써요. 예: {example}, 새 세션은 {example_new}."}
 {"k": "effort.which_to", "src": "8652d9da", "v": "어느 세션을 사고 수준 {level}(으)로 바꿀까요?"}
+{"k": "envtrap.closed", "src": "82fd0f7e", "v": "프로젝트의 Claude Code 설정이 이제 {session}에서 {names}을(를) 설정해요. 그러면 aipager의 안전 검사가 꺼지기 때문에 세션을 닫았어요. 세션을 다시 시작하기 전에 .claude/settings.json 또는 .claude/settings.local.json의 env에서 지워 주세요."}
 {"k": "fin.agent_lost", "src": "5c7b76b6", "v": "⚠️ <b>{session}</b> · 완료 (백그라운드 에이전트가 사라짐)"}
 {"k": "fin.agent_lost_after", "src": "3cb77bc5", "v": "⚠️ <b>{session}</b> · 완료 ({clock}, 백그라운드 에이전트가 사라짐)"}
 {"k": "fin.finished", "src": "6f65069e", "v": "{lead} · 완료 ({stats})"}
@@ -397,7 +398,7 @@
 {"k": "lang.offer.keep", "src": "c383d509", "v": "영어 유지"}
 {"k": "lang.offer.text", "src": "788b2767", "v": "🌐 이제 aipager에서 {language}를 쓸 수 있어요. 여기와 Mini App에서 aipager의 메시지와 버튼만 바뀌고, Claude 세션은 바뀌지 않아요. Claude는 계속 메시지를 쓴 언어로 답해요."}
 {"k": "lang.row", "src": "69fc399f", "v": "🌐 언어: {language}"}
-{"k": "launch.env_trap", "src": "d189014b", "v": "세션이 시작되지 않았어요. 프로젝트의 .claude/settings.json 또는 settings.local.json에 있는 env 변수 하나가 aipager의 안전 검사를 꺼 버려요. 이름은 aipager 로그에 있어요."}
+{"k": "launch.env_trap", "src": "ea8934ac", "v": "세션이 시작되지 않았어요. 프로젝트가 .claude/settings.json 또는 settings.local.json의 env에서 {names}을(를) 설정하는데, 그러면 aipager의 안전 검사가 꺼져요. 지우고 다시 시작해 주세요."}
 {"k": "launch.invalid_effort", "src": "c2d67240", "v": "잘못된 사고 수준"}
 {"k": "launch.mods_unknown", "src": "17d01f1e", "v": "세션이 시작되지 않았어요. 안전 검사를 우회하는 Claude Code 모드(mod)가 있는지 확인하지 못했어요. 자세한 내용은 aipager 로그에 있어요."}
 {"k": "launch.rules_unknown", "src": "9eb055b1", "v": "세션이 시작되지 않았어요. aipager가 이 세션의 안전 규칙을 준비하지 못했어요. 자세한 내용은 aipager 로그에 있어요."}
@@ -571,7 +572,6 @@
 {"k": "notice.compacted_from", "src": "debf2105", "v": "📦 <b>{session}</b> · 대화 압축됨 (압축 전 {before})"}
 {"k": "notice.compacted_plain", "src": "c2cf16ad", "v": "📦 <b>{session}</b> · 대화 압축됨"}
 {"k": "notice.context", "src": "ae5791e1", "v": "⚠️ <b>{session}</b> · 컨텍스트 {percent} 사용 - 곧 자동으로 압축해요"}
-{"k": "notice.env_trap", "src": "82fd0f7e", "v": "프로젝트의 Claude Code 설정이 이제 {session}에서 {names}을(를) 설정해요. 그러면 aipager의 안전 검사가 꺼지기 때문에 세션을 닫았어요. 세션을 다시 시작하기 전에 .claude/settings.json 또는 .claude/settings.local.json의 env에서 지워 주세요."}
 {"k": "notice.memcap_head", "src": "7a7e07f4", "v": "⚠️ <b>{session}</b> · 메모리 한도 도달"}
 {"k": "notice.memcap_head_tool", "src": "d02739f6", "v": "⚠️ <b>{session}</b> · <code>{tool}</code> 실행 중 메모리 한도 도달"}
 {"k": "notice.memcap_hook", "src": "657f02c3", "v": "<code>{hook}</code> hook이 메모리 한도 {limit}GB를 넘어 중지됐어요. 도구를 확인하던 중이었다면 Claude Code가 그 도구를 거부했을 가능성이 크고, Claude가 다시 시도할 수 있어요. 아니라면 그 이벤트 하나만 건너뛴 거예요. 세션은 계속 실행돼요."}

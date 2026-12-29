@@ -2,7 +2,7 @@
 
 One variable in a project's ``env`` can keep aipager's hook from answering
 (:func:`aipager.hook_guard.env_traps`), and Claude Code gives hooks a changed
-``env`` within seconds. The hook cannot say so any more, so the daemon looks
+``env`` within seconds, in the middle of a turn too (measured with 2.1.358). The hook cannot say so any more, so the daemon looks
 at the two files itself and closes the session. No restart button: a start
 in that folder is refused until the variable is gone.
 """
@@ -21,7 +21,7 @@ if TYPE_CHECKING:  # pragma: no cover
 log = logging.getLogger(__name__)
 
 CLOSED = Msg(
-    "notice.env_trap",
+    "envtrap.closed",
     "The project's Claude Code settings now set {names} in {session}. That switches aipager's "
     "safety check off, so I closed the session. Take it out of env in .claude/settings.json or "
     ".claude/settings.local.json before you start the session again.",
@@ -29,13 +29,13 @@ CLOSED = Msg(
     eg={"names": "LD_SHOW_AUXV", "session": "api"})
 
 
-async def close(owner, sess: "TrackedSession", names: list[str]) -> bool:
+async def close_for_env(owner, sess: "TrackedSession", names: list[str]) -> bool:
     """Close *sess* because its project now sets the variables *names*, and
     tell its chat once it is closed. The session is left GONE, not removed,
     so it can be resumed later. False when it still runs: the monitor's
     next look tries again."""
     from aipager import i18n
-    from aipager.bot.transport import resolve_chat_id
+    from aipager.bot.transport import resolve_chat_id, send_text
     from aipager.dtach import inject
     log.error("[%s] the project's settings set %s in env, which switches aipager's safety "
               "check off: closing the session", sess.label, ", ".join(names))
@@ -59,7 +59,8 @@ async def close(owner, sess: "TrackedSession", names: list[str]) -> bool:
         return False
     text = i18n.for_sess(sess).html(CLOSED, session=sess.label, names=", ".join(names))
     try:
-        await owner._app.bot.send_message(resolve_chat_id(sess), text, parse_mode="HTML")
+        await send_text(owner._app.bot, chat_id=resolve_chat_id(sess), text=text,
+                        parse_mode="HTML")
     except Exception:  # noqa: BLE001 - it is closed either way
         log.warning("[%s] could not tell the chat", sess.label, exc_info=True)
     return True

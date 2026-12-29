@@ -3196,7 +3196,7 @@ class NotifyMixin:
 
         if event == "env_trap":
             from aipager.bot import env_trap
-            await env_trap.close(self, sess, list(context.get("names") or []))
+            await env_trap.close_for_env(self, sess, list(context.get("names") or []))
             return
 
         if event == "safety_blocked":

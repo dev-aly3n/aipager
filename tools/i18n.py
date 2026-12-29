@@ -209,6 +209,9 @@ _BUDGETS: tuple[tuple[str, str, str, int, str], ...] = (
     # buttons, then its lines.
     (r"peerhold\.btn_[a-z0-9_]+", "button", "cells", 40, ""),
     (r"peerhold\.[a-z0-9_.]+", "message", "chars", 300, ""),
+    # A project whose settings switch the safety check off
+    # (aipager/bot/env_trap.py): how long it is, the variables' names say.
+    (r"envtrap\.[a-z0-9_.]+", "message", "chars", 400, ""),
     # The command line's own lines (aipager session / aipager resume).
     (r"cli\.[a-z0-9_.]+", "message", "chars", 400, ""),
     # /usage and the Mini App's Usage page (roadmap 8.131): the token

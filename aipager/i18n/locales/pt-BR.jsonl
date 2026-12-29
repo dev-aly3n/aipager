@@ -325,6 +325,7 @@
 {"k": "effort.switching", "src": "b1ae02cd", "v": "⚡ <b>{session}</b> → esforço {level}"}
 {"k": "effort.usage", "src": "e8c43569", "v": "⚠️ /effort recebe um nome de sessão e um nível (low, medium, high, xhigh, max ou default), por exemplo {example}, ou {example_new} para as novas sessões."}
 {"k": "effort.which_to", "src": "8652d9da", "v": "Qual sessão mudar para o esforço {level}?"}
+{"k": "envtrap.closed", "src": "82fd0f7e", "v": "As configurações do Claude Code do projeto agora definem {names} em {session}. Isso desliga a verificação de segurança do aipager, então fechei a sessão. Tire isso de env em .claude/settings.json ou .claude/settings.local.json antes de iniciar a sessão de novo."}
 {"k": "fin.agent_lost", "src": "5c7b76b6", "v": "⚠️ <b>{session}</b> · Concluído (o agente em segundo plano sumiu)"}
 {"k": "fin.agent_lost_after", "src": "3cb77bc5", "v": "⚠️ <b>{session}</b> · Concluído ({clock}, o agente em segundo plano sumiu)"}
 {"k": "fin.finished", "src": "6f65069e", "v": "{lead} · Concluído ({stats})"}
@@ -397,7 +398,7 @@
 {"k": "lang.offer.keep", "src": "c383d509", "v": "Continuar em inglês"}
 {"k": "lang.offer.text", "src": "788b2767", "v": "🌐 O aipager agora fala {language}. Isso muda só as mensagens e botões do aipager aqui e no Mini App, não suas sessões do Claude: o Claude continua respondendo no idioma em que você escreve."}
 {"k": "lang.row", "src": "69fc399f", "v": "🌐 Idioma: {language}"}
-{"k": "launch.env_trap", "src": "d189014b", "v": "A sessão não foi iniciada: uma variável em env, no .claude/settings.json ou settings.local.json do projeto, desligaria a verificação de segurança do aipager. O nome dela está no log do aipager."}
+{"k": "launch.env_trap", "src": "ea8934ac", "v": "A sessão não foi iniciada: o projeto define {names} em env, no .claude/settings.json ou settings.local.json, e isso desligaria a verificação de segurança do aipager. Tire isso e comece de novo."}
 {"k": "launch.invalid_effort", "src": "c2d67240", "v": "Nível de esforço inválido"}
 {"k": "launch.mods_unknown", "src": "17d01f1e", "v": "A sessão não foi iniciada: o aipager não conseguiu verificar se algum mod do Claude Code burlaria a verificação de segurança. Os detalhes estão no log do aipager."}
 {"k": "launch.rules_unknown", "src": "9eb055b1", "v": "A sessão não foi iniciada: o aipager não conseguiu preparar as regras de segurança dela. Os detalhes estão no log do aipager."}
@@ -571,7 +572,6 @@
 {"k": "notice.compacted_from", "src": "debf2105", "v": "📦 <b>{session}</b> · Conversa compactada quando estava em {before}"}
 {"k": "notice.compacted_plain", "src": "c2cf16ad", "v": "📦 <b>{session}</b> · Conversa compactada"}
 {"k": "notice.context", "src": "ae5791e1", "v": "⚠️ <b>{session}</b> · Contexto em {percent} - logo vai ser compactado automaticamente"}
-{"k": "notice.env_trap", "src": "82fd0f7e", "v": "As configurações do Claude Code do projeto agora definem {names} em {session}. Isso desliga a verificação de segurança do aipager, então fechei a sessão. Tire isso de env em .claude/settings.json ou .claude/settings.local.json antes de iniciar a sessão de novo."}
 {"k": "notice.memcap_head", "src": "7a7e07f4", "v": "⚠️ <b>{session}</b> · limite de memória atingido"}
 {"k": "notice.memcap_head_tool", "src": "d02739f6", "v": "⚠️ <b>{session}</b> · limite de memória atingido durante <code>{tool}</code>"}
 {"k": "notice.memcap_hook", "src": "657f02c3", "v": "<code>{hook}</code> passou do limite de memória de {limit} GB e parou. Se estava verificando uma ferramenta, o Claude Code provavelmente recusou e o Claude pode tentar de novo; senão, só esse evento ficou de fora. A sessão continua rodando."}

@@ -325,6 +325,7 @@
 {"k": "effort.switching", "src": "b1ae02cd", "v": "⚡ <b>{session}</b> → esfuerzo {level}"}
 {"k": "effort.usage", "src": "e8c43569", "v": "⚠️ /effort recibe un nombre de sesión y un nivel (low, medium, high, xhigh, max o default), por ejemplo {example}, o {example_new} para las sesiones nuevas."}
 {"k": "effort.which_to", "src": "8652d9da", "v": "¿Qué sesión cambiar a esfuerzo {level}?"}
+{"k": "envtrap.closed", "src": "82fd0f7e", "v": "Los ajustes de Claude Code del proyecto ahora definen {names} en {session}. Eso desactiva el control de seguridad de aipager, así que cerré la sesión. Quítalo de env en .claude/settings.json o .claude/settings.local.json antes de volver a iniciar la sesión."}
 {"k": "fin.agent_lost", "src": "5c7b76b6", "v": "⚠️ <b>{session}</b> · Terminado (el agente en segundo plano desapareció)"}
 {"k": "fin.agent_lost_after", "src": "3cb77bc5", "v": "⚠️ <b>{session}</b> · Terminado ({clock}, el agente en segundo plano desapareció)"}
 {"k": "fin.finished", "src": "6f65069e", "v": "{lead} · Terminado ({stats})"}
@@ -397,7 +398,7 @@
 {"k": "lang.offer.keep", "src": "c383d509", "v": "Seguir en inglés"}
 {"k": "lang.offer.text", "src": "788b2767", "v": "🌐 aipager ahora habla {language}. Esto cambia solo los mensajes y botones de aipager aquí y en la Mini App, no tus sesiones de Claude: Claude sigue respondiendo en el idioma en que le escribes."}
 {"k": "lang.row", "src": "69fc399f", "v": "🌐 Idioma: {language}"}
-{"k": "launch.env_trap", "src": "d189014b", "v": "La sesión no se inició: una variable en env, en .claude/settings.json o settings.local.json del proyecto, desactivaría el control de seguridad de aipager. Su nombre está en el registro de aipager."}
+{"k": "launch.env_trap", "src": "ea8934ac", "v": "La sesión no se inició: el proyecto define {names} en env, en .claude/settings.json o settings.local.json, y eso desactivaría el control de seguridad de aipager. Quítalo y vuelve a empezar."}
 {"k": "launch.invalid_effort", "src": "c2d67240", "v": "Nivel de esfuerzo no válido"}
 {"k": "launch.mods_unknown", "src": "17d01f1e", "v": "La sesión no se inició: aipager no pudo comprobar si algún mod de Claude Code se saltaría el control de seguridad. Los detalles están en el registro de aipager."}
 {"k": "launch.rules_unknown", "src": "9eb055b1", "v": "La sesión no se inició: aipager no pudo preparar las reglas de seguridad para ella. Los detalles están en el registro de aipager."}
@@ -571,7 +572,6 @@
 {"k": "notice.compacted_from", "src": "debf2105", "v": "📦 <b>{session}</b> · Conversación compactada al llegar al {before}"}
 {"k": "notice.compacted_plain", "src": "c2cf16ad", "v": "📦 <b>{session}</b> · Conversación compactada"}
 {"k": "notice.context", "src": "ae5791e1", "v": "⚠️ <b>{session}</b> · Contexto al {percent} - pronto se compactará solo"}
-{"k": "notice.env_trap", "src": "82fd0f7e", "v": "Los ajustes de Claude Code del proyecto ahora definen {names} en {session}. Eso desactiva el control de seguridad de aipager, así que cerré la sesión. Quítalo de env en .claude/settings.json o .claude/settings.local.json antes de volver a iniciar la sesión."}
 {"k": "notice.memcap_head", "src": "7a7e07f4", "v": "⚠️ <b>{session}</b> · se alcanzó el límite de memoria"}
 {"k": "notice.memcap_head_tool", "src": "d02739f6", "v": "⚠️ <b>{session}</b> · se alcanzó el límite de memoria durante <code>{tool}</code>"}
 {"k": "notice.memcap_hook", "src": "657f02c3", "v": "<code>{hook}</code> pasó su límite de memoria de {limit} GB y se detuvo. Si estaba revisando una herramienta, lo más probable es que Claude Code la haya rechazado y Claude pueda intentarlo de nuevo; si no, solo se saltó ese evento. La sesión sigue funcionando."}

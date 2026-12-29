@@ -1707,14 +1707,18 @@ _answers_clock = time.monotonic
 _ANSWERS_MAX_SECONDS = 5.0
 
 
-def env_trap():
+def env_trap(names):
     """Why a launch stops when :class:`hook_guard.EnvTrapError` says so."""
     from aipager.i18n import Msg  # local: only on this refusal
-    return Msg("launch.env_trap",
-               "The session was not started: a variable under env in the project's "
-               ".claude/settings.json or settings.local.json would switch aipager's safety "
-               "check off. aipager's log names it.",
-               note="env and the file names are never translated")
+    from aipager.miniapp.phrase import Phrase
+    return Phrase(Msg(
+        "launch.env_trap",
+        "The session was not started: the project sets {names} under env in "
+        ".claude/settings.json or settings.local.json, which would switch aipager's safety "
+        "check off. Remove it and start again.",
+        note="{names}: names of environment variables. env and the file names are never "
+             "translated",
+        eg={"names": "LD_SHOW_AUXV"}), names=", ".join(names))
 
 
 def rules_unknown():
@@ -2018,8 +2022,8 @@ async def launch_session(
     try:
         guard = hook_guard.launch_settings(session_env, session=f"claude-{name}",
                                            cwd=launch_cwd, claude_version=claude_version)
-    except hook_guard.EnvTrapError:
-        return False, env_trap()
+    except hook_guard.EnvTrapError as e:
+        return False, env_trap(e.names)
     except hook_guard.RulesUnknownError:
         return False, rules_unknown()
     except hook_guard.ModsUnknownError:

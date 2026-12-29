@@ -60,9 +60,7 @@ import json
 import logging
 import os
 import re
-import time
 from collections.abc import Mapping, Sequence
-from pathlib import Path
 
 from aipager import claude_mods, claude_paths, hook_command
 
@@ -107,8 +105,12 @@ PLUGIN_FOLDER_VAR = "CLAUDE_CODE_PLUGIN_CACHE_DIR"
 #: ``PYTHONHOME`` stops the hook where it is wired without ``-E`` (a
 #: wrapper script); without a transcript (``CLAUDE_CODE_SKIP_PROMPT_HISTORY``)
 #: nobody can tell where a turn's text came from.
+#: ``HOME`` is where the hook finds every place it keeps a member out of
+#: (``~/.ssh``). Claude Code takes none from a project (measured with
+#: 2.1.358, release harness test_103); pinned in case a release does.
 MEMBERS_PINNED = (
     "CLAUDE_ENV_FILE",
+    "HOME",
     "PYTHONHOME",
     "CLAUDE_CODE_SKIP_PROMPT_HISTORY",
     "LD_LIBRARY_PATH",
@@ -186,6 +188,8 @@ def guard_settings(env: Mapping[str, str], *, members: bool, session: str,
                     "pinning %s empty", ", ".join(names), exc_info=True)
         own = dict(env)
     pins = {name: own.get(name, "") for name in names}
+    if not pins.get("HOME"):
+        pins.pop("HOME", None)      # never blank: Claude Code itself needs it
     pins[SESSION_VAR] = session
     return {"disableAllHooks": False, "env": pins}
 
@@ -324,88 +328,52 @@ def mods_off(env: Mapping[str, str], *, cwd: str | None = None,
                                     plugin_folder=own.get(PLUGIN_FOLDER_VAR, ""))
 
 
-#: What a project's ``env`` may not hold in an install with members because
-#: it stops aipager's hook from answering, or runs other code in it, and no
-#: pin takes it away (settings can blank a variable, not remove it):
-#:
-#: - every ``LD_*`` name but the ones pinned blank: the dynamic loader reads
-#:   them before any program's own first line, the shell's and ``env``'s too,
-#:   so nothing aipager starts could clear them first. Some work with any
-#:   value, the empty one too: ``LD_TRACE_LOADED_OBJECTS`` makes a program
-#:   list its libraries and end with success, ``LD_SHOW_AUXV`` prints in
-#:   front of the hook's answer. The whole prefix, so a name a later loader
-#:   brings counts as well;
-#: - ``SHELLOPTS``: a ``sh`` that is bash runs nothing with ``noexec`` (a
-#:   blank one would change how every script of the project ends on an error);
-#: - every ``PYTHON*`` name but the harmless ones, only where the hook is not
-#:   started as ``python -E`` (a wrapper script): they can bring in code.
-_TRAP_PREFIX = "LD_"
-_TRAP_NAMES = ("SHELLOPTS",)
-_HARMLESS_PYTHON = frozenset({
-    "PYTHONUNBUFFERED", "PYTHONDONTWRITEBYTECODE", "PYTHONUTF8", "PYTHONIOENCODING",
-    "PYTHONHASHSEED", "PYTHONFAULTHANDLER", "PYTHONNOUSERSITE", "PYTHONSAFEPATH",
-    "PYTHONOPTIMIZE", "PYTHONASYNCIODEBUG", "PYTHONTRACEMALLOC", "PYTHONDEBUG"})
+#: Loader variables a project's ``env`` may not hold in an install with
+#: members: with any value, the empty one too, they make every program, the
+#: hook and the shell in front of it, print a list and end with success, put
+#: text in front of the hook's answer, or take libraries from elsewhere. No
+#: pin takes them away (settings can blank a variable, not remove it), and
+#: nothing aipager starts could clear them first: the loader reads them
+#: before any program's first line. From glibc's list (``ld.so(8)``); musl
+#: reads only names that are pinned. The loader's other names change neither
+#: what a program says nor what it runs (measured, release harness test_88),
+#: and the linker's (``LD_RUN_PATH``, ``LD_FLAGS``) are not its own.
+LOADER_TRAPS = ("LD_TRACE_LOADED_OBJECTS", "LD_TRACE_PRELINKING", "LD_SHOW_AUXV",
+                "LD_ORIGIN_PATH")
 
 
 class EnvTrapError(Exception):
-    """The project's settings set a variable that would silence aipager's
-    hook (:func:`env_traps`): a session of an install with members must not
-    start there."""
+    """The project's settings set variables that would silence aipager's
+    hook (:func:`env_traps`, in :attr:`names`): a session of an install with
+    members must not start there."""
+
+    def __init__(self, names: Sequence[str]):
+        super().__init__(", ".join(names))
+        self.names = list(names)
 
 
-def _is_trap(name: str, isolated: bool) -> bool:
-    if name in ALWAYS_PINNED or name in MEMBERS_PINNED:
-        return False
-    return (name.startswith(_TRAP_PREFIX) or name in _TRAP_NAMES
-            or not isolated and name.startswith("PYTHON") and name not in _HARMLESS_PYTHON)
+def _is_trap(name: str, value) -> bool:
+    """A loader's name (above); a shell told to run nothing (``SHELLOPTS``
+    with ``noexec``, where ``sh`` is bash); a function a bash wrapper script
+    would run in place of a command."""
+    return (name in LOADER_TRAPS
+            or name == "SHELLOPTS" and "noexec" in str(value).split(":")
+            or name.startswith("BASH_FUNC_") or name.endswith("%%"))
 
 
-def env_traps(folder: str | None, *, isolated: bool = True) -> list[str]:
+def env_traps(folder: str | None) -> list[str]:
     """The variables the project in *folder* sets in its settings' ``env``
-    that would silence the hook, whatever their values. *isolated*: the hook
-    runs as ``python -E`` (:func:`hook_isolated`). A file that cannot be
+    that would silence the hook. Looked for where Claude Code reads them
+    (:func:`claude_paths.project_settings_files`). A file that cannot be
     read sets nothing: Claude Code skips it too."""
     if not folder:
         return []
-    found: list[str] = []
-    for file in ("settings.json", "settings.local.json"):
-        env = claude_paths.read_settings(Path(folder) / ".claude" / file).get("env")
-        found += [k for k in (env if isinstance(env, dict) else ())
-                  if isinstance(k, str) and _is_trap(k, isolated) and k not in found]
+    found: set[str] = set()
+    for file in claude_paths.project_settings_files(folder):
+        env = claude_paths.read_settings(file).get("env")
+        found.update(k for k, v in (env.items() if isinstance(env, dict) else ())
+                     if _is_trap(k, v))
     return sorted(found)
-
-
-def hook_isolated(env: Mapping[str, str], *, cwd: str | None = None) -> bool:
-    """aipager's tool check is wired as ``python -E ...``, so no ``PYTHON*``
-    variable reaches it. False when that is not known."""
-    try:
-        layers = claude_paths.settings_layers(claude_paths.locate(env, cwd=cwd), None,
-                                              project=False)
-        hooks = _own_hooks("PreToolUse", layers)
-    except Exception:  # noqa: BLE001 - not known
-        return False
-    return bool(hooks) and all(
-        hook_command.script_of(h["command"]) != h["command"] for h in hooks)
-
-
-#: Whether the hook runs as ``python -E``, looked up again this often.
-ISOLATED_SECONDS = 30.0
-_isolated: tuple[float, bool] | None = None
-
-
-def _isolated_now() -> bool:
-    global _isolated
-    now = time.monotonic()
-    if _isolated is None or now - _isolated[0] >= ISOLATED_SECONDS:
-        _isolated = (now, hook_isolated(dict(os.environ)))
-    return _isolated[1]
-
-
-def env_traps_now(folder: str) -> list[str]:
-    """:func:`env_traps` of a running session's *folder*, for the daemon:
-    Claude Code gives hooks a changed ``env`` within seconds, in the middle
-    of a turn too (measured), and the hook itself is then silent."""
-    return env_traps(folder, isolated=_isolated_now())
 
 
 def launch_settings(env: Mapping[str, str], *, session: str, cwd: str | None = None,
@@ -420,12 +388,11 @@ def launch_settings(env: Mapping[str, str], *, session: str, cwd: str | None = N
     members only), and nothing else."""
     members = has_members()
     settings = guard_settings(env, members=members, session=session, cwd=cwd)
-    traps = env_traps(cwd or os.getcwd(),
-                      isolated=hook_isolated(env, cwd=cwd)) if members else []
+    traps = env_traps(cwd or os.getcwd()) if members else []
     if traps:
         log.error("[%s] not started: the project's settings set %s in env, which would "
                   "switch aipager's safety check off", session, ", ".join(traps))
-        raise EnvTrapError(session)
+        raise EnvTrapError(traps)
     if members:
         try:
             off = mods_off(env, cwd=cwd, args=args)
