@@ -601,7 +601,7 @@ def test_session_store_folder(fake_home, monkeypatch):
 def test_session_store_atomic_write(fake_home):
     from aipager import session_store
     with pytest.raises(RealHomeWriteError):
-        session_store._atomic_write(fake_home / "SESSION.md", "x", 0o600)
+        session_store.write_private(fake_home / "SESSION.md", "x")
     assert _nothing_under(fake_home) == []
 
 

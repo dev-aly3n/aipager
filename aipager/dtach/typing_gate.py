@@ -37,6 +37,8 @@ import stat
 import time
 from pathlib import Path
 
+from aipager import own_files
+
 # How long one PreToolUse hook waits for a typing to end before it goes on
 # regardless (with a fresh stamp, so the daemon still sees it). Typing a
 # full Telegram message takes about 1.4 s; a send queued behind a long
@@ -176,18 +178,11 @@ def begin(base_dir: str, session: str, *, ttl: float = MARKER_TTL_SECONDS,
     if folder is None:
         return False
     now = time.time() if now is None else now
-    path = folder / "typing"
-    tmp = folder / f"typing.tmp.{os.getpid()}"
     try:
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
-        try:
-            os.write(fd, json.dumps({"expires_at": now + ttl, "at": time.monotonic()}).encode())
-        finally:
-            os.close(fd)
-        os.replace(tmp, path)
+        own_files.write(folder / "typing",
+                        json.dumps({"expires_at": now + ttl, "at": time.monotonic()}))
         return True
     except OSError:
-        _unlink(tmp)
         return False
 
 

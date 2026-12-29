@@ -35,6 +35,7 @@ from pathlib import Path
 import yaml
 
 from aipager._test_guard import check_write
+from aipager.private_file import write_private
 
 log = logging.getLogger(__name__)
 
@@ -258,7 +259,8 @@ _TEAM_YAML_HEADER = """\
 def dump_team(team: Team, path: Path = TEAM_CONFIG_PATH) -> None:
     """Serialize ``team`` to ``path`` (atomic write, mode 0600).
 
-    Writes via a ``.tmp`` sibling then ``os.rename`` so a crash
+    Written whole beside it, then put in place
+    (:func:`aipager.private_file.write_private`), so a crash
     mid-write can't corrupt the existing file.
     """
     data: dict = {
@@ -277,15 +279,7 @@ def dump_team(team: Team, path: Path = TEAM_CONFIG_PATH) -> None:
         + yaml.safe_dump(data, sort_keys=False, default_flow_style=False)
     )
 
-    check_write(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(body, encoding="utf-8")
-    try:
-        os.chmod(tmp, 0o600)
-    except OSError:
-        log.debug("could not chmod %s", tmp, exc_info=True)
-    os.replace(tmp, path)
+    write_private(path, body)
 
 
 def archive_team(path: Path = TEAM_CONFIG_PATH) -> Path | None:

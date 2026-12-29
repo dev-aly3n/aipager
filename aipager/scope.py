@@ -12,7 +12,6 @@ See ``researches/multi-scope-mode/01-architecture.md`` (§3.2, §4).
 from __future__ import annotations
 
 import logging
-import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -20,7 +19,7 @@ from pathlib import Path
 import yaml
 
 from aipager import root_rule
-from aipager._test_guard import check_write
+from aipager.private_file import write_private
 
 log = logging.getLogger(__name__)
 
@@ -316,15 +315,7 @@ def _atomic_write_yaml(data: dict, path: Path) -> None:
         _AIPAGER_YAML_HEADER
         + yaml.safe_dump(data, sort_keys=False, default_flow_style=False)
     )
-    check_write(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(body, encoding="utf-8")
-    try:
-        os.chmod(tmp, 0o600)
-    except OSError:
-        log.debug("could not chmod %s", tmp, exc_info=True)
-    os.replace(tmp, path)
+    write_private(path, body)       # it holds the bot token
 
 
 def load_miniapp(path: Path = CONFIG_PATH) -> dict:
@@ -751,12 +742,4 @@ def _add_migration_line(text: str, old: int, new: int, current) -> str | None:
 
 
 def _atomic_write_text(body: str, path: Path) -> None:
-    check_write(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(body, encoding="utf-8")
-    try:
-        os.chmod(tmp, 0o600)
-    except OSError:
-        log.debug("could not chmod %s", tmp, exc_info=True)
-    os.replace(tmp, path)
+    write_private(path, body)       # it holds the bot token

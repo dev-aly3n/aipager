@@ -463,10 +463,12 @@ def write_receipt(*, sender_session: str, chain: list[dict], message: str,
                      | getattr(os, "O_NOFOLLOW", 0))
             fd = os.open(tmp, flags, 0o600, dir_fd=dfd)
             try:
-                os.write(fd, data)
-            finally:
-                os.close(fd)
-            os.replace(tmp, name, src_dir_fd=dfd, dst_dir_fd=dfd)
+                with os.fdopen(fd, "wb") as fh:
+                    fh.write(data)          # all of it, or an error (a full disk)
+                os.replace(tmp, name, src_dir_fd=dfd, dst_dir_fd=dfd)
+            except BaseException:
+                _unlink_at(dfd, tmp)
+                raise
             return True
         finally:
             os.close(dfd)

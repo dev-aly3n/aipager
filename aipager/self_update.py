@@ -39,6 +39,7 @@ from pathlib import Path
 
 from aipager import install_source
 from aipager._test_guard import check_write
+from aipager.private_file import write_private
 
 log = logging.getLogger("aipager.self_update")
 
@@ -1115,15 +1116,7 @@ def cli_restart_instruction() -> list[str]:
 def write_marker(data: dict) -> None:
     """Atomically write the marker (mode 0600). Raises OSError on failure."""
     path = Path(UPDATE_MARKER_PATH)
-    check_write(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + ".tmp")
-    fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    try:
-        os.write(fd, json.dumps(data).encode())
-    finally:
-        os.close(fd)
-    os.replace(tmp, path)
+    write_private(path, json.dumps(data))
 
 
 def clear_marker() -> None:
@@ -1191,14 +1184,7 @@ def write_hook_notices(entries: list[dict]) -> None:
         except FileNotFoundError:
             pass
         return
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + ".tmp")
-    fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    try:
-        os.write(fd, json.dumps(entries).encode())
-    finally:
-        os.close(fd)
-    os.replace(tmp, path)
+    write_private(path, json.dumps(entries))
 
 
 __all__ = [

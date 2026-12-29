@@ -21,6 +21,7 @@ import os
 from pathlib import Path
 
 from aipager._test_guard import check_write
+from aipager.private_file import write_private
 
 log = logging.getLogger(__name__)
 
@@ -88,7 +89,7 @@ def write_session_files(scope, policy, label: str) -> str:
 
     body = build_session_md(scope, policy, label)
     md_path = folder / "SESSION.md"
-    _atomic_write(md_path, body, 0o600)
+    write_private(md_path, body)
 
     meta_dir = folder / ".aipager"
     meta_dir.mkdir(parents=True, exist_ok=True)
@@ -98,16 +99,5 @@ def write_session_files(scope, policy, label: str) -> str:
         "label": label,
         "members": [m.id for m in scope.members],
     }
-    _atomic_write(meta_dir / "meta.json", json.dumps(meta, indent=2) + "\n", 0o600)
+    write_private(meta_dir / "meta.json", json.dumps(meta, indent=2) + "\n")
     return body
-
-
-def _atomic_write(path: Path, text: str, mode: int) -> None:
-    check_write(path)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(text, encoding="utf-8")
-    try:
-        os.chmod(tmp, mode)
-    except OSError:
-        pass
-    os.replace(tmp, path)

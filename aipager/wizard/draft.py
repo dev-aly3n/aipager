@@ -11,9 +11,9 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 
 from aipager._test_guard import check_write
+from aipager.private_file import write_private
 from aipager.wizard._constants import CONFIG_DIR
 
 log = logging.getLogger(__name__)
@@ -23,15 +23,7 @@ DRAFT_PATH = CONFIG_DIR / ".wizard-draft.json"
 
 def save_draft(draft: dict) -> None:
     """Atomic-write the in-progress sub-flow state (mode 0600)."""
-    check_write(DRAFT_PATH)
-    CONFIG_DIR.mkdir(parents=True, exist_ok=True)
-    tmp = DRAFT_PATH.with_suffix(DRAFT_PATH.suffix + ".tmp")
-    tmp.write_text(json.dumps(draft), encoding="utf-8")
-    try:
-        os.chmod(tmp, 0o600)
-    except OSError:
-        log.debug("could not chmod %s", tmp, exc_info=True)
-    os.replace(tmp, DRAFT_PATH)
+    write_private(DRAFT_PATH, json.dumps(draft))      # it can hold the bot token
 
 
 def load_draft() -> dict | None:
