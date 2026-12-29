@@ -160,8 +160,8 @@ def test_a_write_never_follows_a_symlinked_temp(tmp_path):
     victim.write_text("keep")
     path = tmp_path / "f.json"
     (tmp_path / f"f.json.tmp.{os.getpid()}").symlink_to(victim)
-    assert bg_jobs.write_own_json(path, {"a": 1}) is False
-    assert victim.read_text() == "keep"
+    assert bg_jobs.write_own_json(path, {"a": 1}) is True      # under a name nobody knew
+    assert victim.read_text() == "keep" and not path.is_symlink()
 
 
 def test_remove_own_leaves_another_users_file(tmp_path, monkeypatch):

@@ -28,7 +28,6 @@ redirects the floor file, the snapshots and the notes).
 from __future__ import annotations
 
 import argparse
-import builtins
 import json
 import os
 from pathlib import Path
@@ -36,7 +35,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from aipager import policy, safety
+from aipager import own_files, policy, safety
 from aipager import policy_snapshot as ps
 from aipager.dtach import enforce, inject, notify_hook
 from aipager.scope import Member, Scope
@@ -644,7 +643,7 @@ def test_a_reload_narrowing_an_unreadable_turn_uses_the_section(
 
 def _count_floor_opens(monkeypatch) -> list:
     opened: list = []
-    real = builtins.open
+    real = own_files.read
     target = str(ps.floor_path())
 
     def spy(file, *a, **k):
@@ -652,7 +651,7 @@ def _count_floor_opens(monkeypatch) -> list:
             opened.append(file)
         return real(file, *a, **k)
 
-    monkeypatch.setattr(builtins, "open", spy)
+    monkeypatch.setattr(own_files, "read", spy)
     return opened
 
 

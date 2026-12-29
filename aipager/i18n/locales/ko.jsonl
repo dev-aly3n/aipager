@@ -401,6 +401,7 @@
 {"k": "launch.env_trap", "src": "ea8934ac", "v": "세션이 시작되지 않았어요. 프로젝트가 .claude/settings.json 또는 settings.local.json의 env에서 {names}을(를) 설정하는데, 그러면 aipager의 안전 검사가 꺼져요. 지우고 다시 시작해 주세요."}
 {"k": "launch.invalid_effort", "src": "c2d67240", "v": "잘못된 사고 수준"}
 {"k": "launch.mods_unknown", "src": "17d01f1e", "v": "세션이 시작되지 않았어요. 안전 검사를 우회하는 Claude Code 모드(mod)가 있는지 확인하지 못했어요. 자세한 내용은 aipager 로그에 있어요."}
+{"k": "launch.name_taken", "src": "60ba478a", "v": "이 컴퓨터의 다른 사용자가 이미 이 이름의 세션을 갖고 있어요. 다른 이름을 골라 주세요."}
 {"k": "launch.repository", "src": "59c6fed6", "v": "세션이 시작되지 않았어요. Claude Code가 먼저 {repo} 저장소를 신뢰하는지 물어봐요. 채팅에서 답하거나 그곳에서 claude를 한 번 실행한 뒤 다시 시작해 주세요."}
 {"k": "launch.rules_unknown", "src": "9eb055b1", "v": "세션이 시작되지 않았어요. aipager가 이 세션의 안전 규칙을 준비하지 못했어요. 자세한 내용은 aipager 로그에 있어요."}
 {"k": "life.daemon_restarted", "src": "7253e5d2", "v": "🔄 <b>{session}</b> · aipager 재시작됨"}
@@ -797,6 +798,7 @@
 {"k": "route.resume_then_resend", "src": "df2cce7e", "v": "▶️ 재개를 누른 뒤 메시지를 다시 보내세요."}
 {"k": "route.retry_note_others", "src": "f54d6bb2", "v": "⏸ 다시 보내지 않았어요. 지금은 다른 사람 차례예요. 끝나면 “다시 시도”를 한 번 더 눌러 주세요."}
 {"k": "route.retry_note_prompt", "src": "a9f6356e", "v": "⏸ 다시 보내지 않았어요. 답하지 않은 요청이 있어요. 먼저 답한 뒤 “다시 시도”를 한 번 더 눌러 주세요."}
+{"k": "route.rules_taken", "src": "44cf451e", "v": "⚠️ <b>{session}</b>에 보내지 않았어요. 이 컴퓨터의 <code>{path}</code>은(는) 다른 사용자의 것이라, 누가 무엇을 할 수 있는지 aipager가 저장할 수 없어요. 소유자나 root로 지운 뒤 메시지를 다시 보내거나, 다른 이름으로 세션을 시작해 주세요."}
 {"k": "route.send_failed", "src": "3c65fe20", "v": "❌ [{session}] 세션에 메시지를 보내지 못했어요"}
 {"k": "route.sent_to", "src": "72283da2", "v": "{glyph} {session} 세션으로 보냈어요: {what}"}
 {"k": "route.session_missing", "src": "e8086da8", "v": "⚠️ “{name}” 세션을 찾을 수 없어요"}

@@ -101,14 +101,13 @@ import contextlib
 import json
 import logging
 import math
-import os
 import time
 from pathlib import Path
 
 from telegram.error import ChatMigrated, RetryAfter
 from telegram.ext import BaseRateLimiter
 
-from aipager import flood_policy
+from aipager import flood_policy, own_files
 from aipager.bot import chat_migration
 from aipager.bot.flood import MUTE, FloodMuted
 from aipager.config import (
@@ -2693,12 +2692,7 @@ class BudgetRateLimiter(BaseRateLimiter):
                       path)
             return
         try:
-            tmp = path.with_name(path.name + ".tmp")
-            tmp.write_text(
-                json.dumps({"backoff": backoff, "reactions": reactions}),
-                encoding="utf-8",
-            )
-            os.replace(tmp, path)
+            own_files.write(path, json.dumps({"backoff": backoff, "reactions": reactions}))
         except OSError:
             log.debug("could not write the flood-backoff signal file", exc_info=True)
             return

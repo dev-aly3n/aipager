@@ -45,6 +45,8 @@ import re
 import time
 from pathlib import Path
 
+from aipager import own_files
+
 log = logging.getLogger(__name__)
 
 #: Any notice of Claude Code's about another session. Only the idle one's
@@ -208,21 +210,11 @@ def _is_time(v) -> bool:
 def _read_own(path: Path, limit: int):
     """The JSON in *path*, a file of this user's; an ``OSError`` or a
     ``ValueError`` when there is none to trust."""
-    fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
-                 | getattr(os, "O_NONBLOCK", 0))
-    with os.fdopen(fd, "rb") as fh:
-        if os.fstat(fh.fileno()).st_uid != os.getuid():
-            raise PermissionError(str(path))
-        return json.loads(fh.read(limit + 1))
+    return json.loads(own_files.read(path, limit))
 
 
 def _write_own(path: Path, value) -> None:
-    tmp = path.with_suffix(f"{path.suffix}.{os.getpid()}.tmp")
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC
-                 | getattr(os, "O_NOFOLLOW", 0), 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as fh:
-        fh.write(json.dumps(value))
-    os.replace(tmp, path)
+    own_files.write(path, json.dumps(value))
 
 
 def _read_turns(session: str) -> tuple[list[dict], dict]:

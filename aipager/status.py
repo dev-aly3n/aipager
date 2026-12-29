@@ -28,7 +28,7 @@ from pathlib import Path
 
 from rich.markup import escape as rich_escape
 
-from aipager import instance, statusline_file
+from aipager import instance, own_files, statusline_file
 from aipager.config import BOT_TOKEN, CHAT_ID, SESSION_STATE_FILE, SOCKET_PATH
 from aipager.flood_policy import (
     bans_within,
@@ -58,6 +58,8 @@ def _live_sessions() -> set[str]:
     """Names (``claude-<label>``) of dtach sessions with a live socket file."""
     out: set[str] = set()
     for sock in Path(instance.runtime_tmp_dir()).glob("claude-dtach-*.sock"):
+        if own_files.foreign(sock):
+            continue            # another user's aipager's
         name = "claude-" + sock.stem.removeprefix("claude-dtach-")
         out.add(name)
     return out
@@ -91,8 +93,8 @@ def read_flood_mutes(path: str | None = None) -> list[dict]:
     from aipager import config
 
     try:
-        data = json.loads(Path(path or config.FLOOD_MUTE_FILE).read_text())
-    except (FileNotFoundError, PermissionError, json.JSONDecodeError, OSError):
+        data = json.loads(own_files.read(path or config.FLOOD_MUTE_FILE))
+    except (OSError, ValueError):
         return []
     entries = data.get("muted") if isinstance(data, dict) else None
     now = time.time()
@@ -308,8 +310,8 @@ def read_flood_backoffs(path: str | None = None) -> list[dict]:
     from aipager import config
 
     try:
-        data = json.loads(Path(path or config.FLOOD_BACKOFF_FILE).read_text())
-    except (FileNotFoundError, PermissionError, json.JSONDecodeError, OSError):
+        data = json.loads(own_files.read(path or config.FLOOD_BACKOFF_FILE))
+    except (OSError, ValueError):
         return []
     entries = data.get("backoff") if isinstance(data, dict) else None
     now = time.time()

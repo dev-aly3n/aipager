@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Security
+- On a computer with several user accounts, another account could put files where aipager keeps its own in the shared temp folder, and aipager trusted them. That could change what a message was allowed to do, or show a message to that account. aipager now uses only files of its own account there. When something of another account is in the way, a message is not sent and the chat names the file, so you can remove it or use another session name. Sessions of another account's aipager no longer show up as yours. On a computer only you use, nothing changes. Update if other people have an account on the same computer. See `docs/security.md`.
 - In a session whose folder also holds aipager's control socket (`/tmp` on a system without `XDG_RUNTIME_DIR`, such as macOS or a container), a member's turn could write the small files aipager keeps beside that socket, or put a folder in the socket's place, which kept aipager from starting the next time. It could not gain rights that way. Those files and the socket can no longer be written by a restricted turn, and the ones that name other chats can no longer be read.
 
 ## [1.10.10] - 2026-12-29

@@ -998,6 +998,32 @@ Inbound:
   say which chats Telegram slows down (`aipager-flood-*.json`). Those last
   ones name other chats, so they cannot be read either.
 
+**Another user of the same machine.** Without an instance folder,
+aipager's per-session files lie in `/tmp` under names other users of the
+machine can know: the notes, the rules, the rights for later turns, the
+status-line and reply files, the job links and the session sockets. So
+what lies there counts only when it is this user's own and no one else can
+write it; links are never followed, and every file is written under a new
+random name first and then put in place.
+
+- A file or folder another user made first under such a name is neither
+  read nor written. Its session is held to the strictest rules, and
+  aipager's log names the place once.
+- In an install with chat roles a message for that session is not sent:
+  the chat says which file or folder is in the way. Remove it as its owner
+  or as root, or start a session with another name. In an install without
+  roles the message goes out, since no rules hang on those files.
+- Sessions of another user's aipager on the same machine are not listed
+  as yours, and their session names are refused with a sentence.
+- A folder of your own that an older aipager left open to others is
+  closed to them (mode `0700`) at its next use.
+
+This does not hide that a session exists: the names in `/tmp` can be
+listed. Nor does it cover the control socket itself (see above), and
+another user can still take a name first, which stops that session until
+the file is gone. `XDG_RUNTIME_DIR` (set on most Linux systems with
+systemd) keeps the socket and what lies beside it in a folder of your own.
+
 This means: the daemon is not a remote attack surface. A network-
 level attacker cannot reach it without a foothold on the host.
 

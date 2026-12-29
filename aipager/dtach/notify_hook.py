@@ -211,8 +211,9 @@ def _read_statusline_tokens(session: str) -> dict | None:
     """Read token data from the statusLine JSON file for this session."""
     status_file = Path(_STATUS_DIR) / f"claude-status-{session}.json"
     try:
-        sl = json.loads(status_file.read_text())
-    except (FileNotFoundError, PermissionError, json.JSONDecodeError) as e:
+        from aipager import own_files
+        sl = json.loads(own_files.read(status_file))
+    except (OSError, ValueError) as e:
         _debug(f"statusline read failed: {type(e).__name__}: {e}")
         return None
     ctx = sl.get("context_window", {})

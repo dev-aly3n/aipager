@@ -27,11 +27,14 @@ import logging
 import os
 import shlex
 import signal
+import stat
 import subprocess
 import sys
 import time
 from dataclasses import dataclass, field
 from typing import Callable
+
+from aipager import own_files
 
 log = logging.getLogger("aipager.self_restart")
 
@@ -277,11 +280,30 @@ def _waiter_command(target: ExecTarget, pid: int) -> str:
     ])
 
 
+def _open_log(path) -> int:
+    """The log the respawned daemon writes to, appended to: a regular file
+    of ours, never through a link. When another user's file lies there the
+    output is thrown away, so that a file left in ``/tmp`` cannot keep
+    aipager from coming back."""
+    try:
+        fd = os.open(os.fspath(path), os.O_WRONLY | os.O_CREAT | os.O_APPEND
+                     | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0), 0o600)
+        if stat.S_ISREG(os.fstat(fd).st_mode) and not own_files.foreign(path):
+            os.set_blocking(fd, True)
+            return fd
+        os.close(fd)
+    except OSError:
+        if not own_files.foreign(path):
+            raise
+    own_files.warn_foreign(path)
+    return os.open(os.devnull, os.O_WRONLY)
+
+
 def spawn_waiter(target: ExecTarget, log_path) -> WaiterResult:
     """Start a detached ``sh`` that waits for this PID to end, then runs
     *target* with its output appended to *log_path*. Never raises."""
     try:
-        fd = os.open(os.fspath(log_path), os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o644)
+        fd = _open_log(log_path)
     except OSError as e:
         log.warning("restart.respawn.log_failed path=%s error=%s", log_path, e)
         return WaiterResult(False, str(e), "open")

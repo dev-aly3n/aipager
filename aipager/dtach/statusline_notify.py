@@ -150,7 +150,8 @@ def _run(session: str, *, bg_job: str = "", foreign: bool = False) -> None:
     if raw.strip() and session and not foreign:
         status_file = Path(_STATUS_DIR) / f"claude-status-{session}.json"
         try:
-            status_file.write_text(raw)
+            from aipager import own_files
+            own_files.write(status_file, raw)
         except OSError as e:
             _debug(f"could not write {status_file}: {e}")
 

@@ -401,6 +401,7 @@
 {"k": "launch.env_trap", "src": "ea8934ac", "v": "会话没有启动：项目在 .claude/settings.json 或 settings.local.json 的 env 中设置了 {names}，这会关闭 aipager 的安全检查。请删除它再重新启动。"}
 {"k": "launch.invalid_effort", "src": "c2d67240", "v": "无效的思考强度"}
 {"k": "launch.mods_unknown", "src": "17d01f1e", "v": "会话没有启动：aipager 无法检查是否有 Claude Code 的 mod 会绕过安全检查。详情见 aipager 的日志。"}
+{"k": "launch.name_taken", "src": "60ba478a", "v": "这台电脑的另一个用户已有同名会话。请换一个名称。"}
 {"k": "launch.repository", "src": "59c6fed6", "v": "会话没有启动：Claude Code 会先问你是否信任仓库 {repo}。请在聊天中回答，或在那里运行一次 claude，然后重新启动。"}
 {"k": "launch.rules_unknown", "src": "9eb055b1", "v": "会话没有启动：aipager 无法为它准备安全规则。详情见 aipager 的日志。"}
 {"k": "life.daemon_restarted", "src": "7253e5d2", "v": "🔄 <b>{session}</b> · aipager 已重启"}
@@ -797,6 +798,7 @@
 {"k": "route.resume_then_resend", "src": "df2cce7e", "v": "点按“▶️ 恢复”后，请重新发送你的消息。"}
 {"k": "route.retry_note_others", "src": "f54d6bb2", "v": "⏸ 没有重新发送：现在轮到别人。结束后再点一次“重试”。"}
 {"k": "route.retry_note_prompt", "src": "a9f6356e", "v": "⏸ 没有重新发送：还有一个请求没回答。请先回答，再点一次“重试”。"}
+{"k": "route.rules_taken", "src": "44cf451e", "v": "⚠️ 没有发送到 <b>{session}</b>：这台电脑上的 <code>{path}</code> 属于另一个用户，所以 aipager 无法保存谁可以做什么。请以其所有者或 root 身份删除它后重新发送消息，或用另一个名称启动会话。"}
 {"k": "route.send_failed", "src": "3c65fe20", "v": "❌ 消息没能发送到 [{session}]"}
 {"k": "route.sent_to", "src": "72283da2", "v": "{glyph} 已把 {what} 发送到 {session}"}
 {"k": "route.session_missing", "src": "e8086da8", "v": "⚠️ 找不到会话“{name}”"}

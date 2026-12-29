@@ -401,6 +401,7 @@
 {"k": "launch.env_trap", "src": "ea8934ac", "v": "Oturum başlatılmadı: proje .claude/settings.json veya settings.local.json içinde env altında {names} ayarlıyor; bu, aipager'ın güvenlik denetimini kapatırdı. Onu çıkarıp yeniden başlat."}
 {"k": "launch.invalid_effort", "src": "c2d67240", "v": "Geçersiz efor seviyesi"}
 {"k": "launch.mods_unknown", "src": "17d01f1e", "v": "Oturum başlatılmadı: aipager, bir Claude Code modunun güvenlik denetimini aşıp aşmayacağını kontrol edemedi. Ayrıntılar aipager günlüğünde."}
+{"k": "launch.name_taken", "src": "60ba478a", "v": "Bu bilgisayarın başka bir kullanıcısının bu adda bir oturumu zaten var. Başka bir ad seç."}
 {"k": "launch.repository", "src": "59c6fed6", "v": "Oturum başlatılmadı: Claude Code önce {repo} deposuna güvenip güvenmediğini soruyor. Sohbette yanıtla ya da orada bir kez claude çalıştır, sonra yeniden başlat."}
 {"k": "launch.rules_unknown", "src": "9eb055b1", "v": "Oturum başlatılmadı: aipager bu oturumun güvenlik kurallarını hazırlayamadı. Ayrıntılar aipager günlüğünde."}
 {"k": "life.daemon_restarted", "src": "7253e5d2", "v": "🔄 <b>{session}</b> · aipager yeniden başlatıldı"}
@@ -797,6 +798,7 @@
 {"k": "route.resume_then_resend", "src": "df2cce7e", "v": "“▶️ Devam ettir” düğmesinden sonra mesajını tekrar gönder."}
 {"k": "route.retry_note_others", "src": "f54d6bb2", "v": "⏸ Tekrar gönderilmedi: şu an başka birinin sırası. Bittiğinde “Yeniden dene” düğmesine tekrar dokun."}
 {"k": "route.retry_note_prompt", "src": "a9f6356e", "v": "⏸ Tekrar gönderilmedi: açık bir istek var. Önce onu yanıtla, sonra “Yeniden dene” düğmesine tekrar dokun."}
+{"k": "route.rules_taken", "src": "44cf451e", "v": "⚠️ <b>{session}</b> oturumuna gönderilmedi: bu bilgisayardaki <code>{path}</code> başka bir kullanıcıya ait, bu yüzden aipager kimin ne yapabileceğini saklayamıyor. Sahibi ya da root olarak sil ve mesajı yeniden gönder ya da başka bir adla oturum başlat."}
 {"k": "route.send_failed", "src": "3c65fe20", "v": "❌ Mesaj [{session}] oturumuna gönderilemedi"}
 {"k": "route.sent_to", "src": "72283da2", "v": "{glyph} {what} gönderildi: {session}"}
 {"k": "route.session_missing", "src": "e8086da8", "v": "⚠️ “{name}” oturumu bulunamadı"}

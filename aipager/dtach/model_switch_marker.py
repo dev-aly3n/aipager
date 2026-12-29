@@ -31,6 +31,8 @@ import re
 import time
 from pathlib import Path
 
+from aipager import own_files
+
 # The hook fires as soon as Claude Code reads the typed `/model`, well
 # under a second after the daemon wrote the marker. 30 s is generous
 # slack for a slow PTY and short enough that a marker Claude Code never
@@ -68,27 +70,14 @@ def write_marker(base_dir: str, session: str, model: str,
     if not _SAFE_SESSION.match(session or "") or not _norm(model):
         return False
     now = time.time() if now is None else now
-    path = marker_path(base_dir, session)
-    tmp = path.with_name(f"{path.name}.tmp.{os.getpid()}")
-    body = json.dumps({
-        "model": model,
-        "claude_session_id": claude_session_id or "",
-        "expires_at": now + ttl,
-    }).encode()
     try:
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW,
-                     0o600)
-        try:
-            os.write(fd, body)
-        finally:
-            os.close(fd)
-        os.replace(tmp, path)
+        own_files.write(marker_path(base_dir, session), json.dumps({
+            "model": model,
+            "claude_session_id": claude_session_id or "",
+            "expires_at": now + ttl,
+        }))
         return True
     except OSError:
-        try:
-            os.unlink(tmp)
-        except OSError:
-            pass
         return False
 
 

@@ -17,6 +17,11 @@ import pytest
 #: may point ``HOME`` elsewhere later).
 _HOME_AT_IMPORT = Path.home()
 
+#: A control file a test writes by hand has the same modes on every machine
+#: (022, as on CI). With a login's 002 it would be open to the group, and
+#: aipager refuses to read such a file (``aipager/own_files.py``).
+os.umask(0o022)
+
 # ── color-environment scrub — MUST run before any aipager import ──────
 #
 # ``aipager/ui.py`` builds its rich ``Console`` objects at module import
@@ -104,6 +109,9 @@ def _isolate_status_line_files(tmp_path, monkeypatch):
     d = tmp_path / "status-line"
     d.mkdir()
     monkeypatch.setattr("aipager.statusline_file.STATUS_DIR", str(d))
+    # Its writer and the hook that reads it have the place for themselves.
+    monkeypatch.setattr("aipager.dtach.statusline_notify._STATUS_DIR", str(d))
+    monkeypatch.setattr("aipager.dtach.notify_hook._STATUS_DIR", str(d))
 
 
 @pytest.fixture(autouse=True)

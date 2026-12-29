@@ -20,7 +20,14 @@ from collections import deque
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 
-from aipager import claude_launch, claude_resolve, daemon_secrets, instance, perm_modes
+from aipager import (
+    claude_launch,
+    claude_resolve,
+    daemon_secrets,
+    instance,
+    own_files,
+    perm_modes,
+)
 from aipager.dtach import bg_jobs, typing_gate
 
 log = logging.getLogger(__name__)
@@ -1516,7 +1523,7 @@ async def kill_session(session: str) -> bool:
     _forget_box(session)
     sock = _sock_path(session)
     sock_path = Path(sock)
-    if not sock_path.is_socket():
+    if not sock_path.is_socket() or own_files.foreign(sock):
         return False
 
     pids = _proc_socket_pids(sock) or await _fuser_socket_pids(sock)
@@ -1557,7 +1564,7 @@ async def kill_session(session: str) -> bool:
 async def is_alive(session: str) -> bool:
     """Check if a dtach session socket exists and is connectable."""
     sock = _sock_path(session)
-    return Path(sock).is_socket()
+    return Path(sock).is_socket() and not own_files.foreign(sock)
 
 
 _VALID_NAME = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9_-]*$")
@@ -1748,6 +1755,16 @@ def repository_question(root: str):
     return said
 
 
+def name_taken():
+    """Why a launch stops when another user of the machine has a socket (a
+    session of their own aipager, say) under this name."""
+    from aipager.i18n import Msg  # local: only on this refusal
+    return Msg("launch.name_taken",
+               "Another user of this computer already has a session with this name. Choose "
+               "another name.",
+               note="Shown when a session could not be started")
+
+
 def rules_unknown():
     """Why a launch stops when :class:`hook_guard.RulesUnknownError` says so."""
     from aipager.i18n import Msg  # local: only on this refusal
@@ -1862,6 +1879,9 @@ async def launch_session(
         return False, perm_modes.INVALID_MODE_ERROR
 
     sock = f"{SOCK_PREFIX}{name}.sock"
+    if own_files.foreign(sock):
+        own_files.warn_foreign(sock)
+        return False, name_taken()
     if Path(sock).is_socket():
         return False, f"Session '{name}' already exists"
     # A new claude starts with an empty input box (roadmap 8.143); only
@@ -2131,10 +2151,10 @@ def _scan_session_sockets() -> list[str]:
     """Names of the claude-dtach sessions whose socket exists: every
     ``claude-dtach-*.sock`` in the runtime folder (``/tmp``, or the
     instance folder; see :func:`aipager.instance.runtime_tmp_dir`) that is
-    a Unix socket."""
+    a Unix socket of this user: another user's aipager keeps its own there."""
     results = []
     for sock_file in Path(instance.runtime_tmp_dir()).glob("claude-dtach-*.sock"):
-        if not sock_file.is_socket():
+        if not sock_file.is_socket() or own_files.foreign(sock_file):
             continue
         name = "claude-" + sock_file.stem.removeprefix("claude-dtach-")
         results.append(name)

@@ -401,6 +401,7 @@
 {"k": "launch.env_trap", "src": "ea8934ac", "v": "لم تبدأ الجلسة: يضبط المشروع {names} تحت env في .claude/settings.json أو settings.local.json، وهذا يعطّل فحص الأمان في aipager. احذفه ثم ابدأ من جديد."}
 {"k": "launch.invalid_effort", "src": "c2d67240", "v": "مستوى تفكير غير صالح"}
 {"k": "launch.mods_unknown", "src": "17d01f1e", "v": "لم تبدأ الجلسة: لم يتمكن aipager من التحقق من وجود إضافات mod في Claude Code قد تتجاوز فحص الأمان. التفاصيل في سجل aipager."}
+{"k": "launch.name_taken", "src": "60ba478a", "v": "لدى مستخدم آخر على هذا الكمبيوتر جلسة بهذا الاسم. اختر اسمًا آخر."}
 {"k": "launch.repository", "src": "59c6fed6", "v": "لم تبدأ الجلسة: يسأل Claude Code أولًا إن كنت تثق بالمستودع {repo}. أجب في المحادثة، أو شغّل claude هناك مرة واحدة، ثم ابدأها من جديد."}
 {"k": "launch.rules_unknown", "src": "9eb055b1", "v": "لم تبدأ الجلسة: لم يتمكن aipager من إعداد قواعد الأمان لها. التفاصيل في سجل aipager."}
 {"k": "life.daemon_restarted", "src": "7253e5d2", "v": "🔄 <b>{session}</b> · أُعيد تشغيل aipager"}
@@ -797,6 +798,7 @@
 {"k": "route.resume_then_resend", "src": "df2cce7e", "v": "بعد الضغط على ▶️ استئناف، يمكنك إرسال رسالتك مرة أخرى."}
 {"k": "route.retry_note_others", "src": "f54d6bb2", "v": "⏸ لم تُرسل مرة أخرى - Claude يعمل الآن لشخص آخر. عندما ينتهي، يمكنك الضغط على «إعادة المحاولة» مرة أخرى."}
 {"k": "route.retry_note_prompt", "src": "a9f6356e", "v": "⏸ لم تُرسل مرة أخرى - هناك طلب مفتوح. يمكنك الرد عليه أولًا، ثم الضغط على «إعادة المحاولة» مرة أخرى."}
+{"k": "route.rules_taken", "src": "44cf451e", "v": "⚠️ لم تُرسل إلى <b>{session}</b>: يعود <code>{path}</code> على هذا الكمبيوتر إلى مستخدم آخر، لذلك لا يستطيع aipager حفظ ما يُسمح به لكل شخص. احذفه (بصفتك مالكه أو root) ثم أرسل الرسالة من جديد، أو ابدأ جلسة باسم آخر."}
 {"k": "route.send_failed", "src": "3c65fe20", "v": "❌ تعذّر إرسال الرسالة إلى [{session}]"}
 {"k": "route.sent_to", "src": "72283da2", "v": "{glyph} تم إرسال {what} إلى {session}"}
 {"k": "route.session_missing", "src": "e8086da8", "v": "⚠️ لم يُعثر على الجلسة «{name}»"}

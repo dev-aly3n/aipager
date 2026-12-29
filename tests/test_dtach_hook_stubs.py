@@ -85,13 +85,7 @@ def test_notify_hook_piggybacks_statusline_tokens(monkeypatch, tmp_path):
         "cost": {"total_lines_added": 5, "total_lines_removed": 2},
     }
     (tmp_path / "claude-status-claude-jim.json").write_text(json.dumps(status))
-    # Redirect statusLine file lookup. Capture the real read_text *before*
-    # patching so the replacement doesn't recurse.
-    _real_read_text = notify_hook.Path.read_text
-    monkeypatch.setattr(
-        notify_hook.Path, "read_text",
-        lambda self: _real_read_text(tmp_path / self.name),
-    )
+    monkeypatch.setattr(notify_hook, "_STATUS_DIR", str(tmp_path))
 
     srv = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
     srv.bind(str(sock_path))
@@ -238,14 +232,7 @@ def test_statusline_writes_status_file_and_emits_line(monkeypatch, tmp_path, cap
     status_file = tmp_path / "claude-status-claude-jim.json"
     monkeypatch.setattr(statusline_notify, "SOCKET_PATH", str(sock_path))
 
-    # Redirect Path so the hook writes into tmp_path. Capture the real
-    # write_text *before* patching so the replacement doesn't recurse.
-    _real_write = statusline_notify.Path.write_text
-
-    def _write_to_tmp(self, content):
-        return _real_write(tmp_path / self.name, content)
-
-    monkeypatch.setattr(statusline_notify.Path, "write_text", _write_to_tmp)
+    monkeypatch.setattr(statusline_notify, "_STATUS_DIR", str(tmp_path))
 
     payload = json.dumps({
         "session_id": "conv-a",
@@ -294,13 +281,6 @@ def test_statusline_writes_status_file_and_emits_line(monkeypatch, tmp_path, cap
 def test_statusline_swallows_unreachable_daemon(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(statusline_notify, "SOCKET_PATH",
                         str(tmp_path / "nowhere.sock"))
-    # Redirect Path write to a tmp location. Capture the real write_text
-    # before patching so the replacement doesn't recurse.
-    _real_write = statusline_notify.Path.write_text
-    monkeypatch.setattr(
-        statusline_notify.Path, "write_text",
-        lambda self, c: _real_write(tmp_path / self.name, c),
-    )
     _set_stdin(monkeypatch, '{"model":{"display_name":"M"},"context_window":{"used_percentage":5},"cost":{"total_cost_usd":0.01}}')
     monkeypatch.setenv("CLAUDE_DTACH_SESSION", "claude-zz")
     statusline_notify.main()  # must not raise
@@ -309,13 +289,6 @@ def test_statusline_swallows_unreachable_daemon(monkeypatch, tmp_path, capsys):
 
 
 def test_statusline_malformed_json_emits_empty(monkeypatch, tmp_path, capsys):
-    # The raw stdin is written before it is parsed: keep that write off
-    # the real /tmp, as the neighbouring tests do.
-    _real_write = statusline_notify.Path.write_text
-    monkeypatch.setattr(
-        statusline_notify.Path, "write_text",
-        lambda self, c: _real_write(tmp_path / self.name, c),
-    )
     _set_stdin(monkeypatch, "not json")
     monkeypatch.setenv("CLAUDE_DTACH_SESSION", "claude-x")
     statusline_notify.main()
@@ -337,10 +310,7 @@ def test_statusline_debug_logs_write_failure(monkeypatch, capsys, tmp_path):
     monkeypatch.setattr(statusline_notify, "SOCKET_PATH",
                         str(tmp_path / "nope.sock"))
 
-    def _boom(self, content):
-        raise OSError("read-only fs")
-
-    monkeypatch.setattr(statusline_notify.Path, "write_text", _boom)
+    monkeypatch.setattr(statusline_notify, "_STATUS_DIR", str(tmp_path / "not-there"))
     _set_stdin(monkeypatch, '{"model":{"display_name":"M"},"context_window":{},"cost":{}}')
     monkeypatch.setenv("CLAUDE_DTACH_SESSION", "claude-r")
     statusline_notify.main()

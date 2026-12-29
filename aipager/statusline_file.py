@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from aipager import instance
+from aipager import instance, own_files
 from aipager.state import Status
 
 if TYPE_CHECKING:
@@ -40,7 +40,7 @@ def read_raw(session_name: str) -> dict[str, Any] | None:
     """The file's parsed JSON object, or ``None`` when it is missing,
     unreadable, not JSON, or not a JSON object."""
     try:
-        data = json.loads(status_file_path(session_name).read_text())
+        data = json.loads(own_files.read(status_file_path(session_name)))
     except (OSError, ValueError):
         return None
     return data if isinstance(data, dict) else None

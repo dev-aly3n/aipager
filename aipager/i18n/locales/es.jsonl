@@ -401,6 +401,7 @@
 {"k": "launch.env_trap", "src": "ea8934ac", "v": "La sesión no se inició: el proyecto define {names} en env, en .claude/settings.json o settings.local.json, y eso desactivaría el control de seguridad de aipager. Quítalo y vuelve a empezar."}
 {"k": "launch.invalid_effort", "src": "c2d67240", "v": "Nivel de esfuerzo no válido"}
 {"k": "launch.mods_unknown", "src": "17d01f1e", "v": "La sesión no se inició: aipager no pudo comprobar si algún mod de Claude Code se saltaría el control de seguridad. Los detalles están en el registro de aipager."}
+{"k": "launch.name_taken", "src": "60ba478a", "v": "Otro usuario de este ordenador ya tiene una sesión con este nombre. Elige otro nombre."}
 {"k": "launch.repository", "src": "59c6fed6", "v": "La sesión no se inició: Claude Code pregunta antes si confías en el repositorio {repo}. Responde en el chat o ejecuta claude allí una vez, y vuelve a iniciarla."}
 {"k": "launch.rules_unknown", "src": "9eb055b1", "v": "La sesión no se inició: aipager no pudo preparar las reglas de seguridad para ella. Los detalles están en el registro de aipager."}
 {"k": "life.daemon_restarted", "src": "7253e5d2", "v": "🔄 <b>{session}</b> · aipager se reinició"}
@@ -797,6 +798,7 @@
 {"k": "route.resume_then_resend", "src": "df2cce7e", "v": "Después de ▶️ Continuar, vuelve a enviar tu mensaje."}
 {"k": "route.retry_note_others", "src": "f54d6bb2", "v": "⏸ No se volvió a enviar: ahora es el turno de otra persona. Cuando termine, toca «Reintentar» otra vez."}
 {"k": "route.retry_note_prompt", "src": "a9f6356e", "v": "⏸ No se volvió a enviar: hay una solicitud abierta. Respóndela primero y luego toca «Reintentar» otra vez."}
+{"k": "route.rules_taken", "src": "44cf451e", "v": "⚠️ No se envió a <b>{session}</b>: <code>{path}</code> en este ordenador pertenece a otro usuario, así que aipager no puede guardar quién puede hacer qué. Elimínalo (como su propietario o root) y envía el mensaje de nuevo, o inicia una sesión con otro nombre."}
 {"k": "route.send_failed", "src": "3c65fe20", "v": "❌ No se pudo enviar el mensaje a [{session}]"}
 {"k": "route.sent_to", "src": "72283da2", "v": "{glyph} {what} enviado a {session}"}
 {"k": "route.session_missing", "src": "e8086da8", "v": "⚠️ No se encontró la sesión «{name}»"}

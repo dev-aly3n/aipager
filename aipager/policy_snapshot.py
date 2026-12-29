@@ -22,7 +22,7 @@ import time
 from collections.abc import Iterable
 from pathlib import Path
 
-from aipager import instance, invisible, safety
+from aipager import instance, invisible, own_files, safety
 
 log = logging.getLogger(__name__)
 
@@ -102,32 +102,50 @@ def turn_open_path(session_name: str) -> Path:
 
 def mark_turn_open(session_name: str) -> None:
     """Record that a turn is running in *session_name* (best-effort)."""
-    d = notes_dir(session_name)
-    path = d / TURN_OPEN_FILE
+    path = turn_open_path(session_name)
     try:
-        d.mkdir(parents=True, exist_ok=True)
-        try:
-            os.chmod(d, 0o700)
-        except OSError:
-            pass
-        tmp = path.with_name(path.name + ".tmp")
-        tmp.write_text(repr(time.time()), encoding="utf-8")
-        os.replace(tmp, path)
+        if _notes_folder(session_name, create=True):
+            own_files.write(path, repr(time.time()))
     except OSError:
         log.debug("could not mark turn open %s", path, exc_info=True)
+
+
+def _notes_folder(session_name: str, *, create: bool = False) -> bool:
+    """The session's notes folder is there and this user's own: only then
+    is anything in it read or written. Another user's (made first, under a
+    name they can know) could hold a message with rights or words of their
+    own; it is said in the log."""
+    d = notes_dir(session_name)
+    state = own_files.folder(d, create=create)
+    if state == "foreign":
+        own_files.warn_foreign(d)
+    return state == "ours"
+
+
+def foreign_file(session_name: str) -> Path | None:
+    """What of the session's rules and notes another user of the machine
+    made first (or a link stands for), or None. A message sent now would be
+    held to the strictest rules, whoever wrote it: the daemon says so
+    instead of sending it."""
+    for path in (notes_dir(session_name), snapshot_path(session_name),
+                 own_rights_path(session_name), lock_path(session_name),
+                 pins_dir(session_name), triggers_dir(session_name)):
+        if own_files.foreign(path):
+            return path
+    return None
 
 
 def clear_turn_open(session_name: str) -> None:
     """Record that no turn is running in *session_name* (best-effort).
     When a turn was open, also when it ended (:func:`turn_ended_lately`)."""
+    if not _notes_folder(session_name):
+        return
     try:
         turn_open_path(session_name).unlink()
     except OSError:
         return  # none was open (or it cannot be told): no turn end to record
     try:
-        tmp = notes_dir(session_name) / (TURN_ENDED_FILE + ".tmp")
-        tmp.write_text(repr(time.time()), encoding="utf-8")
-        os.replace(tmp, notes_dir(session_name) / TURN_ENDED_FILE)
+        own_files.write(notes_dir(session_name) / TURN_ENDED_FILE, repr(time.time()))
     except OSError:
         log.debug("could not record the turn end of %s", session_name,
                   exc_info=True)
@@ -147,10 +165,12 @@ SELF_WAKE_SETTLE_SECONDS = 10.0
 
 def turn_ended_lately(session_name: str) -> bool:
     """True when the last turn end was less than
-    :data:`SELF_WAKE_SETTLE_SECONDS` ago, or when it cannot be read (the
-    stricter answer: the job's snapshot)."""
+    :data:`SELF_WAKE_SETTLE_SECONDS` ago, or when it cannot be read or is
+    not ours (the stricter answer: the job's snapshot)."""
+    if own_files.foreign(notes_dir(session_name)):
+        return True
     try:
-        raw = (notes_dir(session_name) / TURN_ENDED_FILE).read_text(encoding="utf-8")
+        raw = own_files.read(notes_dir(session_name) / TURN_ENDED_FILE, 64)
     except FileNotFoundError:
         return False
     except (OSError, ValueError):
@@ -185,7 +205,7 @@ def read_own_rights(session_name: str) -> dict | None:
     """``{"terminal": True}``, ``{"rules": ..., "authors": [...]}`` or None
     (none recorded, unreadable or malformed)."""
     try:
-        data = json.loads(own_rights_path(session_name).read_text(encoding="utf-8"))
+        data = json.loads(own_files.read(own_rights_path(session_name)))
     except (OSError, ValueError):
         return None
     if not isinstance(data, dict):
@@ -211,15 +231,8 @@ def _is_author(a) -> bool:
 
 def write_own_rights(session_name: str, value: dict) -> None:
     """Best-effort atomic write (0600)."""
-    path = own_rights_path(session_name)
     try:
-        tmp = path.with_suffix(f".own.{os.getpid()}.tmp")
-        tmp.write_text(json.dumps(value), encoding="utf-8")
-        try:
-            os.chmod(tmp, 0o600)
-        except OSError:
-            pass
-        os.replace(tmp, path)
+        own_files.write(own_rights_path(session_name), json.dumps(value))
     except OSError:
         log.debug("could not write the own rights of %s", session_name,
                   exc_info=True)
@@ -667,7 +680,10 @@ def _well_formed_rules(rules) -> bool:
 
 def turn_is_open(session_name: str) -> bool:
     """True while a turn is running (the turn-open file exists). An error
-    other than "not there" reads as open: the stricter answer."""
+    other than "not there" reads as open, and so does a notes folder that is
+    not ours: the stricter answer."""
+    if own_files.foreign(notes_dir(session_name)):
+        return True
     try:
         os.stat(turn_open_path(session_name))
     except (FileNotFoundError, NotADirectoryError):
@@ -802,10 +818,7 @@ def _read_floor_file() -> dict:
     global _file_members
     _file_members = None
     try:
-        with open(floor_path(), "rb") as f:
-            if os.fstat(f.fileno()).st_uid != _own_uid():
-                raise ValueError("floor file owned by another user")
-            raw = f.read(_FLOOR_FILE_MAX_BYTES + 1)
+        raw = own_files.read(floor_path(), _FLOOR_FILE_MAX_BYTES, uid=_own_uid())
         if len(raw) > _FLOOR_FILE_MAX_BYTES:
             raise ValueError("floor file too big")
         data = json.loads(raw)
@@ -844,24 +857,14 @@ def write_floor_file(lists: dict, members: bool | None = None) -> None:
     0600, like the snapshots), and whether the install has members when
     *members* is known (an older hook ignores the key)."""
     path = floor_path()
-    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
     out: dict = {f: list(lists[f]) for f, _a in _FLOOR_LIST_ATTRS}
     if isinstance(members, bool):
         out["members"] = members
     try:
-        tmp.write_text(json.dumps(out), encoding="utf-8")
-        try:
-            os.chmod(tmp, 0o600)
-        except OSError:
-            pass
-        os.replace(tmp, path)
+        own_files.write(path, json.dumps(out))
     except OSError:
         log.warning("could not write the safety floor %s: the hook's "
                     "fallbacks use the built-in floor", path, exc_info=True)
-        try:
-            tmp.unlink(missing_ok=True)
-        except OSError:
-            pass
 
 
 def set_live_policy(policy, members: bool | None = None) -> None:
@@ -1011,21 +1014,16 @@ def write_snapshot(session_name: str, role, scope, member,
                             policy=policy, root_bound=root_bound)
     path = snapshot_path(session_name)
     try:
-        tmp = path.with_suffix(path.suffix + ".tmp")
-        tmp.write_text(json.dumps(data), encoding="utf-8")
-        try:
-            os.chmod(tmp, 0o600)
-        except OSError:
-            pass
-        os.replace(tmp, path)
+        own_files.write(path, json.dumps(data))
     except OSError:
         log.debug("could not write policy snapshot %s", path, exc_info=True)
 
 
 def read_snapshot(session_name: str) -> dict | None:
-    """Read a session's snapshot, or None if absent/unreadable."""
+    """Read a session's snapshot, or None if absent/unreadable, or not this
+    user's own (another user's rules: held to the strictest instead)."""
     try:
-        return json.loads(snapshot_path(session_name).read_text(encoding="utf-8"))
+        return json.loads(own_files.read(snapshot_path(session_name)).decode("utf-8"))
     except (OSError, json.JSONDecodeError):
         return None
 
@@ -1036,22 +1034,15 @@ def write_merged_snapshot(session_name: str, snap: dict) -> None:
     Used by the ``UserPromptSubmit`` hook to persist the output of
     :func:`merge_snapshots`, and by the daemon's live reload to narrow a
     running turn (:func:`narrow_snapshot`, roadmap 8.80): two processes
-    write the canonical ``/tmp/claude-policy-<session>.json``, so the
-    temporary file is per process (two writers sharing one temp name
-    could interleave or lose a write). Shares :func:`write_snapshot`'s
-    atomic-replace + 0600 pattern; kept separate so
+    write the canonical ``/tmp/claude-policy-<session>.json``, so every
+    write has a temporary file of its own (:func:`aipager.own_files.write`;
+    two writers sharing one could interleave or lose a write). Kept separate so
     :func:`write_snapshot`'s own role/scope/member-based signature stays
     unchanged.
     """
     path = snapshot_path(session_name)
     try:
-        tmp = path.with_suffix(f"{path.suffix}.{os.getpid()}.tmp")
-        tmp.write_text(json.dumps(snap), encoding="utf-8")
-        try:
-            os.chmod(tmp, 0o600)
-        except OSError:
-            pass
-        os.replace(tmp, path)
+        own_files.write(path, json.dumps(snap))
     except OSError:
         log.debug("could not write merged policy snapshot %s", path,
                   exc_info=True)
@@ -1123,11 +1114,8 @@ def write_note(
 
     d = notes_dir(session_name)
     try:
-        d.mkdir(parents=True, exist_ok=True)
-        try:
-            os.chmod(d, 0o700)
-        except OSError:
-            pass
+        if not _notes_folder(session_name, create=True):
+            return None
     except OSError:
         log.debug("could not create notes dir %s", d, exc_info=True)
         return None
@@ -1135,13 +1123,7 @@ def write_note(
     fname = f"{int(note['queued_at'] * 1_000_000)}-{secrets.token_hex(2)}.json"
     path = d / fname
     try:
-        tmp = path.with_suffix(path.suffix + ".tmp")
-        tmp.write_text(json.dumps(note), encoding="utf-8")
-        try:
-            os.chmod(tmp, 0o600)
-        except OSError:
-            pass
-        os.replace(tmp, path)
+        own_files.write(path, json.dumps(note))
     except OSError:
         log.debug("could not write note %s", path, exc_info=True)
         return None
@@ -1177,6 +1159,8 @@ def list_outstanding_notes(
     now = now if now is not None else time.time()
     cutoff = now - QUEUE_MAX_AGE_SECONDS
     d = notes_dir(session_name)
+    if not _notes_folder(session_name):
+        return []
     try:
         entries = sorted(d.iterdir())
     except OSError:
@@ -1194,8 +1178,8 @@ def list_outstanding_notes(
         if p.suffix != ".json":
             continue
         try:
-            note = json.loads(p.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
+            note = json.loads(own_files.read(p))
+        except (OSError, ValueError):
             continue
         if not isinstance(note, dict):
             continue
@@ -1250,7 +1234,7 @@ def _unlink_note(path: Path) -> None:
 
 def _ran_long_enough(path: Path, now: float) -> bool:
     try:
-        ran_at = float(path.with_suffix(_RAN_SUFFIX).read_text(encoding="utf-8"))
+        ran_at = float(own_files.read(path.with_suffix(_RAN_SUFFIX), 64))
     except (OSError, ValueError):
         return False
     return now - ran_at >= RAN_COMMAND_NOTE_GRACE_SECONDS
@@ -1287,10 +1271,8 @@ def mark_command_notes_ran(
         mark = Path(path).with_suffix(_RAN_SUFFIX)
         if mark.exists():
             continue
-        tmp = mark.with_name(mark.name + ".tmp")
         try:
-            tmp.write_text(repr(stamp), encoding="utf-8")
-            os.replace(tmp, mark)
+            own_files.write(mark, repr(stamp))
         except OSError:
             log.debug("could not mark note %s ran", path, exc_info=True)
             continue
@@ -1554,6 +1536,8 @@ def clear_notes_dir(session_name: str, *, keep: Iterable[str | Path] = ()) -> in
     not wipe that box, roadmap 8.144).
     """
     d = notes_dir(session_name)
+    if not _notes_folder(session_name):
+        return 0
     try:
         entries = list(d.iterdir())
     except OSError:
@@ -4574,8 +4558,10 @@ def reply_context_path(session_name: str) -> Path:
     return Path(instance.runtime_tmp_dir()) / f"claude-reply-{session_name}.txt"
 
 
-def write_reply_context_file(session_name: str, header: str, full_text: str) -> None:
+def write_reply_context_file(session_name: str, header: str, full_text: str) -> bool:
     """Atomic-write the full text of a replied-to message (best-effort).
+    False when it was not written: Claude must then not be pointed at the
+    file, which may be another user's.
 
     Written only for an immediate (not queued), whole-message (not
     highlighted), reply to an older (not latest) message — see
@@ -4587,15 +4573,13 @@ def write_reply_context_file(session_name: str, header: str, full_text: str) -> 
     content = f"{header}\n\n{full_text[:4000]}" if header else full_text[:4000]
     path = reply_context_path(session_name)
     try:
-        tmp = path.with_suffix(path.suffix + ".tmp")
-        tmp.write_text(content, encoding="utf-8")
-        try:
-            os.chmod(tmp, 0o600)
-        except OSError:
-            pass
-        os.replace(tmp, path)
+        own_files.write(path, content)
+        return True
     except OSError:
+        if own_files.foreign(path):
+            own_files.warn_foreign(path)
         log.debug("could not write reply context file %s", path, exc_info=True)
+        return False
 
 
 def clear_reply_context_file(session_name: str) -> None:

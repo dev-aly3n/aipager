@@ -1,0 +1,141 @@
+"""Files and folders that are this user's own, in a folder everyone can write.
+
+aipager's control files lie in ``/tmp`` (or beside its socket) under names
+another OS user of the machine can know. In a sticky folder that user cannot
+change or replace ours, but can be first: a folder made under such a name, a
+file with rules of their own, a link that a write would follow. So:
+
+- what is read must be a regular file of this user that no one else can
+  write, opened without following a link or waiting on a pipe (:func:`read`);
+- what is written goes to a new name nobody can have made before, and is
+  then put in place (:func:`write`). In place of another user's file that
+  fails, and the caller treats the content as not there;
+- a folder of ours is a real one of this user with no access for others
+  (:func:`folder`); an older one of ours with wider modes is narrowed.
+
+In the hook's import closure: the standard library only. On a machine with
+one user this costs a stat or two per file.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import stat
+from pathlib import Path
+
+log = logging.getLogger(__name__)
+
+_NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
+_NONBLOCK = getattr(os, "O_NONBLOCK", 0)
+_WARNED: set[str] = set()
+
+
+# Seams: a test plays another user's file with them, never patching ``os``.
+_lstat = os.lstat
+_fstat = os.fstat
+
+
+def _uid() -> int:
+    """This process's user (a seam too)."""
+    return os.getuid()
+
+
+class NotOurs(OSError):
+    """What lies at a name of ours is another user's, a link, or open to
+    writes by others."""
+
+
+def _ours(st: os.stat_result, uid: int | None) -> bool:
+    return st.st_uid == (_uid() if uid is None else uid) and not st.st_mode & 0o022
+
+
+def read(path, limit: int = -1, *, uid: int | None = None) -> bytes:
+    """The content of our own regular file *path*, at most *limit* + 1
+    bytes when a limit is given (more than *limit*: too big, the caller's
+    to refuse). Raises :class:`FileNotFoundError` when there is none,
+    :class:`NotOurs` when it is not ours, any other ``OSError`` as it is."""
+    try:
+        fd = os.open(path, os.O_RDONLY | _NOFOLLOW | _NONBLOCK)
+    except FileNotFoundError:
+        raise
+    except OSError as e:
+        if foreign(path):
+            raise NotOurs(f"not this user's own: {path}") from e
+        raise
+    try:
+        st = _fstat(fd)
+        if not stat.S_ISREG(st.st_mode) or not _ours(st, uid):
+            raise NotOurs(f"not this user's own: {path}")
+        fh = os.fdopen(fd, "rb")
+    except BaseException:
+        os.close(fd)
+        raise
+    with fh:
+        return fh.read(limit + 1 if limit >= 0 else -1)
+
+
+def write(path, data: str | bytes) -> None:
+    """Put *data* at *path* (0600) in one step, never through a link and
+    never into a file somebody made before. Raises ``OSError``; leaves no
+    temporary file behind."""
+    path = Path(path)
+    tmp = path.with_name(f"{path.name}.{os.urandom(8).hex()}.tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | _NOFOLLOW, 0o600)
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(data.encode("utf-8") if isinstance(data, str) else data)
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def folder(path, *, create: bool = False) -> str:
+    """``"ours"``, ``"missing"`` or ``"foreign"`` for the folder *path*.
+    *create*: made (0700) when missing. One of ours with access for others
+    is narrowed first: a folder an older aipager made."""
+    if create:
+        try:
+            os.mkdir(path, 0o700)
+        except FileExistsError:
+            pass
+        except FileNotFoundError:           # an instance folder's own parent
+            os.makedirs(path, 0o700, exist_ok=True)
+    try:
+        st = _lstat(path)
+        if stat.S_ISDIR(st.st_mode) and st.st_uid == _uid():
+            if st.st_mode & 0o077:
+                os.chmod(path, 0o700)
+            return "ours"
+    except FileNotFoundError:
+        return "missing"
+    except (OSError, ValueError):
+        pass
+    return "foreign"
+
+
+def foreign(path) -> bool:
+    """Something that is not ours, or is a link, lies at *path*: aipager can
+    neither trust nor replace it. (Another user's aipager keeps its sessions'
+    sockets under names like ours.)"""
+    try:
+        st = _lstat(path)
+    except FileNotFoundError:
+        return False
+    except (OSError, ValueError):
+        return True
+    return st.st_uid != _uid() or stat.S_ISLNK(st.st_mode)
+
+
+def warn_foreign(path) -> None:
+    """Say in the log, once per process and place, that *path* is not ours."""
+    if str(path) in _WARNED:
+        return
+    _WARNED.add(str(path))
+    log.warning("%s is not this user's own (another user of this machine made it, or it is a "
+                "link): aipager neither reads nor replaces it. Remove it: its owner or root can",
+                path)

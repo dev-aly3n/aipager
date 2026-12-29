@@ -401,6 +401,7 @@
 {"k": "launch.env_trap", "src": "ea8934ac", "v": "Phiên chưa được khởi động: dự án đặt {names} trong env ở .claude/settings.json hoặc settings.local.json, việc đó sẽ tắt bước kiểm tra an toàn của aipager. Hãy bỏ nó rồi khởi động lại."}
 {"k": "launch.invalid_effort", "src": "c2d67240", "v": "Mức nỗ lực không hợp lệ"}
 {"k": "launch.mods_unknown", "src": "17d01f1e", "v": "Phiên chưa được khởi động: aipager không kiểm tra được liệu có mod nào của Claude Code vượt qua bước kiểm tra an toàn hay không. Chi tiết có trong log của aipager."}
+{"k": "launch.name_taken", "src": "60ba478a", "v": "Một người dùng khác của máy này đã có phiên với tên này. Hãy chọn tên khác."}
 {"k": "launch.repository", "src": "59c6fed6", "v": "Phiên chưa được khởi động: Claude Code hỏi trước xem bạn có tin kho mã {repo} không. Hãy trả lời trong chat, hoặc chạy claude ở đó một lần, rồi khởi động lại."}
 {"k": "launch.rules_unknown", "src": "9eb055b1", "v": "Phiên chưa được khởi động: aipager không chuẩn bị được các quy tắc an toàn cho phiên này. Chi tiết có trong log của aipager."}
 {"k": "life.daemon_restarted", "src": "7253e5d2", "v": "🔄 <b>{session}</b> · aipager đã khởi động lại"}
@@ -797,6 +798,7 @@
 {"k": "route.resume_then_resend", "src": "df2cce7e", "v": "Sau khi chạm ▶️ Tiếp tục, hãy gửi lại tin nhắn của bạn."}
 {"k": "route.retry_note_others", "src": "f54d6bb2", "v": "⏸ Chưa gửi lại - đang là lượt của người khác. Khi xong, hãy chạm “Thử lại” lần nữa."}
 {"k": "route.retry_note_prompt", "src": "a9f6356e", "v": "⏸ Chưa gửi lại - đang có một yêu cầu chưa trả lời. Hãy trả lời trước, rồi chạm “Thử lại” lần nữa."}
+{"k": "route.rules_taken", "src": "44cf451e", "v": "⚠️ Chưa gửi đến <b>{session}</b>: <code>{path}</code> trên máy này thuộc về một người dùng khác, nên aipager không giữ được ai được làm gì. Hãy xóa nó (với tư cách chủ sở hữu hoặc root) rồi gửi lại tin nhắn, hoặc bắt đầu một phiên với tên khác."}
 {"k": "route.send_failed", "src": "3c65fe20", "v": "❌ Tin nhắn không gửi được đến [{session}]"}
 {"k": "route.sent_to", "src": "72283da2", "v": "{glyph} Đã gửi {what} đến {session}"}
 {"k": "route.session_missing", "src": "e8086da8", "v": "⚠️ Không tìm thấy phiên “{name}”"}

@@ -401,6 +401,7 @@
 {"k": "launch.env_trap", "src": "ea8934ac", "v": "Sitzung nicht gestartet: Das Projekt setzt {names} unter env in .claude/settings.json oder settings.local.json. Das würde die Sicherheitsprüfung von aipager abschalten. Bitte entfernen."}
 {"k": "launch.invalid_effort", "src": "c2d67240", "v": "Ungültiger Denkaufwand"}
 {"k": "launch.mods_unknown", "src": "17d01f1e", "v": "Die Sitzung wurde nicht gestartet: aipager konnte nicht prüfen, ob ein Mod von Claude Code die Sicherheitsprüfung umgehen würde. Näheres steht im Log von aipager."}
+{"k": "launch.name_taken", "src": "60ba478a", "v": "Ein anderer Benutzer dieses Computers hat schon eine Sitzung mit diesem Namen. Wähle einen anderen Namen."}
 {"k": "launch.repository", "src": "59c6fed6", "v": "Die Sitzung wurde nicht gestartet: Claude Code fragt erst, ob du dem Repository {repo} vertraust. Antworte im Chat oder starte dort einmal claude, dann starte sie noch mal."}
 {"k": "launch.rules_unknown", "src": "9eb055b1", "v": "Die Sitzung wurde nicht gestartet: aipager konnte die Sicherheitsregeln dafür nicht einrichten. Näheres steht im Log von aipager."}
 {"k": "life.daemon_restarted", "src": "7253e5d2", "v": "🔄 <b>{session}</b> · aipager wurde neu gestartet"}
@@ -797,6 +798,7 @@
 {"k": "route.resume_then_resend", "src": "df2cce7e", "v": "Sende deine Nachricht nach „▶️ Fortsetzen“ noch einmal."}
 {"k": "route.retry_note_others", "src": "f54d6bb2", "v": "⏸ Nicht erneut gesendet: Gerade ist eine andere Person dran. Wenn sie fertig ist, tippe noch einmal auf „Erneut versuchen“."}
 {"k": "route.retry_note_prompt", "src": "a9f6356e", "v": "⏸ Nicht erneut gesendet: Eine Anfrage ist offen. Beantworte sie und tippe dann noch einmal auf „Erneut versuchen“."}
+{"k": "route.rules_taken", "src": "44cf451e", "v": "⚠️ Nicht an <b>{session}</b> gesendet: <code>{path}</code> auf diesem Computer gehört einem anderen Benutzer, deshalb kann aipager nicht festhalten, wer was darf. Entferne es (als sein Besitzer oder root) und sende die Nachricht noch einmal, oder starte eine Sitzung mit anderem Namen."}
 {"k": "route.send_failed", "src": "3c65fe20", "v": "❌ Die Nachricht konnte nicht an [{session}] gesendet werden"}
 {"k": "route.sent_to", "src": "72283da2", "v": "{glyph} {what} an {session} gesendet"}
 {"k": "route.session_missing", "src": "e8086da8", "v": "⚠️ Sitzung „{name}“ nicht gefunden"}

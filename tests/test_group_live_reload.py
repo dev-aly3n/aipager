@@ -920,7 +920,7 @@ def test_a_lost_narrowing_write_is_not_reported_as_done(
     assert any("could not narrow the policy snapshot" in m for m in msgs)
 
 
-def test_the_snapshot_temp_file_is_per_process(monkeypatch):
+def test_every_snapshot_write_has_a_temp_file_of_its_own(monkeypatch):
     """The hook and the daemon both write the snapshot: one temp name
     for both could interleave two writes."""
     import os
@@ -928,8 +928,9 @@ def test_the_snapshot_temp_file_is_per_process(monkeypatch):
     real = os.replace
     monkeypatch.setattr(ps.os, "replace",
                         lambda a, b: (seen.append(str(a)), real(a, b)))
-    ps.write_merged_snapshot(S, dict(ps.FLOOR_SNAPSHOT))
-    assert seen and f".{os.getpid()}.tmp" in seen[0]
+    for _ in range(2):
+        ps.write_merged_snapshot(S, dict(ps.FLOOR_SNAPSHOT))
+    assert len(set(seen)) == 2 and all(n.endswith(".tmp") for n in seen)
 
 
 def test_a_personal_to_scope_reload_reaches_nothing_in_flight(

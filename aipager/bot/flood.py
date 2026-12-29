@@ -72,9 +72,10 @@ import datetime as _dt
 import json
 import logging
 import math
-import os
 import time
 from pathlib import Path
+
+from aipager import own_files
 
 log = logging.getLogger("aipager.bot.flood")
 
@@ -413,9 +414,7 @@ class FloodMute:
             if not active:
                 path.unlink(missing_ok=True)
                 return
-            tmp = path.with_name(path.name + ".tmp")
-            tmp.write_text(json.dumps({"muted": active}), encoding="utf-8")
-            os.replace(tmp, path)
+            own_files.write(path, json.dumps({"muted": active}))
         except OSError:
             log.debug("flood-mute signal file %s not updated", path,
                       exc_info=True)

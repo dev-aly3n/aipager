@@ -31,7 +31,7 @@ import re
 import stat
 from pathlib import Path
 
-from aipager import instance
+from aipager import instance, own_files
 
 JOB_ENV = "CLAUDE_JOB_DIR"
 
@@ -122,25 +122,12 @@ def read_own_json(path) -> dict | None:
 
 
 def write_own_json(path, obj: dict) -> bool:
-    """Write *obj* to *path* atomically (a temp file, then ``os.replace``),
+    """Write *obj* to *path* atomically (:func:`aipager.own_files.write`),
     mode 0600, never through a symlink. False on any failure."""
-    path = Path(path)
-    tmp = path.with_name(f"{path.name}.tmp.{os.getpid()}")
     try:
-        body = json.dumps(obj).encode()
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW,
-                     0o600)
-        try:
-            os.write(fd, body)
-        finally:
-            os.close(fd)
-        os.replace(tmp, path)
+        own_files.write(path, json.dumps(obj))
         return True
     except (OSError, ValueError, TypeError):
-        try:
-            os.unlink(tmp)
-        except OSError:
-            pass
         return False
 
 

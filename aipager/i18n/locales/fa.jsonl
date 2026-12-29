@@ -401,6 +401,7 @@
 {"k": "launch.env_trap", "src": "ea8934ac", "v": "سشن شروع نشد: پروژه {names} را زیر env در .claude/settings.json یا settings.local.json تنظیم می‌کند که بررسی ایمنی aipager را خاموش می‌کند. آن را بردارید و دوباره شروع کنید."}
 {"k": "launch.invalid_effort", "src": "c2d67240", "v": "سطح فکر نامعتبر است"}
 {"k": "launch.mods_unknown", "src": "17d01f1e", "v": "سشن شروع نشد: aipager نتوانست بررسی کند که آیا یک mod در Claude Code بررسی ایمنی را دور می‌زند یا نه. جزئیات در لاگ aipager است."}
+{"k": "launch.name_taken", "src": "60ba478a", "v": "یک کاربر دیگر این کامپیوتر سشنی با این نام دارد. نام دیگری انتخاب کنید."}
 {"k": "launch.repository", "src": "59c6fed6", "v": "سشن شروع نشد: Claude Code اول می‌پرسد که به ریپازیتوری {repo} اعتماد دارید یا نه. در چت جواب بدهید، یا یک بار claude را آنجا اجرا کنید، بعد دوباره شروعش کنید."}
 {"k": "launch.rules_unknown", "src": "9eb055b1", "v": "سشن شروع نشد: aipager نتوانست قوانین ایمنی آن را آماده کند. جزئیات در لاگ aipager است."}
 {"k": "life.daemon_restarted", "src": "7253e5d2", "v": "🔄 <b>{session}</b> · aipager ری‌استارت شد"}
@@ -797,6 +798,7 @@
 {"k": "route.resume_then_resend", "src": "df2cce7e", "v": "بعد از ▶️ ادامه، پیامتان را دوباره بفرستید."}
 {"k": "route.retry_note_others", "src": "f54d6bb2", "v": "⏸ دوباره فرستاده نشد - الان نوبت شخص دیگری است. وقتی تمام شد دوباره «دوباره امتحان کن» را بزنید."}
 {"k": "route.retry_note_prompt", "src": "a9f6356e", "v": "⏸ دوباره فرستاده نشد - یک درخواست باز مانده. اول جوابش را بدهید، بعد «دوباره امتحان کن» را بزنید."}
+{"k": "route.rules_taken", "src": "44cf451e", "v": "⚠️ به <b>{session}</b> ارسال نشد: <code>{path}</code> روی این کامپیوتر مال یک کاربر دیگر است، برای همین aipager نمی‌تواند نگه دارد که هر کس اجازهٔ چه کاری دارد. آن را پاک کنید (با حساب مالکش یا root) و پیام را دوباره ارسال کنید، یا سشنی با نام دیگر شروع کنید."}
 {"k": "route.send_failed", "src": "3c65fe20", "v": "❌ پیام به [{session}] ارسال نشد"}
 {"k": "route.sent_to", "src": "72283da2", "v": "{glyph} {what} برای {session} ارسال شد"}
 {"k": "route.session_missing", "src": "e8086da8", "v": "⚠️ سشن «{name}» پیدا نشد"}

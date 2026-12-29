@@ -245,6 +245,14 @@ TOAST_STOP_STALE = Msg("toast.stop_stale", "That task already finished - use the
                        note="Pop-up: Stop tapped on the card of a turn that ended")
 NOT_WORKING = Msg("route.not_working", "<b>{session}</b> is not working.",
                   note="HTML. Stop asked of a session that is idle", eg={"session": "x1"})
+RULES_TAKEN = Msg(
+    "route.rules_taken",
+    "⚠️ Not sent to <b>{session}</b>: <code>{path}</code> on this computer belongs to another "
+    "user, so aipager cannot keep who may do what. Remove it (as its owner or root) and send "
+    "the message again, or start a session with another name.",
+    note="HTML. {path}: a file or folder in the shared temp folder that another user of the "
+         "same computer made under this session's name",
+    eg={"session": "x1", "path": "temp/claude-notes-claude-x1"})
 NO_SESSION_HERE = Msg("route.no_session_here", "⚠️ No session named <b>{session}</b> here.",
                       note="HTML. A typed name matches no session in this chat",
                       eg={"session": "x1"})
@@ -2066,6 +2074,8 @@ class SessionOpsMixin:
         if await self._terminal_dialog_before_typing(sess):
             log.info("[%s] Not typing: a dialog is open in the terminal", sess.label)
             return PROMPT_DIALOG
+        if await self._rules_taken(sess):
+            return False
         if driver_user_id is None:
             driver_user_id = sess.last_driver_user_id
         sess.last_prompt_origin = "telegram"
@@ -2214,6 +2224,29 @@ class SessionOpsMixin:
             _HELD_BACK[sess.name] = note_path
             _spawn(self._enter_again_if_held_back(sess, note_path))
         return ok
+
+    async def _rules_taken(self, sess: TrackedSession) -> bool:
+        """Another user of this machine made one of *sess*'s rules or notes
+        files first (:func:`aipager.policy_snapshot.foreign_file`): a message
+        sent now would be held to the strictest rules, whoever wrote it, so
+        with members it is not sent and the chat is told what to remove. In
+        an install without chat roles no rules hang on it: sent as before,
+        and the log says it."""
+        from aipager import own_files, policy_snapshot
+        path = policy_snapshot.foreign_file(sess.name)
+        if path is None:
+            return False
+        own_files.warn_foreign(path)
+        if self.scopes is None:
+            return False
+        try:
+            await send_text(self._app.bot, chat_id=resolve_chat_id_int(sess), parse_mode="HTML",
+                            text=i18n.for_sess(sess).html(RULES_TAKEN, session=sess.label,
+                                                          path=str(path)))
+        except Exception:
+            log.warning("[%s] could not say why the message was not sent", sess.label,
+                        exc_info=True)
+        return True
 
     async def _terminal_dialog_before_typing(self, sess: TrackedSession) -> bool:
         """Whether a dialog no hook tells of is open in *sess*'s terminal
@@ -2444,14 +2477,14 @@ class SessionOpsMixin:
                         reply_context_path,
                         write_reply_context_file,
                     )
-                    write_reply_context_file(
+                    written = write_reply_context_file(
                         sess.name,
                         header=("Full text of the highlighted fragment "
                                "(truncated above to fit the prompt "
                                "context):"),
                         full_text=quote_text,
                     )
-                    file_path = reply_context_path(sess.name)
+                    file_path = reply_context_path(sess.name) if written else None
                 return _highlight_context(
                     fragment, getattr(reply_to, "date", None), author,
                     manual=bool(getattr(quote, "is_manual", False)),
@@ -2486,16 +2519,16 @@ class SessionOpsMixin:
                 reply_context_path,
                 write_reply_context_file,
             )
-            write_reply_context_file(
+            if write_reply_context_file(
                 sess.name,
                 header="Full text of the message you're replying to:",
                 full_text=text,
-            )
-            file_path = reply_context_path(sess.name)
+            ):
+                file_path = reply_context_path(sess.name)
         return _whole_message_context(
             excerpt, getattr(reply_to, "date", None),
             _reply_author(reply_to, bot_id),
-            with_file=allow_file, file_path=file_path,
+            with_file=file_path is not None, file_path=file_path,
         )
 
     async def create_session(
