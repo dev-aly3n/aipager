@@ -81,6 +81,25 @@ one `--settings` of aipager's, which Claude Code applies over both:
   missing, broken or too slow: `aipager doctor` names a missing one, and
   `aipager uninstall` takes the hooks out. If aipager moved to another
   folder, restart the session (`/restart`) once the new one runs;
+- when the install has members, a look at the project's own `env`. What a
+  blank value does not switch off cannot be pinned: Claude Code lets
+  settings blank a variable, not remove it. The dynamic loader reads every
+  `LD_*` name before the first line of any program, a cleaning wrapper such
+  as `env -i` included, and some of them end the program with success. So
+  the session does not start when the project's `.claude/settings.json` or
+  `settings.local.json` sets an `LD_*` name aipager does not pin,
+  `SHELLOPTS`, or, where the hook is started through a wrapper script and
+  not as `python -E`, a `PYTHON*` name other than harmless ones such as
+  `PYTHONUNBUFFERED`. A running session is looked at every two seconds and
+  closed with a line in the chat, because Claude Code hands hooks a changed
+  `env` at once. `GCONV_PATH` and `LD_DEBUG` are pinned blank in every
+  session, `PYTHONHOME` and `CLAUDE_CODE_SKIP_PROMPT_HISTORY` when the
+  install has members; the hook drops OpenSSL's variables (`OPENSSL_*`,
+  `SSL_*`) from its own environment, so a project keeps them. Not covered:
+  the moment of up to two seconds before the look, `DYLD_*` names besides
+  the pinned ones (macOS takes them away before the hook, not measured),
+  and a project that defines hooks of its own, which run any program: only
+  start sessions in folders you trust;
 - when the install has members, `permissions.deny` rules (`Edit(...)`) for
   aipager's own files, Claude Code's login and `/proc`, added to any rules
   of your own `--settings`, and, for Claude Code 2.1.358 and newer,

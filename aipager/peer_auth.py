@@ -279,7 +279,7 @@ def _ps_chain(pid: int) -> list[dict]:
         seen.add(pid)
         out.append({"pid": pid, "start": None})
         try:
-            res = subprocess.run(["ps", "-o", "ppid=", "-p", str(pid)],
+            res = subprocess.run(["/bin/ps", "-o", "ppid=", "-p", str(pid)],
                                  capture_output=True, text=True, timeout=2,
                                  check=False)
             pid = int(res.stdout.strip() or 0)

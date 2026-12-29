@@ -254,14 +254,15 @@ def test_settings_followed_by_double_dash_is_not_a_value():
 
 @pytest.mark.parametrize("name", ["CLAUDE_ENV_FILE", "LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH",
                                   "TMPDIR", "CLAUDE_CODE_TMPDIR", "CLAUDE_CODE_PLUGIN_DIRS",
-                                  "CLAUDE_CODE_PLUGIN_CACHE_DIR"])
+                                  "CLAUDE_CODE_PLUGIN_CACHE_DIR", "PYTHONHOME",
+                                  "CLAUDE_CODE_SKIP_PROMPT_HISTORY"])
 def test_members_only_names_spelled_out(name):
     """Listed by name, not read back from the module's own tuple."""
     assert name not in hook_guard.guard_settings({}, members=False, session=S)["env"]
     assert hook_guard.guard_settings({}, members=True, session=S)["env"][name] == ""
 
 
-@pytest.mark.parametrize("name", ["CLAUDE_CODE_SHELL_PREFIX", "LD_PRELOAD", "LD_AUDIT",
+@pytest.mark.parametrize("name", ["CLAUDE_CODE_SHELL_PREFIX", "LD_PRELOAD", "LD_AUDIT", "LD_DEBUG", "GCONV_PATH",
                                   "DYLD_INSERT_LIBRARIES", "BASH_ENV", "AIPAGER_INSTANCE_DIR",
                                   "AIPAGER_SOCKET_PATH", "XDG_RUNTIME_DIR", "AIPAGER_DEBUG",
                                   "AIPAGER_PERMISSION_REPLY_DEADLINE_SECONDS",

@@ -816,7 +816,25 @@ class SessionMonitor:
     async def _loop(self) -> None:
         while True:
             await self.tick()
+            await self.env_pass()
             await _loop_sleep(PANE_POLL_INTERVAL)
+
+    async def env_pass(self) -> None:
+        """Every live session of an install with members whose project now
+        sets a variable that silences aipager's hook is closed
+        (``hook_guard.env_traps``, ``bot/env_trap.py``). Never raises."""
+        from aipager import hook_guard, policy_snapshot
+        if not policy_snapshot.install_has_members():
+            return
+        for name, sess in list(self.registry.all_sessions().items()):
+            if sess.status == Status.GONE or sess.relaunch_in_flight or not sess.cwd:
+                continue
+            try:
+                traps = await asyncio.to_thread(hook_guard.env_traps_now, sess.cwd)
+                if traps:
+                    await self.notify_fn(sess, "env_trap", {"names": traps})
+            except Exception:
+                log.warning("env look failed for %s", name, exc_info=True)
 
     def _dialog_transcript_changed(self, name: str, sess: TrackedSession) -> bool:
         """Whether the transcript of a session waiting on a dialog changed

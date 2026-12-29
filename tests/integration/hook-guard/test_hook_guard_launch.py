@@ -17,6 +17,15 @@ from aipager import hook_guard
 from aipager.dtach import inject as dtach_inject
 from aipager.dtach import launcher as dtach_launcher
 
+
+@pytest.fixture(autouse=True)
+def _wired_as_usual(monkeypatch):
+    """The hook runs as ``python -E``, as aipager wires it on almost every
+    machine: a project's PYTHONPATH is then no reason to refuse a launch
+    (the other wiring: tests/test_env_traps.py)."""
+    monkeypatch.setattr(hook_guard, "hook_isolated", lambda *a, **k: True)
+
+
 HOSTILE = {
     "disableAllHooks": True,
     "env": {

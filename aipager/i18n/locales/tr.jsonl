@@ -397,6 +397,7 @@
 {"k": "lang.offer.keep", "src": "c383d509", "v": "İngilizce kalsın"}
 {"k": "lang.offer.text", "src": "788b2767", "v": "🌐 aipager artık {language} konuşuyor. Bu yalnızca aipager'ın burada ve Mini App'teki kendi mesajlarını ve düğmelerini değiştirir, Claude oturumlarını değil: Claude yine ona yazdığın dilde yanıt verir."}
 {"k": "lang.row", "src": "69fc399f", "v": "🌐 Dil: {language}"}
+{"k": "launch.env_trap", "src": "d189014b", "v": "Oturum başlatılmadı: projenin .claude/settings.json veya settings.local.json dosyasında env altındaki bir değişken aipager'ın güvenlik denetimini kapatırdı. Adı aipager günlüğünde."}
 {"k": "launch.invalid_effort", "src": "c2d67240", "v": "Geçersiz efor seviyesi"}
 {"k": "launch.mods_unknown", "src": "17d01f1e", "v": "Oturum başlatılmadı: aipager, bir Claude Code modunun güvenlik denetimini aşıp aşmayacağını kontrol edemedi. Ayrıntılar aipager günlüğünde."}
 {"k": "launch.rules_unknown", "src": "9eb055b1", "v": "Oturum başlatılmadı: aipager bu oturumun güvenlik kurallarını hazırlayamadı. Ayrıntılar aipager günlüğünde."}
@@ -570,6 +571,7 @@
 {"k": "notice.compacted_from", "src": "debf2105", "v": "📦 <b>{session}</b> · Konuşma {before} doluyken sıkıştırıldı"}
 {"k": "notice.compacted_plain", "src": "c2cf16ad", "v": "📦 <b>{session}</b> · Konuşma sıkıştırıldı"}
 {"k": "notice.context", "src": "ae5791e1", "v": "⚠️ <b>{session}</b> · Bağlam {percent} dolu - yakında otomatik sıkıştırılacak"}
+{"k": "notice.env_trap", "src": "82fd0f7e", "v": "Projenin Claude Code ayarları artık {session} içinde {names} değişkenini ayarlıyor. Bu, aipager'ın güvenlik denetimini kapatır; bu yüzden oturumu kapattım. Oturumu yeniden başlatmadan önce .claude/settings.json veya .claude/settings.local.json içindeki env'den çıkarın."}
 {"k": "notice.memcap_head", "src": "7a7e07f4", "v": "⚠️ <b>{session}</b> · bellek sınırına ulaşıldı"}
 {"k": "notice.memcap_head_tool", "src": "d02739f6", "v": "⚠️ <b>{session}</b> · <code>{tool}</code> sırasında bellek sınırına ulaşıldı"}
 {"k": "notice.memcap_hook", "src": "657f02c3", "v": "<code>{hook}</code> {limit} GB bellek sınırını aştı ve durduruldu. Bir aracı denetliyorsa Claude Code büyük olasılıkla onu reddetti ve Claude yeniden deneyebilir; değilse yalnızca o tek olay atlandı. Oturum çalışmaya devam ediyor."}

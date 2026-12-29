@@ -397,6 +397,7 @@
 {"k": "lang.offer.keep", "src": "c383d509", "v": "Rester en anglais"}
 {"k": "lang.offer.text", "src": "788b2767", "v": "🌐 aipager parle désormais {language}. Seuls les messages et boutons d'aipager changent, ici et dans la Mini App, pas vos sessions Claude : Claude répond toujours dans la langue où vous lui écrivez."}
 {"k": "lang.row", "src": "69fc399f", "v": "🌐 Langue : {language}"}
+{"k": "launch.env_trap", "src": "d189014b", "v": "La session n'a pas démarré : une variable sous env, dans .claude/settings.json ou settings.local.json du projet, couperait le contrôle de sécurité d'aipager. Son nom est dans le journal d'aipager."}
 {"k": "launch.invalid_effort", "src": "c2d67240", "v": "Niveau d'effort non valide"}
 {"k": "launch.mods_unknown", "src": "17d01f1e", "v": "La session n'a pas démarré : aipager n'a pas pu vérifier si un mod de Claude Code contournerait le contrôle de sécurité. Les détails sont dans le journal d'aipager."}
 {"k": "launch.rules_unknown", "src": "9eb055b1", "v": "La session n'a pas démarré : aipager n'a pas pu préparer ses règles de sécurité. Les détails sont dans le journal d'aipager."}
@@ -570,6 +571,7 @@
 {"k": "notice.compacted_from", "src": "debf2105", "v": "📦 <b>{session}</b> · Conversation compactée (elle était à {before})"}
 {"k": "notice.compacted_plain", "src": "c2cf16ad", "v": "📦 <b>{session}</b> · Conversation compactée"}
 {"k": "notice.context", "src": "ae5791e1", "v": "⚠️ <b>{session}</b> · Contexte à {percent} - il sera bientôt compacté automatiquement"}
+{"k": "notice.env_trap", "src": "82fd0f7e", "v": "Les réglages de Claude Code du projet définissent maintenant {names} dans {session}. Cela coupe le contrôle de sécurité d'aipager : j'ai donc fermé la session. Retirez-le de env dans .claude/settings.json ou .claude/settings.local.json avant de relancer la session."}
 {"k": "notice.memcap_head", "src": "7a7e07f4", "v": "⚠️ <b>{session}</b> · limite de mémoire atteinte"}
 {"k": "notice.memcap_head_tool", "src": "d02739f6", "v": "⚠️ <b>{session}</b> · limite de mémoire atteinte pendant <code>{tool}</code>"}
 {"k": "notice.memcap_hook", "src": "657f02c3", "v": "<code>{hook}</code> a dépassé sa limite de mémoire de {limit} Go et s'est arrêté. S'il vérifiait un outil, Claude Code l'a très probablement refusé et Claude peut réessayer ; sinon, seul cet événement a été sauté. La session continue."}

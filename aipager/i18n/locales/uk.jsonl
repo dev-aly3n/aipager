@@ -397,6 +397,7 @@
 {"k": "lang.offer.keep", "src": "c383d509", "v": "Залишити англійську"}
 {"k": "lang.offer.text", "src": "788b2767", "v": "🌐 Мова aipager тепер: {language}. Це змінює лише повідомлення й кнопки самого aipager тут і в Mini App, а не твої сесії Claude: Claude і далі відповідає мовою, якою ти йому пишеш."}
 {"k": "lang.row", "src": "69fc399f", "v": "🌐 Мова: {language}"}
+{"k": "launch.env_trap", "src": "d189014b", "v": "Сесію не запущено: змінна в env у .claude/settings.json або settings.local.json проєкту вимкнула б перевірку безпеки aipager. Її назва є в лозі aipager."}
 {"k": "launch.invalid_effort", "src": "c2d67240", "v": "Неправильний рівень зусиль"}
 {"k": "launch.mods_unknown", "src": "17d01f1e", "v": "Сесію не запущено: aipager не зміг перевірити, чи не обійде якийсь мод Claude Code перевірку безпеки. Подробиці в лозі aipager."}
 {"k": "launch.rules_unknown", "src": "9eb055b1", "v": "Сесію не запущено: aipager не зміг підготувати для неї правила безпеки. Подробиці в лозі aipager."}
@@ -570,6 +571,7 @@
 {"k": "notice.compacted_from", "src": "debf2105", "v": "📦 <b>{session}</b> · Розмову стиснуто, було {before}"}
 {"k": "notice.compacted_plain", "src": "c2cf16ad", "v": "📦 <b>{session}</b> · Розмову стиснуто"}
 {"k": "notice.context", "src": "ae5791e1", "v": "⚠️ <b>{session}</b> · Контекст заповнено на {percent} - скоро стиснеться автоматично"}
+{"k": "notice.env_trap", "src": "82fd0f7e", "v": "Налаштування Claude Code у проєкті тепер задають {names} у {session}. Це вимикає перевірку безпеки aipager, тому я закрив сесію. Приберіть це з env у .claude/settings.json або .claude/settings.local.json, перш ніж знову запускати сесію."}
 {"k": "notice.memcap_head", "src": "7a7e07f4", "v": "⚠️ <b>{session}</b> · перевищено ліміт пам'яті"}
 {"k": "notice.memcap_head_tool", "src": "d02739f6", "v": "⚠️ <b>{session}</b> · перевищено ліміт пам'яті під час <code>{tool}</code>"}
 {"k": "notice.memcap_hook", "src": "657f02c3", "v": "<code>{hook}</code> перевищив свій ліміт пам'яті в {limit} ГБ і був зупинений. Якщо він перевіряв інструмент, Claude Code, найімовірніше, відхилив його, і Claude може спробувати ще раз; інакше пропущено лише одну цю подію. Сесія працює далі."}

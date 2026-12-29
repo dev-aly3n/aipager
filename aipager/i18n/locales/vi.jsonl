@@ -397,6 +397,7 @@
 {"k": "lang.offer.keep", "src": "c383d509", "v": "Giữ tiếng Anh"}
 {"k": "lang.offer.text", "src": "788b2767", "v": "🌐 Giờ aipager đã có {language}. Việc này chỉ đổi tin nhắn và nút của aipager ở đây và trong Mini App, không đổi các phiên Claude của bạn: Claude vẫn trả lời bằng ngôn ngữ bạn viết cho nó."}
 {"k": "lang.row", "src": "69fc399f", "v": "🌐 Ngôn ngữ: {language}"}
+{"k": "launch.env_trap", "src": "d189014b", "v": "Phiên chưa được khởi động: một biến trong env ở .claude/settings.json hoặc settings.local.json của dự án sẽ tắt bước kiểm tra an toàn của aipager. Tên biến có trong log của aipager."}
 {"k": "launch.invalid_effort", "src": "c2d67240", "v": "Mức nỗ lực không hợp lệ"}
 {"k": "launch.mods_unknown", "src": "17d01f1e", "v": "Phiên chưa được khởi động: aipager không kiểm tra được liệu có mod nào của Claude Code vượt qua bước kiểm tra an toàn hay không. Chi tiết có trong log của aipager."}
 {"k": "launch.rules_unknown", "src": "9eb055b1", "v": "Phiên chưa được khởi động: aipager không chuẩn bị được các quy tắc an toàn cho phiên này. Chi tiết có trong log của aipager."}
@@ -570,6 +571,7 @@
 {"k": "notice.compacted_from", "src": "debf2105", "v": "📦 <b>{session}</b> · Đã thu gọn cuộc trò chuyện (trước đó {before})"}
 {"k": "notice.compacted_plain", "src": "c2cf16ad", "v": "📦 <b>{session}</b> · Đã thu gọn cuộc trò chuyện"}
 {"k": "notice.context", "src": "ae5791e1", "v": "⚠️ <b>{session}</b> · Ngữ cảnh đã đầy {percent} - sắp tự động thu gọn"}
+{"k": "notice.env_trap", "src": "82fd0f7e", "v": "Cài đặt Claude Code của dự án giờ đặt {names} trong {session}. Việc đó tắt bước kiểm tra an toàn của aipager, nên tôi đã đóng phiên. Hãy bỏ nó khỏi env trong .claude/settings.json hoặc .claude/settings.local.json trước khi khởi động lại phiên."}
 {"k": "notice.memcap_head", "src": "7a7e07f4", "v": "⚠️ <b>{session}</b> · chạm giới hạn bộ nhớ"}
 {"k": "notice.memcap_head_tool", "src": "d02739f6", "v": "⚠️ <b>{session}</b> · chạm giới hạn bộ nhớ trong lúc chạy <code>{tool}</code>"}
 {"k": "notice.memcap_hook", "src": "657f02c3", "v": "<code>{hook}</code> đã vượt giới hạn bộ nhớ {limit} GB và bị dừng. Nếu lúc đó nó đang kiểm tra một công cụ, nhiều khả năng Claude Code đã từ chối công cụ đó và Claude có thể thử lại; nếu không, chỉ một sự kiện đó bị bỏ qua. Phiên vẫn tiếp tục chạy."}

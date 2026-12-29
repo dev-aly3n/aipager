@@ -397,6 +397,7 @@
 {"k": "lang.offer.keep", "src": "c383d509", "v": "Оставить английский"}
 {"k": "lang.offer.text", "src": "788b2767", "v": "🌐 Язык aipager теперь: {language}. Это меняет только сообщения и кнопки самого aipager здесь и в Mini App, а не твои сессии Claude: Claude по-прежнему отвечает на языке, на котором ты ему пишешь."}
 {"k": "lang.row", "src": "69fc399f", "v": "🌐 Язык: {language}"}
+{"k": "launch.env_trap", "src": "d189014b", "v": "Сессия не запущена: переменная в env в .claude/settings.json или settings.local.json проекта отключила бы проверку безопасности aipager. Её имя есть в логе aipager."}
 {"k": "launch.invalid_effort", "src": "c2d67240", "v": "Неверный уровень усилий"}
 {"k": "launch.mods_unknown", "src": "17d01f1e", "v": "Сессия не запущена: aipager не смог проверить, не обойдёт ли какой-нибудь мод Claude Code проверку безопасности. Подробности в логе aipager."}
 {"k": "launch.rules_unknown", "src": "9eb055b1", "v": "Сессия не запущена: aipager не смог подготовить для неё правила безопасности. Подробности в логе aipager."}
@@ -570,6 +571,7 @@
 {"k": "notice.compacted_from", "src": "debf2105", "v": "📦 <b>{session}</b> · Переписка сжата, было {before}"}
 {"k": "notice.compacted_plain", "src": "c2cf16ad", "v": "📦 <b>{session}</b> · Переписка сжата"}
 {"k": "notice.context", "src": "ae5791e1", "v": "⚠️ <b>{session}</b> · Контекст заполнен на {percent} - скоро сожмётся автоматически"}
+{"k": "notice.env_trap", "src": "82fd0f7e", "v": "Настройки Claude Code в проекте теперь задают {names} в {session}. Это отключает проверку безопасности aipager, поэтому я закрыл сессию. Уберите это из env в .claude/settings.json или .claude/settings.local.json, прежде чем снова запускать сессию."}
 {"k": "notice.memcap_head", "src": "7a7e07f4", "v": "⚠️ <b>{session}</b> · превышен лимит памяти"}
 {"k": "notice.memcap_head_tool", "src": "d02739f6", "v": "⚠️ <b>{session}</b> · превышен лимит памяти во время <code>{tool}</code>"}
 {"k": "notice.memcap_hook", "src": "657f02c3", "v": "<code>{hook}</code> превысил свой лимит памяти в {limit} ГБ и был остановлен. Если он проверял инструмент, Claude Code, скорее всего, отклонил его, и Claude может попробовать снова; иначе пропущено только одно это событие. Сессия продолжает работать."}

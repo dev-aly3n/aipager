@@ -397,6 +397,7 @@
 {"k": "lang.offer.keep", "src": "c383d509", "v": "Tetap bahasa Inggris"}
 {"k": "lang.offer.text", "src": "788b2767", "v": "🌐 aipager sekarang juga bisa memakai {language}. Ini hanya mengubah pesan dan tombol aipager sendiri di sini dan di Mini App, bukan sesi Claude-mu: Claude tetap menjawab dalam bahasa yang kamu pakai saat menulis."}
 {"k": "lang.row", "src": "69fc399f", "v": "🌐 Bahasa: {language}"}
+{"k": "launch.env_trap", "src": "d189014b", "v": "Sesi tidak dimulai: sebuah variabel di bawah env pada .claude/settings.json atau settings.local.json milik proyek akan mematikan pemeriksaan keamanan aipager. Namanya ada di log aipager."}
 {"k": "launch.invalid_effort", "src": "c2d67240", "v": "Tingkat effort tidak valid"}
 {"k": "launch.mods_unknown", "src": "17d01f1e", "v": "Sesi tidak dimulai: aipager tidak bisa memeriksa apakah ada mod Claude Code yang akan melewati pemeriksaan keamanan. Detailnya ada di log aipager."}
 {"k": "launch.rules_unknown", "src": "9eb055b1", "v": "Sesi tidak dimulai: aipager tidak bisa menyiapkan aturan keamanannya. Detailnya ada di log aipager."}
@@ -570,6 +571,7 @@
 {"k": "notice.compacted_from", "src": "debf2105", "v": "📦 <b>{session}</b> · Percakapan diringkas (sebelumnya {before})"}
 {"k": "notice.compacted_plain", "src": "c2cf16ad", "v": "📦 <b>{session}</b> · Percakapan diringkas"}
 {"k": "notice.context", "src": "ae5791e1", "v": "⚠️ <b>{session}</b> · Konteks terisi {percent} - sebentar lagi diringkas otomatis"}
+{"k": "notice.env_trap", "src": "82fd0f7e", "v": "Pengaturan Claude Code proyek sekarang menetapkan {names} di {session}. Itu mematikan pemeriksaan keamanan aipager, jadi saya menutup sesinya. Hapus dari env di .claude/settings.json atau .claude/settings.local.json sebelum memulai sesi lagi."}
 {"k": "notice.memcap_head", "src": "7a7e07f4", "v": "⚠️ <b>{session}</b> · batas memori tercapai"}
 {"k": "notice.memcap_head_tool", "src": "d02739f6", "v": "⚠️ <b>{session}</b> · batas memori tercapai saat <code>{tool}</code>"}
 {"k": "notice.memcap_hook", "src": "657f02c3", "v": "<code>{hook}</code> melewati batas memori {limit} GB dan dihentikan. Kalau hook itu sedang memeriksa alat, kemungkinan besar Claude Code menolak alat itu dan Claude bisa mencoba lagi; kalau tidak, hanya satu kejadian itu yang terlewat. Sesi tetap berjalan."}

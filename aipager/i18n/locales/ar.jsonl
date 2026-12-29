@@ -397,6 +397,7 @@
 {"k": "lang.offer.keep", "src": "c383d509", "v": "إبقاء الإنجليزية"}
 {"k": "lang.offer.text", "src": "788b2767", "v": "🌐 أصبح aipager متاحًا الآن بـ{language}. هذا يغيّر رسائل aipager وأزراره فقط هنا وفي Mini App، لا جلسات Claude لديك: يواصل Claude الإجابة بلغة رسالتك."}
 {"k": "lang.row", "src": "69fc399f", "v": "🌐 اللغة: {language}"}
+{"k": "launch.env_trap", "src": "d189014b", "v": "لم تبدأ الجلسة: يوجد تحت env في .claude/settings.json أو settings.local.json للمشروع متغيّر يعطّل فحص الأمان في aipager. اسمه في سجل aipager."}
 {"k": "launch.invalid_effort", "src": "c2d67240", "v": "مستوى تفكير غير صالح"}
 {"k": "launch.mods_unknown", "src": "17d01f1e", "v": "لم تبدأ الجلسة: لم يتمكن aipager من التحقق من وجود إضافات mod في Claude Code قد تتجاوز فحص الأمان. التفاصيل في سجل aipager."}
 {"k": "launch.rules_unknown", "src": "9eb055b1", "v": "لم تبدأ الجلسة: لم يتمكن aipager من إعداد قواعد الأمان لها. التفاصيل في سجل aipager."}
@@ -570,6 +571,7 @@
 {"k": "notice.compacted_from", "src": "debf2105", "v": "📦 <b>{session}</b> · لُخّصت المحادثة بعد أن بلغت {before}"}
 {"k": "notice.compacted_plain", "src": "c2cf16ad", "v": "📦 <b>{session}</b> · لُخّصت المحادثة"}
 {"k": "notice.context", "src": "ae5791e1", "v": "⚠️ <b>{session}</b> · امتلأ السياق بنسبة {percent} - سيُلخَّص تلقائيًا قريبًا"}
+{"k": "notice.env_trap", "src": "82fd0f7e", "v": "أصبحت إعدادات Claude Code في المشروع تضبط {names} في {session}. هذا يعطّل فحص الأمان في aipager، لذلك أغلقتُ الجلسة. احذفه من env في .claude/settings.json أو .claude/settings.local.json قبل أن تبدأ الجلسة من جديد."}
 {"k": "notice.memcap_head", "src": "7a7e07f4", "v": "⚠️ <b>{session}</b> · بلغ حد الذاكرة"}
 {"k": "notice.memcap_head_tool", "src": "d02739f6", "v": "⚠️ <b>{session}</b> · بلغ حد الذاكرة أثناء <code>{tool}</code>"}
 {"k": "notice.memcap_hook", "src": "657f02c3", "v": "تجاوز <code>{hook}</code> حد الذاكرة البالغ {limit} غيغابايت فأُوقف. إن كان يفحص أداة، فالأرجح أن Claude Code رفض تلك الأداة ويمكن لـ Claude أن يحاول مجددًا؛ وإلا فقد فات ذلك الحدث وحده. الجلسة مستمرة في العمل."}

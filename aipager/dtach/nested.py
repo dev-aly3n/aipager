@@ -98,7 +98,7 @@ def _arguments(pid: int) -> list[str]:
     except OSError:
         if os.path.isdir(f"{PROC}/self"):
             return []
-    return _run(["ps", "-ww", "-o", "command=", "-p", str(pid)], capture_output=True,
+    return _run(["/bin/ps", "-ww", "-o", "command=", "-p", str(pid)], capture_output=True,
                 text=True, timeout=2, check=False).stdout.split()
 
 

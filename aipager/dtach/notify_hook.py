@@ -1358,7 +1358,17 @@ def _pin_agent(data: dict) -> None:
     write_pin(session, agent_id, {"rules": rules, "at": time.time(), "pending": True})
 
 
+#: Variables that make OpenSSL load a library of their choosing the moment
+#: ``hashlib`` is imported, before any check here runs (measured: a
+#: project's ``env`` with ``OPENSSL_CONF`` ended the hook with success and
+#: the call went on). This hook needs none of them; they are dropped from
+#: its own environment only, not pinned: a project may need them.
+_OPENSSL_PREFIXES = ("OPENSSL_", "SSL_", "SSLKEYLOGFILE", "RANDFILE")
+
+
 def main():
+    for name in [k for k in os.environ if k.startswith(_OPENSSL_PREFIXES)]:
+        del os.environ[name]
     # Read the session env var first — the cap-hit notifier needs it in
     # its pre-serialized payload.
     session = os.environ.get("CLAUDE_DTACH_SESSION", "")

@@ -3194,6 +3194,11 @@ class NotifyMixin:
                      context.get("status"), context.get("sender_session") or "-")
             return
 
+        if event == "env_trap":
+            from aipager.bot import env_trap
+            await env_trap.close(self, sess, list(context.get("names") or []))
+            return
+
         if event == "safety_blocked":
             tool = context.get("tool", "?")
             reason = context.get("reason", "")
