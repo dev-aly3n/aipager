@@ -292,6 +292,7 @@ def clear(*, path=None) -> None:
     _dirty = False
     _volume = False
     _last_write_at = 0.0
+    check_write(_path(path))
     try:
         _path(path).unlink(missing_ok=True)
     except OSError:

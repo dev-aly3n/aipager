@@ -1,6 +1,7 @@
 """Shared pytest fixtures."""
 
 import asyncio
+import contextlib
 import logging
 import os
 import resource
@@ -1030,6 +1031,23 @@ def _block_real_telegram_http(monkeypatch):
     monkeypatch.setattr("aipager.bot.rich_message._post", _refuse)
 
 
+def flood_files() -> dict[str, str]:
+    """Where the daemon's three flood files are now, by their names in
+    ``aipager.config``."""
+    from aipager import config
+    return {name: getattr(config, name) for name in (
+        "FLOOD_MUTE_FILE", "FLOOD_BACKOFF_FILE", "FLOOD_STATE_FILE")}
+
+
+@contextlib.contextmanager
+def flood_files_at(where: dict[str, str]):
+    from aipager import config
+    with pytest.MonkeyPatch.context() as again:
+        for name, path in where.items():
+            again.setattr(config, name, path)
+        yield
+
+
 @pytest.fixture(autouse=True)
 def _isolate_flood_mute(_isolate_home_paths, tmp_path, monkeypatch):
     """No test inherits another's flood mute, leaks a rate limiter into
@@ -1084,11 +1102,16 @@ def _isolate_flood_mute(_isolate_home_paths, tmp_path, monkeypatch):
     monkeypatch.setattr(outbox, "_upload_lock", None)
     monkeypatch.setattr("aipager.session_monitor._outbox_swept_at", None)
     monkeypatch.setattr(rich_message, "_rate_limiter", None)
+    moved = flood_files()
     yield
-    flood.MUTE.clear()
-    held.HELD.clear()
-    outbox.OUTBOX.clear()
-    flood_state.clear()
+    # A test that reloads ``aipager.config`` or undoes the shared monkeypatch
+    # has put the real paths back by now: the clears below then deleted the
+    # live daemon's flood files (seen 2026-12-29). Move them again first.
+    with flood_files_at(moved):
+        flood.MUTE.clear()
+        held.HELD.clear()
+        outbox.OUTBOX.clear()
+        flood_state.clear()
 
 
 class _NoSignalOs:

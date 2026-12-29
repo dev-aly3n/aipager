@@ -14,7 +14,9 @@ the daemon never bound -- which surfaces to a user as a session stuck
 BUSY forever, with no error anywhere.
 """
 
+import contextlib
 import importlib
+import os
 
 import pytest
 
@@ -66,31 +68,46 @@ CASES = [
 ENV_KEYS = ("AIPAGER_INSTANCE_DIR", "AIPAGER_SOCKET_PATH", "XDG_RUNTIME_DIR")
 
 
+@contextlib.contextmanager
+def _env_as(before: dict):
+    """The environment as *before* has it for ENV_KEYS. A patcher of its
+    own, never the test's shared one: undoing that would undo conftest's
+    redirects of the real home too."""
+    with pytest.MonkeyPatch.context() as mp:
+        for key, value in before.items():
+            mp.delenv(key, raising=False)
+            if value is not None:
+                mp.setenv(key, value)
+        yield
+
+
 @pytest.fixture
-def reload_hooks(monkeypatch):
+def env_before():
+    return {key: os.environ.get(key) for key in ENV_KEYS}
+
+
+@pytest.fixture
+def reload_hooks(env_before):
     """Reload a hook module under a patched env, then restore it.
 
     The hooks compute SOCKET_PATH at import time, so the env must be set
-    before the reload. Teardown reloads once more -- after monkeypatch has
-    undone the env -- so the module is left holding the same value the
+    before the reload. Teardown reloads once more -- with the env as it was
+    before the test -- so the module is left holding the same value the
     rest of the suite imported it with.
     """
     reloaded: list[str] = []
 
     def _load(modname: str, env: dict):
-        for key in ENV_KEYS:
-            monkeypatch.delenv(key, raising=False)
-        for key, value in env.items():
-            monkeypatch.setenv(key, value)
         mod = importlib.import_module(modname)
         reloaded.append(modname)
-        return importlib.reload(mod)
+        with _env_as({**dict.fromkeys(ENV_KEYS), **env}):
+            return importlib.reload(mod)
 
     yield _load
 
-    monkeypatch.undo()
-    for modname in reloaded:
-        importlib.reload(importlib.import_module(modname))
+    with _env_as(env_before):
+        for modname in reloaded:
+            importlib.reload(importlib.import_module(modname))
 
 
 @pytest.mark.parametrize("modname", HOOK_MODULES)
@@ -135,18 +152,19 @@ def test_instance_case_resolves_inside_the_instance(reload_hooks):
 # ---------------------------------------------------------------------------
 
 @pytest.fixture
-def status_env(monkeypatch, tmp_path, reload_hooks):
+def status_env(env_before, tmp_path, reload_hooks):
     """Reload statusline_file and both hooks under an env; restore after."""
     from aipager import statusline_file
 
     def _load(env: dict):
         mods = {name: reload_hooks(name, env) for name in HOOK_MODULES}
-        importlib.reload(statusline_file)
+        with _env_as({**dict.fromkeys(ENV_KEYS), **env}):
+            importlib.reload(statusline_file)
         return mods
 
     yield _load
-    monkeypatch.undo()
-    importlib.reload(statusline_file)
+    with _env_as(env_before):
+        importlib.reload(statusline_file)
 
 
 @pytest.mark.parametrize("use_instance", [True, False], ids=["instance", "unset"])

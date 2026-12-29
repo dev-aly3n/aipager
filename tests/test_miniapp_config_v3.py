@@ -342,14 +342,16 @@ def test_env_var_overrides_the_file(tmp_path, monkeypatch):
     scope.dump_miniapp(
         {"enabled": False, "port": 8765, "public_url": ""}, scope.CONFIG_PATH,
     )
-    monkeypatch.setenv("MINIAPP_ENABLED", "1")
-    monkeypatch.setenv("MINIAPP_PORT", "7777")
 
     import aipager.config as config_mod
     try:
-        importlib.reload(config_mod)
+        # A patcher of its own: undoing the shared one would undo conftest's
+        # redirects of the real home too.
+        with pytest.MonkeyPatch.context() as env:
+            env.setenv("MINIAPP_ENABLED", "1")
+            env.setenv("MINIAPP_PORT", "7777")
+            importlib.reload(config_mod)
         assert config_mod.MINIAPP_ENABLED is True
         assert config_mod.MINIAPP_PORT == 7777
     finally:
-        monkeypatch.undo()
         importlib.reload(config_mod)
