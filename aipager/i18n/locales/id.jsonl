@@ -639,6 +639,9 @@
 {"k": "perm.needed", "src": "7c7a8e5c", "v": "Perlu izinmu"}
 {"k": "perm.needs_input", "src": "f2444f6f", "v": "🔐 <b>{session}</b> · Menunggu pilihanmu"}
 {"k": "perm.no_questions", "src": "b2ab2b80", "v": "❓ <b>{session}</b> · Pertanyaan tidak datang"}
+{"k": "perm.risky_allow_gone", "src": "2044bc1e", "v": "⚠️ <b>{session}</b>: Claude Code tidak lagi menampilkan pertanyaan ini, jadi \"Izinkan\" darimu tidak dipakai."}
+{"k": "perm.risky_allow_open", "src": "e594cee1", "v": "⚠️ <b>{session}</b>: Claude Code tidak menerima \"Izinkan\" darimu, jadi perintahnya belum dijalankan. Ketuk Izinkan lagi atau jawab di terminal."}
+{"k": "perm.risky_allow_unseen", "src": "0c1e1e10", "v": "⚠️ <b>{session}</b>: aipager tidak bisa melihat apakah Claude Code menerima \"Izinkan\" darimu, jadi periksa yang ini di terminal."}
 {"k": "perm.rm_clock", "src": "f104667b", "v": "⏱ Kalau tidak ada yang menjawab, Claude Code akan menolak permintaan ini sendiri sekitar pukul {time}."}
 {"k": "perm.rm_refused", "src": "cc0ae045", "v": "⏱ Claude Code menolak permintaan ini sendiri karena tidak ada yang menjawab tepat waktu."}
 {"k": "perm.separate", "src": "2fe63d57", "v": "🔐 <b>{session}</b> · Perlu izinmu"}
@@ -1132,6 +1135,7 @@
 {"k": "toast.retry_others_turn", "src": "b243bab8", "v": "Sekarang giliran orang lain - coba lagi setelah selesai"}
 {"k": "toast.retry_prompt_open", "src": "2554567b", "v": "Jawab dulu permintaan yang terbuka, lalu coba lagi"}
 {"k": "toast.retry_retrying", "src": "b5a61b76", "v": "Mengirim ulang [{session}]"}
+{"k": "toast.risky_allow_sending", "src": "cfaceb35", "v": "Meneruskan \"Izinkan\" darimu ke Claude Code…"}
 {"k": "toast.rm_refusal_due", "src": "8beb5746", "v": "Claude Code akan menolak permintaan ini sendiri sebentar lagi, jadi jawab di terminal kalau masih terbuka."}
 {"k": "toast.send_failed", "src": "0fbea382", "v": "Tidak terkirim ke {session}"}
 {"k": "toast.send_keys_failed", "src": "32458da9", "v": "Jawaban tidak bisa diketik ke Claude Code"}

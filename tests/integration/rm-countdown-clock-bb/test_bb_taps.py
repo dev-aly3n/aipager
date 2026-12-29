@@ -155,9 +155,9 @@ def test_question_beside_the_rm_types_nothing(cenv, mode):
 
 # -- criterion 4: lone candidate and non-candidates ------------------------------------------------
 
-@pytest.mark.parametrize("mode", ["bypassPermissions", "auto"])
-def test_a_lone_rm_typed_tap_types_keys(env, mode):
-    env.rm(mode=mode, hook=False)
+def test_a_lone_rm_typed_tap_types_keys(env):
+    """In Full access; Auto's goes through its own check (risky-allow-auto)."""
+    env.rm(mode="bypassPermissions", hook=False)
     env.rig.tap(env.separate_ids()[0], "allow")
     assert env.rig.keys != []
 

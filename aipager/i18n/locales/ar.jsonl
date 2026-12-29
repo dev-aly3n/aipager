@@ -639,6 +639,9 @@
 {"k": "perm.needed", "src": "7c7a8e5c", "v": "بحاجة إلى إذنك"}
 {"k": "perm.needs_input", "src": "f2444f6f", "v": "🔐 <b>{session}</b> · بانتظار اختيارك"}
 {"k": "perm.no_questions", "src": "b2ab2b80", "v": "❓ <b>{session}</b> · لم يصل أي سؤال"}
+{"k": "perm.risky_allow_gone", "src": "2044bc1e", "v": "⚠️ <b>{session}</b>: لم يعد Claude Code يعرض هذا السؤال، لذا لم يُستخدم السماح."}
+{"k": "perm.risky_allow_open", "src": "e594cee1", "v": "⚠️ <b>{session}</b>: لم يأخذ Claude Code بالسماح، لذا لم يُنفَّذ الأمر. اضغط على «السماح» مرة أخرى أو أجب في الطرفية."}
+{"k": "perm.risky_allow_unseen", "src": "0c1e1e10", "v": "⚠️ <b>{session}</b>: لا يستطيع aipager معرفة ما إذا كان Claude Code قد أخذ بالسماح، لذا تحقق من هذا الطلب في الطرفية."}
 {"k": "perm.rm_clock", "src": "f104667b", "v": "⏱ إذا لم يجب أحد، فسيرفض Claude Code هذا الطلب من تلقاء نفسه نحو الساعة {time}."}
 {"k": "perm.rm_refused", "src": "cc0ae045", "v": "⏱ رفض Claude Code هذا الطلب من تلقاء نفسه لأن أحدًا لم يجب في الوقت المناسب."}
 {"k": "perm.separate", "src": "2fe63d57", "v": "🔐 <b>{session}</b> · بحاجة إلى إذنك"}
@@ -1132,6 +1135,7 @@
 {"k": "toast.retry_others_turn", "src": "b243bab8", "v": "Claude يعمل الآن لشخص آخر - يمكنك المحاولة حين ينتهي"}
 {"k": "toast.retry_prompt_open", "src": "2554567b", "v": "يمكنك الرد على الطلب المفتوح أولًا، ثم المحاولة مرة أخرى"}
 {"k": "toast.retry_retrying", "src": "b5a61b76", "v": "تجري إعادة الإرسال [{session}]"}
+{"k": "toast.risky_allow_sending", "src": "cfaceb35", "v": "جارٍ تمرير السماح إلى Claude Code…"}
 {"k": "toast.rm_refusal_due", "src": "8beb5746", "v": "سيرفض Claude Code هذا الطلب من تلقاء نفسه الآن تقريبًا، لذا يمكنك الرد عليه في الطرفية إن كان لا يزال مفتوحًا."}
 {"k": "toast.send_failed", "src": "0fbea382", "v": "تعذّر الإرسال إلى {session}"}
 {"k": "toast.send_keys_failed", "src": "32458da9", "v": "تعذّرت كتابة الإجابة في Claude Code"}

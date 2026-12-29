@@ -639,6 +639,9 @@
 {"k": "perm.needed", "src": "7c7a8e5c", "v": "Потрібен твій дозвіл"}
 {"k": "perm.needs_input", "src": "f2444f6f", "v": "🔐 <b>{session}</b> · Чекає на твій вибір"}
 {"k": "perm.no_questions", "src": "b2ab2b80", "v": "❓ <b>{session}</b> · Питання не надійшло"}
+{"k": "perm.risky_allow_gone", "src": "2044bc1e", "v": "⚠️ <b>{session}</b>: Claude Code більше не показує це запитання, тож твій дозвіл не використано."}
+{"k": "perm.risky_allow_open", "src": "e594cee1", "v": "⚠️ <b>{session}</b>: Claude Code не прийняв твій дозвіл, тож команда не виконалася. Натисни «Дозволити» ще раз або дай відповідь у терміналі."}
+{"k": "perm.risky_allow_unseen", "src": "0c1e1e10", "v": "⚠️ <b>{session}</b>: aipager не бачить, чи прийняв Claude Code твій дозвіл, тож перевір цей запит у терміналі."}
 {"k": "perm.rm_clock", "src": "f104667b", "v": "⏱ Якщо ніхто не відповість, Claude Code сам відхилить цей запит приблизно о {time}."}
 {"k": "perm.rm_refused", "src": "cc0ae045", "v": "⏱ Claude Code сам відхилив цей запит, бо ніхто не відповів вчасно."}
 {"k": "perm.separate", "src": "2fe63d57", "v": "🔐 <b>{session}</b> · Потрібен твій дозвіл"}
@@ -1132,6 +1135,7 @@
 {"k": "toast.retry_others_turn", "src": "b243bab8", "v": "Зараз черга іншої людини: повтори, коли вона закінчиться"}
 {"k": "toast.retry_prompt_open", "src": "2554567b", "v": "Спершу дай відповідь на відкритий запит, потім повтори"}
 {"k": "toast.retry_retrying", "src": "b5a61b76", "v": "Надсилаю повторно [{session}]"}
+{"k": "toast.risky_allow_sending", "src": "cfaceb35", "v": "Передаю твій дозвіл у Claude Code…"}
 {"k": "toast.rm_refusal_due", "src": "8beb5746", "v": "Claude Code ось-ось сам відхилить цей запит, тож якщо він ще відкритий, дай відповідь у терміналі."}
 {"k": "toast.send_failed", "src": "0fbea382", "v": "Не вдалося надіслати в {session}"}
 {"k": "toast.send_keys_failed", "src": "32458da9", "v": "Не вдалося ввести відповідь у Claude Code"}

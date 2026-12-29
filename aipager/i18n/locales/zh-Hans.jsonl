@@ -639,6 +639,9 @@
 {"k": "perm.needed", "src": "7c7a8e5c", "v": "需要你授予权限"}
 {"k": "perm.needs_input", "src": "f2444f6f", "v": "🔐 <b>{session}</b> · 等你选择"}
 {"k": "perm.no_questions", "src": "b2ab2b80", "v": "❓ <b>{session}</b> · 没有收到问题"}
+{"k": "perm.risky_allow_gone", "src": "2044bc1e", "v": "⚠️ <b>{session}</b>: Claude Code 已不再显示这个问题，所以你的允许没有用上。"}
+{"k": "perm.risky_allow_open", "src": "e594cee1", "v": "⚠️ <b>{session}</b>: Claude Code 没有接受你的允许，所以命令没有运行。请再点一次“允许”，或在终端中回答。"}
+{"k": "perm.risky_allow_unseen", "src": "0c1e1e10", "v": "⚠️ <b>{session}</b>: aipager 看不到 Claude Code 是否接受了你的允许，请在终端中查看这个请求。"}
 {"k": "perm.rm_clock", "src": "f104667b", "v": "⏱ 如果没人回答，Claude Code 会在 {time} 左右自行拒绝这个请求。"}
 {"k": "perm.rm_refused", "src": "cc0ae045", "v": "⏱ 因为没人及时回答，Claude Code 已自行拒绝这个请求。"}
 {"k": "perm.separate", "src": "2fe63d57", "v": "🔐 <b>{session}</b> · 需要你授予权限"}
@@ -1132,6 +1135,7 @@
 {"k": "toast.retry_others_turn", "src": "b243bab8", "v": "现在轮到别人，请等结束后再试"}
 {"k": "toast.retry_prompt_open", "src": "2554567b", "v": "请先回答打开的请求，再重试"}
 {"k": "toast.retry_retrying", "src": "b5a61b76", "v": "正在重新发送 [{session}]"}
+{"k": "toast.risky_allow_sending", "src": "cfaceb35", "v": "正在把你的允许转给 Claude Code…"}
 {"k": "toast.rm_refusal_due", "src": "8beb5746", "v": "Claude Code 马上会自行拒绝这个请求，如果它还开着，请在终端中回答。"}
 {"k": "toast.send_failed", "src": "0fbea382", "v": "没能发送到 {session}"}
 {"k": "toast.send_keys_failed", "src": "32458da9", "v": "无法把回答输入到 Claude Code"}

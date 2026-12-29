@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Allow on a risky delete in Auto mode now really allows it. Claude Code does not take that answer from a hook in Auto: it asked again in its terminal, where nobody saw it, and blocked the command after 2 minutes, while aipager said "Allowed". aipager now answers that second question itself, with a plain one-time Yes, only after your tap and only while Claude Code shows that very question. It says "Allowed" only once Claude Code took the answer; if it did not, the chat says that the command hasn't run and the buttons stay.
+- The line that says when Claude Code refuses a risky delete by itself is back on prompts in Auto mode. Newer Claude Code versions leave out a field there that aipager looked for.
+
 ## [1.10.8] - 2026-12-29
 
 ### Security

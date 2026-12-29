@@ -2737,6 +2737,8 @@ class HookReceiver:
                          if _finishes_prompt(msg, tool_name, tool_input, p)]
                 sess.agent_tool_ended(msg.get("agent_id") or "",
                                       _payload_tool_use_id(msg))
+                for perm in ended:
+                    perm["ran"] = True  # its call was allowed (roadmap 8.156)
                 clocked = _clock_records(sess, ended)
                 if ended:
                     # Answered (in the terminal, if not by a tap): an old
@@ -2832,6 +2834,8 @@ class HookReceiver:
                          if _finishes_prompt(msg, tool_name, f_input, p)]
                 sess.agent_tool_ended(msg.get("agent_id") or "",
                                       _payload_tool_use_id(msg))
+                for perm in ended:
+                    perm["ran"] = True  # its call was allowed (roadmap 8.156)
                 clocked = _clock_records(sess, ended)
                 if ended and msg.get("agent_id"):
                     # An agent's, refused in the terminal: the agent goes on

@@ -321,7 +321,10 @@ ignores that session, so no tap can come. The
 dialog then waits in the terminal, and a later tap answers it by typing
 the keys. For a background agent's call that dialog appears only after
 the hook is done, so a tap in the first few seconds after that is
-refused until the dialog is on screen. The audit log
+refused until the dialog is on screen. An Allow for Claude's risky
+removal in Auto is answered through the hook and then typed as well,
+because Claude Code ignores a hook's allow there
+([commands](commands.md#permission-prompts)). The audit log
 (`~/.claude/aipager-audit.jsonl`) records which way each tap answered,
 `"via": "hook_decision"` or `"via": "keystroke_fallback"`.
 

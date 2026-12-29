@@ -55,6 +55,17 @@ def test_suggestions_not_an_empty_list_give_no_clock(suggestions):
     assert eligible(suggestions=suggestions) is False
 
 
+def test_auto_with_no_suggestions_field_at_all_has_a_clock():
+    """Claude Code 2.1.358 leaves the field out in Auto (roadmap 8.156)."""
+    assert eligible(mode="auto", suggestions=None) is True
+
+
+@pytest.mark.parametrize("suggestions", [[{"type": "addRules"}], {}, "", 0],
+                         ids=["a-rule", "dict", "str", "zero"])
+def test_auto_with_any_other_suggestions_has_none(suggestions):
+    assert eligible(mode="auto", suggestions=suggestions) is False
+
+
 @pytest.mark.parametrize("tool_input", [{"command": "ls"}, {"command": None}, {}, None,
                                         "rm -rf x", {"command": ["rm", "x"]}],
                          ids=["ls", "none-command", "empty", "none", "str", "list"])

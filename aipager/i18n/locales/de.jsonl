@@ -639,6 +639,9 @@
 {"k": "perm.needed", "src": "7c7a8e5c", "v": "Braucht deine Erlaubnis"}
 {"k": "perm.needs_input", "src": "f2444f6f", "v": "🔐 <b>{session}</b> · Wartet auf deine Auswahl"}
 {"k": "perm.no_questions", "src": "b2ab2b80", "v": "❓ <b>{session}</b> · Keine Frage angekommen"}
+{"k": "perm.risky_allow_gone", "src": "2044bc1e", "v": "⚠️ <b>{session}</b>: Claude Code zeigt diese Frage nicht mehr, dein „Erlauben“ wurde also nicht verwendet."}
+{"k": "perm.risky_allow_open", "src": "e594cee1", "v": "⚠️ <b>{session}</b>: Claude Code hat dein „Erlauben“ nicht angenommen, der Befehl lief also nicht. Tippe noch einmal auf „Erlauben“ oder antworte im Terminal."}
+{"k": "perm.risky_allow_unseen", "src": "0c1e1e10", "v": "⚠️ <b>{session}</b>: aipager kann nicht erkennen, ob Claude Code dein „Erlauben“ angenommen hat. Sieh deshalb im Terminal nach."}
 {"k": "perm.rm_clock", "src": "f104667b", "v": "⏱ Wenn niemand antwortet, lehnt Claude Code diese Anfrage gegen {time} Uhr von selbst ab."}
 {"k": "perm.rm_refused", "src": "cc0ae045", "v": "⏱ Claude Code hat diese Anfrage von selbst abgelehnt, weil niemand rechtzeitig geantwortet hat."}
 {"k": "perm.separate", "src": "2fe63d57", "v": "🔐 <b>{session}</b> · Braucht deine Erlaubnis"}
@@ -1132,6 +1135,7 @@
 {"k": "toast.retry_others_turn", "src": "b243bab8", "v": "Gerade ist eine andere Person dran: Versuch es noch einmal, wenn sie fertig ist"}
 {"k": "toast.retry_prompt_open", "src": "2554567b", "v": "Beantworte zuerst die offene Anfrage, dann versuch es noch einmal"}
 {"k": "toast.retry_retrying", "src": "b5a61b76", "v": "[{session}] wird erneut gesendet"}
+{"k": "toast.risky_allow_sending", "src": "cfaceb35", "v": "Dein „Erlauben“ geht an Claude Code…"}
 {"k": "toast.rm_refusal_due", "src": "8beb5746", "v": "Claude Code lehnt diese Anfrage gleich von selbst ab. Falls sie noch offen ist, beantworte sie im Terminal."}
 {"k": "toast.send_failed", "src": "0fbea382", "v": "An {session} konnte nicht gesendet werden"}
 {"k": "toast.send_keys_failed", "src": "32458da9", "v": "Die Antwort konnte nicht in Claude Code eingegeben werden"}
