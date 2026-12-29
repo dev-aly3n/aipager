@@ -516,6 +516,14 @@ their rules stay best-effort (below).
 
 **Known limits.** These are not covered:
 
+- A background task's output that Claude Code takes into a turn that is
+  already running (with no prompt event of its own) runs with that turn's
+  rights, also when the turn is the owner's. A Monitor or a background
+  command keeps reaching every tool round of whatever turn runs while it
+  goes on, and whoever may start background tasks chooses that text.
+  Give background tools (Bash, Monitor, agents) only to people you trust,
+  or stop their tasks.
+
 - If the hook itself fails before it starts deciding (for example it
   cannot read its own status file, or runs out of memory while
   starting), Claude Code treats that as "allow". A restricted user
@@ -1071,8 +1079,10 @@ message's: from who really sent it, never from what it says.
   plugin queues, a message relayed from another session's inbox, and any
   kind of input aipager does not know yet (a plugin command counts as
   outside input even when you started it). The session's own background
-  agents (their hand-backs and reports) and its task notices keep the
-  job's rights. That holds however long the task runs (a Monitor's events
+  agents (their hand-backs and reports) and its task notices are not
+  outside input: each keeps the rights of the call that started its task,
+  never more than the job's (see "A report starts a turn of its own"
+  below). That holds however long the task runs (a Monitor's events
   and its expiry notice, a background shell that ends days later): aipager
   keeps the rights of the turn that started each background task until
   the session ends, for the 256 most recently started of each kind
@@ -1125,14 +1135,19 @@ message's: from who really sent it, never from what it says.
   ended and while a job of the owner's is still open. A stricter report
   holds only the turn it starts: the next report of the owner's own task,
   the next `/goal` check-in and the next job have their usual rights again,
-  and a background agent of the job keeps the job's rights meanwhile.
+  a refusal in that turn does not halt the next one, and a background
+  agent of the job keeps the job's rights meanwhile. Text typed in the
+  terminal during such a turn changes nothing for the rest of the job.
   Whatever narrows the job (a second sender, a message from another
-  session, a policy change) still holds after such a turn. A task whose
-  start aipager did not record keeps the rights the session has at that
-  moment. Known limit: a report Claude Code takes into a turn that is
-  already running, with no prompt event of its own, does not change that
-  turn's rights (it is text the turn reads, like a file it opens), except
-  in a queued message's own turn (below).
+  session, a policy change) still holds after such a turn. An agent that
+  another agent started and that stopped before its message was taken in
+  is looked up through Claude Code's record of its start; when aipager
+  cannot find it, its message runs with the strictest rules in an install
+  with members. A task whose start aipager did not record keeps the rights
+  the session has at that moment. One exception: inside a queued message's
+  own turn (below), a stricter report holds the rest of that job, until
+  the next message starts a turn. A report Claude Code takes into a turn
+  that is already running is a known limit (above).
 - **An interrupt gives nothing.** When a turn is interrupted and a
   background task of it reports later, the session goes on with the rules
   that turn had.
