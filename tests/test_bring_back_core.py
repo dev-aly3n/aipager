@@ -476,7 +476,10 @@ def test_the_monitors_backstop_releases_after_its_time(world, run_async, monkeyp
     world.unreg(CLIENT)                  # the old client's file went with it
     notify = AsyncMock()
     monitor = SessionMonitor(world.bot.registry, notify)
-    sess.bg_released_at = time.monotonic() - (claude_jobs.RELEASE_BACKSTOP - 2)
+    # Ten minutes instead of ten seconds: a slow machine that stands still for
+    # two seconds between the two lines must not count as "its time".
+    monkeypatch.setattr(claude_jobs, "RELEASE_BACKSTOP", 600)
+    sess.bg_released_at = time.monotonic() - (claude_jobs.RELEASE_BACKSTOP - 300)
     run_async(monitor._check_parked_tick(NAME, sess))
     assert [c.args[1] for c in notify.await_args_list] == []
     sess.bg_released_at = time.monotonic() - (claude_jobs.RELEASE_BACKSTOP + 1)
