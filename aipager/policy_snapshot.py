@@ -548,12 +548,7 @@ def self_woken_snapshot(session_name: str, current, turn_start_size,
         # One of the session's background agents sent its main thread a
         # message (SendMessage): never more than the turn that launched
         # that agent, as its report would be, nor than the own rights.
-        pin = launch_pin_for_agent(session_name, agent)
-        if pin is None:
-            # No launch link (a producer that never recorded one): the
-            # rights pinned for the agent when it started (SubagentStart),
-            # which a sending agent, still running, always has.
-            pin = read_pin(session_name, agent)
+        pin = agent_sender_pin(session_name, agent, transcript_path)
         # Every message sent into that agent counts too (batch s2a).
         parts = [m["rules"] for m in agent_message_pins(
             session_name, agent_message_keys(session_name, agent, transcript_path))]
@@ -1938,7 +1933,17 @@ def snapshot_for_prompt(
         if loop is not None:
             answer["loop_rules"] = loop
     if turn_open:
-        merged = _join_running_turn(current, answer, consumed, prompt_text)
+        job_part = _ANSWER
+        if not consumed and snapshot_for_unattributed_prompt(
+                current, outstanding, prompt_text) is not None:
+            # Text with no rules of its own (typed in the terminal): its
+            # answer is the running turn's own rules, which a wake-up may
+            # have narrowed for its turn alone. Only what still waits from
+            # Telegram narrows the job's own rules.
+            job_part = (safety_rules(merge_snapshots(outstanding))
+                        if outstanding else None)
+        merged = _join_running_turn(current, answer, consumed, prompt_text,
+                                    job_part=job_part)
         if not consumed and _typed_text(prompt_text):
             _typed_beside_pending(merged, current, outstanding)
         _record_joined_prompt(merged, prompt_text, answer, consumed)
@@ -2129,8 +2134,14 @@ def pure_terminal_turn(snap) -> bool:
                      or snap.get("joined_peers")))
 
 
+#: :func:`_join_running_turn`'s default: the answer narrows the job's own
+#: rules (``job_rules``) as it narrows the turn.
+_ANSWER = object()
+
+
 def _join_running_turn(
-    current, answer: dict, consumed: list[dict], prompt_text: str,
+    current, answer: dict, consumed: list[dict], prompt_text: str, *,
+    job_part=_ANSWER,
 ) -> dict:
     """The snapshot after a message joins the running turn (roadmap 8.77):
     the strictest of the turn's own snapshot (*current*, carried as
@@ -2191,7 +2202,7 @@ def _join_running_turn(
         merged["pending_joins"] = [
             *_rule_list(cur.get("pending_joins")), safety_rules(answer)]
     # A scheduled prompt's turn stays one ("peer message authority").
-    for k in (*SCHEDULED_STATE_FIELDS, *QUEUE_STATE_FIELDS):
+    for k in (*SCHEDULED_STATE_FIELDS, *QUEUE_STATE_FIELDS, HELD_WAKES_FIELD):
         if k in cur:
             v = cur[k]
             merged[k] = (json.loads(json.dumps(v))
@@ -2205,8 +2216,11 @@ def _join_running_turn(
     kept = job_rules(cur)
     if kept is not None and not pure_terminal_turn(cur):
         # The message joins the job, not only the wake-up's turn: the next
-        # wake-up starts from the job's rules with it.
-        merged[JOB_RULES_FIELD] = _strictest_rules([kept, safety_rules(answer)])
+        # wake-up starts from the job's rules with it (*job_part*: what it
+        # adds to them, None for nothing; by default its whole answer).
+        part = safety_rules(answer) if job_part is _ANSWER else job_part
+        merged[JOB_RULES_FIELD] = (_strictest_rules([kept, part])
+                                   if part is not None else kept)
     drivers = _merge_drivers(cur.get("drivers"), answer.get("drivers"))
     if drivers:
         merged["drivers"] = drivers
@@ -2832,8 +2846,7 @@ def narrow_for_continuation(session_name: str, prompt: str, transcript_path=None
     pins: list = []   # (pin, the call that launched its task)
     agent = agent_message_sender(prompt)
     if agent is not None:
-        pins.append((launch_pin_for_agent(session_name, agent)
-                     or read_pin(session_name, agent), None))
+        pins.append((agent_sender_pin(session_name, agent, transcript_path), None))
         pins += [(m, None) for m in agent_message_pins(
             session_name, agent_message_keys(session_name, agent, transcript_path))]
     elif _names_a_task(prompt):
@@ -2907,6 +2920,29 @@ def job_rules(snap) -> dict | None:
     return safety_rules(v) if _well_formed_rules(v) else None
 
 
+#: The wake-ups of the job whose turns a report held to stricter rules than
+#: the job's (:func:`held_wake_mark`): a refusal in one of those turns ends
+#: with it (``enforce._turn_already_blocked``). The newest few; gone with
+#: the next fresh turn.
+HELD_WAKES_FIELD = "held_wakes"
+HELD_WAKES_MAX = 32
+
+
+def held_wake_mark(prompt) -> str | None:
+    """What names a wake-up's turn in the transcript: the text of a task
+    notification's row (its hash), or the agent a message to the main
+    thread came from (Claude Code stamps ``senderTaskId`` on its row)."""
+    agent = agent_message_sender(prompt)
+    if agent is not None:
+        return "agent:" + agent
+    return wake_sha(prompt)
+
+
+def held_wakes(snap) -> list[str]:
+    v = snap.get(HELD_WAKES_FIELD) if isinstance(snap, dict) else None
+    return [m for m in v if isinstance(m, str)] if isinstance(v, list) else []
+
+
 def _with_floor_lists(rules: dict) -> dict:
     out = dict(rules)
     if out.get("bypass_safety") is not True:
@@ -2915,6 +2951,32 @@ def _with_floor_lists(rules: dict) -> dict:
                   "deny_bash_patterns"):
             out[f] = sorted(set(out.get(f) or []) | set(lists[f]))
     return out
+
+
+def agent_sender_pin(session_name: str, agent_id, transcript_path=None) -> dict | None:
+    """The launch rights of the background agent *agent_id* that sent the
+    session's main thread a message (``<agent-message>``): its launch link,
+    else the pin it got when it started (SubagentStart), else what Claude
+    Code's record of its launch names (:func:`agent_rights`, its meta file:
+    an agent another agent started has no link, and its pin goes when it
+    stops, which can be before its message is taken in). When none of
+    them is found: the strictest rules in an install with members (an
+    agent whose launch was recorded must not count as one nobody knows),
+    None (not known) with the owner alone. ``{}`` (a link that cannot be
+    trusted) is returned as it is: callers count the peer floor."""
+    pin = launch_pin_for_agent(session_name, agent_id)
+    if pin is None:
+        pin = read_pin(session_name, agent_id)
+    if pin is None:
+        found = agent_rights(session_name, agent_id, transcript_path, write=False)
+        if isinstance(found, dict) and found.get("unknown") is not True:
+            pin = found
+        elif install_has_members():
+            parts = [safety_rules(peer_floor_snapshot())]
+            if isinstance(found, dict) and _well_formed_rules(found.get("rules")):
+                parts.append(safety_rules(found["rules"]))
+            pin = {"rules": _strictest_rules(parts)}
+    return pin
 
 
 def wake_report_rules(session_name: str, prompt: str,
@@ -2927,10 +2989,7 @@ def wake_report_rules(session_name: str, prompt: str,
     pins: list = []
     agent = agent_message_sender(prompt)
     if agent is not None:
-        pin = launch_pin_for_agent(session_name, agent)
-        if pin is None:
-            pin = read_pin(session_name, agent)
-        pins.append(pin)
+        pins.append(agent_sender_pin(session_name, agent, transcript_path))
         pins += agent_message_pins(
             session_name, agent_message_keys(session_name, agent, transcript_path))
     elif _names_a_task(prompt):
@@ -2951,7 +3010,8 @@ def wake_report_rules(session_name: str, prompt: str,
     return parts, unknown
 
 
-def wake_in_job_snapshot(cur: dict, parts: list[dict], unknown: bool) -> dict:
+def wake_in_job_snapshot(cur: dict, parts: list[dict], unknown: bool,
+                         mark: str | None = None) -> dict:
     """*cur* (the job's snapshot) as the turn a wake-up starts: its rules
     the strictest of the job's own (``job_rules``, else *cur*'s) and
     *parts* (:func:`wake_report_rules`). With a launch not known
@@ -2974,6 +3034,11 @@ def wake_in_job_snapshot(cur: dict, parts: list[dict], unknown: bool) -> dict:
         return new
     new.update(rules)
     new[JOB_RULES_FIELD] = base
+    if mark is not None:
+        # This turn is held to stricter rules than the job's: a refusal in
+        # it does not halt the job's next wake-up.
+        new[HELD_WAKES_FIELD] = [*(m for m in held_wakes(cur) if m != mark),
+                                 mark][-HELD_WAKES_MAX:]
     if terminal:
         # Its rules are this turn's now, no placeholder: ``enforce`` reads
         # the turn as one a message joined (the job's rules, the
@@ -2991,8 +3056,8 @@ def hold_wake_in_job(session_name: str, prompt: str, transcript_path=None) -> No
     session while a job runs, or moments after a turn ended: the snapshot
     becomes that wake-up's turn (:func:`wake_in_job_snapshot`). A queued
     message's own turn (``earlier_turns``) is held as before
-    (:func:`narrow_for_continuation`). Without the lock it goes ahead, and
-    reads back what it wrote."""
+    (:func:`narrow_for_continuation`). Without the lock: the floor, as a
+    self-woken turn without it."""
     cur = read_snapshot(session_name)
     if isinstance(cur, dict) and isinstance(cur.get("earlier_turns"), dict):
         narrow_for_continuation(session_name, prompt, transcript_path)
@@ -3004,7 +3069,20 @@ def hold_wake_in_job(session_name: str, prompt: str, transcript_path=None) -> No
         # rules (the job's own are kept for the next wake-up).
         log.warning("could not read what woke %s", session_name, exc_info=True)
         parts, unknown = [safety_rules(peer_floor_snapshot())], True
-    with snapshot_lock(session_name, timeout=5.0):
+    with snapshot_lock(session_name, timeout=5.0) as locked:
+        if not locked:
+            # Another writer kept the lock past the limit: a narrowing
+            # written now could be lost under its write. As a self-woken
+            # turn that cannot get the lock: the floor, a turn of its own.
+            snap = floor_snapshot()
+            snap["turn_origin"] = "self"
+            snap["verify_origin"] = True
+            try:
+                snap["turn_start_size"] = os.stat(transcript_path).st_size
+            except (OSError, TypeError, ValueError):
+                pass
+            write_merged_snapshot(session_name, snap)
+            return
         for _attempt in range(3):
             cur = read_snapshot(session_name)
             if not isinstance(cur, dict) or isinstance(cur.get("earlier_turns"), dict):
@@ -3012,7 +3090,7 @@ def hold_wake_in_job(session_name: str, prompt: str, transcript_path=None) -> No
                 # queued message's own turn meanwhile: ``enforce`` reads
                 # this report again (``_later_continuations``).
                 return
-            new = wake_in_job_snapshot(cur, parts, unknown)
+            new = wake_in_job_snapshot(cur, parts, unknown, held_wake_mark(prompt))
             if new == cur:
                 return
             write_merged_snapshot(session_name, new)
@@ -4234,7 +4312,7 @@ SAFETY_FIELDS = ("bypass_safety", "confine_writes", *_LIST_FIELDS, "root")
 _KEPT_ON_NARROW = ("origin", "style_text", "reply_context", "note_bodies",
                    "scope_mode", "turn_origin", "joined_from_telegram",
                    "drivers", *PEER_STATE_FIELDS, *SCHEDULED_STATE_FIELDS,
-                   *QUEUE_STATE_FIELDS)
+                   *QUEUE_STATE_FIELDS, "held_wakes")
 
 
 def safety_rules(snap) -> dict:

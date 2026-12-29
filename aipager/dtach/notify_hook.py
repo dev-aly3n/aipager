@@ -865,8 +865,9 @@ def _start_self_woken_turn(session: str, transcript_path, prompt: str) -> bool:
 
 def _mark_verify_origin(session: str) -> None:
     """Mark *session*'s running job for an origin check (a continuation):
-    a flag file beside the snapshot, which itself stays untouched (a
-    continuation never rewrites the job's rules)."""
+    a flag file beside the snapshot. The job's rules are not changed here
+    (:func:`_start_self_woken_turn` holds the wake-up's turn to what it
+    reports)."""
     from aipager.policy_snapshot import mark_verify_origin
     mark_verify_origin(session)
 
@@ -1661,8 +1662,9 @@ def _run(session: str, cap_slot: list, worker: dict | None = None) -> None:
                     pass
         elif submit_session:
             # A continuation wakes the job's turn back up (roadmap 8.77):
-            # it is open again, and its rules stay as they are, marked for
-            # an origin check ("peer message authority", C1): Claude Code
+            # it is open again, held to the launch rights of what it reports
+            # (worked out from the job's own rules), marked for an origin
+            # check ("peer message authority", C1): Claude Code
             # also delivers another session's text as a task notification
             # (``peer-send-message``), which must not ride the job's rights.
             # With no job running (no turn-open mark, the last turn end
@@ -1672,8 +1674,9 @@ def _run(session: str, cap_slot: list, worker: dict | None = None) -> None:
             # thread (``<agent-message>``, SendMessage), which before ran
             # as a prompt nobody sent: the floor, so the agent's own next
             # Bash call was refused and the session halted. While a job
-            # runs, such a message keeps the job's rules as they are (its
-            # agent never had more), marked for the origin check.
+            # runs, such a message is held to that agent's launch rights
+            # for its turn, and to the job's rules, marked for the origin
+            # check.
             # It runs with the session's own rights (a background task's
             # never more than the turn that launched it), never the turn's
             # before (a message from another session whose check never ran,

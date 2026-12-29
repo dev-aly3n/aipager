@@ -27,6 +27,7 @@ from pathlib import Path
 import pytest
 
 from aipager import policy_snapshot as ps
+from aipager.dtach import enforce
 
 
 def _load(name, file):
@@ -615,8 +616,6 @@ def test_a_report_the_hook_cannot_read_a_snapshot_for_writes_nothing():
     assert ps.read_snapshot(R) is None
 
 
-
-
 def test_a_report_after_the_owner_typed_into_an_admins_job(s):
     """Typed while the admin's job is open, the prompt runs as a queued
     message's own turn: the admin's report is held by its own rule."""
@@ -647,3 +646,411 @@ def test_a_report_that_cannot_be_read_holds_its_turn_only(s, monkeypatch):
     _wake(s, mine)
     assert s.tool("Bash", RISKY) is None
 
+
+# ---- review 1 ---------------------------------------------------------------------------
+
+alr = _load("_agent_launch_pma", "test_agent_launch_rights.py")
+NESTED = "a0000000000000077"
+
+
+def _agent_stops(s, agent):
+    s.hook({"hook_event_name": "SubagentStop", "agent_id": agent,
+            "agent_type": "general-purpose", "transcript_path": str(s.path)})
+
+
+def test_typed_text_in_an_admins_report_turn_leaves_the_jobs_rules(s):
+    """E1 (P3): text with no rules of its own joins the narrowed turn; the
+    owner's own next report has the owner's rights."""
+    mine = _admin_report_in_owner_job(s)
+    s.queue("looks fine")
+    s.absorb("looks fine")
+    s.says()
+    fs._stop(s, job=True)
+    _wake(s, mine)
+    assert s.tool("Bash", RISKY) is None
+
+
+def test_typed_text_beside_a_waiting_message_narrows_the_jobs_rules_by_it(s):
+    """What still waits from Telegram when the text is typed narrows the
+    job's own rules, as it narrows the turn."""
+    mine = _admin_report_in_owner_job(s)
+    s.note("me too", "user", 3)
+    s.queue("looks fine")
+    s.absorb("looks fine")
+    s.says()
+    fs._stop(s, job=True)
+    _wake(s, mine)
+    assert s.tool("Bash", BASH) is not None
+
+
+def _nested(s, *, who="admin", uid=2, meta=False):
+    """*who*'s turn launches agent AGENT, which launches NESTED (no launch
+    link: an agent's own Agent call)."""
+    if meta:
+        alr._main_agent(s, AGENT, who, uid)
+        alr._child(s, AGENT, NESTED)
+    else:
+        fs._telegram(s, "review it", who, uid)
+        fs._launch(s, AGENT)
+        fs._agent_starts(s, AGENT)
+        assert s.tool("Agent", {"description": "Sub", "prompt": "sub"}, written=False,
+                      agent_id=AGENT) is None
+        fs._agent_starts(s, NESTED)
+    fs._stop(s)
+
+
+@pytest.mark.parametrize("how", ["job", "window", "settled"])
+def test_a_stopped_nested_agents_message_is_not_a_launch_nobody_knows(s, how):
+    """E2 (P10): the nested agent sends main a message and stops before it
+    is taken in: its pin is gone, it has no link. In an install with
+    members: the strictest rules, whatever job is open."""
+    _nested(s)
+    _owner_job(s)
+    _agent_stops(s, NESTED)
+    _end(s, how)
+    _agent_message(s, NESTED)
+    assert s.tool("Bash", RISKY) is not None
+
+
+def test_a_stopped_nested_agents_message_in_a_queued_turn_is_held_too(s):
+    """The same, inside a queued message's own turn."""
+    fs._telegram(s, "review it", "admin", 2)
+    fs._launch(s, AGENT)
+    fs._agent_starts(s, AGENT)
+    assert s.tool("Agent", {"description": "Sub", "prompt": "sub"}, written=False,
+                  agent_id=AGENT) is None
+    fs._agent_starts(s, NESTED)
+    body = s.telegram("and then fix it")
+    s.says()
+    s.stop()
+    s.own_row(body)
+    assert s.tool("Bash", RISKY) is None
+    _agent_stops(s, NESTED)
+    s.says()
+    fs._stop(s, job=True)
+    _agent_message(s, NESTED)
+    assert s.tool("Bash", RISKY) is not None
+
+
+def test_a_stopped_nested_agent_is_found_through_claude_codes_record(s):
+    """The owner's nested agent, its launch named in its meta file: the
+    owner's rights, no new false stop."""
+    _nested(s, who="owner", uid=1, meta=True)
+    _owner_job(s)
+    _agent_stops(s, NESTED)
+    fs._stop(s, job=True)
+    _agent_message(s, NESTED)
+    assert s.tool("Bash", RISKY) is None
+
+
+def test_a_stopped_nested_admin_agent_found_through_its_record_has_the_admins_rights(s):
+    _nested(s, meta=True)
+    _owner_job(s)
+    _agent_stops(s, NESTED)
+    fs._stop(s, job=True)
+    _agent_message(s, NESTED)
+    assert s.tool("Bash", RISKY) is not None
+
+
+def test_a_stopped_nested_agent_owner_alone_keeps_todays_treatment(s, owner_alone):
+    _nested(s, who="owner", uid=1)
+    _owner_job(s)
+    _agent_stops(s, NESTED)
+    fs._stop(s, job=True)
+    _agent_message(s, NESTED)
+    assert s.tool("Bash", RISKY) is None
+
+
+def test_a_live_nested_agents_message_has_its_launch_rights(s):
+    """P11: still running, its pin counts."""
+    _nested(s)
+    _owner_job(s)
+    fs._stop(s, job=True)
+    _agent_message(s, NESTED)
+    assert s.tool("Bash", RISKY) is not None
+
+
+def test_a_stopped_unlinked_agents_message_is_held(s):
+    """P9: an admin's main-thread agent whose call never got its
+    PostToolUse, stopped before its message is taken in."""
+    fs._telegram(s, "review it", "admin", 2)
+    assert s.tool("Agent", {"description": "Review", "prompt": "Review it"}) is None
+    fs._agent_starts(s)
+    fs._stop(s)
+    _owner_job(s)
+    _agent_stops(s, AGENT)
+    fs._stop(s, job=True)
+    _agent_message(s)
+    assert s.tool("Bash", RISKY) is not None
+
+
+def test_a_checkin_right_after_an_admins_self_woken_report_has_the_own_rights(s):
+    """P2, decided: as more than 10 s later."""
+    text = _admin_task(s)
+    fs._telegram(s, "status?")
+    s.says()
+    fs._stop(s)
+    _wake(s, text)
+    assert s.tool("Bash", RISKY) is not None
+    s.says()
+    s.stop()
+    _checkin(s)
+    assert s.tool("Bash", RISKY) is None
+
+
+def test_in_a_queued_messages_own_turn_an_admins_report_holds_the_rest_of_the_job(s):
+    """P1, the exception the docs name: a queued message's own turn keeps
+    every report it took in since it began."""
+    fs._telegram(s, "start it", "admin", 2)
+    admin = _shell_text(_bg(s))
+    body = s.telegram("and then fix it")
+    s.says()
+    s.stop()
+    s.own_row(body)
+    mine = _shell_text(_bg(s, "b0000009"), "b0000009")
+    s.says()
+    fs._stop(s, job=True)
+    _wake(s, admin)
+    assert s.tool("Bash", RISKY) is not None
+    s.says()
+    fs._stop(s, job=True)
+    _wake(s, mine)
+    assert s.tool("Bash", RISKY) is not None
+
+
+def test_a_report_absorbed_into_a_running_turn_has_that_turns_rights(s):
+    """P4, the known limit: an admin's Monitor tick taken into the owner's
+    turn."""
+    _admin_task(s, "monitor")
+    fs._telegram(s, "status?")
+    assert s.tool("Bash", BASH) is None
+    s.absorb(_event_text())
+    assert s.tool("Bash", RISKY) is None
+
+
+def test_a_message_from_the_admins_report_turn_holds_the_owners_agent(s):
+    """P5."""
+    text = _admin_task(s)
+    _owner_job(s)
+    fs._stop(s, job=True)
+    _wake(s, text)
+    tool_input = {"to": OTHER, "message": "do it", "summary": "x", "type": "message",
+                  "recipient": OTHER, "recipient_kind": "agent"}
+    assert s.tool("SendMessage", tool_input) is None
+    assert s.tool("Bash", RISKY, written=False, agent_id=OTHER) is not None
+
+
+def test_an_agent_of_the_admins_report_turn_with_no_record_is_held(s):
+    """P6."""
+    text = _admin_task(s)
+    _owner_job(s)
+    fs._stop(s, job=True)
+    _wake(s, text)
+    assert s.tool("Agent", {"description": "x", "prompt": "y"}) is None
+    fs._agent_starts(s, "a0000000000000009")
+    assert s.tool("Bash", RISKY, written=False, agent_id="a0000000000000009") is not None
+
+
+def test_the_owner_joining_an_admins_report_turn_keeps_the_jobs_rules(s):
+    """P7."""
+    mine = _admin_report_in_owner_job(s)
+    body = s.telegram("go on")
+    s.absorb(body)
+    s.says()
+    fs._stop(s, job=True)
+    _wake(s, mine)
+    assert s.tool("Bash", RISKY) is None
+
+
+def test_a_second_restricted_report_is_not_halted_by_the_first(s):
+    """P8 (W3): a refusal in a held report's turn ends with that turn."""
+    text = _admin_task(s)
+    mine = _owner_job(s)
+    fs._stop(s, job=True)
+    _wake(s, text)
+    assert s.tool("Bash", RISKY) is not None
+    s.says()
+    fs._stop(s, job=True)
+    _wake(s, text)
+    assert s.tool("Bash", BASH) is None
+    assert s.tool("Bash", RISKY) is not None
+    assert "session halted" in s.tool("Bash", BASH)  # its own refusal holds in it
+    s.says()
+    fs._stop(s, job=True)
+    _wake(s, mine)
+    assert s.tool("Bash", RISKY) is None
+
+
+def test_after_an_agents_held_message_the_next_report_is_not_halted(s):
+    """The same for a turn an admin agent's message started."""
+    fs._telegram(s, "review it", "admin", 2)
+    fs._launch(s, AGENT)
+    fs._agent_starts(s, AGENT)
+    fs._stop(s)
+    fs._telegram(s, "start it", "admin", 2)
+    own = _agent_text(fs._launch(s, OTHER), OTHER)
+    fs._agent_starts(s, OTHER)
+    s.says()
+    ps.write_pin(R, AGENT, {"rules": kit.member_rules(), "authors": [3]})
+    ps.drop_pin(R, ps.agent_launch_key(AGENT))
+    fs._stop(s, job=True)
+    _agent_message(s)
+    assert s.tool("Bash", BASH) is not None
+    s.says()
+    fs._stop(s, job=True)
+    _wake(s, own)
+    assert s.tool("Bash", BASH) is None
+
+
+def _admins_job_with_a_stricter_report(s):
+    fs._telegram(s, "start it", "admin", 2)
+    call = fs._launch(s, OTHER)
+    fs._agent_starts(s, OTHER)
+    assert s.tool("Bash", BASH) is None
+    s.says()
+    ps.write_pin(R, ps.task_pin_key("toolu_m1"), {"rules": kit.member_rules(), "authors": [3]})
+    fs._stop(s, job=True)
+    _wake(s, _shell_text("toolu_m1", "b0000031"))
+    assert s.tool("Bash", BASH) is not None
+    s.says()
+    fs._stop(s, job=True)
+    return _agent_text(call, OTHER)
+
+
+def test_the_admins_own_job_goes_on_after_a_stricter_report_was_refused(s):
+    """P15 (W3)."""
+    mine = _admins_job_with_a_stricter_report(s)
+    _wake(s, mine)
+    assert s.tool("Bash", BASH) is None
+
+
+def test_the_turn_end_does_not_call_the_next_report_halted(s):
+    mine = _admins_job_with_a_stricter_report(s)
+    _wake(s, mine)
+    s.says()
+    assert enforce.turn_halted({"session": R, "transcript_path": str(s.path)}) is False
+
+
+def test_a_halt_a_persons_own_turn_earned_still_holds(s):
+    """The admin's own turn was refused; a held report came; the admin's own
+    agent then reports: halted, as before."""
+    fs._telegram(s, "start it", "admin", 2)
+    call = fs._launch(s, OTHER)
+    fs._agent_starts(s, OTHER)
+    assert s.tool("Bash", RISKY) is not None
+    s.says()
+    ps.write_pin(R, ps.task_pin_key("toolu_m1"), {"rules": kit.member_rules(), "authors": [3]})
+    fs._stop(s, job=True)
+    _wake(s, _shell_text("toolu_m1", "b0000031"))
+    s.says()
+    fs._stop(s, job=True)
+    _wake(s, _agent_text(call, OTHER))
+    assert "session halted" in s.tool("Bash", BASH)
+
+
+def test_the_owner_typing_in_an_open_job_after_an_admins_report(s):
+    """P12."""
+    mine = _admin_report_in_owner_job(s)
+    fs._stop(s, job=True)
+    fs._typed(s, "next thing")
+    assert s.tool("Bash", RISKY) is None
+    s.says()
+    fs._stop(s, job=True)
+    _wake(s, mine)
+    assert s.tool("Bash", RISKY) is None
+
+
+def test_the_owner_writing_in_an_open_job_after_an_admins_report(s):
+    """P13."""
+    mine = _admin_report_in_owner_job(s)
+    fs._stop(s, job=True)
+    fs._telegram(s, "next thing")
+    assert s.tool("Bash", RISKY) is None
+    s.says()
+    fs._stop(s, job=True)
+    _wake(s, mine)
+    assert s.tool("Bash", RISKY) is None
+
+
+def test_a_members_message_in_the_owners_open_job_holds_the_rest_of_it(s):
+    """P14: the member's message ran as a turn of its own in the owner's
+    job; what comes after has no more than the member's rights."""
+    mine = _admin_report_in_owner_job(s)
+    fs._stop(s, job=True)
+    fs._telegram(s, "hi", "user", 3)
+    assert s.tool("Bash", BASH) is not None
+    s.says()
+    fs._stop(s, job=True)
+    _wake(s, mine)
+    assert s.tool("Bash", BASH) is not None
+
+
+def test_without_the_lock_a_wake_up_gets_the_floor(monkeypatch, tmp_path):
+    import contextlib
+    owner = ps.safety_rules(kit.OWNER_RULES)
+    ps.write_merged_snapshot(R, {**owner, "turn_origin": "telegram"})
+
+    @contextlib.contextmanager
+    def busy(*_a, **_k):
+        yield False
+    monkeypatch.setattr(ps, "snapshot_lock", busy)
+    t = tmp_path / "x.jsonl"
+    t.write_text("{}\n")
+    ps.hold_wake_in_job(R, _shell_text("toolu_a1"), str(t))
+    snap = ps.read_snapshot(R)
+    assert snap["bypass_safety"] is False and snap["turn_origin"] == "self"
+    assert snap["turn_start_size"] == 3
+
+
+def test_job_rules_that_are_not_well_formed_count_for_nothing():
+    """A malformed field is no wider rules: the snapshot as it stands."""
+    admin = ps.safety_rules(kit.admin_rules())
+    cur = {**admin, "turn_origin": "telegram",
+           ps.JOB_RULES_FIELD: {"bypass_safety": True, "deny_tools": "Bash"}}
+    new = ps.wake_in_job_snapshot(cur, [ps.safety_rules(kit.OWNER_RULES)], False)
+    assert new["bypass_safety"] is False
+
+
+
+def test_a_halt_in_the_jobs_own_report_turn_still_holds(s):
+    """A refusal in a report's turn that was not held to stricter rules
+    (the admin's own agent's) halts the rest of the job, as before."""
+    fs._telegram(s, "start it", "admin", 2)
+    first = _agent_text(fs._launch(s, OTHER), OTHER)
+    fs._agent_starts(s, OTHER)
+    second = _agent_text(fs._launch(s, AGENT), AGENT)
+    fs._agent_starts(s, AGENT)
+    s.says()
+    fs._stop(s, job=True)
+    _wake(s, first)
+    assert s.tool("Bash", RISKY) is not None
+    s.says()
+    ps.write_pin(R, ps.task_pin_key("toolu_m1"), {"rules": kit.member_rules(), "authors": [3]})
+    fs._stop(s, job=True)
+    _wake(s, _shell_text("toolu_m1", "b0000031"))
+    s.says()
+    fs._stop(s, job=True)
+    _wake(s, second)
+    assert "session halted" in s.tool("Bash", BASH)
+
+
+@pytest.mark.parametrize("how", ["join", "narrowing"])
+def test_the_mark_of_a_held_turn_outlives_a_join_or_a_narrowing(s, how):
+    fs._telegram(s, "start it", "admin", 2)
+    call = fs._launch(s, OTHER)
+    fs._agent_starts(s, OTHER)
+    s.says()
+    ps.write_pin(R, ps.task_pin_key("toolu_m1"), {"rules": kit.member_rules(), "authors": [3]})
+    fs._stop(s, job=True)
+    _wake(s, _shell_text("toolu_m1", "b0000031"))
+    assert s.tool("Bash", BASH) is not None
+    if how == "join":
+        body = s.telegram("go on", "admin", 2)
+        s.absorb(body)
+    else:
+        extra = {**kit.admin_rules(), "deny_tools": [*kit.admin_rules()["deny_tools"], "WebFetch"]}
+        assert ps.narrow_snapshot(R, [extra]) is True
+    s.says()
+    fs._stop(s, job=True)
+    _wake(s, _agent_text(call, OTHER))
+    assert s.tool("Bash", BASH) is None

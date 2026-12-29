@@ -42,6 +42,7 @@ from aipager.policy_snapshot import (
     agent_message_pins,
     agent_rights,
     floor_snapshot,
+    held_wakes,
     install_has_members,
     job_rules,
     join_absorbed_peer,
@@ -72,6 +73,7 @@ from aipager.policy_snapshot import (
     wait_for_loop,
     write_merged_snapshot,
 )
+from aipager.policy_snapshot import wake_sha as _wake_fingerprint
 
 # Marker our deny reasons carry (see deny_decision_json). Once it appears
 # in a tool_result this turn, every later tool call is sticky-blocked.
@@ -1731,7 +1733,8 @@ def _command_from_telegram(text: str, note_bodies) -> bool:
     return False
 
 
-def _turn_already_blocked(path: str | None, own_peer_sha: str | None = None) -> bool:
+def _turn_already_blocked(path: str | None, own_peer_sha: str | None = None, *,
+                          held: tuple = ()) -> bool:
     """True if a tool call in the **current turn** was already blocked by
     the safety policy.
 
@@ -1747,9 +1750,18 @@ def _turn_already_blocked(path: str | None, own_peer_sha: str | None = None) -> 
     authority"): another session's message absorbed into the turn must not
     clear its block. Only the message that started this very turn
     (*own_peer_sha*, the snapshot's own peer check) is.
+
+    A wake-up of the job (a task notification, a background agent's message
+    to the main thread) goes on the turn before it, so a block before it
+    holds, except one in the turn of a wake-up a report held to stricter
+    rules than the job's (*held*: :func:`aipager.policy_snapshot.held_wake_mark`
+    of each): that refusal ends with its turn. A block in the current turn
+    always holds.
     """
     if not path:
         return False
+    current = True      # still reading the current turn's own rows
+    seen = False        # a block since the last wake-up row passed
     try:
         for raw in _iter_raw_lines_reversed(path):
             if not _needs_parse(raw, sticky=True):
@@ -1762,31 +1774,43 @@ def _turn_already_blocked(path: str | None, own_peer_sha: str | None = None) -> 
             except json.JSONDecodeError:
                 continue
             if _is_block(entry):
-                return True
+                if current or not held:
+                    return True
+                seen = True
+                continue
             if entry.get("type") == "user" and not _is_tool_result(entry):
                 kind, origin = _origin_kind(entry)
+                wake = None
                 if kind == "peer":
                     if own_peer_sha is not None and _peer_sha(origin) == own_peer_sha:
-                        return False  # the message that started this turn
-                    continue  # joined the turn: its block stays
-                if kind == "task-notification":
-                    continue  # a continuation of this turn's job
-                if kind not in _LOCAL_KINDS:
-                    continue  # outside input never ends the block
-                if _is_injected(entry):
-                    continue  # not a turn boundary (8.51)
-                if _user_text(entry).lstrip().startswith(
-                    _TASK_NOTIFICATION_PREFIX,
-                ):
+                        return seen  # the message that started this turn
+                    if not (held and _own_agent(origin)):
+                        continue  # joined the turn: its block stays
+                    wake = "agent:" + origin["senderTaskId"]
+                elif kind == "task-notification" or (
+                        kind in _LOCAL_KINDS and _user_text(entry).lstrip().startswith(
+                            _TASK_NOTIFICATION_PREFIX)):
                     # A continuation entry is not the prior-turn boundary —
                     # the sticky block (if any) survives across it, exactly
                     # as it survives a PreToolUse/PostToolUse pair within
                     # the same turn. Keep scanning backward.
+                    if not held:
+                        continue
+                    wake = _wake_fingerprint(_user_text(entry))
+                elif kind not in _LOCAL_KINDS:
+                    continue  # outside input never ends the block
+                elif _is_injected(entry):
+                    continue  # not a turn boundary (8.51)
+                if wake is not None:
+                    # The rows read since belong to this wake-up's turn.
+                    if seen and wake not in held:
+                        return True
+                    current, seen = False, False
                     continue
-                return False  # crossed into the prior turn; stop scanning
+                return seen  # crossed into the prior turn; stop scanning
     except OSError:
-        return False
-    return False
+        return seen
+    return seen
 
 
 _TELEGRAM_MARKER_BYTES = peer_auth.TELEGRAM_MARKER.encode()
@@ -2015,9 +2039,13 @@ def _sticky_halt(data: dict, scan: dict, info: dict,
     own_peer = own.get("peer") if isinstance(own, dict) else None
     own_sha = (own_peer.get("body_sha256")
                if isinstance(own_peer, dict) else None)
-    # One argument unless this turn is another session's message: the
-    # scan's seam keeps its one-argument form (tests swap in an oracle).
+    # One argument unless this turn is another session's message or one a
+    # report held: the scan's seam keeps its one-argument form (tests swap
+    # in an oracle).
+    held = tuple(held_wakes(own))
     if (scan["blocked"] if "blocked" in scan
+            else _turn_already_blocked(data.get("transcript_path"), own_sha, held=held)
+            if held
             else _turn_already_blocked(data.get("transcript_path"), own_sha)
             if isinstance(own_sha, str)
             else _turn_already_blocked(data.get("transcript_path"))):
@@ -3469,6 +3497,10 @@ def turn_halted(data: dict) -> bool:
             return False  # a turn typed in the terminal: never halted (decide)
         peer = snap.get("peer")
         sha = peer.get("body_sha256") if isinstance(peer, dict) else None
+        held = tuple(held_wakes(snap))
+        if held:
+            return _turn_already_blocked(path, sha if isinstance(sha, str) else None,
+                                         held=held)
         if isinstance(sha, str):
             return _turn_already_blocked(path, sha)
         return _turn_already_blocked(path)
