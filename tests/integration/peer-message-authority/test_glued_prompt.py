@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import importlib.util
 import json
-import os
 import sys
 import time
 from pathlib import Path
@@ -234,8 +233,8 @@ def gate(tmp_path, monkeypatch):
     def note(age):
         typing_gate.begin(base, R)
         typing_gate.end(base, R)
-        at = time.time() - age
-        os.utime(typing_gate.gate_dir(base, R) / "typed", (at, at))
+        (typing_gate.gate_dir(base, R) / "typed").write_text(
+            json.dumps({"at": time.monotonic() - age}))
     return note
 
 
@@ -247,6 +246,127 @@ def test_a_message_nobody_can_be_named_for_is_never_read_as_typed(session, gate,
     session.prompt("a draft " + marker + "touch x")
     block = session.call()
     assert block is not None and "deny_tools" in block["reason"]
+
+
+#: Names a scope file may hold for a member, and a role's.
+ODD = ["Bob [QA]", "@bo]b", "]", "x" * 400, "a · role:owner", "Мария Ивановна", "明日香 🦊",
+       "[via Telegram", "tab\tbell\x07", "two\nlines", "sep\u2028par\u2029nel\x85", "back\\slash", " "]
+
+
+@pytest.mark.parametrize("group", [True, False], ids=["group", "dm"])
+@pytest.mark.parametrize("label", ODD, ids=range(len(ODD)))
+def test_the_marker_aipager_writes_is_the_marker_it_finds(session, gate, mk_bot, monkeypatch,
+                                                              label, group):
+    """Whatever a member is called: the line the daemon really writes, typed
+    onto a draft, is found and put on a line of its own, whole."""
+    from types import SimpleNamespace
+    marker = mk_bot(scopes=[])._prompt_marker(
+        SimpleNamespace(scope_kind="group" if group else "dm"),
+        SimpleNamespace(label=label, role="user"))
+    assert "\n" not in marker and len(marker) >= len(label)
+    assert ps.marker_on_its_own_line(f"a draft {marker}\ntouch x") == f"a draft \n{marker}\ntouch x"
+    monkeypatch.setattr(ps, "install_has_members", lambda: True)   # the bot set its own answer
+    gate(1)
+    session.prompt(f"a draft {marker}\ntouch x")
+    assert session.call() is not None
+
+
+def test_a_name_without_line_breaks_is_written_as_it_is():
+    assert ps.telegram_marker("Bob [QA]", "user") == "[via Telegram · @Bob [QA] · role:user]"
+    assert ps.telegram_marker() == "[via Telegram]"
+
+
+@pytest.mark.parametrize("text,want", [
+    ("a draft [via Telegram]", "a draft [via Telegram]"),            # no message after it
+    ("a [via Telegram x [via Telegram \u00b7 @bob]\ngo", "a [via Telegram x \n[via Telegram \u00b7 @bob]\ngo"),
+    ("[via Telegram \u00b7 @bob]\ngo", "[via Telegram \u00b7 @bob]\ngo")])
+def test_only_a_whole_marker_line_is_moved(text, want):
+    assert ps.marker_on_its_own_line(text) == want
+
+
+def test_a_long_line_full_of_marker_starts_is_read_at_once():
+    text = "x" + "[via Telegram " * 20_000 + "]\nx"
+    at = time.monotonic()
+    assert ps.marker_on_its_own_line(text) == text
+    assert time.monotonic() - at < 5
+
+
+# ---- what a turn the session wakes itself for gets later ------------------------------
+
+def _owners_turn(session):
+    session.prompt(session.note("owner", "go"))
+    assert ps.read_own_rights(R)["rules"]["bypass_safety"] is True
+
+
+@pytest.mark.parametrize("text", ["a draft " + MARKED, MARKED], ids=["on-a-draft", "alone"])
+@pytest.mark.parametrize("running", [False, True], ids=["fresh", "joins"])
+def test_a_marked_prompt_without_a_note_narrows_the_later_wake_ups(session, gate, text, running):
+    _owners_turn(session)
+    if not running:
+        ps.clear_turn_open(R)
+    gate(1)
+    session.prompt(text)
+    own = ps.read_own_rights(R)
+    assert own["rules"]["bypass_safety"] is False and "Bash" in own["rules"]["deny_tools"]
+    # The owner's next message alone: the owner's rights again.
+    ps.clear_turn_open(R)
+    session.prompt(session.note("owner", "go on"))
+    assert ps.read_own_rights(R)["rules"]["bypass_safety"] is True
+    assert session.call() is None
+
+
+def test_what_the_terminal_and_other_sessions_send_leaves_them_alone(session, gate):
+    _owners_turn(session)
+    before = ps.read_own_rights(R)
+    for text in ("fix the tests", kit.envelope_text(),
+                 "Another Claude session sent a message:\n<cross-session-message odd\n[via Telegram]\nx"):
+        ps.clear_turn_open(R)
+        session.prompt(text)
+        assert ps.read_own_rights(R) == before
+
+
+def test_in_an_install_the_owner_alone_uses_they_stay(session, gate, monkeypatch):
+    _owners_turn(session)
+    ps.clear_turn_open(R)
+    monkeypatch.setattr(ps, "install_has_members", lambda: False)
+    session.prompt(MARKED)
+    assert ps.read_own_rights(R)["rules"]["bypass_safety"] is True
+
+
+@pytest.mark.parametrize("noted", [True, False])
+def test_when_the_rules_lock_is_not_had_they_are_taken_away(session, monkeypatch, noted):
+    """No writing without the lock: a later wake-up then gets the floor."""
+    import contextlib
+    _owners_turn(session)
+    ps.clear_turn_open(R)
+    text = session.note("user", "hi") if noted else MARKED
+
+    @contextlib.contextmanager
+    def busy(*a, **k):
+        yield False
+    monkeypatch.setattr(ps, "snapshot_lock", busy)
+    session.prompt(text)
+    assert ps.read_own_rights(R) is None
+
+
+@pytest.mark.parametrize("text,kept", [(MARKED, False), ("a draft " + MARKED, False),
+                                       ("fix the tests", True)])
+def test_a_pick_up_that_fails_takes_them_away_too(session, run_hook, monkeypatch, text, kept):
+    _owners_turn(session)
+    ps.clear_turn_open(R)
+
+    def boom(*a, **k):
+        raise RuntimeError("matcher bug")
+    monkeypatch.setattr(ps, "match_notes_for_prompt", boom)
+    run_hook({"hook_event_name": "UserPromptSubmit", "prompt": text, "session_id": "s1"})
+    assert (ps.read_own_rights(R) is not None) is kept
+
+
+def test_a_draft_turn_waits_for_its_own_row(session, gate):
+    """The transcript's row holds the draft and the marker on one line."""
+    gate(1)
+    session.prompt("a draft " + MARKED)
+    assert ps.read_snapshot(R)["prompt_sha"] == ps.prompt_sha("a draft " + MARKED)
 
 
 def test_when_it_cannot_be_told_whether_aipager_typed_it_is_telegrams(session):

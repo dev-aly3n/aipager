@@ -70,12 +70,32 @@ def test_the_rules_stop_nothing_the_owner_needs(monkeypatch):
     assert "permissions" not in _launch(monkeypatch, members=False)
 
 
-def test_a_place_that_could_break_the_settings_is_left_out(monkeypatch):
+@pytest.mark.parametrize("folder,rule", [
+    ("a b", "a\\ b"), ("a (b) c", "a\\ (b)\\ c"), ("a[b]c", "a\\[b\\]c"), ("Мария", "Мария"),
+    ("a,b'c&d$", "a,b'c&d$")])
+def test_an_odd_folder_is_spelled_as_claude_code_reads_it(monkeypatch, folder, rule):
+    """Measured with 2.1.358 (release harness test_102)."""
+    monkeypatch.setattr(safety, "DENY_PATHS_NO_ACCESS", (f"/srv/{folder}/claude-policy-*",))
+    assert f"Edit(//srv/{rule}/claude-policy-*)" in hook_guard.no_edit_rules()
+    if "[" not in folder:       # to the hint's own matcher, brackets are a pattern
+        assert safety.is_never_edited(f"/srv/{folder}/claude-policy-x")
+
+
+def test_a_place_no_rule_can_name_is_left_out_and_logged(monkeypatch, caplog):
     monkeypatch.setattr(safety, "DENY_PATHS_NO_ACCESS",
-                        ("/srv/a (b)/claude-policy-*", "/srv/ok/claude-policy-*"))
+                        ("/srv/a\nb/claude-policy-*", "/srv/ok/claude-policy-*"))
     rules = hook_guard.no_edit_rules()
     assert "Edit(//srv/ok/claude-policy-*)" in rules
-    assert not [r for r in rules if "a (b)" in r]
+    assert not [r for r in rules if "\n" in r]
+    assert "cannot name it" in caplog.text
+
+
+def test_an_answer_not_decided_yet_stops_nothing(monkeypatch):
+    """Whose turn it is, is still being checked: such a refusal is soft."""
+    monkeypatch.setattr(enforce, "decide_full", lambda data: (
+        {"tool": "Read", "reason": "Read is being checked", "soft": True}, {}, {}))
+    got = enforce.guessed_at({}, [{"tool_name": "Edit", "tool_input": {"file_path": "/x"}}])
+    assert got in (None, (None, []))
 
 
 def test_a_folder_behind_a_link_gets_both_names(monkeypatch, tmp_path):
@@ -362,5 +382,3 @@ def test_the_note_covers_exactly_the_places_of_the_rules(monkeypatch):
     assert rules == {("/" if g.startswith("/") else "") + g for g in safety.never_edited()}
     for g in safety.never_edited():
         assert safety.is_never_edited(g.replace("/**", "/x/y").replace("*", "x"))
-    monkeypatch.setattr(safety, "DENY_PATHS_NO_ACCESS", ("/srv/a (b)/claude-policy-*",))
-    assert not safety.is_never_edited("/srv/a (b)/claude-policy-x")

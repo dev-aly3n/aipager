@@ -1541,9 +1541,6 @@ _CLAUDE_HOME_GLOB = "~/.claude/**"
 _NEVER_EDITED = ("~/.claude/.credentials.json", "/proc/**")
 #: macOS names every file a second time below these.
 _NEVER_EDITED_DARWIN = ("/System/Volumes/Data/**", "/.vol/**")
-#: A path goes into a rule only when it cannot change the rule's meaning:
-#: one rule Claude Code cannot read makes it drop the whole settings.
-_PLAIN_PATH = re.compile(r"[~\w./@+-]*(?:\*{1,2})?")
 
 
 def never_edited() -> list[str]:
@@ -1556,7 +1553,7 @@ def never_edited() -> list[str]:
                  *(_NEVER_EDITED_DARWIN if sys.platform == "darwin" else ())]:
         given = os.path.expanduser(glob)
         spelled += [glob, *sorted(v for v in _glob_variants(glob) if v != given)]
-    return [g for g in dict.fromkeys(spelled) if _PLAIN_PATH.fullmatch(g)]
+    return list(dict.fromkeys(spelled))
 
 
 def is_never_edited(path: str, cwd: str | None = None) -> bool:

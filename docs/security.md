@@ -330,7 +330,8 @@ reads them. These properties are load-bearing:
   look like leftovers are held to the strictest rules, because nothing
   tells them apart: a draft that begins with a slash command, in front of a
   Telegram message, and a chat log pasted at the terminal within a minute
-  of aipager typing there (or before it ever did) that holds aipager's
+  of aipager typing there (or in a session where aipager has typed
+  nothing and Claude has called no tool yet) that holds aipager's
   marker (`[via Telegram · @name]`) in the middle of a line, with a line
   break right after it. A message stopped with Escape at the terminal
   stays in the box, for the person there. The box is emptied in every

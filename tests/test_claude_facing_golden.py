@@ -377,6 +377,19 @@ def test_send_text_is_the_same_in_persian_and_russian(code):
     assert send_corpus() == golden
 
 
+def test_why_aipagers_files_stay_closed_is_byte_identical(capsys):
+    """What Claude reads when an edit of aipager's own files was refused by
+    a rule (batch s6b)."""
+    from aipager import peer_auth
+    from aipager.dtach import notify_hook
+    notify_hook._tell_claude(peer_auth.CLOSED_TO_EDITS_NOTE)
+    assert capsys.readouterr().out == (
+        '{"hookSpecificOutput": {"hookEventName": "PostToolBatch", "additionalContext": '
+        '"aipager keeps its own files and Claude Code\'s login closed to edits when other people '
+        "can use the bot, so do not try another way: tell the user to change aipager's settings "
+        'with `aipager config` in a terminal or with their own editor."}}\n')
+
+
 def test_the_deny_reason_names_the_person():
     """The corpus really holds the tap's deny message, not an empty list."""
     golden = json.loads(GOLDEN.read_text(encoding="utf-8"))

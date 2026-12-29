@@ -355,8 +355,11 @@ def _match_and_promote(
         record_own_prompt,
         snapshot_after_failure,
         snapshot_for_prompt,
+        clear_own_rights,
         clear_verify_origin,
+        install_has_members,
         mark_verify_origin,
+        _has_telegram_marker,
         snapshot_lock,
         turn_is_open,
         verify_origin_flagged,
@@ -454,11 +457,21 @@ def _match_and_promote(
                 except (OSError, TypeError, ValueError):
                     pass
             write_merged_snapshot(session, merged)
-            if held and consumed and envelope is None and not drift:
+            # A Telegram message no note accounts for: whose it is, nobody
+            # knows (its note was swept, or never written).
+            unclaimed = bool(not consumed and envelope is None and not drift
+                             and (typed_on or _has_telegram_marker(prompt_text))
+                             and install_has_members())
+            if (consumed or unclaimed) and envelope is None and not drift:
                 # Telegram messages the session runs: the rights a turn it
                 # wakes itself for later gets (a fresh turn's replace them,
                 # a joining message's narrow them).
-                record_own_prompt(session, consumed, joining=turn_open, turn=merged)
+                if held:
+                    record_own_prompt(session, consumed, joining=turn_open, turn=merged,
+                                      unclaimed=unclaimed)
+                elif install_has_members():
+                    # Not under the lock: taken away only, never written.
+                    clear_own_rights(session)
             if not held or drift:
                 pass  # stays marked
             elif not turn_open:
@@ -1799,8 +1812,13 @@ def _run(session: str, cap_slot: list, worker: dict | None = None) -> None:
                        f"floor): {e}")
                 try:
                     from aipager.policy_snapshot import (
-                        snapshot_after_failure, write_merged_snapshot,
+                        clear_own_rights, install_has_members, snapshot_after_failure,
+                        telegram_text_in, write_merged_snapshot,
                     )
+                    if telegram_text_in(prompt_text) and install_has_members():
+                        # A later wake-up gets the floor, not the turn
+                        # before's rights.
+                        clear_own_rights(submit_session)
                     # A running turn keeps its own stricter rules too
                     # (roadmap 8.77). Unknown whether one runs: assume so.
                     write_merged_snapshot(submit_session, snapshot_after_failure(

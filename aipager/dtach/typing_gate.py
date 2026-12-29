@@ -181,7 +181,7 @@ def begin(base_dir: str, session: str, *, ttl: float = MARKER_TTL_SECONDS,
     try:
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
         try:
-            os.write(fd, json.dumps({"expires_at": now + ttl}).encode())
+            os.write(fd, json.dumps({"expires_at": now + ttl, "at": time.monotonic()}).encode())
         finally:
             os.close(fd)
         os.replace(tmp, path)
@@ -208,23 +208,30 @@ def end(base_dir: str, session: str) -> None:
 TYPED_LATELY_SECONDS = 60.0
 
 
-def typed_lately(base_dir: str, session: str, *, now: float | None = None) -> bool | None:
+def typed_lately(base_dir: str, session: str, *, mono: float | None = None) -> bool | None:
     """Hook side: aipager typed something into *session* in the last
     :data:`TYPED_LATELY_SECONDS`, or is typing. None when that cannot be
-    told (no folder of ours: aipager never typed there, or could not note
-    it)."""
+    told (no folder of ours, or a note that cannot be read). By the clock
+    that only runs forward, which every process of the machine shares: the
+    computer's time may be set meanwhile. A note from before a restart of
+    the machine counts as lately."""
     folder = _own_dir(base_dir, session, create=False)
     if folder is None:
         return None
-    now = time.time() if now is None else now
+    mono = time.monotonic() if mono is None else mono
     for name in ("typing", "typed"):
         try:
-            st = os.lstat(folder / name)
+            fd = os.open(folder / name, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+            try:
+                at = json.loads(os.read(fd, 1000))["at"]
+            finally:
+                os.close(fd)
+            lately = mono - at < TYPED_LATELY_SECONDS
         except FileNotFoundError:
             continue
-        except OSError:
+        except (OSError, ValueError, KeyError, TypeError):
             return None
-        if now - st.st_mtime < TYPED_LATELY_SECONDS:
+        if lately:
             return True
     return False
 

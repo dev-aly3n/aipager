@@ -226,17 +226,22 @@ def write_own_rights(session_name: str, value: dict) -> None:
 
 
 def record_own_prompt(session_name: str, consumed: list[dict], *,
-                      joining: bool, turn: dict | None = None) -> None:
+                      joining: bool, turn: dict | None = None,
+                      unclaimed: bool = False) -> None:
     """A Telegram message the session runs (*consumed*: its notes). A fresh
     turn replaces the own rights with its messages' merge; a message
     joining a running turn narrows them (never wider than either).
 
     *turn*: the snapshot written for the prompt; when the prompt held text
-    beside its messages (:func:`_rules_beside`), its rules narrow them."""
+    beside its messages (:func:`_rules_beside`), its rules narrow them.
+    *unclaimed*: the prompt is a Telegram message and no note says whose, so
+    *turn*'s rules are the message's: without this, the rights of the turn
+    before would stay for a turn the session wakes itself for later, with
+    this text in the conversation."""
     notes = [n for n in consumed if isinstance(n, dict)]
-    if not notes:
+    if not notes and not (unclaimed and isinstance(turn, dict)):
         return
-    rules = safety_rules(merge_snapshots(notes))
+    rules = safety_rules(merge_snapshots(notes) if notes else turn)
     if isinstance(turn, dict) and turn.get("beside") is True:
         rules = _strictest_rules([rules, safety_rules(turn)])
     authors = [a for a in (note_driver_id(n) for n in notes) if _is_author(a)]
@@ -1748,17 +1753,49 @@ _LIST_FIELDS = ("deny_tools", "allow_tools", "deny_paths_no_access",
                 "deny_paths_no_write", "deny_bash_patterns")
 
 
-#: aipager's marker line (``session_ops._prompt_marker``) with something in
-#: front of it on its line.
-_MARKER_INSIDE = re.compile(r"(?<=[^\n])" + re.escape(_TELEGRAM_MARKER)
-                            + r"(?:\x20·\x20[^\]\n]{1,120})?\][\x20\t]*\n")
+def telegram_marker(label: str | None = None, role: str | None = None) -> str:
+    """The marker line of a Telegram message in scope mode, for its sender's
+    *label* and, in a group, *role*: the one place that writes it, beside
+    the one that finds it (:func:`marker_on_its_own_line`). A label may hold
+    anything, a ``]`` too, and be of any length; what could end the line is
+    written as a blank."""
+    parts = [_TELEGRAM_MARKER]
+    if label is not None:
+        parts.append(f"@{label}")
+        if role is not None:
+            parts.append(f"role:{role}")
+    return _LINE_BREAKERS.sub(" ", _MARKER_GAP.join(parts)) + "]"
+
+
+_MARKER_GAP = " \u00b7 "
+_LINE_BREAKERS = re.compile(r"[\x00-\x1f\x7f\x85\u2028\u2029]+")
 
 
 def marker_on_its_own_line(prompt_text: str) -> str:
-    """*prompt_text* with every marker line of aipager's that something
-    stands in front of put on a line of its own, where the rules look for
-    it; the text itself when there is none."""
-    return _MARKER_INSIDE.sub(lambda m: "\n" + m.group(0), prompt_text or "")
+    """*prompt_text* with every marker line of :func:`telegram_marker` that
+    something stands in front of put on a line of its own, where the rules
+    look for it; the text itself when there is none. Read by the line, since
+    a label may hold any character: the marker's start, then nothing or a
+    name, and a ``]`` that ends the line, with another line after it."""
+    lines = (prompt_text or "").split("\n")
+    for i, line in enumerate(lines[:-1]):
+        head = line.rstrip(" \t")
+        if not head.endswith("]"):
+            continue
+        at = head.find(_TELEGRAM_MARKER, 1)
+        while at != -1:
+            rest = head[at + len(_TELEGRAM_MARKER):]
+            if rest == "]" or rest.startswith(_MARKER_GAP):
+                lines[i] = line[:at] + "\n" + line[at:]
+                break
+            at = head.find(_TELEGRAM_MARKER, at + 1)
+    return "\n".join(lines)
+
+
+def telegram_text_in(prompt_text: str) -> bool:
+    """*prompt_text* holds a Telegram message's marker line, also one typed
+    behind something that stood in the input box."""
+    return _has_telegram_marker(marker_on_its_own_line(prompt_text))
 
 
 def _has_telegram_marker(text: str) -> bool:

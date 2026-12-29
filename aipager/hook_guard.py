@@ -200,7 +200,21 @@ def no_edit_rules() -> list[str]:
     covers Write and NotebookEdit) in ``safety.never_edited``'s places. Read
     stays the hook's to decide, turn by turn."""
     from aipager import safety
-    return [f"Edit({'/' if g.startswith('/') else ''}{g})" for g in safety.never_edited()]
+    rules = []
+    for g in safety.never_edited():
+        if not g.isprintable():
+            log.warning("no rule keeps Claude from guessing at %r: a rule cannot name it "
+                        "(the batch hook still stops a guess there)", g)
+            continue
+        rules.append(f"Edit({'/' if g.startswith('/') else ''}"
+                     + _RULE_ESCAPED.sub(r"\\\g<0>", g) + ")")
+    return rules
+
+
+#: What a rule must spell with a backslash to mean itself. Everything else
+#: a folder is called stands as it is, round brackets too (measured with
+#: 2.1.358, release harness test_102: 31 odd names, denied all).
+_RULE_ESCAPED = re.compile(r"[\[\] ]")
 
 
 #: The first Claude Code release aipager's ``PostToolBatch`` hook is wired

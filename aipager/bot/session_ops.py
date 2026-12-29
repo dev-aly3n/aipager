@@ -1774,13 +1774,14 @@ class SessionOpsMixin:
         prompt would run as an unrestricted terminal prompt. Its note
         already carries the floor rules. Personal/legacy mode: no marker.
         """
+        from aipager.policy_snapshot import telegram_marker
         if self.scopes is None:
             return ""
         if member is None:
-            return "[via Telegram]"
+            return telegram_marker()
         if sess.scope_kind == "group":
-            return f"[via Telegram · @{member.label} · role:{member.role}]"
-        return f"[via Telegram · @{member.label}]"
+            return telegram_marker(member.label, member.role)
+        return telegram_marker(member.label)
 
     def _command_needs_admin(self, text: str,
                              driver_user_id: int | None, *,

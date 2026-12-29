@@ -171,7 +171,7 @@ def test_begin_writes_an_expiry_and_end_removes_it(tmp_path):
     base = _base(tmp_path)
     assert typing_gate.begin(base, NAME, ttl=7.0, now=50.0)
     marker = _folder(tmp_path) / "typing"
-    assert json.loads(marker.read_text()) == {"expires_at": 57.0}
+    assert json.loads(marker.read_text())["expires_at"] == 57.0
     assert oct(marker.stat().st_mode & 0o777) == oct(0o600)
     assert oct(_folder(tmp_path).stat().st_mode & 0o777) == oct(0o700)
     typing_gate.end(base, NAME)
@@ -679,9 +679,32 @@ def test_the_end_of_a_typing_leaves_when_it_was(tmp_path):
     typing_gate.end(base, NAME)
     assert not (_folder(tmp_path) / "typing").exists()
     assert typing_gate.typed_lately(base, NAME) is True
-    at = time.time() + typing_gate.TYPED_LATELY_SECONDS + 1
-    assert typing_gate.typed_lately(base, NAME, now=at) is False
+    at = time.monotonic() + typing_gate.TYPED_LATELY_SECONDS + 1
+    assert typing_gate.typed_lately(base, NAME, mono=at) is False
     assert typing_gate.pass_gate(base, NAME) == "passed"          # the note holds no tool call
+
+
+def test_the_computers_time_set_meanwhile_changes_nothing(tmp_path):
+    base = _base(tmp_path)
+    typing_gate.begin(base, NAME, now=time.time() - 90_000)
+    assert typing_gate.typed_lately(base, NAME) is True
+    typing_gate.end(base, NAME)
+    os.utime(_folder(tmp_path) / "typed", (0, 0))
+    assert typing_gate.typed_lately(base, NAME) is True
+
+
+@pytest.mark.parametrize("what", ["{not json", "{}", '{"at": "x"}', "3", "folder", "link"])
+def test_a_note_that_cannot_be_read_says_it_cannot_be_told(tmp_path, what):
+    base = _base(tmp_path)
+    typing_gate.begin(base, NAME)
+    typing_gate.end(base, NAME)
+    typed = _folder(tmp_path) / "typed"
+    if what in ("folder", "link"):
+        typed.unlink()
+        typed.mkdir() if what == "folder" else typed.symlink_to(tmp_path / "x")
+    else:
+        typed.write_text(what)
+    assert typing_gate.typed_lately(base, NAME) is None
 
 
 def test_a_folder_with_no_typing_in_it_says_no(tmp_path):
