@@ -191,7 +191,10 @@ def watch(box, monkeypatch, run_async):
         def look(self):
             async def go():
                 await self.mon.env_pass()
-                await asyncio.gather(*self.mon._env_looks.values())
+                # Not the finished looks of an earlier call: they belong to
+                # its event loop, which Python 3.10 and 3.11 refuse here.
+                await asyncio.gather(*(t for t in self.mon._env_looks.values()
+                                       if not t.done()))
             self.notify.reset_mock()
             run_async(go())
             return [c.args[1:] for c in self.notify.await_args_list]
