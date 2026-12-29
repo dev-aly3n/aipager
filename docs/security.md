@@ -1178,9 +1178,9 @@ message's: from who really sent it, never from what it says.
   runs with the owner's rights. aipager reads which of the two happened
   from Claude Code's own record: the turn before ended, and the next prompt
   is exactly that message, sent in this session. Messages still waiting go
-  on narrowing it, a background task of the turn before reports with that
-  turn's rights, and when the record does not show it clearly the stricter
-  rights stay.
+  on narrowing it, a background task of the turn before that reports
+  narrows it to that turn's rights too, and when the record does not show it
+  clearly the stricter rights stay.
 - **A receipt is used by the turn that takes the message in.** While a
   message still waits in Claude Code's queue, its rights already narrow
   the running turn, but its receipt stays where it is: if Claude Code

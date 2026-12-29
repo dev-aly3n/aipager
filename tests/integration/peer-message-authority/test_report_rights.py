@@ -566,6 +566,48 @@ def test_a_wake_up_while_a_sender_is_checked_outlives_the_check():
     assert final["bypass_safety"] is False
 
 
+def _checking(rules):
+    return {**rules, "turn_origin": "peer", "peer": {"status": "pending", "body_sha256": "x"}}
+
+
+def test_a_wake_up_the_floor_covers_still_outlives_the_check():
+    """While the check runs the turn has the strictest floor, which covers an
+    admin's rights: they must still wait for the check's result."""
+    floor = ps.safety_rules(ps.peer_floor_snapshot())
+    admin = {**floor, "deny_tools": floor.get("deny_tools", [])[:1]}
+    new = ps.wake_in_job_snapshot(_checking(floor), [admin], False)
+    assert new["pending_joins"] == [admin]
+    assert ps.safety_rules(new) == ps._with_floor_lists(floor)
+    final = ps.safety_rules(ps.merge_snapshots(
+        [{**ps.safety_rules(kit.OWNER_RULES), "queued_at": float("-inf")},
+         *({**j, "queued_at": float("-inf")} for j in new["pending_joins"])]))
+    assert final["bypass_safety"] is False
+
+
+def test_a_wake_up_a_loop_covers_still_counts_after_it_is_adopted():
+    owner, admin = ps.safety_rules(kit.OWNER_RULES), ps.safety_rules(kit.admin_rules())
+    cur = {**ps._with_floor_lists(admin), "turn_origin": "telegram", "loop_rules": owner}
+    new = ps.wake_in_job_snapshot(cur, [admin], False)
+    assert new["loop_joins"] == [admin]
+
+
+def test_the_same_report_again_waits_once():
+    floor = ps.safety_rules(ps.peer_floor_snapshot())
+    admin = ps.safety_rules(kit.admin_rules())
+    once = ps.wake_in_job_snapshot(_checking(floor), [admin], False)
+    assert ps.wake_in_job_snapshot(once, [admin], False)["pending_joins"] == [admin]
+
+
+def test_the_floor_of_a_check_is_never_kept_as_the_jobs_own_rules():
+    """The job's rules are the check's result, not known yet: a floor kept
+    here would hold the owner's work after the check has passed."""
+    owner = ps.safety_rules(kit.OWNER_RULES)
+    new = ps.wake_in_job_snapshot(_checking(owner), [kit.admin_rules()], False)
+    assert ps.JOB_RULES_FIELD not in new and new["bypass_safety"] is False
+    kept = {**_checking(owner), ps.JOB_RULES_FIELD: owner}
+    assert ps.JOB_RULES_FIELD in ps.wake_in_job_snapshot(kept, [kit.admin_rules()], False)
+
+
 # ---- the hook's own steps -------------------------------------------------------------------
 
 def test_a_prompt_naming_a_task_with_no_block_is_not_known():

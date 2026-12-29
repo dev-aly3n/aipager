@@ -3016,7 +3016,12 @@ def wake_in_job_snapshot(cur: dict, parts: list[dict], unknown: bool,
     the strictest of the job's own (``job_rules``, else *cur*'s) and
     *parts* (:func:`wake_report_rules`). With a launch not known
     (*unknown*), *cur*'s rules as they stand instead of the job's, narrowed
-    by *parts*. Everything that is not a rule is kept. Pure."""
+    by *parts*. Everything that is not a rule is kept.
+
+    While the sender of another session's message is still checked, *cur*'s
+    rules are the strictest floor until the check ends: *parts* wait beside
+    it (``pending_joins``) to be merged with its result, also when the floor
+    covers them now, and the floor is not kept as the job's own rules. Pure."""
     from aipager.peer_auth import UNRESTRICTED_RULES
     terminal = pure_terminal_turn(cur)
     kept = job_rules(cur)
@@ -3027,13 +3032,22 @@ def wake_in_job_snapshot(cur: dict, parts: list[dict], unknown: bool,
     rules = _with_floor_lists(_strictest_rules([start, *parts]) if parts else dict(start))
     new = {k: v for k, v in cur.items()
            if k not in SAFETY_FIELDS and k != JOB_RULES_FIELD}
+    checking = isinstance(cur.get("peer"), dict) and cur["peer"].get("status") == "pending"
+    waiting = False
+    for field, waits in (("pending_joins", checking), ("loop_joins", "loop_rules" in cur)):
+        there = _rule_list(cur.get(field))
+        more = [p for p in parts if p not in there] if waits else []
+        if more:
+            new[field] = [*there, *more]
+            waiting = True
     if rules == base:
-        if kept is None:
+        if kept is None and not waiting:
             return dict(cur)  # nothing to narrow, nothing to give back
         new.update(base)
         return new
     new.update(rules)
-    new[JOB_RULES_FIELD] = base
+    if kept is not None or not checking:
+        new[JOB_RULES_FIELD] = base
     if mark is not None:
         # This turn is held to stricter rules than the job's: a refusal in
         # it does not halt the job's next wake-up.
@@ -3044,10 +3058,6 @@ def wake_in_job_snapshot(cur: dict, parts: list[dict], unknown: bool,
         # the turn as one a message joined (the job's rules, the
         # terminal's, stay kept).
         new["joined_from_telegram"] = True
-    if parts and isinstance(cur.get("peer"), dict) and cur["peer"].get("status") == "pending":
-        new["pending_joins"] = [*_rule_list(cur.get("pending_joins")), *parts]
-    if parts and "loop_rules" in cur:
-        new["loop_joins"] = [*_rule_list(cur.get("loop_joins")), *parts]
     return new
 
 

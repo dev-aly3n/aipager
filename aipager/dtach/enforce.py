@@ -1756,7 +1756,8 @@ def _turn_already_blocked(path: str | None, own_peer_sha: str | None = None, *,
     holds, except one in the turn of a wake-up a report held to stricter
     rules than the job's (*held*: :func:`aipager.policy_snapshot.held_wake_mark`
     of each): that refusal ends with its turn. A block in the current turn
-    always holds.
+    always holds. (Claude Code writes such a row only where a wake-up starts
+    a turn, never inside one.)
     """
     if not path:
         return False
