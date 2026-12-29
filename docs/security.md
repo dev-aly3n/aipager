@@ -576,6 +576,26 @@ their rules stay best-effort (below).
   file tools' paths: no tool or command pattern is denied to it.
 - A deny reason that names another member's root folder shows that
   folder's path to Claude and in the chat.
+- **An edit that misses is answered before aipager is asked.** Claude
+  Code (measured with 2.1.358) says "not found", "found 7 matches" or
+  "does not exist" to an edit of any file the OS user can read, with no
+  hook and no earlier read, so a turn could work out what a file holds by
+  guessing. When other people can use the bot, two things stand against
+  it. Deny rules in the settings aipager starts Claude Code with
+  (`permissions.deny`, `Edit(...)`) cover aipager's own folders and
+  control files, Claude Code's login and `/proc` (which names every file a
+  second time): there Claude Code gives one and the same answer, whatever
+  the guess. They hold for every turn, the owner's too, also for a shell
+  command Claude Code sees writing there (`sed -i`, `>`, `touch`); reading
+  is still decided turn by turn. For every other file the turn may not
+  read (`~/.ssh`, another member's folder), the `PostToolBatch` hook tells
+  aipager of the answer, which counts as a refused read: the turn stops,
+  and the chat says why (a turn another session's message started is let
+  off once). What stays possible there: the answers are already in the
+  conversation, and one reply can hold many guesses, so a member who goes
+  on after each stop still learns a little per message, in plain sight.
+  A link in a project that leads into one of aipager's folders is caught
+  the second way only.
 - A member's turn already running when root folders arrive (an
   upgrade) has none until that member's next message.
 - Inside the project a restricted user can change what you later run

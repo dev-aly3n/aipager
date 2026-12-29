@@ -81,6 +81,13 @@ one `--settings` of aipager's, which Claude Code applies over both:
   missing, broken or too slow: `aipager doctor` names a missing one, and
   `aipager uninstall` takes the hooks out. If aipager moved to another
   folder, restart the session (`/restart`) once the new one runs;
+- when the install has members, `permissions.deny` rules (`Edit(...)`) for
+  aipager's own files, Claude Code's login and `/proc`, added to any rules
+  of your own `--settings`, and, for Claude Code 2.1.358 and newer,
+  aipager's hook on `PostToolBatch`: both against [guessing with
+  edits](security.md#team-mode-enforcement) that Claude Code answers before
+  any hook runs. The hook forwards nothing; it looks only at an `Edit` or
+  `NotebookEdit` that Claude Code answered with an error of its own;
 - when the install has members, `enabledPlugins` with `false` for every
   plugin that holds a [mod](https://code.claude.com/docs/en/plugins/mods/overview)
   (a hooks module) or that aipager cannot look into. A mod answers after

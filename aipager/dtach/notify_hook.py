@@ -745,6 +745,61 @@ def _settle_turn(data: dict, udp) -> None:
         print(json.dumps({"continue": False, "stopReason": HALTED_STOP_REASON}))
 
 
+#: How long the hook holds a turn that is to be stopped for the daemon's
+#: Escapes (which end it as a refused call's does), before it ends the turn
+#: by its own answer. Escapes that came after that would reach Claude
+#: Code's idle prompt.
+GUESS_HOLD_SECONDS = 5.0
+_GUESS_TOOLS = ("Edit", "NotebookEdit")
+
+
+def _hold_for_the_stop() -> None:
+    """Wait for the daemon's Escapes (a seam for the tests)."""
+    time.sleep(GUESS_HOLD_SECONDS)
+
+
+def _check_guesses(session: str, data: dict, udp) -> None:
+    """``PostToolBatch``: an Edit Claude Code answered itself, before any
+    hook ran ("not found", "found 7 matches", "does not exist"), about a
+    file this turn may not read. The answer is out and cannot be taken
+    back, so it counts as the refused Read it replaces
+    (``enforce.guessed_at``): the turn is stopped, and the chat told.
+    Never raises but MemoryError; prints nothing on any error."""
+    calls = data.get("tool_calls")
+    if not session or not isinstance(calls, list):
+        return
+    failed = [c for c in calls if isinstance(c, dict) and c.get("tool_name") in _GUESS_TOOLS
+              and isinstance(c.get("tool_response"), str)
+              and c["tool_response"].lstrip().startswith("<tool_use_error>")]
+    if not failed:
+        return
+    try:
+        from aipager.dtach import enforce
+        found, let_off = enforce.guessed_at(data, failed)
+    except MemoryError:
+        raise
+    except Exception as e:
+        _debug(f"guess check failed: {e}")
+        return
+    sent = False
+    try:
+        for record in let_off:
+            udp({"hook_event_name": "safety_refused", "session": session, **record})
+        if found is None:
+            return
+        sent = udp({"hook_event_name": "safety_blocked", "session": session,
+                    "tool": found["tool"], "reason": found["reason"]})
+    except MemoryError:
+        raise
+    except Exception as e:
+        _debug(f"guess notify failed: {e}")
+    if found is None:
+        return
+    if sent:
+        _hold_for_the_stop()
+    print(json.dumps({"continue": False, "stopReason": found["said"]}))
+
+
 def _own_agent_message(prompt: str) -> bool:
     """*prompt* is a message one of the session's background agents sent
     its main thread (``<agent-message from="<agent id>">``): a turn the
@@ -1720,6 +1775,9 @@ def _run(session: str, cap_slot: list, worker: dict | None = None) -> None:
         # next message at once, and that one starts a turn of its own.
         _end_turn(data.get("session", ""), data)
         _udp(data)
+    elif hook_event_name == "PostToolBatch":
+        # Wired only to look (hook_guard.batch_hooks): nothing to forward.
+        _check_guesses(data.get("session", ""), data, _udp)
     elif hook_event_name in ("SubagentStart", "SubagentStop"):
         # Phase C ("peer message authority"): an agent keeps the rights of
         # the turn that launched it, never a later turn's.

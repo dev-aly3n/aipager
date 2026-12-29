@@ -60,6 +60,7 @@ import json
 import logging
 import os
 import re
+import sys
 from collections.abc import Mapping, Sequence
 
 from aipager import claude_mods, claude_paths, hook_command
@@ -182,6 +183,65 @@ def _takes_on_failure(claude_version: str | None) -> bool:
     return bool(m) and tuple(int(g) for g in m.groups()) >= MIN_ON_FAILURE_VERSION
 
 
+#: Places an Edit must never look into, whoever's turn it is: Claude Code
+#: answers an Edit whose text is not in the file, or is there more than
+#: once, before any hook runs ("not found", "found 7 matches"), so a member
+#: could work out what a file holds by guessing (measured with 2.1.358).
+#: A deny rule is asked before that look and gives one and the same answer.
+#: Rules bind the owner's turns too, so only what nobody edits through
+#: Claude is here: aipager's own files (``safety.DENY_PATHS_NO_ACCESS``
+#: without the rest of ``~/.claude``) and Claude Code's login. ``/proc``
+#: because ``/proc/self/root/home/...`` names any file a second time.
+_CLAUDE_HOME_GLOB = "~/.claude/**"
+_NEVER_EDITED = ("~/.claude/.credentials.json", "/proc/**")
+#: macOS names every file a second time below these.
+_NEVER_EDITED_DARWIN = ("/System/Volumes/Data/**", "/.vol/**")
+#: A path goes into a rule only when it cannot change the rule's meaning:
+#: one rule Claude Code cannot read makes it drop the whole settings.
+_PLAIN_PATH = re.compile(r"[~\w./@+-]*(?:\*{1,2})?")
+
+
+def no_edit_rules() -> list[str]:
+    """The ``permissions.deny`` rules of an install with members: Edit (which
+    covers Write and NotebookEdit) in :data:`_NEVER_EDITED` and aipager's
+    own places. Read stays the hook's to decide, turn by turn."""
+    from aipager import safety
+    places = [*(g for g in safety.DENY_PATHS_NO_ACCESS if g != _CLAUDE_HOME_GLOB),
+              *_NEVER_EDITED, *(_NEVER_EDITED_DARWIN if sys.platform == "darwin" else ())]
+    spelled: list[str] = []
+    for glob in places:
+        # As written (``~`` is Claude Code's to expand), and through the disk
+        # when the folder is behind a link (/tmp on macOS, a linked home).
+        given = os.path.expanduser(glob)
+        spelled += [glob, *sorted(v for v in safety._glob_variants(glob) if v != given)]
+    return [f"Edit({'/' if g.startswith('/') else ''}{g})"
+            for g in dict.fromkeys(spelled) if _PLAIN_PATH.fullmatch(g)]
+
+
+#: The first Claude Code release aipager's ``PostToolBatch`` hook is wired
+#: for (measured with 2.1.358): it tells of the calls Claude Code answered
+#: without a ``PreToolUse``. An older or unknown version gets none, since an
+#: event name it does not know could switch every hook off.
+MIN_BATCH_VERSION = (2, 1, 358)
+
+
+def batch_hooks(env: Mapping[str, str], claude_version: str | None, *,
+                cwd: str | None = None) -> dict:
+    """aipager's ``PostToolBatch`` hook, for an install with members
+    (``notify_hook._check_guesses``); ``{}`` when the version does not take
+    it or the hook's command is not known."""
+    m = _VERSION_RE.match(claude_version or "")
+    if not m or tuple(int(g) for g in m.groups()) < MIN_BATCH_VERSION:
+        return {}
+    try:
+        paths = claude_paths.locate(env, cwd=cwd)
+        layers = claude_paths.settings_layers(paths, None, project=False)
+    except Exception:  # noqa: BLE001 - fall back to the command wired now
+        layers = []
+    own = _own_hooks("PostToolBatch", layers)
+    return {"PostToolBatch": [{"hooks": own}]} if own else {}
+
+
 def _own_hooks(event: str, layers: Sequence[tuple[str, dict]]) -> list[dict]:
     """aipager's *event* hooks as the user's settings (or managed ones)
     have them, word for word: Claude Code runs two entries with the same
@@ -298,6 +358,15 @@ def launch_settings(env: Mapping[str, str], *, session: str, cwd: str | None = N
         else:
             log.warning("[%s] a tool call will go through if aipager's safety check cannot "
                         "run: its hook command was not found", session)
+    if members:
+        try:
+            settings["permissions"] = {"deny": no_edit_rules()}
+            extra = batch_hooks(env, claude_version, cwd=cwd)
+        except Exception:  # noqa: BLE001 - never stop a launch
+            extra = {}
+            log.warning("hook guard: could not add the rules against guessing", exc_info=True)
+        if extra:
+            settings["hooks"] = {**settings.get("hooks", {}), **extra}
     return settings
 
 
@@ -329,7 +398,8 @@ def merged(guard: dict, user: dict) -> dict:
     the user's value (it is the user's own choice, like their settings
     file), and ``hooks``, where the user's stay and *guard*'s are added.
     ``disableAllHooks`` is always *guard*'s, and so is each plugin *guard*
-    switches off; the user's other ``enabledPlugins`` stay."""
+    switches off; the user's other ``enabledPlugins`` stay. So do the
+    user's permission rules: *guard*'s deny rules are added to them."""
     out = dict(user)
     for key, value in guard.items():
         if key == "env" and isinstance(value, dict):
@@ -343,6 +413,10 @@ def merged(guard: dict, user: dict) -> dict:
             out["hooks"] = both
         elif key == "enabledPlugins" and isinstance(user.get("enabledPlugins"), dict):
             out[key] = {**user[key], **value}
+        elif key == "permissions" and isinstance(user.get("permissions"), dict):
+            theirs = user[key].get("deny")
+            out[key] = {**user[key], "deny": [*(theirs if isinstance(theirs, list) else ()),
+                                              *value.get("deny", ())]}
         else:
             out[key] = value
     return out
