@@ -2997,7 +2997,13 @@ def hold_wake_in_job(session_name: str, prompt: str, transcript_path=None) -> No
     if isinstance(cur, dict) and isinstance(cur.get("earlier_turns"), dict):
         narrow_for_continuation(session_name, prompt, transcript_path)
         return
-    parts, unknown = wake_report_rules(session_name, prompt, transcript_path)
+    try:
+        parts, unknown = wake_report_rules(session_name, prompt, transcript_path)
+    except Exception:
+        # What it reports cannot be read: this turn alone gets the strictest
+        # rules (the job's own are kept for the next wake-up).
+        log.warning("could not read what woke %s", session_name, exc_info=True)
+        parts, unknown = [safety_rules(peer_floor_snapshot())], True
     with snapshot_lock(session_name, timeout=5.0):
         for _attempt in range(3):
             cur = read_snapshot(session_name)

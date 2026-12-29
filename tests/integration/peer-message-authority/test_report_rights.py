@@ -629,3 +629,21 @@ def test_a_report_after_the_owner_typed_into_an_admins_job(s):
     fs._stop(s, job=True)
     _wake(s, text)
     assert s.tool("Bash", RISKY) is not None
+
+
+def test_a_report_that_cannot_be_read_holds_its_turn_only(s, monkeypatch):
+    mine = _owner_job(s)
+    fs._stop(s, job=True)
+
+    def broken(*_a, **_k):
+        raise OSError("unreadable")
+    real = ps.wake_report_rules
+    monkeypatch.setattr(ps, "wake_report_rules", broken)
+    _wake(s, _shell_text("toolu_x1", "b0000071"))
+    assert s.tool("Bash", BASH) is not None
+    monkeypatch.setattr(ps, "wake_report_rules", real)
+    s.says()
+    fs._stop(s, job=True)
+    _wake(s, mine)
+    assert s.tool("Bash", RISKY) is None
+
