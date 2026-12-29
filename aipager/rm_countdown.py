@@ -394,8 +394,9 @@ def clock_eligible(*, tool_name: object, mode: object, suggestions: object,
                    agent_id: object, tool_input: object) -> bool:
     """Whether a PermissionRequest is Claude Code's risky-removal prompt
     with a countdown: Claude's own (no agent), Bash, in Full access or
-    Auto, with no permission suggestions (that ask never has one), for a
-    command that runs a removal. Never raises."""
+    Auto, with no permission suggestions (that ask never has one: an empty
+    list, or in Auto no such field at all), for a command that runs a
+    removal. Never raises."""
     try:
         if agent_id:
             return False
@@ -403,7 +404,12 @@ def clock_eligible(*, tool_name: object, mode: object, suggestions: object,
             return False
         if not (isinstance(mode, str) and mode in COUNTDOWN_MODES):
             return False
-        if not (isinstance(suggestions, list) and not suggestions):
+        if suggestions is None:
+            # Claude Code 2.1.358 sends no suggestions at all with it in Auto
+            # (an empty list before, and in Full access still): roadmap 8.156.
+            if mode != "auto":
+                return False
+        elif not (isinstance(suggestions, list) and not suggestions):
             return False
         if not isinstance(tool_input, dict):
             return False
@@ -437,6 +443,18 @@ def make_clock(command: object, arrived_wall: object) -> dict | None:
         return {"refuse_at": refuse_at, "command_sha": sha}
     except Exception:  # noqa: BLE001 - never raises
         return None
+
+
+def answered(holder: object) -> None:
+    """The hook of a prompt with a clock has its answer now: a dialog that
+    comes all the same (Auto, roadmap 8.156) starts its countdown now, so
+    Claude Code refuses no later than one countdown from here. Only ever
+    earlier than the clock said. Never raises."""
+    clock = clock_of(holder)
+    if clock is not None:
+        at = float(_now_wall()) + REFUSE_AFTER_SECONDS
+        if 0 < at < clock["refuse_at"]:
+            clock["refuse_at"] = at
 
 
 def valid_clock(clock: object) -> bool:

@@ -113,9 +113,11 @@ def test_a_question_beside_the_rm_is_refused(rig, mode):
 
 # -- criterion 10: an answer through a waiting hook is unaffected ----------------------------
 
-@pytest.mark.parametrize("mode", MODES)
-@pytest.mark.parametrize("verb", ["allow", "deny"])
+@pytest.mark.parametrize("mode,verb", [("bypassPermissions", "allow"),
+                                       ("bypassPermissions", "deny"), ("auto", "deny")])
 def test_rm_answered_through_its_waiting_hook(rig, mode, verb):
+    """In Auto its allow is seen through Claude Code's own dialog instead
+    (tests/integration/risky-allow-auto, roadmap 8.156)."""
     _agent, rm = overlap(rig, mode, rm_hook_waits=True)
     rig.tap(rm, verb)
     assert (decided(rig), rig.keys) == ([(REQ_RM, verb)], [])

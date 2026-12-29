@@ -55,6 +55,17 @@ def test_suggestions_not_an_empty_list_give_no_clock(suggestions):
     assert eligible(suggestions=suggestions) is False
 
 
+def test_auto_with_no_suggestions_field_at_all_has_a_clock():
+    """Claude Code 2.1.358 leaves the field out in Auto (roadmap 8.156)."""
+    assert eligible(mode="auto", suggestions=None) is True
+
+
+@pytest.mark.parametrize("suggestions", [[{"type": "addRules"}], {}, "", 0],
+                         ids=["a-rule", "dict", "str", "zero"])
+def test_auto_with_any_other_suggestions_has_none(suggestions):
+    assert eligible(mode="auto", suggestions=suggestions) is False
+
+
 @pytest.mark.parametrize("tool_input", [{"command": "ls"}, {"command": None}, {}, None,
                                         "rm -rf x", {"command": ["rm", "x"]}],
                          ids=["ls", "none-command", "empty", "none", "str", "list"])
@@ -87,3 +98,17 @@ def test_every_clock_prompt_is_a_candidate(rig, mode, command):
     perm = rig.sess.open_prompts()[0]
     assert rm_countdown.clock_of(perm) is not None
     assert prompt_stack.countdown_candidate(perm["tool_info"]["order"]) is True
+
+
+@pytest.mark.parametrize("suggestions,hook,seconds", [(None, True, 140.0), (None, False, 120.0),
+                                                      ([], True, 120.0)],
+                         ids=["auto-now", "auto-now-no-hook", "auto-before"])
+def test_the_countdown_starts_when_the_hooks_wait_ends(mk_bot, monkeypatch, run_async,
+                                                       suggestions, hook, seconds):
+    """Claude Code 2.1.358 draws the dialog in Auto after the hook, so the
+    time shown is a hook's wait later (roadmap 8.156)."""
+    monkeypatch.setattr(rm_countdown, "_now_wall", lambda: 1_800_000_000.0)
+    r = Rig(mk_bot, monkeypatch, run_async)
+    r.claude_bash("rm -rf /home/alice/app", mode="auto", suggestions=suggestions, hook=hook)
+    clock = rm_countdown.clock_of(r.sess.open_prompts()[0])
+    assert clock["refuse_at"] == 1_800_000_000.0 + seconds

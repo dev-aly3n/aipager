@@ -639,6 +639,9 @@
 {"k": "perm.needed", "src": "7c7a8e5c", "v": "Нужно твоё разрешение"}
 {"k": "perm.needs_input", "src": "f2444f6f", "v": "🔐 <b>{session}</b> · Ждёт твоего выбора"}
 {"k": "perm.no_questions", "src": "b2ab2b80", "v": "❓ <b>{session}</b> · Вопрос не пришёл"}
+{"k": "perm.risky_allow_gone", "src": "2044bc1e", "v": "⚠️ <b>{session}</b>: Claude Code больше не показывает этот вопрос, поэтому твоё разрешение не использовано."}
+{"k": "perm.risky_allow_open", "src": "e594cee1", "v": "⚠️ <b>{session}</b>: Claude Code не принял твоё разрешение, поэтому команда не выполнилась. Нажми «Разрешить» ещё раз или ответь в терминале."}
+{"k": "perm.risky_allow_unseen", "src": "0c1e1e10", "v": "⚠️ <b>{session}</b>: aipager не видит, принял ли Claude Code твоё разрешение, поэтому проверь этот запрос в терминале."}
 {"k": "perm.rm_clock", "src": "f104667b", "v": "⏱ Если никто не ответит, Claude Code сам отклонит этот запрос примерно в {time}."}
 {"k": "perm.rm_refused", "src": "cc0ae045", "v": "⏱ Claude Code сам отклонил этот запрос, потому что никто не ответил вовремя."}
 {"k": "perm.separate", "src": "2fe63d57", "v": "🔐 <b>{session}</b> · Нужно твоё разрешение"}
@@ -1132,6 +1135,7 @@
 {"k": "toast.retry_others_turn", "src": "b243bab8", "v": "Сейчас очередь другого человека: повтори, когда она закончится"}
 {"k": "toast.retry_prompt_open", "src": "2554567b", "v": "Сначала ответь на открытый запрос, потом повтори"}
 {"k": "toast.retry_retrying", "src": "b5a61b76", "v": "Отправляю повторно [{session}]"}
+{"k": "toast.risky_allow_sending", "src": "cfaceb35", "v": "Передаю твоё разрешение в Claude Code…"}
 {"k": "toast.rm_refusal_due", "src": "8beb5746", "v": "Claude Code вот-вот сам отклонит этот запрос, поэтому, если он ещё открыт, ответь в терминале."}
 {"k": "toast.send_failed", "src": "0fbea382", "v": "Не удалось отправить в {session}"}
 {"k": "toast.send_keys_failed", "src": "32458da9", "v": "Не удалось ввести ответ в Claude Code"}

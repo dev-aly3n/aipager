@@ -639,6 +639,9 @@
 {"k": "perm.needed", "src": "7c7a8e5c", "v": "Cần bạn cấp quyền"}
 {"k": "perm.needs_input", "src": "f2444f6f", "v": "🔐 <b>{session}</b> · Đang chờ bạn chọn"}
 {"k": "perm.no_questions", "src": "b2ab2b80", "v": "❓ <b>{session}</b> · Không nhận được câu hỏi"}
+{"k": "perm.risky_allow_gone", "src": "2044bc1e", "v": "⚠️ <b>{session}</b>: Claude Code không còn hiện câu hỏi này nên sự cho phép của bạn không được dùng."}
+{"k": "perm.risky_allow_open", "src": "e594cee1", "v": "⚠️ <b>{session}</b>: Claude Code không nhận sự cho phép của bạn nên lệnh chưa chạy. Hãy nhấn Cho phép lần nữa hoặc trả lời trong terminal."}
+{"k": "perm.risky_allow_unseen", "src": "0c1e1e10", "v": "⚠️ <b>{session}</b>: aipager không thấy được Claude Code có nhận sự cho phép của bạn hay không, nên hãy kiểm tra yêu cầu này trong terminal."}
 {"k": "perm.rm_clock", "src": "f104667b", "v": "⏱ Nếu không ai trả lời, Claude Code sẽ tự từ chối yêu cầu này vào khoảng {time}."}
 {"k": "perm.rm_refused", "src": "cc0ae045", "v": "⏱ Claude Code đã tự từ chối yêu cầu này vì không ai trả lời kịp."}
 {"k": "perm.separate", "src": "2fe63d57", "v": "🔐 <b>{session}</b> · Cần bạn cấp quyền"}
@@ -1132,6 +1135,7 @@
 {"k": "toast.retry_others_turn", "src": "b243bab8", "v": "Đang là lượt của người khác - hãy thử lại khi xong"}
 {"k": "toast.retry_prompt_open", "src": "2554567b", "v": "Hãy trả lời yêu cầu đang mở trước, rồi thử lại"}
 {"k": "toast.retry_retrying", "src": "b5a61b76", "v": "Đang gửi lại [{session}]"}
+{"k": "toast.risky_allow_sending", "src": "cfaceb35", "v": "Đang chuyển sự cho phép của bạn đến Claude Code…"}
 {"k": "toast.rm_refusal_due", "src": "8beb5746", "v": "Claude Code sắp tự từ chối yêu cầu này, nên hãy trả lời trong terminal nếu nó vẫn còn mở."}
 {"k": "toast.send_failed", "src": "0fbea382", "v": "Không gửi được đến {session}"}
 {"k": "toast.send_keys_failed", "src": "32458da9", "v": "Không gõ được câu trả lời vào Claude Code"}

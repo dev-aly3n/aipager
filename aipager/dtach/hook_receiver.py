@@ -2105,10 +2105,19 @@ class HookReceiver:
                         tool_name=tool_name, mode=msg.get("permission_mode"),
                         suggestions=suggestions, agent_id=perm_agent,
                         tool_input=tool_input):
+                    # In Auto (2.1.358, no suggestions field) the dialog and
+                    # its countdown start only once this hook is done, which
+                    # is its whole wait when nobody answers (roadmap 8.156).
+                    waits = (prompt_stack.REPLY_DEADLINE
+                             if suggestions is None and msg.get("aipager_reply_addr")
+                             else 0.0)
                     clock = rm_countdown.make_clock(tool_input.get("command"),
-                                                    rm_countdown._now_wall())
+                                                    rm_countdown._now_wall() + waits)
                     if clock is not None:
                         tool_info["rm_clock"] = clock
+                        called = sess_ref.removal_calls.get(clock["command_sha"])
+                        if called is not None:
+                            tool_info["rm_called"] = called
                 # design.md "answer PermissionRequest hooks with a
                 # decision instead of keystrokes": the hook offers a
                 # reply channel by embedding these two keys on the
@@ -2656,6 +2665,12 @@ class HookReceiver:
                 # (roadmap 8.102). Replaced, never kept from an older call.
                 tuid = _payload_tool_use_id(msg)
                 sess.last_parent_tool_use = (tool_name, tuid) if tuid else None
+                command = tool_input.get("command") if isinstance(tool_input, dict) else None
+                if rm_countdown.runs_removal(command):
+                    # When it was called, for the dialog it may open
+                    # (bot/risky_allow.py, roadmap 8.156).
+                    sess.note_removal_call(rm_countdown.command_sha(command),
+                                           sess.pending_tool_started_at)
                 # Ensure we're in BUSY state. A PreToolUse arriving while
                 # NOT already BUSY is background activity ONLY when there
                 # is actual evidence of an open background job —
@@ -2737,6 +2752,8 @@ class HookReceiver:
                          if _finishes_prompt(msg, tool_name, tool_input, p)]
                 sess.agent_tool_ended(msg.get("agent_id") or "",
                                       _payload_tool_use_id(msg))
+                for perm in ended:
+                    perm["ran"] = True  # its call was allowed (roadmap 8.156)
                 clocked = _clock_records(sess, ended)
                 if ended:
                     # Answered (in the terminal, if not by a tap): an old
@@ -2832,6 +2849,8 @@ class HookReceiver:
                          if _finishes_prompt(msg, tool_name, f_input, p)]
                 sess.agent_tool_ended(msg.get("agent_id") or "",
                                       _payload_tool_use_id(msg))
+                for perm in ended:
+                    perm["ran"] = True  # its call was allowed (roadmap 8.156)
                 clocked = _clock_records(sess, ended)
                 if ended and msg.get("agent_id"):
                     # An agent's, refused in the terminal: the agent goes on

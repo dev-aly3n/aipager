@@ -639,6 +639,9 @@
 {"k": "perm.needed", "src": "7c7a8e5c", "v": "İznin gerekiyor"}
 {"k": "perm.needs_input", "src": "f2444f6f", "v": "🔐 <b>{session}</b> · Seçimini bekliyor"}
 {"k": "perm.no_questions", "src": "b2ab2b80", "v": "❓ <b>{session}</b> · Soru gelmedi"}
+{"k": "perm.risky_allow_gone", "src": "2044bc1e", "v": "⚠️ <b>{session}</b>: Claude Code bu soruyu artık göstermiyor, yani iznin kullanılmadı."}
+{"k": "perm.risky_allow_open", "src": "e594cee1", "v": "⚠️ <b>{session}</b>: Claude Code iznini kabul etmedi, yani komut çalışmadı. Yeniden İzin ver'e dokun ya da terminalde yanıtla."}
+{"k": "perm.risky_allow_unseen", "src": "0c1e1e10", "v": "⚠️ <b>{session}</b>: aipager, Claude Code'un iznini kabul edip etmediğini göremiyor: bunu terminalde kontrol et."}
 {"k": "perm.rm_clock", "src": "f104667b", "v": "⏱ Kimse yanıtlamazsa Claude Code bu isteği {time} civarında kendisi reddeder."}
 {"k": "perm.rm_refused", "src": "cc0ae045", "v": "⏱ Kimse zamanında yanıtlamadığı için Claude Code bu isteği kendisi reddetti."}
 {"k": "perm.separate", "src": "2fe63d57", "v": "🔐 <b>{session}</b> · İznin gerekiyor"}
@@ -1132,6 +1135,7 @@
 {"k": "toast.retry_others_turn", "src": "b243bab8", "v": "Şu an başka birinin sırası: bitince tekrar dene"}
 {"k": "toast.retry_prompt_open", "src": "2554567b", "v": "Önce açık isteği yanıtla, sonra tekrar dene"}
 {"k": "toast.retry_retrying", "src": "b5a61b76", "v": "[{session}] tekrar gönderiliyor"}
+{"k": "toast.risky_allow_sending", "src": "cfaceb35", "v": "İznin Claude Code'a iletiliyor…"}
 {"k": "toast.rm_refusal_due", "src": "8beb5746", "v": "Claude Code bu isteği birazdan kendisi reddedecek; hâlâ açıksa terminalde yanıtla."}
 {"k": "toast.send_failed", "src": "0fbea382", "v": "{session} oturumuna gönderilemedi"}
 {"k": "toast.send_keys_failed", "src": "32458da9", "v": "Yanıt Claude Code'a yazılamadı"}

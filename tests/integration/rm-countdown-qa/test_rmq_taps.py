@@ -180,7 +180,7 @@ def test_rm_beside_a_parked_background_agent_is_refused(rig, mode):
     assert (rig.keys, toast(q)) == ([], UNKNOWN)
 
 
-@pytest.mark.parametrize("mode", CANDIDATE_MODES)
+@pytest.mark.parametrize("mode", ["bypassPermissions"])
 def test_once_the_other_closes_the_rm_is_answered_by_keys(rig, mode):
     """Boundary: the overlap ends when the agent's prompt is answered through
     its hook; the rm, now alone, is typed."""
@@ -192,12 +192,22 @@ def test_once_the_other_closes_the_rm_is_answered_by_keys(rig, mode):
 
 # -- criterion 10: answers through a waiting hook are unaffected --------------------------------
 
-@pytest.mark.parametrize("mode", CANDIDATE_MODES)
-@pytest.mark.parametrize("verb", ["allow", "deny"])
+@pytest.mark.parametrize("mode,verb", [("bypassPermissions", "allow"),
+                                       ("bypassPermissions", "deny"), ("auto", "deny")])
 def test_rm_with_its_hook_waiting_is_answered_through_the_hook(rig, mode, verb):
     _agent, rm = agent_gave_up_then_rm(rig, mode, rm_hook_gives_up=False)
     rig.tap(rm, verb)
     assert decided(rig) == [("req-rm", verb)]
+
+
+def test_rm_beside_an_agents_dialog_in_auto_takes_no_allow(rig):
+    """Claude Code would not take the hook's allow and draw the rm's dialog
+    where the agent's may be: nothing is sent, and Deny still works."""
+    _agent, rm = agent_gave_up_then_rm(rig, "auto", rm_hook_gives_up=False)
+    q = rig.tap(rm, "allow")
+    assert (decided(rig), rig.keys, toast(q)) == ([], [], UNKNOWN)
+    rig.tap(rm, "deny")
+    assert decided(rig) == [("req-rm", "deny")]
 
 
 @pytest.mark.parametrize("mode", CANDIDATE_MODES)
@@ -215,7 +225,7 @@ def test_parked_agent_beside_the_rm_is_answered_through_its_hook(rig, mode, verb
     assert decided(rig) == [("req-bg", verb)]
 
 
-@pytest.mark.parametrize("mode", CANDIDATE_MODES)
+@pytest.mark.parametrize("mode", ["bypassPermissions"])
 def test_hook_answer_closes_the_rm(rig, mode):
     _agent, rm = agent_gave_up_then_rm(rig, mode, rm_hook_gives_up=False)
     rig.tap(rm, "allow")
@@ -280,14 +290,16 @@ def test_an_agents_bash_in_a_candidate_mode_still_says_behind(rig, mode):
     assert toast(q) == BEHIND
 
 
-@pytest.mark.parametrize("mode", CANDIDATE_MODES)
+# In Auto an Allow is typed only after a look at Claude Code's own record:
+# tests/integration/risky-allow-auto (roadmap 8.156).
+@pytest.mark.parametrize("mode", ["bypassPermissions"])
 def test_a_lone_candidate_is_typed(rig, mode):
     rig.claude_bash("rm -rf /home/alice/app", hook=False, mode=mode)
     rig.tap(CARD, "allow")
     assert rig.keys == ["Enter"]
 
 
-@pytest.mark.parametrize("mode", CANDIDATE_MODES)
+@pytest.mark.parametrize("mode", ["bypassPermissions"])
 def test_a_lone_candidate_whose_hook_gave_up_is_typed(rig, mode):
     rig.claude_bash("rm -rf /home/alice/app", request_id="req-rm", mode=mode)
     rig.timeout("req-rm")

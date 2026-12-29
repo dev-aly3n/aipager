@@ -582,6 +582,24 @@ Claude's own Bash prompt in Full access or Auto is open beside another
 one, a tap that has to type keys says the "can't tell" line above, and
 Allow and Deny still work while the hook waits.
 
+In Auto, Claude Code does not take an Allow for such a removal from
+aipager's hook: it asks once more in its terminal. aipager then answers
+that question for you with its plain **Yes**, once, so the tap still
+works from your phone. The pop-up says `Passing your Allow to Claude
+Code…`, and about 2 seconds later the chat says it was allowed. aipager
+presses the key only after your tap, and only while Claude Code's own
+record shows a question that opened in answer to it (or in the same
+moment as this prompt). When it knows that another prompt or a message
+from another session may be on screen, it presses nothing and says so. The chat says "Allowed"
+only when the command ran, or the question went away after the key, or a
+question drawn together with the prompt (your own ask rule's, say) closed
+on aipager's answer;
+otherwise it says that the command hasn't run, that the question is gone,
+or that aipager can't see which, and the buttons stay. Deny needs none of
+this. When a background agent wants such a removal in Auto, Claude Code
+refuses it by itself and asks nobody. This covers Bash commands, not yet
+a Monitor's.
+
 **A message from another session.** When another Claude session sends
 this one a message and the two run in different permission modes (Full
 access and Ask, say), Claude Code holds it and asks in the terminal

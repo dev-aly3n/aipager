@@ -201,9 +201,10 @@ def test_a_hostile_line_is_escaped_quickly():
                  "<code>$" * 20000, "<code" + " " * 40000 + "$",
                  "<pre>$\n" * 20000, "<footer>" * 20000 + "$", "> " * 30000 + "```$",
                  "> " * 30000 + "x $", "1. " * 20000 + "$", " \t" * 30000 + "$"):
-        t0 = time.perf_counter()
+        # CPU time: a loaded machine can stop this process for seconds.
+        t0 = time.process_time()
         escape_dollars(text)
-        assert time.perf_counter() - t0 < 0.5, text[:20]
+        assert time.process_time() - t0 < 0.5, text[:20]
 
 
 # ---- the two payload builders and the plain-text fallback --------------------

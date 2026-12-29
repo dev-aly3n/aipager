@@ -1609,6 +1609,8 @@ _PROBE_WAIT_STEP = 0.2
 # session starts; lost ones are written again, for at most _ANSWERS_MAX_SECONDS.
 _ANSWERS_STEP = 0.05
 _ANSWERS_KEEP_STEPS = 8
+#: Seam: tests give the looks a clock of their own, never ``time`` itself.
+_answers_clock = time.monotonic
 _ANSWERS_MAX_SECONDS = 5.0
 
 
@@ -1630,8 +1632,8 @@ async def _keep_start_answers(name: str, trust: str | None, env: dict, cwd: str)
     answers in it."""
     from aipager import claude_bootstrap
     kept, seen = 0, None
-    until = time.monotonic() + _ANSWERS_MAX_SECONDS
-    while time.monotonic() < until:
+    until = _answers_clock() + _ANSWERS_MAX_SECONDS
+    while _answers_clock() < until:
         await asyncio.sleep(_ANSWERS_STEP)
         now = claude_bootstrap.global_config_stamp(env, cwd)    # before the read
         if now is None or now != seen:

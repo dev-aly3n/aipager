@@ -48,8 +48,15 @@ def rm_parked(r, mode):
     r.claude_bash("rm -rf build/", request_id="req-rm", mode=mode)
 
 
+def by_hook(mode):
+    """The answer the waiting hook alone gives: in Auto Claude Code takes
+    only its deny (an allow is seen through its dialog, roadmap 8.156)."""
+    return "deny" if mode == "auto" else "allow"
+
+
 def close_rm_by_hook(r):
-    r.tap(CARD, "allow", uid=OWNER_ID)
+    order = r.sess.open_prompts()[0]["tool_info"]["order"]
+    r.tap(CARD, by_hook(order["mode"]), uid=OWNER_ID)
 
 
 # -- the rm first, the refused Write after ---------------------------------------------
@@ -86,7 +93,7 @@ def test_the_rm_closes_through_its_hook(drig, mode):
     write_request(drig)
     close_rm_by_hook(drig)
     assert [(r["request_id"], d["behavior"]) for r, d in drig.decisions] == [
-        ("req-rm", "allow")]
+        ("req-rm", by_hook(mode))]
 
 
 @pytest.mark.parametrize("mode", MODES)
@@ -141,5 +148,5 @@ def test_older_auto_deny_types_its_escape_when_the_rm_closes(drig, mode):
     write_behind_question_then_rm(drig, mode)
     close_rm = [m["msg_id"] for m in drig.prompt_messages()
                 if m["msg_id"] != CARD][-1]
-    drig.tap(close_rm, "allow", uid=OWNER_ID)
+    drig.tap(close_rm, by_hook(mode), uid=OWNER_ID)
     assert drig.keys == ["Escape"]

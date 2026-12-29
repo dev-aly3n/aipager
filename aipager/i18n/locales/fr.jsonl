@@ -639,6 +639,9 @@
 {"k": "perm.needed", "src": "7c7a8e5c", "v": "A besoin de votre autorisation"}
 {"k": "perm.needs_input", "src": "f2444f6f", "v": "🔐 <b>{session}</b> · Attend votre choix"}
 {"k": "perm.no_questions", "src": "b2ab2b80", "v": "❓ <b>{session}</b> · Aucune question n'est arrivée"}
+{"k": "perm.risky_allow_gone", "src": "2044bc1e", "v": "⚠️ <b>{session}</b>: Claude Code n'affiche plus cette question, votre autorisation n'a donc pas servi."}
+{"k": "perm.risky_allow_open", "src": "e594cee1", "v": "⚠️ <b>{session}</b>: Claude Code n'a pas pris votre autorisation, la commande n'a donc pas été exécutée. Touchez à nouveau Autoriser ou répondez dans le terminal."}
+{"k": "perm.risky_allow_unseen", "src": "0c1e1e10", "v": "⚠️ <b>{session}</b>: aipager ne peut pas voir si Claude Code a pris votre autorisation : vérifiez dans le terminal."}
 {"k": "perm.rm_clock", "src": "f104667b", "v": "⏱ Si personne ne répond, Claude Code refusera cette demande de lui-même vers {time}."}
 {"k": "perm.rm_refused", "src": "cc0ae045", "v": "⏱ Claude Code a refusé cette demande de lui-même, car personne n'a répondu à temps."}
 {"k": "perm.separate", "src": "2fe63d57", "v": "🔐 <b>{session}</b> · A besoin de votre autorisation"}
@@ -1132,6 +1135,7 @@
 {"k": "toast.retry_others_turn", "src": "b243bab8", "v": "C'est le tour d'une autre personne : réessayez quand il sera fini"}
 {"k": "toast.retry_prompt_open", "src": "2554567b", "v": "Répondez d'abord à la demande ouverte, puis réessayez"}
 {"k": "toast.retry_retrying", "src": "b5a61b76", "v": "Nouvel envoi [{session}]"}
+{"k": "toast.risky_allow_sending", "src": "cfaceb35", "v": "Transmission de votre autorisation à Claude Code…"}
 {"k": "toast.rm_refusal_due", "src": "8beb5746", "v": "Claude Code va refuser cette demande de lui-même d'un instant à l'autre : répondez dans le terminal si elle est encore ouverte."}
 {"k": "toast.send_failed", "src": "0fbea382", "v": "Impossible d'envoyer à {session}"}
 {"k": "toast.send_keys_failed", "src": "32458da9", "v": "Impossible de taper la réponse dans Claude Code"}

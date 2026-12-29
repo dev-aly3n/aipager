@@ -71,7 +71,7 @@ from aipager.team import (
 # now. Re-export the names this module uses internally so the
 # TelegramBot class body below (and any external consumers like the
 # tests) keeps working without changes.
-from aipager.bot import rm_refusal, stop_text
+from aipager.bot import risky_allow, rm_refusal, stop_text
 from aipager.bot.dashboard import ALREADY_ANSWERED, PINNED_ANSWER_VERB, open_prompt_tokens
 from aipager.bot.flood import MUTE, clear_time
 from aipager.bot.transport import (  # noqa: F401
@@ -359,6 +359,30 @@ RM_REFUSAL_DUE = Msg(
     "is still open.",
     note="Pop-up: a tap in the last moments of Claude Code's own 2-minute limit on a "
          "risky removal; nothing was typed and no answer was sent")
+RISKY_ALLOW_SENDING = Msg(
+    "toast.risky_allow_sending", "Passing your Allow to Claude Code…",
+    note="Pop-up right after Allow on a risky removal in Auto: Claude Code asks once more "
+         "in its terminal and aipager answers it, about 2 seconds")
+RISKY_ALLOW_OPEN = Msg(
+    "perm.risky_allow_open",
+    "⚠️ <b>{session}</b>: Claude Code didn't take your Allow, so the command hasn't run. "
+    "Tap Allow again, or answer it in the terminal.",
+    note="HTML. In the chat after Allow on a risky removal in Auto: Claude Code still "
+         "shows its question; the prompt's buttons stay", eg={"session": "x1"})
+RISKY_ALLOW_GONE = Msg(
+    "perm.risky_allow_gone",
+    "⚠️ <b>{session}</b>: Claude Code no longer shows this question, so your Allow wasn't "
+    "used.",
+    note="HTML. In the chat after Allow on a risky removal in Auto: the question closed "
+         "before the answer reached it (answered in the terminal, or the turn was "
+         "stopped)", eg={"session": "x1"})
+RISKY_ALLOW_UNSEEN = Msg(
+    "perm.risky_allow_unseen",
+    "⚠️ <b>{session}</b>: aipager can't see whether Claude Code took your Allow, so check "
+    "this one in the terminal.",
+    note="HTML. In the chat after Allow on a risky removal in Auto: aipager could not "
+         "read Claude Code's state, so it does not know whether the command was allowed",
+    eg={"session": "x1"})
 CANT_STOP = Msg("toast.cant_stop", "You can't stop this session.",
                 note="Pop-up: the person may not stop this session")
 NOT_HERE = Msg("toast.session_not_here", "That session isn't running here.",
@@ -2274,6 +2298,28 @@ class CallbackDispatchMixin:
             if ok:
                 await _sleep(0.1)
                 ok = await inject.send_keys(session_name, "Enter")
+        elif action in ("allow", "allow_always") and risky_allow.applies(perm):
+            # Claude Code's risky-removal question in Auto (roadmap 8.156)
+            # does not take the hook's allow: its own dialog is answered,
+            # and "Allowed" is said only once Claude Code took it.
+            via = await self._allow_risky_removal(query, person, sess, perm)
+            if not via:
+                return
+            verb = ACTION_VERBS["allow"]
+            decision = "allow"
+            if action == "allow_always":  # it never offers a standing rule
+                answer_text = person.text(ALWAYS_DEGRADED, session=sess.label)
+            if not risky_allow.still_listed(sess, perm):
+                # The command ended while the answer was seen through: its
+                # hook closed the prompt and the session went on. Only the
+                # answer's own record is left to write.
+                await self._safe_answer(query, answer_text or person.text(
+                    VERB_TOAST, verb=Safe(card_rows.verb_text(person, verb, "text")),
+                    session=sess.label))
+                await self._record_prompt_answer(
+                    sess, perm, verb, member, via, decision=decision,
+                    reply_to=getattr(query.message, "message_id", None))
+                return
         elif action == "allow":
             verb = ACTION_VERBS[action]
             decision = "allow"
@@ -2613,6 +2659,51 @@ class CallbackDispatchMixin:
         except Exception:
             log.debug("[%s] could not annotate the retry card",
                       sess.label, exc_info=True)
+
+    async def _allow_risky_removal(self, query, person, sess, perm) -> str:
+        """Allow Claude Code's risky-removal question in Auto (roadmap
+        8.156, :mod:`aipager.bot.risky_allow`). Returns the audit's ``via``
+        once Claude Code took the answer; ``""`` when it did not: the chat
+        is told, nothing is recorded and the buttons stay.
+
+        Seeing it through takes about 2 seconds, longer than a pop-up may
+        wait, so the pop-up says at once that the answer is on its way and
+        what came of it is a message."""
+        sending = person.text(RISKY_ALLOW_SENDING)
+
+        async def send(reply) -> bool:
+            try:
+                sent = hook_reply.send_decision(reply, hook_reply.allow_decision())
+            except Exception:  # noqa: BLE001 - as for any other prompt
+                return False
+            if sent:
+                await self._safe_answer(query, sending)
+            return sent
+
+        outcome = None
+        if perm.get("hook_reply"):
+            outcome = await risky_allow.answer_hook(sess, perm, send)
+        if outcome is None:
+            if await self._keys_refused(query, person, sess, perm):
+                return ""
+            outcome = await risky_allow.answer_dialog(
+                sess, perm, lambda: self._safe_answer(query, sending))
+        log.info("[%s] Allow on a risky removal in Auto: %s", sess.label, outcome)
+        if outcome == risky_allow.ORDER:  # nothing was sent, no pop-up yet
+            await self._safe_answer(query, person.text(PROMPT_ORDER_UNKNOWN))
+            return ""
+        if outcome in risky_allow.ALLOWED:
+            return "hook_decision" if outcome == risky_allow.TAKEN else "keystroke_fallback"
+        line = {risky_allow.OPEN: RISKY_ALLOW_OPEN,
+                risky_allow.GONE: RISKY_ALLOW_GONE}.get(outcome, RISKY_ALLOW_UNSEEN)
+        try:
+            await send_text(self._app.bot, resolve_chat_id(sess),
+                            i18n.for_sess(sess).html(line, session=sess.label),
+                            parse_mode="HTML",
+                            reply_to_message_id=getattr(query.message, "message_id", None))
+        except Exception:
+            log.debug("[%s] risky Allow line not sent", sess.label, exc_info=True)
+        return ""
 
     async def _typed_allow_refused(self, query, person, sess, perm) -> bool:
         """Refuse an Allow that would be typed into Claude Code's Auto-mode

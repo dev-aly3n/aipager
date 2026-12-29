@@ -639,6 +639,9 @@
 {"k": "perm.needed", "src": "7c7a8e5c", "v": "Necesita tu permiso"}
 {"k": "perm.needs_input", "src": "f2444f6f", "v": "🔐 <b>{session}</b> · Esperando que elijas"}
 {"k": "perm.no_questions", "src": "b2ab2b80", "v": "❓ <b>{session}</b> · No llegó ninguna pregunta"}
+{"k": "perm.risky_allow_gone", "src": "2044bc1e", "v": "⚠️ <b>{session}</b>: Claude Code ya no muestra esta pregunta, así que tu «Permitir» no se usó."}
+{"k": "perm.risky_allow_open", "src": "e594cee1", "v": "⚠️ <b>{session}</b>: Claude Code no aceptó tu «Permitir», así que el comando no se ejecutó. Toca Permitir otra vez o responde en la terminal."}
+{"k": "perm.risky_allow_unseen", "src": "0c1e1e10", "v": "⚠️ <b>{session}</b>: aipager no puede ver si Claude Code aceptó tu «Permitir», así que revísalo en la terminal."}
 {"k": "perm.rm_clock", "src": "f104667b", "v": "⏱ Si nadie responde, Claude Code rechazará esta solicitud por su cuenta hacia las {time}."}
 {"k": "perm.rm_refused", "src": "cc0ae045", "v": "⏱ Claude Code rechazó esta solicitud por su cuenta porque nadie respondió a tiempo."}
 {"k": "perm.separate", "src": "2fe63d57", "v": "🔐 <b>{session}</b> · Necesita tu permiso"}
@@ -1132,6 +1135,7 @@
 {"k": "toast.retry_others_turn", "src": "b243bab8", "v": "Ahora es el turno de otra persona: reintenta cuando termine"}
 {"k": "toast.retry_prompt_open", "src": "2554567b", "v": "Primero responde a la solicitud abierta y luego reintenta"}
 {"k": "toast.retry_retrying", "src": "b5a61b76", "v": "Volviendo a enviar [{session}]"}
+{"k": "toast.risky_allow_sending", "src": "cfaceb35", "v": "Pasando tu «Permitir» a Claude Code…"}
 {"k": "toast.rm_refusal_due", "src": "8beb5746", "v": "Claude Code está por rechazar esta solicitud por su cuenta, así que respóndela en la terminal si sigue abierta."}
 {"k": "toast.send_failed", "src": "0fbea382", "v": "No se pudo enviar a {session}"}
 {"k": "toast.send_keys_failed", "src": "32458da9", "v": "No se pudo escribir la respuesta en Claude Code"}
