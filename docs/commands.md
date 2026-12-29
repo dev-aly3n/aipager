@@ -588,9 +588,9 @@ that question for you with its plain **Yes**, once, so the tap still
 works from your phone. The pop-up says `Passing your Allow to Claude
 Code…`, and about 2 seconds later the chat says it was allowed. aipager
 presses the key only after your tap, and only while Claude Code's own
-record shows a question that opened in answer to it (or together with
-this prompt). When another prompt or a message from another session may
-be on screen, it presses nothing and says so. The chat says "Allowed"
+record shows a question that opened in answer to it (or in the same
+moment as this prompt). When it knows that another prompt or a message
+from another session may be on screen, it presses nothing and says so. The chat says "Allowed"
 only when the command ran or the question went away after the key;
 otherwise it says that the command hasn't run, that the question is gone,
 or that aipager can't see which, and the buttons stay. Deny needs none of

@@ -20,9 +20,17 @@ UNSEEN = "aipager can't see whether Claude Code took your Allow"
 ORDER = "aipager can't tell which prompt Claude Code is showing first"
 
 
-def ask(env, **kw):
+def call(env, command=RM, tuid="toolu_p1"):
+    """The call's PreToolUse, which Claude Code runs before any question."""
+    env.hook("PreToolUse", tool_name="Bash", tool_use_id=tuid,
+             tool_input={"command": command, "description": command})
+
+
+def ask(env, *, called=True, **kw):
     kw.setdefault("mode", "auto")
     kw.setdefault("suggestions", None)  # as 2.1.358 sends it in Auto
+    if called:
+        call(env, kw.get("command", RM), kw.get("tool_use_id", "toolu_p1"))
     env.rm(**kw)
 
 
@@ -396,9 +404,11 @@ def test_a_call_that_ran_right_before_the_write_gets_no_enter(env, monkeypatch):
 
 def two(env, *, other_hook=True):
     """Claude's rm and a second one, both asked at once."""
-    ask(env, request_id="req-1")
-    ask(env, command="rm -rf dist/", tool_use_id="toolu_p2", request_id="req-2",
-        hook=other_hook)
+    call(env)
+    call(env, "rm -rf dist/", "toolu_p2")
+    ask(env, called=False, request_id="req-1")
+    ask(env, called=False, command="rm -rf dist/", tool_use_id="toolu_p2",
+        request_id="req-2", hook=other_hook)
 
 
 def test_the_other_one_still_waiting_on_its_hook_is_no_obstacle(env):
@@ -562,7 +572,7 @@ def test_a_late_allow_whose_dialog_goes_away_first_is_not_allowed(env):
 def test_a_hook_that_took_nothing_goes_on_as_a_late_allow(env):
     env.rig.hook_ok = False
     ask(env)
-    env.claude.open()
+    env.claude.open()  # beside the hook
     env.claude.t = 5.0
     env.rig.tap(CARD, "allow")
     assert env.claude.enters == [5.0] and len(allowed(env)) == 1
@@ -579,21 +589,141 @@ def test_a_hook_whose_end_was_never_told_goes_on_as_a_late_allow(env):
     assert len(allowed(env)) == 1
 
 
-@pytest.mark.parametrize("opened,typed", [(0.5, True), (20.5, True), (-5.0, False), (40.0, False)],
-                         ids=["as-shown", "after-the-hook", "before", "much-later"])
+@pytest.mark.parametrize("opened,typed", [(-1.0, True), (1.0, True), (-3.0, False), (3.0, False)],
+                         ids=["just-before", "just-after", "before", "later"])
 def test_a_prompt_a_restart_brought_back_answers_only_its_own_dialog(
         env, mk_bot, monkeypatch, run_async, opened, typed):
+    """Its countdown starts when its hook gives up, and so does the dialog."""
     env.call()
     ask(env)
     again = restart(env, mk_bot, monkeypatch, run_async)
     perm = again.rig.sess.open_prompts()[0]
     assert risky_allow.applies(perm) is True
-    env.claude.opened = perm["shown_wall"] + opened
-    env.claude.wall = lambda: perm["shown_wall"] + 60.0 + env.claude.t
-    monkeypatch.setattr(risky_allow, "_now_wall", env.claude.wall)
+    starts = perm["tool_info"]["rm_clock"]["refuse_at"] - 120.0
+    env.claude.opened = starts + opened
+    monkeypatch.setattr(risky_allow, "_now_wall", lambda: starts + 30.0 + env.claude.t)
     again.rig.tap(CARD, "allow")
     assert bool(env.claude.enters) is typed
     assert bool(allowed(env)) is typed
+
+
+def test_after_a_restart_a_dialog_beside_a_waiting_hook_is_not_known(
+        env, mk_bot, monkeypatch, run_async):
+    """Its hook still waits, so the dialog on screen is not proven its own."""
+    env.call()
+    ask(env)
+    again = restart(env, mk_bot, monkeypatch, run_async)
+    perm = again.rig.sess.open_prompts()[0]
+    starts = perm["tool_info"]["rm_clock"]["refuse_at"] - 120.0
+    env.claude.opened = starts - 1.0
+    monkeypatch.setattr(risky_allow, "_now_wall", lambda: starts - 0.5 + env.claude.t)
+    q = again.rig.tap(CARD, "allow")
+    assert answers(q)[0].startswith(ORDER)
+    assert again.rig.decisions == [] and env.claude.enters == []
+
+
+def test_a_question_whose_hook_never_waited_has_its_dialog_right_after(env):
+    ask(env, hook=False)
+    env.claude.open()
+    env.claude.opened += 1.0
+    env.claude.t = 5.0
+    env.rig.tap(CARD, "allow")
+    assert env.claude.enters == [5.0] and len(allowed(env)) == 1
+
+
+# -- the moments a dialog may have opened in --------------------------------------------
+
+def shift(perm, called, arrived):
+    """The call's PreToolUse and its question came this long ago."""
+    perm["tool_info"]["rm_called"] -= called
+    perm["tool_info"]["order"]["arrived"] -= arrived
+
+
+def test_a_slow_hook_does_not_hide_its_own_dialog(env):
+    """A loaded machine: the dialog drew 4 s before its hook reached aipager."""
+    ask(env)
+    shift(env.rig.sess.open_prompts()[0], 4.2, 0.0)
+    env.claude.open()
+    env.claude.opened -= 4.0
+    closing_on_the_answer(env, env.claude.close)
+    env.rig.tap(CARD, "allow")
+    assert [a["via"] for a in allowed(env)] == ["hook_decision"]
+
+
+@pytest.mark.parametrize("late", [False, True], ids=["hook", "late"])
+def test_a_dialog_just_before_the_call_is_not_its_own(env, late):
+    """Another session's message, held 1 s before the rm was even called."""
+    ask(env, request_id="req-1")
+    if late:
+        env.rig.timeout("req-1")
+        env.rig.sess.open_prompts()[0]["tool_info"]["order"]["timed_out_at"] += 20.0
+    env.claude.open()
+    env.claude.opened -= 1.0
+    env.claude.t = 25.0 if late else 0.0
+    q = env.rig.tap(CARD, "allow")
+    assert answers(q)[0].startswith(ORDER)
+    assert env.rig.decisions == [] and env.claude.enters == [] and allowed(env) == []
+
+
+def test_a_dialog_beside_a_call_nobody_saw_is_not_taken_for_its_own(env):
+    """aipager started between the call and its question."""
+    ask(env, called=False)
+    env.claude.open()
+    q = env.rig.tap(CARD, "allow")
+    assert answers(q)[0].startswith(ORDER) and env.rig.decisions == []
+
+
+def test_only_calls_that_run_a_removal_are_noted_and_few(env):
+    call(env, "ls", "toolu_ls")
+    assert env.rig.sess.removal_calls == {}
+    for n in range(12):
+        call(env, f"rm -rf d{n}", f"toolu_{n}")
+    assert len(env.rig.sess.removal_calls) == 8
+    call(env, "rm -rf d11", "toolu_again")
+    assert len(env.rig.sess.removal_calls) == 8
+
+
+def test_a_dialog_that_came_after_aipager_gave_up_waiting_can_still_be_answered(env):
+    env.claude.ignores_the_hook(delay=6.0)
+    ask(env)
+    env.claude.t = 3.0
+    env.rig.tap(CARD, "allow")
+    assert allowed(env) == [] and any(UNSEEN in t for t in lines(env))
+    env.claude.t = 9.5
+    env.claude.opened = env.claude.wall()  # drawn 6.5 s after the answer
+    env.claude.t = 14.0
+    env.rig.tap(CARD, "allow")
+    assert len(env.claude.enters) == 1 and len(allowed(env)) == 1
+
+
+def test_a_dialog_long_after_the_answer_is_not_its_own(env):
+    ask(env)
+    env.rig.tap(CARD, "allow")
+    env.claude.t = 30.0
+    env.claude.open()
+    q = env.rig.tap(CARD, "allow")
+    assert answers(q)[0].startswith(ORDER) and env.claude.enters == []
+
+
+def test_an_answer_that_was_not_taken_moves_the_refusal_time(env):
+    env.claude.ignores_the_hook()
+    env.claude.on_enter = env.claude.stay
+    ask(env)
+    clock = env.rig.sess.open_prompts()[0]["tool_info"]["rm_clock"]
+    assert clock["refuse_at"] == env.wall.t + 140.0
+    env.wall.t += 5.0
+    env.rig.tap(CARD, "allow")
+    assert clock["refuse_at"] == env.wall.t + 120.0
+
+
+def test_an_answer_never_moves_the_refusal_time_back(env):
+    env.claude.ignores_the_hook()
+    env.claude.on_enter = env.claude.stay
+    ask(env, suggestions=())
+    clock = env.rig.sess.open_prompts()[0]["tool_info"]["rm_clock"]
+    env.wall.t += 5.0
+    env.rig.tap(CARD, "allow")
+    assert clock["refuse_at"] == env.wall.t + 115.0
 
 
 # -- only that question ------------------------------------------------------------------

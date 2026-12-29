@@ -2115,6 +2115,9 @@ class HookReceiver:
                                                     rm_countdown._now_wall() + waits)
                     if clock is not None:
                         tool_info["rm_clock"] = clock
+                        called = sess_ref.removal_calls.get(clock["command_sha"])
+                        if called is not None:
+                            tool_info["rm_called"] = called
                 # design.md "answer PermissionRequest hooks with a
                 # decision instead of keystrokes": the hook offers a
                 # reply channel by embedding these two keys on the
@@ -2662,6 +2665,12 @@ class HookReceiver:
                 # (roadmap 8.102). Replaced, never kept from an older call.
                 tuid = _payload_tool_use_id(msg)
                 sess.last_parent_tool_use = (tool_name, tuid) if tuid else None
+                command = tool_input.get("command") if isinstance(tool_input, dict) else None
+                if rm_countdown.runs_removal(command):
+                    # When it was called, for the dialog it may open
+                    # (bot/risky_allow.py, roadmap 8.156).
+                    sess.note_removal_call(rm_countdown.command_sha(command),
+                                           sess.pending_tool_started_at)
                 # Ensure we're in BUSY state. A PreToolUse arriving while
                 # NOT already BUSY is background activity ONLY when there
                 # is actual evidence of an open background job —

@@ -445,6 +445,18 @@ def make_clock(command: object, arrived_wall: object) -> dict | None:
         return None
 
 
+def answered(holder: object) -> None:
+    """The hook of a prompt with a clock has its answer now: a dialog that
+    comes all the same (Auto, roadmap 8.156) starts its countdown now, so
+    Claude Code refuses no later than one countdown from here. Only ever
+    earlier than the clock said. Never raises."""
+    clock = clock_of(holder)
+    if clock is not None:
+        at = float(_now_wall()) + REFUSE_AFTER_SECONDS
+        if 0 < at < clock["refuse_at"]:
+            clock["refuse_at"] = at
+
+
 def valid_clock(clock: object) -> bool:
     """Whether *clock* is a well-formed ``rm_clock``: exactly its two
     keys, a finite positive ``refuse_at`` (not a bool) and a 64-character

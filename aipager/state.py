@@ -722,6 +722,10 @@ class TrackedSession:
     # for its prompt when the names match. None when that PreToolUse had
     # no id. Transient.
     last_parent_tool_use: tuple[str, str] | None = None
+    # Roadmap 8.156: when Claude's own latest calls that run ``rm`` or
+    # ``rmdir`` had their PreToolUse, ``{command sha: monotonic}``: a dialog
+    # drawn beside such a call's hook opened after it. Transient.
+    removal_calls: dict = field(default_factory=dict, repr=False)
     # Roadmap 8.120: each agent's tool calls between their PreToolUse and
     # their end, ``{agent_id: {tool_use_id: (tool_name, input_digest)}}``:
     # an agent's PermissionRequest that carries no id of its own takes the
@@ -3409,6 +3413,14 @@ class TrackedSession:
             self.pending_digests.discard(digest)
         if selected_wall > self.answer_delivered_wall:
             self.answer_delivered_wall = selected_wall
+
+    def note_removal_call(self, command_sha: str, at: float) -> None:
+        """Claude's own call that runs a removal had its PreToolUse at *at*
+        (``removal_calls``; the newest eight are kept)."""
+        self.removal_calls.pop(command_sha, None)
+        self.removal_calls[command_sha] = at
+        while len(self.removal_calls) > 8:
+            del self.removal_calls[next(iter(self.removal_calls))]
 
     def mark_prompt_closed(self, msg_id: object) -> None:
         """Record that the prompt shown on message *msg_id* is closed
