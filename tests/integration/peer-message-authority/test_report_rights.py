@@ -614,3 +614,18 @@ def test_a_report_the_hook_cannot_read_a_snapshot_for_writes_nothing():
     ps.hold_wake_in_job(R, _shell_text("toolu_a1"))
     assert ps.read_snapshot(R) is None
 
+
+
+
+def test_a_report_after_the_owner_typed_into_an_admins_job(s):
+    """Typed while the admin's job is open, the prompt runs as a queued
+    message's own turn: the admin's report is held by its own rule."""
+    fs._telegram(s, "start it", "admin", 2)
+    text = _shell_text(_bg(s))
+    fs._stop(s, job=True)
+    fs._typed(s, "status?")
+    assert s.tool("Bash", RISKY) is None
+    s.says()
+    fs._stop(s, job=True)
+    _wake(s, text)
+    assert s.tool("Bash", RISKY) is not None
