@@ -85,6 +85,9 @@ RAN_SECONDS = 1.5
 SAME_MOMENT_SECONDS = 1.5
 #: aipager's own handling of a hook lags it by a little (a busy event loop).
 HOOK_LAG_SECONDS = 0.5
+#: A call's PreToolUse is at most this long before its PermissionRequest; an
+#: older stamp is an earlier call's of the same command.
+CALL_SECONDS = 10.0
 #: A dialog that opens this soon after an answer from here is the answered
 #: question's: also one that came after :data:`APPEAR_SECONDS`.
 ANSWER_SECONDS = 15.0
@@ -153,10 +156,12 @@ def _hook_over_at(perm) -> float | None:
 def _beside(perm, opened: float) -> bool:
     """Whether the dialog that opened at *opened* was drawn beside *perm*'s
     hook: after the call's PreToolUse and before its PermissionRequest was
-    here. False when the first is not known (never a guess)."""
+    here. False when the first is not known, or too old to be this call's
+    (never a guess)."""
     called = _wall((perm.get("tool_info") or {}).get("rm_called"))
     arrived = _wall(_order(perm).get("arrived"))
     return (called is not None and arrived is not None
+            and arrived - called <= CALL_SECONDS
             and called - HOOK_LAG_SECONDS <= opened <= arrived + HOOK_LAG_SECONDS)
 
 
@@ -243,7 +248,7 @@ async def answer_hook(sess, perm, send) -> str | None:
         entry = await _record(sess)
         opened = _opening(entry)
         if beside and _readable(entry) and opened != before:
-            return TAKEN  # up beside the hook, gone on its answer
+            return await _went_away(sess, perm, before)
         if opened is not None:
             # One drawn beside the hook may be closing right now: never
             # typed into before the settle time has passed since the answer.
@@ -280,6 +285,15 @@ async def _ran_or(sess, perm, otherwise: str) -> str:
     return TAKEN
 
 
+async def _went_away(sess, perm, opened: float) -> str:
+    """The dialog that was up beside *perm*'s hook went away on the hook's
+    answer: taken, when it can only have been this prompt's; else only the
+    call's own end proves it."""
+    if still_listed(sess, perm) and _others_quiet(sess, perm, opened):
+        return TAKEN
+    return await _ran_or(sess, perm, GONE)
+
+
 async def _press(sess, perm, opened: float, *, not_before: float, beside: bool) -> str:
     """One Enter into the dialog that opened at *opened* (wall clock), once
     it has settled. *beside*: it was up beside the hook when the hook was
@@ -292,7 +306,7 @@ async def _press(sess, perm, opened: float, *, not_before: float, beside: bool) 
                 and _others_quiet(sess, perm, opened) and await same())
 
     async def vanished() -> str:
-        return TAKEN if beside and still_listed(sess, perm) else await _ran_or(sess, perm, GONE)
+        return await (_went_away(sess, perm, opened) if beside else _ran_or(sess, perm, GONE))
 
     settled = _now_mono() + min(SETTLE_SECONDS,
                                 max(0.0, opened + SETTLE_SECONDS - _now_wall()))

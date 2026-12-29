@@ -673,6 +673,58 @@ def test_a_dialog_beside_a_call_nobody_saw_is_not_taken_for_its_own(env):
     assert answers(q)[0].startswith(ORDER) and env.rig.decisions == []
 
 
+def test_an_earlier_call_of_the_same_command_does_not_count(env):
+    """This call's PreToolUse never reached aipager, the same command's of
+    5 minutes ago did: a held message in between is not its dialog."""
+    call(env)
+    env.rig.sess.removal_calls = {k: v - 300.0 for k, v in env.rig.sess.removal_calls.items()}
+    ask(env, called=False)
+    env.claude.open()
+    env.claude.opened -= 60.0
+    q = env.rig.tap(CARD, "allow")
+    assert answers(q)[0].startswith(ORDER)
+    assert env.rig.decisions == [] and allowed(env) == []
+
+
+def test_the_same_command_again_counts_from_its_latest_call(env):
+    call(env)
+    env.rig.sess.removal_calls = {k: v - 300.0 for k, v in env.rig.sess.removal_calls.items()}
+    ask(env)
+    env.claude.open()
+    closing_on_the_answer(env, env.claude.close)
+    env.rig.tap(CARD, "allow")
+    assert [a["via"] for a in allowed(env)] == ["hook_decision"]
+
+
+@pytest.mark.parametrize("when", ["at-once", "later"])
+def test_a_dialog_that_may_be_an_agents_proves_nothing_by_going_away(env, when):
+    """An agent's prompt came up in the same moment, its hook gave up."""
+    env.rig.launch(BG)
+    call(env)
+    env.rig.agent_bash(BG, "make", request_id="req-bg")
+    ask(env, called=False)
+    env.rig.timeout("req-bg")
+    env.claude.open()
+    if when == "at-once":
+        closing_on_the_answer(env, env.claude.close)
+    else:
+        env.claude.after(0.5, env.claude.close)
+    rm = [m["msg_id"] for m in env.rig.prompt_messages()][-1]
+    env.rig.tap(rm, "allow")
+    assert [d["behavior"] for _r, d in env.rig.decisions] == ["allow"]
+    assert env.claude.enters == [] and allowed(env) == []
+    assert any(GONE in t for t in lines(env))
+
+
+def test_a_dialog_up_before_the_first_answer_does_not_count_on_the_second_tap(env):
+    ask(env)
+    env.rig.tap(CARD, "allow")   # no dialog came: "can't see"
+    env.claude.opened = risky_allow._wall(
+        env.rig.sess.open_prompts()[0]["risky_answered"]) - 3.0
+    q = env.rig.tap(CARD, "allow")
+    assert answers(q)[0].startswith(ORDER) and env.claude.enters == []
+
+
 def test_only_calls_that_run_a_removal_are_noted_and_few(env):
     call(env, "ls", "toolu_ls")
     assert env.rig.sess.removal_calls == {}

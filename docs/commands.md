@@ -591,7 +591,9 @@ presses the key only after your tap, and only while Claude Code's own
 record shows a question that opened in answer to it (or in the same
 moment as this prompt). When it knows that another prompt or a message
 from another session may be on screen, it presses nothing and says so. The chat says "Allowed"
-only when the command ran or the question went away after the key;
+only when the command ran, or the question went away after the key, or a
+question drawn together with the prompt (your own ask rule's, say) closed
+on aipager's answer;
 otherwise it says that the command hasn't run, that the question is gone,
 or that aipager can't see which, and the buttons stay. Deny needs none of
 this. When a background agent wants such a removal in Auto, Claude Code
