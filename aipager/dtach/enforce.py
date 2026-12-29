@@ -2292,40 +2292,31 @@ def decide_full(data: dict, *, read_only: bool = False) -> tuple[dict | None, di
     return block, (None if block else _cur["rules"]), _cur["info"]
 
 
-def guessed_at(data: dict, calls: list[dict]) -> tuple[dict | None, list[dict]]:
-    """Which of *calls* (Edits Claude Code answered without asking any
-    hook) told this turn something about a file it may not read:
-    ``(stop, let_off)``. *stop* is ``{"tool", "reason"}`` of the one that
-    stops the turn, or None; *let_off* the ones before it that count as
-    refused but stop nothing (``soft_refusal`` records, for the daemon).
+def guessed_at(data: dict, calls: list[dict]) -> dict | None:
+    """The first of *calls* (Edits Claude Code answered without asking any
+    hook) that told this turn something about a file it may not read, as
+    ``{"tool", "reason", "said"}`` (*said*: the line Claude Code shows);
+    None when there is none.
 
     Judged as a Read of the same file by the same turn would be: that is
     what the answer stands for, and an Edit that merely missed in a file
-    the turn may read says nothing new. A turn whose refusals are soft (one
-    another session's message started) is let off once."""
-    let_off: list[dict] = []
+    the turn may read says nothing new."""
     for call in calls:
         given = call.get("tool_input") if isinstance(call.get("tool_input"), dict) else {}
         path = given.get("file_path") or given.get("notebook_path")
         if not isinstance(path, str) or not path:
             continue
-        block, _rules, info = decide_full(
+        block, _rules, _info = decide_full(
             {**{k: v for k, v in data.items() if k != "tool_calls"},
              "hook_event_name": "PreToolUse", "tool_name": "Read",
              "tool_input": {"file_path": path}})
-        if block is None:
-            continue
-        soft = info.get("soft_refusal")
-        if block.get("soft") and not isinstance(soft, dict):
-            continue          # not decided yet (whose turn it is, is being checked)
-        tool = str(call.get("tool_name"))
-        reason = soft["reason"] if block.get("soft") else block["reason"]
-        reason = tool + reason[4:] if reason.split(" ", 1)[0] == "Read" else reason
-        if block.get("soft") and soft.get("n", 0) < 2:
-            let_off.append({**soft, "tool": tool, "reason": reason})
-            continue
-        return {"tool": tool, "reason": reason, "said": f"{_BLOCK_MARKER}: {reason}"}, let_off
-    return None, let_off
+        if block is None or block.get("soft"):
+            continue          # soft: whose turn it is, is still being checked
+        tool, reason = str(call.get("tool_name")), block["reason"]
+        if reason.split(" ", 1)[0] == "Read":
+            reason = tool + reason[4:]
+        return {"tool": tool, "reason": reason, "said": f"{_BLOCK_MARKER}: {reason}"}
+    return None
 
 
 def _send_pre_gate(data: dict) -> dict | None:

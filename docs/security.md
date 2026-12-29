@@ -586,12 +586,16 @@ their rules stay best-effort (below).
   control files, Claude Code's login and `/proc` (which names every file a
   second time): there Claude Code gives one and the same answer, whatever
   the guess. They hold for every turn, the owner's too, also for a shell
-  command Claude Code sees writing there (`sed -i`, `>`, `touch`); reading
-  is still decided turn by turn. For every other file the turn may not
+  command Claude Code sees writing there (measured: `sed -i`, `>`, `>>`,
+  `tee`, `cp`, `mv`, `rm`, `touch`); reading is still decided turn by
+  turn. To change aipager's settings, run `aipager config` in a terminal
+  or use your own editor. The rules are no wall against a shell: a script
+  that opens the file itself (Python, `sh -c`) still writes it, which the
+  command patterns above refuse for anyone but the owner where they see it.
+  For every other file the turn may not
   read (`~/.ssh`, another member's folder), the `PostToolBatch` hook tells
   aipager of the answer, which counts as a refused read: the turn stops,
-  and the chat says why (a turn another session's message started is let
-  off once). What stays possible there: the answers are already in the
+  and the chat says why. What stays possible there: the answers are already in the
   conversation, and one reply can hold many guesses, so a member who goes
   on after each stop still learns a little per message, in plain sight.
   A link in a project that leads into one of aipager's folders is caught

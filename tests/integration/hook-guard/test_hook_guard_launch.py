@@ -134,7 +134,9 @@ def _blocks(got) -> bool:
     hooks = got.get("hooks", {})
     entries = [h for event in ("PreToolUse", "UserPromptSubmit")
                for b in hooks.get(event, ()) for h in b["hooks"]]
-    assert set(hooks) <= {"PreToolUse", "UserPromptSubmit"}
+    # PostToolBatch: the look for guesses, never a refusal.
+    assert set(hooks) <= {"PreToolUse", "UserPromptSubmit", "PostToolBatch"}
+    assert all("onFailure" not in h for b in hooks.get("PostToolBatch", ()) for h in b["hooks"])
     assert all(h["command"].endswith("aipager-hook") for h in entries), entries
     return [h.get("onFailure") for h in entries] == ["block", "block"]
 

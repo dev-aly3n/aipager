@@ -775,7 +775,7 @@ def _check_guesses(session: str, data: dict, udp) -> None:
         return
     try:
         from aipager.dtach import enforce
-        found, let_off = enforce.guessed_at(data, failed)
+        found = enforce.guessed_at(data, failed)
     except MemoryError:
         raise
     except Exception as e:
@@ -783,8 +783,6 @@ def _check_guesses(session: str, data: dict, udp) -> None:
         return
     sent = False
     try:
-        for record in let_off:
-            udp({"hook_event_name": "safety_refused", "session": session, **record})
         if found is None:
             return
         sent = udp({"hook_event_name": "safety_blocked", "session": session,
