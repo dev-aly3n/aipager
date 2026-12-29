@@ -1065,3 +1065,14 @@ def test_an_owners_unlinked_agents_message_keeps_the_owners_rights(s):
     fs._stop(s, job=True)
     _agent_message(s)
     assert s.tool("Bash", RISKY) is None
+
+
+def test_a_lost_senders_message_holds_a_queued_turn_to_the_strictest_rules():
+    """In a queued message's own turn the turns before stand for a task
+    nobody knows; an agent whose launch was recorded and lost is held to
+    the strictest rules, which can be stricter than those."""
+    owner = ps.safety_rules(kit.OWNER_RULES)
+    ps.write_merged_snapshot(R, {**owner, "turn_origin": "telegram", "reports_from": 0,
+                                 "earlier_turns": ps.safety_rules(kit.admin_rules())})
+    ps.narrow_for_continuation(R, f'<agent-message from="{NESTED}">\nhi\n</agent-message>')
+    assert "Bash" in ps.read_snapshot(R)["deny_tools"]
