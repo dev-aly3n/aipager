@@ -2858,7 +2858,7 @@ def narrow_for_continuation(session_name: str, prompt: str, transcript_path=None
             if not parts:
                 return
             new = narrowed_snapshot(cur, parts)
-            if _held_rules(new) == _held_rules(cur):
+            if safety_rules(new) == safety_rules(cur):
                 return
             write_merged_snapshot(session_name, new)
     log.warning("could not hold %s to the rights of an earlier turn's task",

@@ -363,6 +363,9 @@ def test_a_queued_messages_own_turn_is_held_to_its_turns_before_for_an_unknown_t
     s.says()
     fs._stop(s, job=True)
     _wake(s, _shell_text("toolu_unknown", "b0000077"))
+    # Held at the prompt hook already, as before: an agent's call does not
+    # read the transcript for it.
+    assert ps.read_snapshot(R)["bypass_safety"] is False
     assert s.tool("Bash", RISKY) is not None
 
 
