@@ -125,6 +125,97 @@ def _names(root: Path) -> set[str]:
     return names
 
 
+#: The kinds of marketplace that are files on this machine: added as a
+#: folder (``claude plugin marketplace add <folder>``) or as its
+#: ``marketplace.json`` file. Claude Code reads a plugin of such a
+#: marketplace from that folder, not from the copy it made at the install
+#: (its mod reference says so; measured with 2.1.358, release harness
+#: test_79 and test_81: a module put there after the install ran a command
+#: aipager refused, also for an install record without ``relativeSource``).
+_LOCAL_SOURCES = ("directory", "file")
+
+
+def _folder_sources(home: Path) -> dict[str, tuple[Path, Path] | None]:
+    """The marketplaces of *home* that are files on this machine, by name:
+    their folder (``installLocation``) and their ``marketplace.json``;
+    None for one whose folder is not an absolute path."""
+    data = _object_or_empty(home / "known_marketplaces.json")
+    out: dict[str, tuple[Path, Path] | None] = {}
+    for name, rec in data.items():
+        source = rec.get("source") if isinstance(rec, dict) else None
+        where = rec.get("installLocation") if isinstance(rec, dict) else None
+        if not (isinstance(source, dict) and source.get("source") in _LOCAL_SOURCES):
+            continue
+        if not (isinstance(where, str) and os.path.isabs(where)):
+            # Never written so by Claude Code (measured: always absolute);
+            # where it would read from is not known: counts as a mod.
+            out[name] = None
+            continue
+        listing = source.get("path") if source.get("source") == "file" else None
+        if not (isinstance(listing, str) and os.path.isabs(listing)):
+            listing = os.path.join(where, ".claude-plugin", "marketplace.json")
+        out[name] = (Path(where), Path(listing))
+    return out
+
+
+def _listed_source(listing: Path, plugin: str) -> str | None:
+    """Where in its marketplace's folder the marketplace file *listing*
+    puts the plugin named *plugin* now, as a relative path, or None.
+
+    Measured with 2.1.358 (release harness test_82): a source ``./x`` is
+    relative to the marketplace's folder, also when ``metadata.pluginRoot``
+    is set; a bare name ``x`` is relative to ``metadata.pluginRoot`` (and
+    without one Claude Code refuses the install). An absolute path and an
+    object source of a kind Claude Code does not know are refused at the
+    install; an object source (git, a URL) runs the installed copy."""
+    data = _object_or_empty(listing)
+    plugins = data.get("plugins")
+    for item in plugins if isinstance(plugins, list) else ():
+        if not (isinstance(item, dict) and item.get("name") == plugin):
+            continue
+        source = item.get("source")
+        if not isinstance(source, str) or not source or os.path.isabs(source):
+            return None
+        if source.startswith("./"):
+            return source
+        meta = data.get("metadata")
+        root = meta.get("pluginRoot") if isinstance(meta, dict) else None
+        if isinstance(root, str) and root and not os.path.isabs(root):
+            return os.path.join(root, source)
+        return None
+    return None
+
+
+def _roots(home: Path, key: str, rec: dict,
+           sources: Mapping[str, tuple[Path, Path] | None]) -> list[Path] | None:
+    """The folders Claude Code may read the installed plugin *key* from:
+    its installed copy, and for a marketplace that is a folder or a file
+    here the plugin's folder there (only when it is a folder: one that is
+    gone leaves the copy). The folder comes from the install record's
+    ``relativeSource``, else from the marketplace file's entry now (an
+    older install has no ``relativeSource`` and Claude Code still reads
+    the folder). None when that folder cannot be known."""
+    out = []
+    path = rec.get("installPath")
+    if isinstance(path, str) and os.path.isabs(path):
+        out.append(Path(path))
+    plugin, _, market = key.rpartition("@")
+    if market not in sources:
+        return out
+    if sources[market] is None:
+        return None
+    folder, listing = sources[market]
+    entry = rec.get("entryDeclarations")
+    rel = entry.get("relativeSource") if isinstance(entry, dict) else None
+    if not isinstance(rel, str):
+        rel = _listed_source(listing, plugin)
+    if isinstance(rel, str):
+        where = Path(os.path.normpath(folder / rel))
+        if where.is_dir():
+            out.append(where)
+    return out
+
+
 def _installed(plugin_folders: Iterable[Path]) -> dict[str, bool]:
     """Every installed plugin's id, and whether it holds a mod."""
     out: dict[str, bool] = {}
@@ -136,12 +227,20 @@ def _installed(plugin_folders: Iterable[Path]) -> dict[str, bool]:
                         "every enabled plugin counts as a mod", home)
             continue
         plugins = (data or {}).get("plugins")
+        sources = _folder_sources(home) if plugins else {}
         for key, records in (plugins.items() if isinstance(plugins, dict) else ()):
             for rec in records if isinstance(records, list) else [records]:
-                path = rec.get("installPath") if isinstance(rec, dict) else None
-                entry = rec.get("entryDeclarations") if isinstance(rec, dict) else None
-                mod = (not isinstance(path, str) or not os.path.isabs(path)
-                       or has_mod(Path(path), entry if isinstance(entry, dict) else None))
+                if not isinstance(rec, dict):
+                    out[key] = True
+                    continue
+                entry = rec.get("entryDeclarations")
+                entry = entry if isinstance(entry, dict) else None
+                roots = _roots(home, key, rec, sources)
+                unknown = roots is None
+                roots = roots or []
+                path = rec.get("installPath")
+                mod = (unknown or not roots or not isinstance(path, str)
+                       or not os.path.isabs(path) or any(has_mod(r, entry) for r in roots))
                 out[key] = out.get(key, False) or mod
     return out
 

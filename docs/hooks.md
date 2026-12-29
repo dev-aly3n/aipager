@@ -91,7 +91,9 @@ one `--settings` of aipager's, which Claude Code applies over both:
   plugins and Claude Code's built-in ones stay on, and an owner-only
   install keeps its mods. The daemon's log names what was switched off. If
   aipager cannot work out which mods there are, the session does not
-  start. Not covered: `--plugin-url`, a plugin synced from claude.ai, a
+  start. A plugin installed from a marketplace added as a folder or as its
+  `marketplace.json` file is looked at in that folder too, since Claude
+  Code reads it from there and not from its installed copy. Not covered: `--plugin-url`, a plugin synced from claude.ai, a
   mod that is added while a session runs (restart the session after adding
   a plugin), and one that your organization's managed settings enable.
 
