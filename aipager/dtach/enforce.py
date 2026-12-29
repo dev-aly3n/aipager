@@ -2292,31 +2292,102 @@ def decide_full(data: dict, *, read_only: bool = False) -> tuple[dict | None, di
     return block, (None if block else _cur["rules"]), _cur["info"]
 
 
+#: How long the check of a guess waits for Claude Code to write whose turn
+#: it is (:func:`_turn_unknown`).
+GUESS_WAIT_SECONDS = 2.0
+
+
 def guessed_at(data: dict, calls: list[dict]) -> dict | None:
     """The first of *calls* (Edits Claude Code answered without asking any
-    hook) that told this turn something about a file it may not read, as
-    ``{"tool", "reason", "said"}`` (*said*: the line Claude Code shows);
-    None when there is none.
+    hook) that told this turn something about a file it may not read:
+    ``{"tool", "reason", "said", "peer"}`` for the stop, else None.
+    ``peer``: the turn is, or may be, another session's.
 
     Judged as a Read of the same file by the same turn would be: that is
     what the answer stands for, and an Edit that merely missed in a file
-    the turn may read says nothing new."""
+    the turn may read says nothing new. Every refusal stops the turn, one
+    that would refuse only a Read as well: a refused Read tells nothing,
+    this answer is out.
+
+    The row that says whose turn it is can come late. The hook waits for it
+    a moment, by reading only: a real decision before it would use up one
+    of the calls the turn's own checks may wait for (``PEER_WAIT_CALLS``,
+    ``wait_for_loop``), and an honest session would run the rest of its
+    turn on the peer floor. Then each guess is decided once: for real when
+    the row is there, else read-only, and what is not known is refused."""
+    unknown = None
+    waited = False
     for call in calls:
         given = call.get("tool_input") if isinstance(call.get("tool_input"), dict) else {}
         path = given.get("file_path") or given.get("notebook_path")
         if not isinstance(path, str) or not path:
             continue
-        block, _rules, _info = decide_full(
-            {**{k: v for k, v in data.items() if k != "tool_calls"},
-             "hook_event_name": "PreToolUse", "tool_name": "Read",
-             "tool_input": {"file_path": path}})
-        if block is None or block.get("soft"):
-            continue          # soft: whose turn it is, is still being checked
-        tool, reason = str(call.get("tool_name")), block["reason"]
+        read = {**{k: v for k, v in data.items() if k != "tool_calls"},
+                "hook_event_name": "PreToolUse", "tool_name": "Read",
+                "tool_input": {"file_path": path}}
+        if not waited:
+            waited, unknown = True, _wait_whose_turn(data)
+        block, _rules, info = decide_full(read, read_only=unknown is not None)
+        if block is None:
+            continue
+        tool = str(call.get("tool_name"))
+        soft = info.get("soft_refusal")
+        reason = soft["reason"] if isinstance(soft, dict) else None
+        if reason is None and block.get("soft"):
+            # Refused for who asks, not for the file: what the strictest
+            # rules say of it. Nothing: any turn may read it.
+            reason = _reason_under(floor_snapshot(), read, data.get("session"))
+            if reason is None:
+                continue
+        reason = reason or block["reason"]
         if reason.split(" ", 1)[0] == "Read":
             reason = tool + reason[4:]
-        return {"tool": tool, "reason": reason, "said": f"{_BLOCK_MARKER}: {reason}"}
+        return {"tool": tool, "reason": reason, "said": f"{_BLOCK_MARKER}: {reason}",
+                "peer": bool(unknown == "peer" or info.get("peer_turn")
+                             or info.get("notice_unproven"))}
     return None
+
+
+def _wait_whose_turn(data: dict) -> str | None:
+    """:func:`_turn_unknown`, asked again for up to
+    :data:`GUESS_WAIT_SECONDS` while it is unknown."""
+    left = GUESS_WAIT_SECONDS
+    while True:
+        unknown = _turn_unknown(data)
+        if unknown is None or left <= 0:
+            return unknown
+        _guess_nap()
+        left -= SELF_ROW_WAIT_STEP
+
+
+def _turn_unknown(data: dict) -> str | None:
+    """What of this turn Claude Code has not written yet: ``"peer"`` (the
+    message of another session that started it), ``"loop"`` (the entry of a
+    possible /loop fire).
+    None when a decision can be made. Reads only."""
+    session, path = data.get("session", ""), data.get("transcript_path")
+    snap = _readable_snapshot(session)
+    if (not isinstance(snap, dict)
+            or not data.get("agent_id") and _owners_turn(session, snap, path)):
+        return None
+    peer = snap.get("peer")
+    if isinstance(peer, dict) and peer.get("status") == "pending":
+        want, scan = peer.get("body_sha256"), _classify_turn(path)
+        there = (scan.get("origin") == "peer"
+                 and _peer_sha(scan.get("entry_origin") or {}) == want
+                 or _this_absorption(snap, (scan.get("peer_absorbed") or {}).get(want)) is not None)
+        return None if there else "peer"
+    if data.get("agent_id"):
+        return None                  # an agent has its own rights
+    if "loop_rules" in snap:
+        view = _scheduled_view(session, snap, path, (), adopt=False)
+        return "loop" if isinstance(view, tuple) and view[2] else None
+    return None
+
+
+def _guess_nap() -> None:
+    """One step of :func:`_wait_whose_turn` (a seam for the tests)."""
+    time.sleep(SELF_ROW_WAIT_STEP)
 
 
 def closed_to_edits(data: dict, calls: list[dict]) -> str:

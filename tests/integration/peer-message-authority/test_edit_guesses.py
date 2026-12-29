@@ -90,12 +90,29 @@ def test_a_place_no_rule_can_name_is_left_out_and_logged(monkeypatch, caplog):
     assert "cannot name it" in caplog.text
 
 
-def test_an_answer_not_decided_yet_stops_nothing(monkeypatch):
-    """Whose turn it is, is still being checked: such a refusal is soft."""
-    monkeypatch.setattr(enforce, "decide_full", lambda data: (
-        {"tool": "Read", "reason": "Read is being checked", "soft": True}, {}, {}))
-    got = enforce.guessed_at({}, [{"tool_name": "Edit", "tool_input": {"file_path": "/x"}}])
-    assert got in (None, (None, []))
+def _soft(reason=peer_auth.SOFT_DENY_REASON, **info):
+    return {"tool": "Read", "reason": reason, "soft": True}, None, info
+
+
+def test_a_rule_of_the_senders_own_role_counts(monkeypatch):
+    """Refused softly for the file itself: a role may keep more closed than
+    the strictest rules do."""
+    monkeypatch.setattr(enforce, "decide_full", lambda data, **k: _soft(
+        "refused", peer_turn=True, soft_refusal={"reason": "Read on a no-access path", "n": 1}))
+    got = enforce.guessed_at({"cwd": kit.PROJECT, "session": R}, [
+        {"tool_name": "Edit", "tool_input": {"file_path": MINE}}])
+    assert got["reason"] == "Edit on a no-access path"
+
+
+@pytest.mark.parametrize("reason,info", [
+    (peer_auth.NOTICE_UNPROVEN_REASON, {"notice_unproven": True}),
+    (peer_auth.AGENT_UNKNOWN_REASON, {})])
+def test_a_softly_refused_read_is_a_guess_too(monkeypatch, reason, info):
+    monkeypatch.setattr(enforce, "decide_full", lambda data, **k: _soft(reason, **info))
+    got = enforce.guessed_at({"cwd": kit.PROJECT, "session": R}, [
+        {"tool_name": "Edit", "tool_input": {"file_path": SECRET}}])
+    assert got["reason"] == "Edit on protected path ~/.ssh/**"
+    assert got["peer"] is ("notice_unproven" in info)
 
 
 def test_a_folder_behind_a_link_gets_both_names(monkeypatch, tmp_path):
