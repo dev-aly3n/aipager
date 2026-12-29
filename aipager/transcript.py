@@ -535,6 +535,44 @@ def turn_tail_since(transcript_path: str, since: float) -> str | None:
     return None
 
 
+def prompt_unanswered(transcript_path: str, typed_at: float | None = None) -> bool | None:
+    """Whether the newest entry of the conversation at *transcript_path* is
+    a prompt nothing followed, or is older than *typed_at* (when aipager
+    typed its last prompt: interrupted at once, that one is never written). After an interrupt that means Claude Code
+    (2.1.358, measured) put the prompt back into its input box: an
+    interrupt that leaves it in the conversation writes its marker, and an
+    answer that had begun its own entry. False when something followed it,
+    None when that cannot be told (no transcript, no entry in the last
+    :data:`TAIL_READ_BYTES`). Never raises."""
+    try:
+        tail = _tail_lines(transcript_path) if transcript_path else []
+    except FileNotFoundError:
+        # A new conversation's first prompt, never written.
+        return True if typed_at is not None else None
+    except OSError:
+        return None
+    for line in reversed(tail):
+        try:
+            entry = json.loads(line) if line.strip() else None
+        except (ValueError, RecursionError):
+            continue
+        if (not isinstance(entry, dict) or entry.get("type") not in ("user", "assistant")
+                or entry.get("isMeta") is True or entry.get("isSidechain") is True):
+            continue
+        stamp = _entry_timestamp(entry)
+        if typed_at is not None and stamp is not None and stamp < typed_at:
+            return True
+        if entry["type"] == "assistant":
+            return False
+        msg = entry.get("message")
+        content = msg.get("content") if isinstance(msg, dict) else None
+        if isinstance(content, list) and any(
+                isinstance(b, dict) and b.get("type") == "tool_result" for b in content):
+            return False
+        return _MARKER_HEAD not in _content_text(content)
+    return None
+
+
 #: ``system`` subtypes Claude Code writes when a turn ends: one dated after
 #: a saved prompt was shown means the turn it belonged to is over.
 _TURN_END_SUBTYPES = frozenset({"turn_duration", "stop_hook_summary"})

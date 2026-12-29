@@ -400,7 +400,7 @@ def _match_and_promote(
                                              match_text if drift else prompt_text,
                                              outstanding, consumed,
                                              turn_open=turn_open,
-                                             envelope=envelope)
+                                             envelope=envelope, whole=prompt_text)
             else:
                 # Another writer kept the lock past the limit: a write now
                 # could be lost under its own, so the stricter answer of a
@@ -426,7 +426,7 @@ def _match_and_promote(
                 # Telegram messages the session runs: the rights a turn it
                 # wakes itself for later gets (a fresh turn's replace them,
                 # a joining message's narrow them).
-                record_own_prompt(session, consumed, joining=turn_open)
+                record_own_prompt(session, consumed, joining=turn_open, turn=merged)
             if not held or drift:
                 pass  # stays marked
             elif not turn_open:

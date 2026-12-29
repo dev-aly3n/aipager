@@ -21,7 +21,7 @@ import re
 from pathlib import Path
 from typing import Iterator
 
-from aipager import peer_auth, safety, send_check
+from aipager import invisible, peer_auth, safety, send_check
 from aipager.dtach import timed_check
 from aipager.idle_notice import (
     holds,
@@ -1713,8 +1713,12 @@ def _origin_from_transcript(path: str | None, note_bodies=()) -> str:
 def _command_from_telegram(text: str, note_bodies) -> bool:
     """True when ``text`` is a markerless prompt one of ``note_bodies``
     sent: a slash-command record (``<command-name>/x``) and a body whose
-    first whitespace token is exactly ``/x``, or a plain prompt equal to a
-    body (slash text Claude Code took as a plain prompt, e.g. a path).
+    first whitespace token is exactly ``/x``, a plain prompt equal to a
+    body (slash text Claude Code took as a plain prompt, e.g. a path), or a
+    prompt that holds a whole marked body anywhere: aipager typed the
+    message onto text that was already in Claude Code's input box, so its
+    marker opens no line (a draft at the terminal lifted a member's limits
+    this way, 2026-12-29).
     Malformed bodies (not a list of strings) are ignored; a match makes
     the prompt Telegram, which can only add rules, never remove them."""
     if not isinstance(note_bodies, (list, tuple)):
@@ -1724,8 +1728,12 @@ def _command_from_telegram(text: str, note_bodies) -> bool:
         return False
     names = {m.group(1) for m in _COMMAND_NAME.finditer(text)}
     whole = text.strip()
+    plain = invisible.without_context_dependent(text)
     for body in bodies:
         if body.strip() == whole:
+            return True
+        if (peer_auth.TELEGRAM_MARKER in body
+                and invisible.without_context_dependent(body).strip() in plain):
             return True
         first = body.split(None, 1)
         if first and first[0] in names:

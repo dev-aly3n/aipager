@@ -399,6 +399,13 @@ HELD_BACK_KEY = "_held_back"
 _BEFORE_TYPING_LOCKS: dict[str, tuple[asyncio.AbstractEventLoop, asyncio.Lock]] = {}
 
 
+#: How often after a Stop's Escapes the transcript is asked whether the
+#: prompt stayed in the conversation, and how far apart
+#: (:meth:`SessionOpsMixin._wipe_put_back`).
+PUT_BACK_LOOKS: int = 15
+PUT_BACK_POLL_SECONDS: float = 0.1
+
+
 def _before_typing_lock(name: str) -> asyncio.Lock:
     loop = asyncio.get_running_loop()
     held = _BEFORE_TYPING_LOCKS.get(name)
@@ -3177,7 +3184,45 @@ class SessionOpsMixin:
         await _sleep(0.15)
         await inject.send_keys(sess.name, "Escape")
         if held:
-            await inject.discard_queued_input(sess.name, held_chars)
+            await inject.discard_queued_input(
+                sess.name, held_chars + inject.put_back_chars(sess.name))
+        elif sess.last_prompt_origin == "telegram":
+            inject.request_put_back_wipe(sess.name)
+            _spawn(self._wipe_put_back(sess))
+
+    async def _wipe_put_back(self, sess: TrackedSession) -> None:
+        """After a Stop's Escapes: empty Claude Code's input box if the
+        stopped prompt went back into it.
+
+        Measured with 2.1.358 (release harness test_97): a prompt stopped
+        before Claude wrote or called anything (thinking does not count)
+        is back in the box within 0.1 s, and nothing follows it in the
+        transcript (stopped at once, it is not even written there). In every other case (an answer had begun, or a
+        person's draft was in the box) the interrupt marker or the answer
+        is written, and the box stays as it was: the wipe is withdrawn, so
+        a draft is never touched. Unanswered still after
+        :data:`PUT_BACK_LOOKS` looks: wiped now, before a person types
+        something new there. A prompt sent meanwhile, or a dialog: the
+        next prompt wipes the box first
+        (``inject.send_text_and_enter``). Never raises."""
+        from aipager.transcript import prompt_unanswered
+        unanswered = None
+        try:
+            for _look in range(PUT_BACK_LOOKS):
+                await _sleep(PUT_BACK_POLL_SECONDS)
+                if not inject.put_back_wipe_due(sess.name):
+                    return                       # the next prompt did it
+                unanswered = prompt_unanswered(sess.transcript_path,
+                                               inject.last_typed_at(sess.name))
+                if unanswered is False:
+                    break
+            if unanswered:
+                await inject.wipe_now(sess.name)
+            else:
+                inject.cancel_put_back_wipe(sess.name)
+        except Exception:
+            log.warning("[%s] could not wipe a stopped prompt; the next one does it",
+                        sess.label, exc_info=True)
 
     async def _stop_parked(self, sess: TrackedSession, *, by: str = "") -> StopOutcome:
         """Stop for a session parked on a Claude Code background job: a

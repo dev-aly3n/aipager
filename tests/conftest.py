@@ -1857,6 +1857,9 @@ def _isolate_typing_gate(tmp_path, monkeypatch):
     monkeypatch.setattr(inject, "_GATE_HOLDS", {})
     monkeypatch.setattr(inject, "_PENDING_WIPE", {})
     monkeypatch.setattr(inject, "_WIPE_DRAFT_ONLY", set())
+    monkeypatch.setattr(inject, "_WIPE_PUT_BACK", set())
+    monkeypatch.setattr(inject, "_TYPED_LENGTHS", {})
+    monkeypatch.setattr(inject, "_TYPED_AT", {})
     monkeypatch.setattr(hook_receiver, "_DIALOG_DATAGRAMS", {})
     return real
 

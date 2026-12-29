@@ -226,14 +226,19 @@ def write_own_rights(session_name: str, value: dict) -> None:
 
 
 def record_own_prompt(session_name: str, consumed: list[dict], *,
-                      joining: bool) -> None:
+                      joining: bool, turn: dict | None = None) -> None:
     """A Telegram message the session runs (*consumed*: its notes). A fresh
     turn replaces the own rights with its messages' merge; a message
-    joining a running turn narrows them (never wider than either)."""
+    joining a running turn narrows them (never wider than either).
+
+    *turn*: the snapshot written for the prompt; when the prompt held text
+    beside its messages (:func:`_rules_beside`), its rules narrow them."""
     notes = [n for n in consumed if isinstance(n, dict)]
     if not notes:
         return
     rules = safety_rules(merge_snapshots(notes))
+    if isinstance(turn, dict) and turn.get("beside") is True:
+        rules = _strictest_rules([rules, safety_rules(turn)])
     authors = [a for a in (note_driver_id(n) for n in notes) if _is_author(a)]
     if joining:
         cur = read_own_rights(session_name)
@@ -1880,9 +1885,11 @@ def snapshot_for_prompt(
     outstanding: list[dict], consumed: list[dict], *,
     turn_open: bool = False,
     envelope: dict | None = None,
+    whole: str | None = None,
 ) -> dict:
     """The canonical snapshot a ``UserPromptSubmit`` writes
-    (``notify_hook._match_and_promote``).
+    (``notify_hook._match_and_promote``). *whole*: the prompt as Claude
+    Code gave it, when *prompt_text* is only the part notes are matched in.
 
     A fresh turn (``turn_open`` False):
 
@@ -1924,7 +1931,7 @@ def snapshot_for_prompt(
     scheduled = None if turn_open else read_trigger(session_name, prompt_text)
     answer = _fresh_turn_snapshot(
         current, prompt_text, outstanding, consumed, fresh=not turn_open,
-        scheduled=scheduled)
+        scheduled=scheduled, whole=whole)
     if (not turn_open and scheduled is None and answer.get("verify_origin") is True
             and not consumed and not _has_telegram_marker(prompt_text or "")):
         # Unattributed: if it turns out to be a bare /loop firing (its
@@ -1947,6 +1954,8 @@ def snapshot_for_prompt(
         if not consumed and _typed_text(prompt_text):
             _typed_beside_pending(merged, current, outstanding)
         _record_joined_prompt(merged, prompt_text, answer, consumed)
+        if answer.get("beside") is True:
+            merged["beside"] = True
         return merged
     answer["prompt_sha"] = prompt_sha(prompt_text)
     answer["turn_origin"] = _fresh_turn_origin(prompt_text, consumed, answer)
@@ -2003,7 +2012,7 @@ def snapshot_after_failure(
 
 def _fresh_turn_snapshot(
     current, prompt_text: str, outstanding: list[dict], consumed: list[dict],
-    *, fresh: bool = False, scheduled: dict | None = None,
+    *, fresh: bool = False, scheduled: dict | None = None, whole: str | None = None,
 ) -> dict:
     """:func:`snapshot_for_prompt`'s answer for a prompt that starts a turn
     (*fresh*), or what a message joining a running turn would write alone
@@ -2012,7 +2021,11 @@ def _fresh_turn_snapshot(
     merged with it, strictest wins, and must not demote it for nothing
     (roadmap 8.49)."""
     if consumed:
-        merged = merge_snapshots(consumed)
+        # Text beside the matched messages (one a Stop put back into
+        # Claude Code's input box, which this one was typed onto) never
+        # rides their sender's rights.
+        beside = _rules_beside(current, whole or prompt_text, consumed)
+        merged = merge_snapshots([*consumed, *beside])
         bodies = [
             n["body"] for n in consumed
             if isinstance(n.get("body"), str) and n["body"]
@@ -2025,6 +2038,8 @@ def _fresh_turn_snapshot(
         drivers = _drivers_of(consumed)
         if drivers:
             merged["drivers"] = drivers
+        if beside:
+            merged["beside"] = True
         return merged
     if fresh and not _only_note_bodies(current, prompt_text):
         # A fresh turn no Telegram message accounts for ("peer message
@@ -2334,6 +2349,76 @@ def _only_note_bodies(current, prompt_text: str) -> bool:
     for body in bodies:
         rest = rest.replace(body, "")
     return not rest.strip()
+
+
+def _text_beside(prompt_text: str, consumed: list[dict]) -> str:
+    """What *prompt_text* holds besides the bodies of the *consumed*
+    notes, each taken out once, in order (compared as
+    :func:`match_notes_prefix_run` compares them)."""
+    rest = invisible.without_context_dependent(prompt_text or "")
+    at = 0
+    for note in consumed:
+        body = invisible.without_context_dependent(str(note.get("body") or ""))
+        if body.lstrip().startswith("/"):
+            body = body.strip()
+        idx = rest.find(body, at) if body else -1
+        if idx == -1:
+            idx = rest.find(body) if body else -1
+        if idx != -1:
+            rest = rest[:idx] + "\n" + rest[idx + len(body):]
+            at = idx + 1
+    return rest
+
+
+#: A line that opens with the tag Claude Code puts around another session's
+#: message or a channel's push.
+_OUTSIDE_TAG = re.compile(r"^\s*<(?:cross-session-message|channel)(?=[\s>])", re.M | re.I)
+
+
+#: A slash command at the start of a text (not a path, ``/tmp/x``).
+_COMMAND_START = re.compile(r"\s*/[^\s/]+(?:\s|$)")
+
+
+def _rules_beside(current, prompt_text: str, consumed: list[dict]) -> list[dict]:
+    """The rules to hold a prompt to for the text it carries beside the
+    Telegram messages it was matched to (*consumed*): ``[]`` when there is
+    none, or when it can only be a person's at the terminal.
+
+    A message stopped before Claude began to answer goes back into Claude
+    Code's input box, and the next message is typed onto it: both go out as
+    one prompt (measured with 2.1.358). Only the second has a note, so a
+    member's stopped message ran with the owner's rights when the owner
+    wrote next (2026-12-29). The messages the current snapshot ran
+    (``note_bodies``) bring its rules; any other text that came through
+    Telegram (it carries the marker, or is a slash command, typed raw) or
+    from another session brings the strictest. Text typed at the terminal
+    adds nothing, as ever: whoever sits there has no limits.
+
+    Nothing in an install the owner alone uses: every message is theirs."""
+    rest = _text_beside(prompt_text, consumed)
+    if not rest.strip() or not install_has_members():
+        return []
+    out: list[dict] = []
+    ran = current.get("note_bodies") if isinstance(current, dict) else None
+    known = [b for b in (ran if isinstance(ran, list) else ())
+             if isinstance(b, str) and b.strip()
+             and (_TELEGRAM_MARKER in b or b.lstrip().startswith("/"))]
+    for body in sorted(known, key=len, reverse=True):
+        body = invisible.without_context_dependent(body).strip()
+        if body and body in rest:
+            rest = rest.replace(body, "\n")
+            if not out:
+                out.append(carried_snapshot(current) or _oldest(floor_snapshot()))
+    if (_TELEGRAM_MARKER in rest or _COMMAND_START.match(rest)
+            or _OUTSIDE_TAG.search(rest)):
+        out.append(_oldest(peer_floor_snapshot()))
+    return out
+
+
+def _oldest(snap: dict) -> dict:
+    """*snap* as a contributor that never supplies the merge's style or
+    reply context."""
+    return {**snap, "queued_at": float("-inf"), "style_text": "", "reply_context": ""}
 
 
 def _rule_list(v) -> list[dict]:

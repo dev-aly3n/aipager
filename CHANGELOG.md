@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- A message that was stopped before Claude had begun to answer could run with the next writer's rights. Claude Code puts such a message back into its input box, the next message was typed onto it, and both went out as one prompt that aipager judged by the second message alone: a member's stopped message could run a command with the owner's rights. aipager now empties the box after a stop (only of such a message, never of something a person at the terminal is typing), and a prompt that holds more than the messages aipager knows runs with the strictest rights of everyone whose text is in it, or the strictest rules when that cannot be told. The other way round, a draft that someone at the terminal had left in the box lifted the limits of a member's message typed after it; that message now keeps them. Installs only the owner uses go on as before.
+
 ## [1.10.9] - 2026-12-29
 
 ### Security

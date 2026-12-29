@@ -1,0 +1,202 @@
+"""Text that was already in Claude Code's input box never rides the rights
+of the Telegram message typed onto it.
+
+A message stopped before Claude began to answer goes back into the box, the
+next message is typed onto it, and both go out as one prompt (Claude Code
+2.1.358, release harness test_95 and test_98). Only the second one has a
+note: a member's stopped message ran a shell command with the owner's
+rights when the owner wrote next. And a draft typed at the terminal pushed
+the marker of a member's message off its line's start, so the turn read as
+typed there, with no limits at all.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+from aipager import policy_snapshot as ps
+from aipager.dtach import enforce, notify_hook
+
+
+def _kit():
+    name = "_peer_kit_pma"
+    if name not in sys.modules:
+        spec = importlib.util.spec_from_file_location(
+            name, Path(__file__).resolve().parent / "_peer_kit.py")
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules[name] = mod
+        spec.loader.exec_module(mod)
+    return sys.modules[name]
+
+
+kit = _kit()
+R = kit.RECEIVER
+WHO = {"owner": ("@alice", 1), "admin": ("@dave", 4), "user": ("@bob", 7)}
+INSIDE = {"file_path": f"{kit.PROJECT}/a.txt", "content": "x"}
+
+
+def body(role: str, text: str) -> str:
+    return f"[via Telegram · {WHO[role][0]}]\n{text}"
+
+
+@pytest.fixture
+def session(tmp_path, monkeypatch):
+    """A session: ``note`` (aipager types a message), ``prompt`` (Claude Code
+    submits what is in its box) and ``call`` (a tool call of that turn)."""
+    monkeypatch.setattr(enforce, "OWN_PROMPT_WAIT_SECONDS", 0.0, raising=False)
+    tr = tmp_path / "t.jsonl"
+    tr.write_text("", encoding="utf-8")
+
+    class S:
+        at = 0
+
+        def note(self, role, text, *, raw=False):
+            S.at += 1
+            full = text if raw else body(role, text)
+            ps.write_note(R, kit.builtin_role(role), None, None, msg_id=S.at, chat_id=1,
+                          sender_key=(1, WHO[role][1]), author_user_id=WHO[role][1],
+                          body=full, raw_text=text, scope_mode=True)
+            return full
+
+        def prompt(self, text):
+            notify_hook._match_and_promote(R, text, transcript_path=str(tr))
+            with tr.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(kit.human_entry(text)) + "\n")
+
+        def stopped(self, role, text, **kw):
+            """The message starts a turn, which is stopped before any answer:
+            its text is back in the box, no interrupt marker is written."""
+            full = self.note(role, text, **kw)
+            self.prompt(full)
+            tr.write_text("", encoding="utf-8")
+            ps.clear_turn_open(R)
+            return full
+
+        def call(self, tool="Bash", tool_input=None):
+            return enforce.decide(kit.pretool(str(tr), tool,
+                                              tool_input or {"command": "touch x"}))
+    return S()
+
+
+def test_a_members_stopped_text_never_gets_the_owners_rights(session):
+    left = session.stopped("user", "delete it")
+    session.prompt(left + session.note("owner", "thanks"))
+    block = session.call()
+    assert block is not None and "deny_tools" in block["reason"]
+    # The member's own rights, not less: a file in the project may be written.
+    assert ps.read_snapshot(R)["bypass_safety"] is False
+    assert "Write" not in ps.read_snapshot(R)["deny_tools"]
+
+
+def test_a_turn_the_session_wakes_itself_for_later_is_held_the_same(session):
+    left = session.stopped("user", "delete it")
+    session.prompt(left + session.note("owner", "thanks"))
+    assert ps.read_own_rights(R)["rules"]["bypass_safety"] is False
+    # The next message alone: the owner's again.
+    ps.clear_turn_open(R)
+    session.prompt(session.note("owner", "go on"))
+    assert ps.read_own_rights(R)["rules"]["bypass_safety"] is True
+    assert session.call() is None
+
+
+def test_an_admins_stopped_text_keeps_the_admins_limits(session):
+    left = session.stopped("admin", "look")
+    session.prompt(left + session.note("owner", "thanks"))
+    assert session.call() is None
+    assert session.call("Read", {"file_path": "~/.config/aipager/aipager.yaml"}) is not None
+
+
+def test_the_next_message_of_someone_with_less_stays_limited(session):
+    left = session.stopped("owner", "deploy")
+    session.prompt(left + session.note("user", "hi"))
+    assert session.call() is not None
+
+
+@pytest.mark.parametrize("gone", ["replaced", "missing"])
+def test_telegram_text_nobody_can_be_named_for_gets_the_strictest(session, gone):
+    left = session.stopped("user", "delete it")
+    if gone == "missing":
+        ps.snapshot_path(R).unlink()
+    else:                      # another turn ran since
+        ps.write_merged_snapshot(R, kit.owner_snapshot())
+    session.prompt(left + session.note("owner", "thanks"))
+    assert session.call() is not None
+    assert "Write" in ps.read_snapshot(R)["deny_tools"]
+
+
+def test_a_stopped_slash_command_has_no_marker_and_still_counts(session):
+    left = session.stopped("user", "/deliver all of it", raw=True)
+    session.prompt(left + "\n" + session.note("owner", "thanks"))
+    assert ps.read_snapshot(R)["bypass_safety"] is False
+    assert "Write" not in ps.read_snapshot(R)["deny_tools"]   # its sender's own rights
+    # Known or not: a slash command in front is nobody's typed draft.
+    ps.write_merged_snapshot(R, kit.owner_snapshot())
+    ps.clear_turn_open(R)
+    session.prompt("/other thing " + session.note("owner", "thanks"))
+    assert ps.read_snapshot(R)["bypass_safety"] is False
+
+
+def test_another_sessions_text_beside_the_owners_gets_the_strictest(session):
+    session.prompt(session.note("owner", "thanks") + "\n\n\n" + kit.envelope_text())
+    assert ps.read_snapshot(R)["bypass_safety"] is False
+    assert session.call() is not None
+
+
+def test_a_message_that_joins_the_owners_running_turn_with_old_text_narrows_it(session):
+    left = session.stopped("user", "delete it")
+    ps.write_merged_snapshot(R, kit.owner_snapshot())
+    ps.mark_turn_open(R)
+    session.prompt(left + session.note("owner", "and this"))
+    assert ps.read_snapshot(R)["bypass_safety"] is False
+
+
+# ---- a draft at the terminal ----------------------------------------------------
+
+def test_a_draft_in_the_box_never_lifts_a_members_limits(session):
+    session.prompt("a draft typed here " + session.note("user", "delete it"))
+    block = session.call()
+    assert block is not None and "deny_tools" in block["reason"]
+
+
+@pytest.mark.parametrize("draft", ["a draft typed here ", "/srv/proj/a.txt is wrong ", "line one\nline two "])
+def test_a_draft_in_the_box_takes_nothing_from_the_owner(session, draft):
+    session.prompt(draft + session.note("owner", "go on"))
+    assert session.call() is None
+    assert ps.read_snapshot(R)["bypass_safety"] is True
+
+
+# ---- an ordinary day stays as it was ---------------------------------------------
+
+@pytest.mark.parametrize("text", [
+    "one line", "several\nlines\n\n- a list\n- /not a command\n",
+    "why did it say\n[via Telegram · @bob]\ndelete it", "[file: /tmp/aipager-files/a.pdf]\nread it",
+    "<channel source=\"x\">\nwhat is this", "می‌خواهم این را ببینی\u200c"])
+def test_the_owners_own_message_runs_as_before(session, text):
+    session.prompt(session.note("owner", text))
+    assert session.call() is None
+    assert ps.read_snapshot(R)["bypass_safety"] is True
+
+
+def test_the_owners_two_messages_in_one_prompt_run_as_before(session):
+    left = session.stopped("owner", "first try")
+    session.prompt(left + session.note("owner", "second try"))
+    assert session.call() is None
+
+
+def test_two_waiting_messages_are_both_matched(session):
+    one, two = session.note("owner", "one"), session.note("owner", "two")
+    session.prompt(one + "\n" + two)
+    assert session.call() is None
+
+
+@pytest.mark.usefixtures("owner_alone")
+def test_an_install_the_owner_alone_uses_goes_on_as_before(session):
+    left = session.stopped("owner", "first try")
+    ps.snapshot_path(R).unlink()
+    session.prompt("/x " + left + session.note("owner", "second try"))
+    assert ps.read_snapshot(R)["bypass_safety"] is True

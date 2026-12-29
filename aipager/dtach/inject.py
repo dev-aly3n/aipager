@@ -16,6 +16,7 @@ import shlex
 import shutil
 import signal
 import time
+from collections import deque
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 
@@ -687,6 +688,19 @@ _PENDING_WIPE: dict[str, int] = {}
 #: left (:func:`request_wipe`), no stopped prompt: for the log's wording.
 #: Read only while a wipe is pending; both writers keep it right then.
 _WIPE_DRAFT_ONLY: set[str] = set()
+#: How long the last prompts typed into each session were: a Stop puts one
+#: of them back into the box (:func:`request_put_back_wipe`).
+_TYPED_LENGTHS: dict[str, deque[int]] = {}
+_TYPED_LENGTHS_KEPT = 8
+#: When the last prompt's typing began (wall clock, as the transcript's).
+_TYPED_AT: dict[str, float] = {}
+#: What is wiped when aipager typed nothing it remembers (a restart): a
+#: full Telegram message and its marker line.
+_UNKNOWN_PUT_BACK_CHARS = 4400
+#: Sessions whose pending wipe is only for a prompt a Stop may have put
+#: back: withdrawn when the transcript says it was not
+#: (:func:`cancel_put_back_wipe`).
+_WIPE_PUT_BACK: set[str] = set()
 
 
 class _SendStopped:
@@ -800,6 +814,7 @@ def _type_pieces(text: str) -> list[str]:
 def _stopped_while_typing(session: str, typed: int) -> _SendStopped:
     _PENDING_WIPE[session] = _PENDING_WIPE.get(session, 0) + typed
     _WIPE_DRAFT_ONLY.discard(session)
+    _WIPE_PUT_BACK.discard(session)
     log.warning("A dialog opened in %s while a prompt was typed: stopped after "
                 "%d characters, no Enter", session, typed)
     return DIALOG_WHILE_TYPING
@@ -824,7 +839,11 @@ async def _wipe_stopped_text(session: str, sock: str) -> bool:
                         session, i + 1, writes)
             return False
     _PENDING_WIPE.pop(session, None)
-    if session in _WIPE_DRAFT_ONLY:
+    if session in _WIPE_PUT_BACK:
+        _WIPE_PUT_BACK.discard(session)
+        log.info("Wiped the input box (a stopped prompt Claude Code may have put back, "
+                 "up to %d characters) in %s", chars, session)
+    elif session in _WIPE_DRAFT_ONLY:
         log.info("Wiped the input box (up to %d characters of a draft left behind "
                  "a terminal dialog) in %s", chars, session)
     else:
@@ -877,6 +896,7 @@ async def send_text_and_enter(session: str, text: str) -> bool | _SendStopped:
             if not await _wipe_stopped_text(session, sock):
                 return False
             typed = 0
+            _TYPED_AT[session] = time.time()
             for i, piece in enumerate(_type_pieces(text)):
                 if i:
                     await _key_gap_sleep(TYPE_CHUNK_GAP_SECONDS)
@@ -910,6 +930,7 @@ async def send_text_and_enter(session: str, text: str) -> bool | _SendStopped:
     finally:
         _gate_finish(session, ok)
     if ok:
+        _TYPED_LENGTHS.setdefault(session, deque(maxlen=_TYPED_LENGTHS_KEPT)).append(len(text))
         log.info("Sent text %r + Enter → %s", text[:50], session)
     return ok
 
@@ -1042,7 +1063,74 @@ def request_wipe(session: str, chars: int) -> None:
     if chars > 0:
         if not _PENDING_WIPE.get(session):
             _WIPE_DRAFT_ONLY.add(session)
+        _WIPE_PUT_BACK.discard(session)
         _PENDING_WIPE[session] = max(_PENDING_WIPE.get(session, 0), int(chars))
+
+
+def _forget_box(session: str) -> None:
+    """*session*'s Claude Code is gone, or a new one starts: its box is empty."""
+    _PENDING_WIPE.pop(session, None)
+    _WIPE_PUT_BACK.discard(session)
+    _TYPED_LENGTHS.pop(session, None)
+    _TYPED_AT.pop(session, None)
+
+
+def put_back_chars(session: str) -> int:
+    """How many characters a Stop may put back into *session*'s box."""
+    return max(_TYPED_LENGTHS.get(session) or (_UNKNOWN_PUT_BACK_CHARS,))
+
+
+def last_typed_at(session: str) -> float | None:
+    """When the last prompt aipager typed into *session* was begun."""
+    return _TYPED_AT.get(session)
+
+
+def request_put_back_wipe(session: str) -> None:
+    """A Stop's Escapes went into *session*: Claude Code (2.1.358) puts a
+    prompt it had not begun to answer back into the input box, where the
+    next message, maybe another person's, would be typed onto it. The next
+    prompt wipes the box first, unless the wipe is withdrawn
+    (:func:`cancel_put_back_wipe`) or done before (:func:`wipe_now`)."""
+    if not _PENDING_WIPE.get(session):
+        _WIPE_PUT_BACK.add(session)
+        _WIPE_DRAFT_ONLY.discard(session)
+    _PENDING_WIPE[session] = max(_PENDING_WIPE.get(session, 0), put_back_chars(session))
+
+
+def put_back_wipe_due(session: str) -> bool:
+    """The wipe :func:`request_put_back_wipe` asked for is still due."""
+    return session in _WIPE_PUT_BACK and bool(_PENDING_WIPE.get(session))
+
+
+def cancel_put_back_wipe(session: str) -> None:
+    """The stopped prompt stayed in the conversation: whatever is in the
+    box is a person's draft, never wiped."""
+    if put_back_wipe_due(session):
+        _PENDING_WIPE.pop(session, None)
+    _WIPE_PUT_BACK.discard(session)
+
+
+async def wipe_now(session: str) -> bool:
+    """Do *session*'s pending wipe now, as a prompt would before its first
+    piece: through the typing gate, never into a dialog. False when it is
+    still due (the next prompt does it)."""
+    if not _PENDING_WIPE.get(session):
+        return True
+    if _refuse_parked(session):
+        return False
+    await _await_chord(session)
+    _gate_begin(session)
+    try:
+        async with _write_lock(session):
+            if (_refuse_parked(session) or not await _await_quiet_gate(session, renew=True)
+                    or await _record_dialog(session)):
+                return False
+            if not _PENDING_WIPE.get(session):
+                return True          # withdrawn or done meanwhile
+            _note_write(session)
+            return await _wipe_stopped_text(session, _sock_path(session))
+    finally:
+        _gate_finish(session, False)
 
 
 # discard_queued_input's wipe. Claude Code's Ctrl+U deletes, per press, one
@@ -1137,6 +1225,7 @@ async def discard_queued_input(session: str, chars: int = 0) -> bool:
                 return False
     # The input box is empty now: a stopped prompt's text went with it.
     _PENDING_WIPE.pop(session, None)
+    _WIPE_PUT_BACK.discard(session)
     log.info("Discarded queued input → %s (Escape, %d x Ctrl+U)",
              session, presses)
     return True
@@ -1420,7 +1509,7 @@ async def kill_session(session: str) -> bool:
     call signalled, so the return value is as before.
     """
     # No input box to wipe any more (roadmap 8.143).
-    _PENDING_WIPE.pop(session, None)
+    _forget_box(session)
     sock = _sock_path(session)
     sock_path = Path(sock)
     if not sock_path.is_socket():
@@ -1723,7 +1812,7 @@ async def launch_session(
         return False, f"Session '{name}' already exists"
     # A new claude starts with an empty input box (roadmap 8.143); only
     # past the check above, which keeps a live session's own.
-    _PENDING_WIPE.pop(f"claude-{name}", None)
+    _forget_box(f"claude-{name}")
 
     launch_cwd = cwd or _PROJECT_DIR
     if cwd and not Path(cwd).is_dir():

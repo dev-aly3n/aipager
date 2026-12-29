@@ -313,6 +313,22 @@ reads them. These properties are load-bearing:
   (never whoever drove the session last); a sender aipager does not
   know, for example one removed from `aipager.yaml` while their message
   waited, gets a bare `[via Telegram]` and the floor.
+- **Text already in the input box never rides another message's rights.**
+  Claude Code (measured with 2.1.358) puts a message that is stopped
+  before Claude has written or called anything back into its input box,
+  and the next message would be typed onto it. After a stop from Telegram
+  aipager looks at the transcript, and when nothing followed the message
+  it empties the box; when an answer had begun, or a draft was in the box,
+  Claude Code leaves the box alone and so does aipager. And whatever the
+  box held, a prompt with more in it than the messages aipager matched
+  runs with the strictest rights of everyone whose text is in it: the
+  stopped message's own rules when aipager still has them, the strictest
+  rules for any other Telegram text, slash command or text of another
+  session. A draft typed at the terminal takes nothing away from the
+  message typed after it, and gives it nothing: a member's message stays
+  limited. A message stopped with Escape at the terminal stays in the box,
+  for the person there. In an install only the owner uses nothing of this
+  changes a message's rights.
 - **Slash commands need an admin.** A slash command is typed into
   Claude raw, with no marker, and a command or skill such as `/deliver`
   runs a whole turn from its own text. So a member whose role does not
