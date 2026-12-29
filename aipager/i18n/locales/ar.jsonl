@@ -399,6 +399,7 @@
 {"k": "lang.row", "src": "69fc399f", "v": "🌐 اللغة: {language}"}
 {"k": "launch.invalid_effort", "src": "c2d67240", "v": "مستوى تفكير غير صالح"}
 {"k": "launch.mods_unknown", "src": "17d01f1e", "v": "لم تبدأ الجلسة: لم يتمكن aipager من التحقق من وجود إضافات mod في Claude Code قد تتجاوز فحص الأمان. التفاصيل في سجل aipager."}
+{"k": "launch.rules_unknown", "src": "9eb055b1", "v": "لم تبدأ الجلسة: لم يتمكن aipager من إعداد قواعد الأمان لها. التفاصيل في سجل aipager."}
 {"k": "life.daemon_restarted", "src": "7253e5d2", "v": "🔄 <b>{session}</b> · أُعيد تشغيل aipager"}
 {"k": "life.session_ended", "src": "84bf802a", "v": "🔴 <b>{session}</b> · انتهت الجلسة"}
 {"k": "log.agent", "src": "ff163576", "v": {"few": "- 🤖 {agent} ({clock}، استخدم {n} أدوات)", "many": "- 🤖 {agent} ({clock}، استخدم {n} أداة)", "one": "- 🤖 {agent} ({clock}، استخدم أداة واحدة)", "other": "- 🤖 {agent} ({clock}، استخدم {n} أداة)", "two": "- 🤖 {agent} ({clock}، استخدم أداتين)", "zero": "- 🤖 {agent} ({clock}، لم يستخدم أي أداة)"}}

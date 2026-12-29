@@ -264,6 +264,28 @@ def _schedules_a_prompt(tool_name) -> bool:
 PICKUP_LOCK_SECONDS = 5.0
 
 
+def _typed_onto_a_draft(session: str, prompt_text: str) -> str:
+    """*prompt_text*, its marker on a line of its own, when it reads as a
+    Telegram message typed onto something that was in the input box and no
+    note says whose it is (swept, or never written); ``""`` otherwise.
+
+    Read as typed at the terminal it would have no limits. The same words
+    can be a chat log the person there pastes: told apart by whether aipager
+    typed into this session just before (``typing_gate.typed_lately``). When
+    that cannot be told it counts as Telegram's, the strictest rules: a
+    pasted log that holds the exact marker in the middle of a line, with a
+    line break right after it, is rare, and costs its writer one stopped
+    turn; the other mistake gives a member the machine. Not in an install
+    the owner alone uses."""
+    from aipager.policy_snapshot import install_has_members, marker_on_its_own_line
+    split = marker_on_its_own_line(prompt_text)
+    if split == prompt_text or not install_has_members():
+        return ""
+    from aipager.dtach import typing_gate
+    lately = typing_gate.typed_lately(os.path.dirname(SOCKET_PATH) or "/tmp", session)
+    return "" if lately is False else split
+
+
 def _match_and_promote(
     session: str, prompt_text: str, *, report: dict | None = None,
     transcript_path: str | None = None,
@@ -329,6 +351,7 @@ def _match_and_promote(
         mark_turn_open,
         match_notes_for_prompt,
         note_driver_id,
+        prompt_sha,
         record_own_prompt,
         snapshot_after_failure,
         snapshot_for_prompt,
@@ -383,6 +406,9 @@ def _match_and_promote(
         else:
             match_text = prompt_text
         consumed = match_notes_for_prompt(outstanding, match_text)
+        typed_on = ""
+        if not consumed and envelope is None and not drift:
+            typed_on = _typed_onto_a_draft(session, prompt_text)
 
         if consumed:
             delete_notes(session, consumed)
@@ -397,10 +423,16 @@ def _match_and_promote(
                 # With drift, the text inside the tag is another session's:
                 # it never counts as Telegram text (a marker it quotes).
                 merged = snapshot_for_prompt(session,
-                                             match_text if drift else prompt_text,
+                                             typed_on or (match_text if drift else prompt_text),
                                              outstanding, consumed,
                                              turn_open=turn_open,
                                              envelope=envelope, whole=prompt_text)
+                if typed_on:
+                    # Telegram's for the check too, which looks at the
+                    # transcript's row (its marker opens no line there).
+                    merged["joined_from_telegram"] = True
+                    if "prompt_sha" in merged:
+                        merged["prompt_sha"] = prompt_sha(prompt_text)
             else:
                 # Another writer kept the lock past the limit: a write now
                 # could be lost under its own, so the stricter answer of a
@@ -458,6 +490,9 @@ def _match_and_promote(
         if envelope is not None and turn_open:
             # A message from another session joined the running turn.
             report["peer_join"] = True
+        if merged.get("beside") is True or typed_on:
+            # Text that was in the input box before: the daemon's log says so.
+            report["beside"] = True
     return consumed, expired
 
 
@@ -751,11 +786,45 @@ def _settle_turn(data: dict, udp) -> None:
 #: Code's idle prompt.
 GUESS_HOLD_SECONDS = 5.0
 _GUESS_TOOLS = ("Edit", "NotebookEdit")
+#: Claude Code's answer to a file tool a ``permissions.deny`` rule stops.
+_DENIED_BY_RULE = " ".join(("denied", "by", "your", "permission", "settings"))
 
 
 def _hold_for_the_stop() -> None:
     """Wait for the daemon's Escapes (a seam for the tests)."""
     time.sleep(GUESS_HOLD_SECONDS)
+
+
+def _tell_claude(note: str) -> None:
+    """Add *note* to what Claude reads next (measured with 2.1.358: it
+    reaches the model in the same turn)."""
+    if note:
+        print(json.dumps({"hookSpecificOutput": {
+            "hookEventName": "PostToolBatch", "additionalContext": note}}))
+
+
+#: What is said when no check could be made at all.
+_NOT_RUN = "aipager safety policy: the safety check could not run"
+
+
+def _guess_check_failed(data: dict, guesses: list) -> dict | None:
+    """What stops the turn when the check of its *guesses* broke: as when a
+    call's check breaks, everything but the owner's own rights."""
+    if not guesses:
+        return None
+    tool = str(guesses[0].get("tool_name"))
+    marker, _, said = _NOT_RUN.partition(": ")
+    try:
+        from aipager.dtach import enforce
+        block = enforce.fail_closed({**data, "tool_name": tool, "tool_input": {}})
+        if block is None:
+            return None
+        marker, said = enforce._BLOCK_MARKER, block["reason"]
+    except MemoryError:
+        raise
+    except Exception as e:
+        _debug(f"enforcement unavailable (stopping): {e}")
+    return {"tool": tool, "reason": said, "said": f"{marker}: {said}"}
 
 
 def _check_guesses(session: str, data: dict, udp) -> None:
@@ -764,35 +833,51 @@ def _check_guesses(session: str, data: dict, udp) -> None:
     file this turn may not read. The answer is out and cannot be taken
     back, so it counts as the refused Read it replaces
     (``enforce.guessed_at``): the turn is stopped, and the chat told.
-    Never raises but MemoryError; prints nothing on any error."""
+    When Claude Code refused an edit for one of aipager's own deny rules and
+    the turn goes on, Claude is told why (``enforce.closed_to_edits``):
+    Claude Code's own words give no reason.
+    An error of the check itself stops the turn as an error of a call's
+    check refuses the call (``enforce.fail_closed``: not the owner's). A
+    payload of an unknown shape is told to the daemon's log.
+    Never raises but MemoryError."""
     calls = data.get("tool_calls")
-    if not session or not isinstance(calls, list):
+    if not session:
         return
-    failed = [c for c in calls if isinstance(c, dict) and c.get("tool_name") in _GUESS_TOOLS
-              and isinstance(c.get("tool_response"), str)
+    if not isinstance(calls, list) or any(
+            not isinstance(c, dict) or c.get("tool_name") in _GUESS_TOOLS
+            and not isinstance(c.get("tool_response"), str) for c in calls):
+        try:
+            udp({"hook_event_name": "batch_unreadable", "session": session})
+        except Exception as e:
+            _debug(f"batch_unreadable notify failed: {e}")
+        calls = calls if isinstance(calls, list) else []
+    failed = [c for c in calls if isinstance(c, dict) and isinstance(c.get("tool_response"), str)
               and c["tool_response"].lstrip().startswith("<tool_use_error>")]
-    if not failed:
+    guesses = [c for c in failed if c.get("tool_name") in _GUESS_TOOLS]
+    denied = [c for c in failed if c.get("tool_name") in (*_GUESS_TOOLS, "Write")
+              and _DENIED_BY_RULE in c["tool_response"]]
+    if not guesses and not denied:
         return
     try:
         from aipager.dtach import enforce
-        found = enforce.guessed_at(data, failed)
+        found = enforce.guessed_at(data, guesses)
+        note = enforce.closed_to_edits(data, denied)
     except MemoryError:
         raise
     except Exception as e:
-        _debug(f"guess check failed: {e}")
+        _debug(f"guess check failed (stopping unless owner): {e}")
+        found, note = _guess_check_failed(data, guesses), ""
+    if found is None:
+        _tell_claude(note)
         return
     sent = False
     try:
-        if found is None:
-            return
         sent = udp({"hook_event_name": "safety_blocked", "session": session,
                     "tool": found["tool"], "reason": found["reason"]})
     except MemoryError:
         raise
     except Exception as e:
         _debug(f"guess notify failed: {e}")
-    if found is None:
-        return
     if sent:
         _hold_for_the_stop()
     print(json.dumps({"continue": False, "stopReason": found["said"]}))
@@ -1408,7 +1493,7 @@ def _deny_unhandled_pre_tool_use(session: str, error: Exception) -> bool:
             "hookEventName": "PreToolUse",
             "permissionDecision": "deny",
             "permissionDecisionReason":
-                "aipager safety policy: the safety check could not run",
+                _NOT_RUN,
         }}))
     sys.stdout.flush()
     return denied
@@ -1942,7 +2027,7 @@ def _run(session: str, cap_slot: list, worker: dict | None = None) -> None:
                 "hookEventName": "PreToolUse",
                 "permissionDecision": "deny",
                 "permissionDecisionReason":
-                    "aipager safety policy: the safety check could not run",
+                    _NOT_RUN,
             }}))
             sys.stdout.flush()
             try:

@@ -35,6 +35,13 @@ Ask the person to do these. You cannot do them for them.
    aipager hands that token to every session it starts (see
    [security](security.md#the-claude-credential-what-actually-protects-it)). You never read it.
 
+**Do not follow these steps from inside a session aipager itself started**,
+when other people can use that aipager: Claude Code then refuses you every
+change in aipager's own folders (`mkdir`, `rm`, `>` and edits in
+`~/.config/aipager`), whoever asks. Use a plain `claude` in a terminal, or
+let the person run the commands there themselves. Reading, and the
+`aipager` commands that write their own files, work as usual.
+
 ## 2. How the person gives you the token
 
 Anyone who has the bot token controls the bot. Offer the person these

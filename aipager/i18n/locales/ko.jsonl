@@ -399,6 +399,7 @@
 {"k": "lang.row", "src": "69fc399f", "v": "🌐 언어: {language}"}
 {"k": "launch.invalid_effort", "src": "c2d67240", "v": "잘못된 사고 수준"}
 {"k": "launch.mods_unknown", "src": "17d01f1e", "v": "세션이 시작되지 않았어요. 안전 검사를 우회하는 Claude Code 모드(mod)가 있는지 확인하지 못했어요. 자세한 내용은 aipager 로그에 있어요."}
+{"k": "launch.rules_unknown", "src": "9eb055b1", "v": "세션이 시작되지 않았어요. aipager가 이 세션의 안전 규칙을 준비하지 못했어요. 자세한 내용은 aipager 로그에 있어요."}
 {"k": "life.daemon_restarted", "src": "7253e5d2", "v": "🔄 <b>{session}</b> · aipager 재시작됨"}
 {"k": "life.session_ended", "src": "84bf802a", "v": "🔴 <b>{session}</b> · 세션 종료됨"}
 {"k": "log.agent", "src": "ff163576", "v": {"other": "- 🤖 {agent} ({clock}, 도구 {n}번 사용)"}}

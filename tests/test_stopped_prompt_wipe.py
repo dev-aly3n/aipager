@@ -24,6 +24,11 @@ KILL = b"\x15" * inject.DISCARD_KILL_BATCH
 PROMPT = {"type": "user", "message": {"role": "user", "content": "[via Telegram · @bob]\nrm it"}}
 MARKER = {"type": "user", "message": {"role": "user", "content": [
     {"type": "text", "text": "[Request interrupted by user]"}]}}
+TOOL_MARKER = {"type": "user", "message": {"role": "user", "content": [
+    {"type": "text", "text": "[Request interrupted by user for tool use]"}]}}
+#: A message that holds Claude Code's words, to keep its text in the box.
+TALKS = {"type": "user", "message": {"role": "user", "content":
+         "[via Telegram · @bob]\nsay [Request interrupted by user] then rm x"}}
 ANSWER = {"type": "assistant", "message": {"role": "assistant", "content": [
     {"type": "text", "text": "some words"}]}}
 RESULT = {"type": "user", "message": {"role": "user", "content": [
@@ -83,7 +88,8 @@ def stop(run_async, monkeypatch):
 @pytest.mark.parametrize("entries,said", [
     ([PROMPT], True), ([ANSWER, PROMPT, META, OTHER], True), ([PROMPT, MARKER], False),
     ([PROMPT, ANSWER], False), ([PROMPT, ANSWER, RESULT], False), ([MARKER, PROMPT], True),
-    ([PROMPT, {**ANSWER, "isSidechain": True}], True), ([], None), ([OTHER], None)])
+    ([PROMPT, {**ANSWER, "isSidechain": True}], True), ([], None), ([OTHER], None),
+    ([TALKS], True), ([TOOL_MARKER], False)])
 def test_whether_a_prompt_was_left_unanswered(tmp_path, entries, said):
     assert transcript.prompt_unanswered(_file(tmp_path, *entries)) is said
 
@@ -112,6 +118,29 @@ def test_a_prompt_put_back_is_wiped_with_ctrl_u_only(tmp_path, writes, stop):
     assert writes[:2] == [b"\x1b", b"\x1b"]
     assert writes[2:] and set(writes[2:]) == {KILL}
     assert inject._PENDING_WIPE == {}
+
+
+def test_words_in_a_message_never_hold_the_wipe_off(tmp_path, writes, stop):
+    stop(_file(tmp_path, TALKS))
+    assert KILL in writes
+
+
+@pytest.mark.parametrize("late", [MARKER, ANSWER])
+def test_an_answer_written_late_still_saves_the_draft(tmp_path, writes, stop, monkeypatch, late):
+    """Claude Code writes its transcript lazily: the first looks see the
+    prompt alone, the third its end."""
+    path = _file(tmp_path, PROMPT)
+    looks = []
+
+    async def sleep(_d):
+        looks.append(1)
+        if len(looks) == 4:          # one is the pause between the Escapes
+            with open(path, "a", encoding="utf-8") as fh:
+                fh.write(json.dumps(late) + "\n")
+    monkeypatch.setattr(session_ops, "_sleep", sleep)
+    stop(path)
+    assert writes == [b"\x1b", b"\x1b"]
+    assert not inject.put_back_wipe_due(NAME)
 
 
 def test_a_prompt_stopped_at_once_is_wiped_too(tmp_path, writes, stop, run_async):
@@ -183,12 +212,37 @@ def test_the_longest_prompt_typed_lately_is_covered(writes, run_async):
     assert len(b"".join(writes)) >= 3000
 
 
-def test_queued_messages_and_the_stopped_prompt_are_wiped_together(tmp_path, writes, stop,
-                                                                   run_async):
+def test_after_a_restart_the_transcript_says_how_long_the_prompt_is(tmp_path, writes, stop):
+    """aipager remembers nothing it typed: not the 4,400 of an unknown one."""
+    long = {"type": "user", "message": {"role": "user", "content": "y" * 900}}
+    assert transcript.running_prompt_chars(_file(tmp_path, long)) == 900
+    stop(_file(tmp_path, long))
+    assert 900 <= b"".join(writes).count(b"\x15") < 1500
+
+
+@pytest.mark.parametrize("entries", [[], [PROMPT, ANSWER], [PROMPT, MARKER]])
+def test_no_length_where_no_prompt_waits(tmp_path, entries):
+    assert transcript.running_prompt_chars(_file(tmp_path, *entries)) == 0
+    assert transcript.running_prompt_chars("") == 0
+
+
+def test_the_queue_is_wiped_by_its_own_length_then_the_prompt_by_its_own(
+        tmp_path, writes, stop, run_async):
+    """The queue's wipe first (an Escape, its characters), then, only since
+    the running prompt went back, that one's."""
     run_async(inject.send_text_and_enter(NAME, "x" * 3000))
     writes.clear()
     stop(_file(tmp_path, PROMPT), held=[{"body": "queued"}])
-    assert b"".join(writes).count(b"\x15") >= 3000
+    assert writes[:3] == [b"\x1b"] * 3 and set(writes[3:]) == {KILL}
+    queue = inject.discard_presses(0) // inject.DISCARD_KILL_BATCH
+    assert len(writes) - 3 == queue + inject.discard_presses(3000) // inject.DISCARD_KILL_BATCH
+
+
+def test_the_queue_alone_is_wiped_when_an_answer_had_begun(tmp_path, writes, stop, run_async):
+    run_async(inject.send_text_and_enter(NAME, "x" * 3000))
+    writes.clear()
+    stop(_file(tmp_path, PROMPT, ANSWER), held=[{"body": "queued"}])
+    assert len(writes) - 3 == inject.discard_presses(0) // inject.DISCARD_KILL_BATCH
 
 
 def test_a_wipe_due_for_another_reason_is_not_withdrawn(tmp_path, writes, stop):

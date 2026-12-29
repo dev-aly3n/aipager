@@ -3184,10 +3184,13 @@ class SessionOpsMixin:
         await _sleep(0.15)
         await inject.send_keys(sess.name, "Escape")
         if held:
-            await inject.discard_queued_input(
-                sess.name, held_chars + inject.put_back_chars(sess.name))
-        elif sess.last_prompt_origin == "telegram":
-            inject.request_put_back_wipe(sess.name)
+            await inject.discard_queued_input(sess.name, held_chars)
+        if sess.last_prompt_origin == "telegram":
+            # The running prompt itself, which the queue's wipe above does
+            # not count: only if it went back, and only its own length.
+            from aipager.transcript import running_prompt_chars
+            inject.request_put_back_wipe(sess.name,
+                                         running_prompt_chars(sess.transcript_path))
             _spawn(self._wipe_put_back(sess))
 
     async def _wipe_put_back(self, sess: TrackedSession) -> None:

@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pytest
 
-from aipager import hook_guard, safety
+from aipager import hook_guard, peer_auth, safety
 from aipager import policy_snapshot as ps
 from aipager.dtach import enforce, notify_hook
 
@@ -192,17 +192,175 @@ def test_a_turn_typed_in_the_terminal_may_too(batch):
     assert batch("user", (SECRET, MISSED), (SECRET, MANY), typed=True) == (None, [], [])
 
 
-@pytest.mark.parametrize("calls", [None, "x", [], ["x"], [{}], [{"tool_name": "Edit"}],
+@pytest.mark.parametrize("calls", [[], [{}], [{"tool_name": "Read", "tool_response": {"a": 1}}],
                                    [{"tool_name": "Edit", "tool_response": MISSED}],
                                    [{"tool_name": "Edit", "tool_response": MISSED,
                                      "tool_input": {"file_path": 5}}]])
-def test_a_batch_that_cannot_be_read_does_nothing(run_hook, monkeypatch, calls):
+def test_a_batch_with_nothing_to_judge_does_nothing(run_hook, monkeypatch, calls):
     monkeypatch.setattr(notify_hook, "_forward", lambda raw: pytest.fail("sent"))
     assert run_hook({"hook_event_name": "PostToolBatch", "tool_calls": calls}) == ""
 
 
-def test_a_check_that_fails_prints_nothing(batch, monkeypatch):
-    def boom(*a):
-        raise RuntimeError("x")
-    monkeypatch.setattr(enforce, "guessed_at", boom)
-    assert batch("user", (SECRET, MISSED)) == (None, [], [])
+@pytest.mark.parametrize("calls", [None, "x", {"a": 1}, ["x"], [{"tool_name": "Edit"}],
+                                   [{"tool_name": "NotebookEdit", "tool_response": {"x": 1}}]])
+def test_a_list_of_an_unknown_form_is_told_to_the_daemon(run_hook, monkeypatch, calls):
+    sent = []
+    monkeypatch.setattr(notify_hook, "_forward", lambda raw: sent.append(json.loads(raw)) or True)
+    assert run_hook({"hook_event_name": "PostToolBatch", "tool_calls": calls}) == ""
+    assert sent == [{"hook_event_name": "batch_unreadable", "session": R}]
+
+
+def test_an_unknown_form_beside_a_guess_hides_nothing(batch, monkeypatch):
+    def forward(raw):
+        if b"batch_unreadable" in raw:
+            raise OSError("x")
+        return True
+    monkeypatch.setattr(notify_hook, "_forward", forward)
+    out, _sent, _held = batch("user", (MINE, {"new": "form"}), (SECRET, MISSED))
+    assert out["continue"] is False
+
+
+def _boom(*a, **k):
+    raise RuntimeError("x")
+
+
+def test_a_check_that_breaks_stops_a_members_turn(batch, monkeypatch):
+    monkeypatch.setattr(enforce, "guessed_at", _boom)
+    out, sent, held = batch("user", (MINE, MISSED))
+    assert out["continue"] is False and "could not" in out["stopReason"]
+    assert [d["hook_event_name"] for d in sent] == ["safety_blocked"] and held == [1]
+
+
+def test_a_check_that_breaks_leaves_the_owner_alone(batch, monkeypatch):
+    monkeypatch.setattr(enforce, "guessed_at", _boom)
+    assert batch("owner", (MINE, MISSED)) == (None, [], [])
+
+
+def test_a_check_that_cannot_even_be_asked_stops_the_turn(batch, monkeypatch):
+    monkeypatch.setattr(enforce, "guessed_at", _boom)
+    monkeypatch.setattr(enforce, "fail_closed", _boom)
+    out, _sent, _held = batch("owner", (MINE, MISSED))
+    assert out == {"continue": False, "stopReason": notify_hook._NOT_RUN}
+
+
+def test_a_check_that_breaks_with_no_guess_in_the_batch_stops_nothing(batch, monkeypatch):
+    monkeypatch.setattr(enforce, "closed_to_edits", _boom)
+    assert batch("user", (MINE, DENIED), tool="Write") == (None, [], [])
+
+
+# ---- a launch whose rules cannot be worked out ------------------------------------------
+
+@pytest.mark.parametrize("broken", ["no_edit_rules", "batch_hooks"])
+def test_no_session_with_members_starts_without_the_rules(monkeypatch, caplog, broken):
+    monkeypatch.setattr(hook_guard, broken, _boom)
+    with pytest.raises(hook_guard.RulesUnknownError):
+        _launch(monkeypatch)
+    assert "not started" in caplog.text
+    _launch(monkeypatch, members=False)
+
+
+def test_an_older_claude_code_starts_and_the_log_says_what_is_missing(monkeypatch, caplog):
+    import logging
+    caplog.set_level(logging.INFO, "aipager.hook_guard")
+    _launch(monkeypatch, version="2.1.300")
+    assert "2.1.300 does not tell" in caplog.text
+    caplog.clear()
+    _launch(monkeypatch)
+    assert "does not tell" not in caplog.text
+
+
+def test_chat_and_terminal_say_that_the_rules_could_not_be_set_up(monkeypatch, tmp_path, run_async):
+    from aipager.dtach import inject
+    assert inject.rules_unknown().key == "launch.rules_unknown"
+
+
+# ---- the daemon's log --------------------------------------------------------------------
+
+def _receiver(monkeypatch):
+    from unittest.mock import AsyncMock
+
+    from aipager.dtach import hook_receiver as hr
+    from aipager.state import SessionRegistry
+    registry = SessionRegistry()
+    registry.get_or_create(R).label = "api"
+    return hr.HookReceiver(registry, AsyncMock())
+
+
+def test_the_log_names_an_unreadable_list_once_per_session(monkeypatch, caplog, run_async):
+    recv = _receiver(monkeypatch)
+    raw = {"hook_event_name": "batch_unreadable", "session": R}
+    for i in range(3):
+        run_async(recv._on_datagram(json.dumps({**raw, "i": i}).encode()))
+    assert caplog.text.count("does not know") == 1
+
+
+@pytest.mark.parametrize("beside", [True, None])
+def test_the_log_says_why_a_turn_got_stricter(monkeypatch, caplog, run_async, beside):
+    import logging
+    caplog.set_level(logging.INFO, "aipager.dtach.hook_receiver")
+    recv = _receiver(monkeypatch)
+    turn = {"fresh": True, "origin": "telegram", "authors": [1], **({"beside": True} if beside else {})}
+    run_async(recv._on_datagram(json.dumps({
+        "hook_event_name": "UserPromptSubmit", "session": R, "prompt": "[via Telegram]\nx",
+        "aipager_turn": turn}).encode()))
+    assert ("[api] text that was already in Claude Code's input box" in caplog.text) is bool(beside)
+
+
+# ---- what Claude is told about a file nobody edits --------------------------------
+
+CONF = "~/.config/aipager/aipager.yaml"
+DENIED = ("<tool_use_error>File is in a directory that is denied by your permission settings."
+          "</tool_use_error>")
+
+
+def _note(out):
+    return out and out.get("hookSpecificOutput", {}).get("additionalContext")
+
+
+@pytest.mark.parametrize("tool,key", [("Edit", "file_path"), ("Write", "file_path"),
+                                      ("NotebookEdit", "notebook_path")])
+@pytest.mark.parametrize("path", [CONF, "~/.claude/.credentials.json",
+                                  "~/.local/state/aipager/x.json", "/tmp/claude-policy-a.json",
+                                  "/proc/self/root/etc/hosts", "~/.ssh/../.config/aipager/x"])
+def test_claude_is_told_why_aipagers_files_stay_closed(batch, tool, key, path):
+    out, sent, held = batch("owner", (path, DENIED), tool=tool, key=key)
+    assert out == {"hookSpecificOutput": {"hookEventName": "PostToolBatch",
+                                          "additionalContext": peer_auth.CLOSED_TO_EDITS_NOTE}}
+    assert (sent, held) == ([], [])
+
+
+@pytest.mark.parametrize("path,answer", [
+    ("~/.ssh/config", DENIED), ("~/.claude/settings.json", DENIED), (MINE, DENIED),
+    ("~/.config/aipager-notes/x", DENIED), (CONF, "The file has been updated."),
+    (CONF, MISSED), (CONF, "it is denied by your permission settings"), (5, DENIED)],
+    ids=["users-rule-ssh", "users-rule-claude", "users-rule-project", "a-name-like-ours", "done",
+         "no-rule", "not-claude-codes-answer", "no-path"])
+def test_nothing_is_said_for_a_rule_of_the_users_own_or_no_rule(batch, path, answer):
+    assert batch("owner", (path, answer))[0] is None
+
+
+def test_another_tools_refusal_gets_no_note(batch):
+    assert batch("owner", (CONF, DENIED), tool="Read") == (None, [], [])
+
+
+def test_a_turn_that_is_stopped_gets_the_stop_only(batch):
+    out, _sent, _held = batch("user", (CONF, DENIED))
+    assert out["continue"] is False and _note(out) is None
+
+
+def test_the_note_is_these_words_and_tells_nothing_of_the_file():
+    """What Claude reads stays byte for byte: never translated, never with
+    the path, the answer or whether the file exists."""
+    assert peer_auth.CLOSED_TO_EDITS_NOTE == (
+        "aipager keeps its own files and Claude Code's login closed to edits when other people "
+        "can use the bot, so do not try another way: tell the user to change aipager's settings "
+        "with `aipager config` in a terminal or with their own editor.")
+
+
+def test_the_note_covers_exactly_the_places_of_the_rules(monkeypatch):
+    rules = {r[len("Edit("):-1] for r in hook_guard.no_edit_rules()}
+    assert rules == {("/" if g.startswith("/") else "") + g for g in safety.never_edited()}
+    for g in safety.never_edited():
+        assert safety.is_never_edited(g.replace("/**", "/x/y").replace("*", "x"))
+    monkeypatch.setattr(safety, "DENY_PATHS_NO_ACCESS", ("/srv/a (b)/claude-policy-*",))
+    assert not safety.is_never_edited("/srv/a (b)/claude-policy-x")

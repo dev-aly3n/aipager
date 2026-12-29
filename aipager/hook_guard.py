@@ -60,7 +60,6 @@ import json
 import logging
 import os
 import re
-import sys
 from collections.abc import Mapping, Sequence
 
 from aipager import claude_mods, claude_paths, hook_command
@@ -183,39 +182,12 @@ def _takes_on_failure(claude_version: str | None) -> bool:
     return bool(m) and tuple(int(g) for g in m.groups()) >= MIN_ON_FAILURE_VERSION
 
 
-#: Places an Edit must never look into, whoever's turn it is: Claude Code
-#: answers an Edit whose text is not in the file, or is there more than
-#: once, before any hook runs ("not found", "found 7 matches"), so a member
-#: could work out what a file holds by guessing (measured with 2.1.358).
-#: A deny rule is asked before that look and gives one and the same answer.
-#: Rules bind the owner's turns too, so only what nobody edits through
-#: Claude is here: aipager's own files (``safety.DENY_PATHS_NO_ACCESS``
-#: without the rest of ``~/.claude``) and Claude Code's login. ``/proc``
-#: because ``/proc/self/root/home/...`` names any file a second time.
-_CLAUDE_HOME_GLOB = "~/.claude/**"
-_NEVER_EDITED = ("~/.claude/.credentials.json", "/proc/**")
-#: macOS names every file a second time below these.
-_NEVER_EDITED_DARWIN = ("/System/Volumes/Data/**", "/.vol/**")
-#: A path goes into a rule only when it cannot change the rule's meaning:
-#: one rule Claude Code cannot read makes it drop the whole settings.
-_PLAIN_PATH = re.compile(r"[~\w./@+-]*(?:\*{1,2})?")
-
-
 def no_edit_rules() -> list[str]:
     """The ``permissions.deny`` rules of an install with members: Edit (which
-    covers Write and NotebookEdit) in :data:`_NEVER_EDITED` and aipager's
-    own places. Read stays the hook's to decide, turn by turn."""
+    covers Write and NotebookEdit) in ``safety.never_edited``'s places. Read
+    stays the hook's to decide, turn by turn."""
     from aipager import safety
-    places = [*(g for g in safety.DENY_PATHS_NO_ACCESS if g != _CLAUDE_HOME_GLOB),
-              *_NEVER_EDITED, *(_NEVER_EDITED_DARWIN if sys.platform == "darwin" else ())]
-    spelled: list[str] = []
-    for glob in places:
-        # As written (``~`` is Claude Code's to expand), and through the disk
-        # when the folder is behind a link (/tmp on macOS, a linked home).
-        given = os.path.expanduser(glob)
-        spelled += [glob, *sorted(v for v in safety._glob_variants(glob) if v != given)]
-    return [f"Edit({'/' if g.startswith('/') else ''}{g})"
-            for g in dict.fromkeys(spelled) if _PLAIN_PATH.fullmatch(g)]
+    return [f"Edit({'/' if g.startswith('/') else ''}{g})" for g in safety.never_edited()]
 
 
 #: The first Claude Code release aipager's ``PostToolBatch`` hook is wired
@@ -292,6 +264,11 @@ def failsafe_hooks(env: Mapping[str, str], *, cwd: str | None = None) -> dict:
     return out
 
 
+class RulesUnknownError(Exception):
+    """aipager's own rules for a session of an install with members could
+    not be worked out: it must not start."""
+
+
 class ModsUnknownError(Exception):
     """Whether a session of an install with members would run a mod could
     not be worked out: it must not start."""
@@ -327,8 +304,9 @@ def launch_settings(env: Mapping[str, str], *, session: str, cwd: str | None = N
     keeps the settings it started with until it starts again), with
     :func:`failsafe_hooks` when the install has members and
     *claude_version* takes them, and :func:`mods_off`. *args*: the user's
-    own Claude Code arguments. Raises :class:`ModsUnknownError` (an install
-    with members only), and nothing else."""
+    own Claude Code arguments. Raises :class:`ModsUnknownError`
+    and :class:`RulesUnknownError` (an install with members only), and
+    nothing else."""
     members = has_members()
     settings = guard_settings(env, members=members, session=session, cwd=cwd)
     if members:
@@ -362,11 +340,16 @@ def launch_settings(env: Mapping[str, str], *, session: str, cwd: str | None = N
         try:
             settings["permissions"] = {"deny": no_edit_rules()}
             extra = batch_hooks(env, claude_version, cwd=cwd)
-        except Exception:  # noqa: BLE001 - never stop a launch
-            extra = {}
-            log.warning("hook guard: could not add the rules against guessing", exc_info=True)
+        except Exception as e:
+            log.error("[%s] not started: could not work out the rules that keep aipager's own "
+                      "files closed", session, exc_info=True)
+            raise RulesUnknownError(session) from e
         if extra:
             settings["hooks"] = {**settings.get("hooks", {}), **extra}
+        else:
+            log.info("[%s] Claude Code %s does not tell aipager's hook of edits it answers "
+                     "itself: a member's guesses at a file are not seen", session,
+                     claude_version or "(version unknown)")
     return settings
 
 

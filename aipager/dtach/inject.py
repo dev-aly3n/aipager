@@ -694,8 +694,9 @@ _TYPED_LENGTHS: dict[str, deque[int]] = {}
 _TYPED_LENGTHS_KEPT = 8
 #: When the last prompt's typing began (wall clock, as the transcript's).
 _TYPED_AT: dict[str, float] = {}
-#: What is wiped when aipager typed nothing it remembers (a restart): a
-#: full Telegram message and its marker line.
+#: What is wiped when nothing is known of the prompt's length (aipager was
+#: restarted, and the transcript does not have it): a full Telegram message
+#: and its marker line, about 4 s of keys.
 _UNKNOWN_PUT_BACK_CHARS = 4400
 #: Sessions whose pending wipe is only for a prompt a Stop may have put
 #: back: withdrawn when the transcript says it was not
@@ -1075,9 +1076,11 @@ def _forget_box(session: str) -> None:
     _TYPED_AT.pop(session, None)
 
 
-def put_back_chars(session: str) -> int:
-    """How many characters a Stop may put back into *session*'s box."""
-    return max(_TYPED_LENGTHS.get(session) or (_UNKNOWN_PUT_BACK_CHARS,))
+def put_back_chars(session: str, running: int = 0) -> int:
+    """How many characters a Stop may put back into *session*'s box: the
+    longest prompt aipager typed there lately, or the *running* one's length
+    as the transcript has it; a full message only when neither is known."""
+    return max(*(_TYPED_LENGTHS.get(session) or (0,)), running) or _UNKNOWN_PUT_BACK_CHARS
 
 
 def last_typed_at(session: str) -> float | None:
@@ -1085,7 +1088,7 @@ def last_typed_at(session: str) -> float | None:
     return _TYPED_AT.get(session)
 
 
-def request_put_back_wipe(session: str) -> None:
+def request_put_back_wipe(session: str, running: int = 0) -> None:
     """A Stop's Escapes went into *session*: Claude Code (2.1.358) puts a
     prompt it had not begun to answer back into the input box, where the
     next message, maybe another person's, would be typed onto it. The next
@@ -1094,7 +1097,8 @@ def request_put_back_wipe(session: str) -> None:
     if not _PENDING_WIPE.get(session):
         _WIPE_PUT_BACK.add(session)
         _WIPE_DRAFT_ONLY.discard(session)
-    _PENDING_WIPE[session] = max(_PENDING_WIPE.get(session, 0), put_back_chars(session))
+    _PENDING_WIPE[session] = max(_PENDING_WIPE.get(session, 0),
+                                 put_back_chars(session, running))
 
 
 def put_back_wipe_due(session: str) -> bool:
@@ -1703,6 +1707,15 @@ _answers_clock = time.monotonic
 _ANSWERS_MAX_SECONDS = 5.0
 
 
+def rules_unknown():
+    """Why a launch stops when :class:`hook_guard.RulesUnknownError` says so."""
+    from aipager.i18n import Msg  # local: only on this refusal
+    return Msg("launch.rules_unknown",
+               "aipager could not set up its safety rules for this session, so it did not start "
+               "it. aipager's log says why.",
+               note="Shown when a session could not be started")
+
+
 def mods_unknown():
     """Why a launch stops when :class:`hook_guard.ModsUnknownError` says so."""
     from aipager.i18n import Msg  # local: only on this refusal
@@ -1995,6 +2008,8 @@ async def launch_session(
     try:
         guard = hook_guard.launch_settings(session_env, session=f"claude-{name}",
                                            cwd=launch_cwd, claude_version=claude_version)
+    except hook_guard.RulesUnknownError:
+        return False, rules_unknown()
     except hook_guard.ModsUnknownError:
         return False, mods_unknown()
     guard_flag = f"{hook_guard.SETTINGS_FLAG} {shlex.quote(hook_guard.settings_json(guard))}"

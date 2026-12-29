@@ -2319,6 +2319,19 @@ def guessed_at(data: dict, calls: list[dict]) -> dict | None:
     return None
 
 
+def closed_to_edits(data: dict, calls: list[dict]) -> str:
+    """What Claude is told when Claude Code refused one of *calls* for one
+    of aipager's own deny rules (``hook_guard.no_edit_rules``), by the
+    file's place; ``""`` when none is there (a rule of the user's own)."""
+    cwd = data.get("cwd") if isinstance(data.get("cwd"), str) else None
+    for call in calls:
+        given = call.get("tool_input") if isinstance(call.get("tool_input"), dict) else {}
+        path = given.get("file_path") or given.get("notebook_path")
+        if isinstance(path, str) and path and safety.is_never_edited(path, cwd):
+            return peer_auth.CLOSED_TO_EDITS_NOTE
+    return ""
+
+
 def _send_pre_gate(data: dict) -> dict | None:
     """SendUserFile's send floor and file checks, for every turn: the
     soft refusal naming each file that may not be sent, else None."""

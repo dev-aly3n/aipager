@@ -399,6 +399,7 @@
 {"k": "lang.row", "src": "69fc399f", "v": "🌐 Sprache: {language}"}
 {"k": "launch.invalid_effort", "src": "c2d67240", "v": "Ungültiger Denkaufwand"}
 {"k": "launch.mods_unknown", "src": "17d01f1e", "v": "Die Sitzung wurde nicht gestartet: aipager konnte nicht prüfen, ob ein Mod von Claude Code die Sicherheitsprüfung umgehen würde. Näheres steht im Log von aipager."}
+{"k": "launch.rules_unknown", "src": "9eb055b1", "v": "Die Sitzung wurde nicht gestartet: aipager konnte die Sicherheitsregeln dafür nicht einrichten. Näheres steht im Log von aipager."}
 {"k": "life.daemon_restarted", "src": "7253e5d2", "v": "🔄 <b>{session}</b> · aipager wurde neu gestartet"}
 {"k": "life.session_ended", "src": "84bf802a", "v": "🔴 <b>{session}</b> · Sitzung beendet"}
 {"k": "log.agent", "src": "ff163576", "v": {"one": "- 🤖 {agent} ({clock}, {n} Tool genutzt)", "other": "- 🤖 {agent} ({clock}, {n} Tools genutzt)"}}

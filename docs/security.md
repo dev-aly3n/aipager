@@ -326,9 +326,15 @@ reads them. These properties are load-bearing:
   rules for any other Telegram text, slash command or text of another
   session. A draft typed at the terminal takes nothing away from the
   message typed after it, and gives it nothing: a member's message stays
-  limited. A message stopped with Escape at the terminal stays in the box,
-  for the person there. In an install only the owner uses nothing of this
-  changes a message's rights.
+  limited, also when aipager no longer knows who sent it. Two things that
+  look like leftovers are held to the strictest rules, because nothing
+  tells them apart: a draft that begins with a slash command, in front of a
+  Telegram message, and a chat log pasted at the terminal within a minute
+  of aipager typing there (or before it ever did) that holds aipager's
+  marker (`[via Telegram · @name]`) in the middle of a line, with a line
+  break right after it. A message stopped with Escape at the terminal
+  stays in the box, for the person there. The box is emptied in every
+  install; in one only the owner uses, no message's rights change.
 - **Slash commands need an admin.** A slash command is typed into
   Claude raw, with no marker, and a command or skill such as `/deliver`
   runs a whole turn from its own text. So a member whose role does not
@@ -599,7 +605,15 @@ their rules stay best-effort (below).
   conversation, and one reply can hold many guesses, so a member who goes
   on after each stop still learns a little per message, in plain sight.
   A link in a project that leads into one of aipager's folders is caught
-  the second way only.
+  the second way only. An older Claude Code has no such event, and one whose
+  list aipager cannot read is told in aipager's log: then only the deny
+  rules hold. When the check itself breaks, the turn stops, unless it has
+  the owner's rights. A guess by one of the session's agents just as the
+  main turn ends stops that work too, but aipager's Escape can then reach
+  Claude Code's idle prompt and open its list of earlier messages, as for
+  any refused call of an agent. The event costs one short run of aipager's
+  hook (about 20 ms) after every answer that used tools, on the owner's
+  turns too.
 - A member's turn already running when root folders arrive (an
   upgrade) has none until that member's next message.
 - Inside the project a restricted user can change what you later run

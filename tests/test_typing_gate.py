@@ -666,3 +666,25 @@ def test_a_stamp_from_the_future_is_no_pass_to_wait_for(tmp_path):
     slight.touch()
     assert typing_gate.fresh_passes(base, NAME, 1.0, now=now) == 1   # only the slight one
     assert not ahead.exists() and slight.exists()
+
+
+# ── when aipager typed last (the prompt hook asks) ───────────────────────
+
+
+def test_the_end_of_a_typing_leaves_when_it_was(tmp_path):
+    base = _base(tmp_path)
+    assert typing_gate.typed_lately(base, NAME) is None          # never typed there
+    typing_gate.begin(base, NAME)
+    assert typing_gate.typed_lately(base, NAME) is True          # typing now
+    typing_gate.end(base, NAME)
+    assert not (_folder(tmp_path) / "typing").exists()
+    assert typing_gate.typed_lately(base, NAME) is True
+    at = time.time() + typing_gate.TYPED_LATELY_SECONDS + 1
+    assert typing_gate.typed_lately(base, NAME, now=at) is False
+    assert typing_gate.pass_gate(base, NAME) == "passed"          # the note holds no tool call
+
+
+def test_a_folder_with_no_typing_in_it_says_no(tmp_path):
+    base = _base(tmp_path)
+    typing_gate.pass_gate(base, NAME)
+    assert typing_gate.typed_lately(base, NAME) is False

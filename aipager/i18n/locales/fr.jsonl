@@ -399,6 +399,7 @@
 {"k": "lang.row", "src": "69fc399f", "v": "🌐 Langue : {language}"}
 {"k": "launch.invalid_effort", "src": "c2d67240", "v": "Niveau d'effort non valide"}
 {"k": "launch.mods_unknown", "src": "17d01f1e", "v": "La session n'a pas démarré : aipager n'a pas pu vérifier si un mod de Claude Code contournerait le contrôle de sécurité. Les détails sont dans le journal d'aipager."}
+{"k": "launch.rules_unknown", "src": "9eb055b1", "v": "La session n'a pas démarré : aipager n'a pas pu préparer ses règles de sécurité. Les détails sont dans le journal d'aipager."}
 {"k": "life.daemon_restarted", "src": "7253e5d2", "v": "🔄 <b>{session}</b> · aipager a redémarré"}
 {"k": "life.session_ended", "src": "84bf802a", "v": "🔴 <b>{session}</b> · Session terminée"}
 {"k": "log.agent", "src": "ff163576", "v": {"many": "- 🤖 {agent} ({clock}, {n} outils utilisés)", "one": "- 🤖 {agent} ({clock}, {n} outil utilisé)", "other": "- 🤖 {agent} ({clock}, {n} outils utilisés)"}}

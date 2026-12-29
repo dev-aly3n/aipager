@@ -192,10 +192,41 @@ def begin(base_dir: str, session: str, *, ttl: float = MARKER_TTL_SECONDS,
 
 
 def end(base_dir: str, session: str) -> None:
-    """Daemon side: the typing is over."""
+    """Daemon side: the typing is over. The marker stays as ``typed``, which
+    says when it was (:func:`typed_lately`)."""
     folder = _own_dir(base_dir, session, create=False)
-    if folder is not None:
+    if folder is None:
+        return
+    try:
+        os.replace(folder / "typing", folder / "typed")
+    except OSError:
         _unlink(folder / "typing")
+
+
+#: A prompt aipager typed reaches the prompt hook well within this (it
+#: fires when Claude Code takes the Enter, queued or not).
+TYPED_LATELY_SECONDS = 60.0
+
+
+def typed_lately(base_dir: str, session: str, *, now: float | None = None) -> bool | None:
+    """Hook side: aipager typed something into *session* in the last
+    :data:`TYPED_LATELY_SECONDS`, or is typing. None when that cannot be
+    told (no folder of ours: aipager never typed there, or could not note
+    it)."""
+    folder = _own_dir(base_dir, session, create=False)
+    if folder is None:
+        return None
+    now = time.time() if now is None else now
+    for name in ("typing", "typed"):
+        try:
+            st = os.lstat(folder / name)
+        except FileNotFoundError:
+            continue
+        except OSError:
+            return None
+        if now - st.st_mtime < TYPED_LATELY_SECONDS:
+            return True
+    return False
 
 
 def fresh_passes(base_dir: str, session: str, window: float, *,

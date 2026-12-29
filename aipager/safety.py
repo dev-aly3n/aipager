@@ -1528,6 +1528,45 @@ def _glob_variants(glob: str) -> set[str]:
     return out
 
 
+#: Places an Edit must never look into, whoever's turn it is: Claude Code
+#: answers an Edit whose text is not in the file, or is there more than
+#: once, before any hook runs ("not found", "found 7 matches"), so a member
+#: could work out what a file holds by guessing (measured with 2.1.358).
+#: A deny rule is asked before that look and gives one and the same answer.
+#: Rules bind the owner's turns too, so only what nobody edits through
+#: Claude is here: aipager's own files (:data:`DENY_PATHS_NO_ACCESS`
+#: without the rest of ``~/.claude``) and Claude Code's login. ``/proc``
+#: because ``/proc/self/root/home/...`` names any file a second time.
+_CLAUDE_HOME_GLOB = "~/.claude/**"
+_NEVER_EDITED = ("~/.claude/.credentials.json", "/proc/**")
+#: macOS names every file a second time below these.
+_NEVER_EDITED_DARWIN = ("/System/Volumes/Data/**", "/.vol/**")
+#: A path goes into a rule only when it cannot change the rule's meaning:
+#: one rule Claude Code cannot read makes it drop the whole settings.
+_PLAIN_PATH = re.compile(r"[~\w./@+-]*(?:\*{1,2})?")
+
+
+def never_edited() -> list[str]:
+    """The places of :data:`_NEVER_EDITED` and aipager's own, as globs the
+    launch's deny rules name (``hook_guard.no_edit_rules``): as written
+    (``~`` is Claude Code's to expand), and through the disk when the folder
+    is behind a link (``/tmp`` on macOS, a linked home)."""
+    spelled: list[str] = []
+    for glob in [*(g for g in DENY_PATHS_NO_ACCESS if g != _CLAUDE_HOME_GLOB), *_NEVER_EDITED,
+                 *(_NEVER_EDITED_DARWIN if sys.platform == "darwin" else ())]:
+        given = os.path.expanduser(glob)
+        spelled += [glob, *sorted(v for v in _glob_variants(glob) if v != given)]
+    return [g for g in dict.fromkeys(spelled) if _PLAIN_PATH.fullmatch(g)]
+
+
+def is_never_edited(path: str, cwd: str | None = None) -> bool:
+    """*path*, read as Claude Code reads a file tool's, lies in one of
+    :func:`never_edited`'s places. By its spelling, as a deny rule is
+    matched: a link that leads there is not."""
+    target = _norm(path, cwd)
+    return any(_matches_targets({target}, g) for g in never_edited())
+
+
 def _fold(s: str) -> str:
     return s.casefold() if _case_insensitive_fs() else s
 

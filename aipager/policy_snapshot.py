@@ -1748,6 +1748,19 @@ _LIST_FIELDS = ("deny_tools", "allow_tools", "deny_paths_no_access",
                 "deny_paths_no_write", "deny_bash_patterns")
 
 
+#: aipager's marker line (``session_ops._prompt_marker``) with something in
+#: front of it on its line.
+_MARKER_INSIDE = re.compile(r"(?<=[^\n])" + re.escape(_TELEGRAM_MARKER)
+                            + r"(?:\x20·\x20[^\]\n]{1,120})?\][\x20\t]*\n")
+
+
+def marker_on_its_own_line(prompt_text: str) -> str:
+    """*prompt_text* with every marker line of aipager's that something
+    stands in front of put on a line of its own, where the rules look for
+    it; the text itself when there is none."""
+    return _MARKER_INSIDE.sub(lambda m: "\n" + m.group(0), prompt_text or "")
+
+
 def _has_telegram_marker(text: str) -> bool:
     return any(line.lstrip().startswith(_TELEGRAM_MARKER)
                for line in text.split("\n"))
@@ -2401,8 +2414,7 @@ def _rules_beside(current, prompt_text: str, consumed: list[dict]) -> list[dict]
     out: list[dict] = []
     ran = current.get("note_bodies") if isinstance(current, dict) else None
     known = [b for b in (ran if isinstance(ran, list) else ())
-             if isinstance(b, str) and b.strip()
-             and (_TELEGRAM_MARKER in b or b.lstrip().startswith("/"))]
+             if isinstance(b, str) and b.strip()]
     for body in sorted(known, key=len, reverse=True):
         body = invisible.without_context_dependent(body).strip()
         if body and body in rest:

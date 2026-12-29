@@ -65,7 +65,8 @@ log = logging.getLogger(__name__)
 #: The ``hook_event_name`` values aipager's own hook sends for its own
 #: datagrams (not Claude Code events); kept equal to the hook's by a test.
 _INTERNAL_HOOK_EVENTS = frozenset({"queue_pickup", "safety_blocked", "permission_reply_timeout",
-                                   "peer_resolved", "send_files_refused"})
+                                   "peer_resolved", "send_files_refused",
+                                   "batch_unreadable"})
 
 #: Where a hook's memory-cap hit is recorded (problem reports, 8.112): the
 #: hook's own main, by the hook name its cap datagram carries.
@@ -1034,6 +1035,8 @@ class HookReceiver:
         # event → each event fires the receiver twice) — the second
         # copy is dropped so the user doesn't see duplicate replies.
         self._recent_fingerprints: dict[str, float] = {}
+        #: Sessions whose unknown list of finished calls was logged.
+        self._batch_unreadable: set[str] = set()
         # Told the ``aipager_version`` a hook or the status line stamped on
         # its datagram (``UpdateManager.note_hook_version``): hooks newer
         # than this daemon mean an update is installed but not running.
@@ -1849,6 +1852,16 @@ class HookReceiver:
                 })
             return
 
+        if event == "batch_unreadable":
+            # aipager's look for guesses could not read Claude Code's list of
+            # answered calls: said once per session, for the journal.
+            if session_name not in self._batch_unreadable:
+                self._batch_unreadable.add(session_name)
+                log.warning("[%s] Claude Code's list of finished tool calls has a form aipager "
+                            "does not know: edits it answers itself are not checked",
+                            session_name)
+            return
+
         # Problem reports (8.112): a hook event aipager never installed is
         # Claude Code drift, counted (its name never kept).
         hook_event = msg.get("hook_event_name")
@@ -2446,6 +2459,10 @@ class HookReceiver:
                 elif prompt:
                     tag_sess.last_prompt_origin = "terminal"
                 turn = msg.get("aipager_turn")
+                if isinstance(turn, dict) and turn.get("beside") is True:
+                    log.info("[%s] text that was already in Claude Code's input box went out "
+                             "with this message: the turn runs with the strictest rights of "
+                             "everyone whose text is in it", tag_sess.label)
                 if isinstance(turn, dict) and turn.get("fresh") is True:
                     # This prompt started the turn (the hook found none
                     # running): record whose it is (roadmap 8.77, D-H). A

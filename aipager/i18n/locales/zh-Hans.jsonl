@@ -399,6 +399,7 @@
 {"k": "lang.row", "src": "69fc399f", "v": "🌐 语言：{language}"}
 {"k": "launch.invalid_effort", "src": "c2d67240", "v": "无效的思考强度"}
 {"k": "launch.mods_unknown", "src": "17d01f1e", "v": "会话没有启动：aipager 无法检查是否有 Claude Code 的 mod 会绕过安全检查。详情见 aipager 的日志。"}
+{"k": "launch.rules_unknown", "src": "9eb055b1", "v": "会话没有启动：aipager 无法为它准备安全规则。详情见 aipager 的日志。"}
 {"k": "life.daemon_restarted", "src": "7253e5d2", "v": "🔄 <b>{session}</b> · aipager 已重启"}
 {"k": "life.session_ended", "src": "84bf802a", "v": "🔴 <b>{session}</b> · 会话已结束"}
 {"k": "log.agent", "src": "ff163576", "v": {"other": "- 🤖 {agent}（{clock}，用了 {n} 次工具）"}}

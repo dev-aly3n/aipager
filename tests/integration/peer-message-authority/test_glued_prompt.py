@@ -14,7 +14,9 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -182,7 +184,7 @@ def test_the_owners_own_message_runs_as_before(session, text):
     assert ps.read_snapshot(R)["bypass_safety"] is True
 
 
-def test_the_owners_two_messages_in_one_prompt_run_as_before(session):
+def test_the_owners_stopped_message_and_the_next_one_run_as_before(session):
     left = session.stopped("owner", "first try")
     session.prompt(left + session.note("owner", "second try"))
     assert session.call() is None
@@ -200,3 +202,96 @@ def test_an_install_the_owner_alone_uses_goes_on_as_before(session):
     ps.snapshot_path(R).unlink()
     session.prompt("/x " + left + session.note("owner", "second try"))
     assert ps.read_snapshot(R)["bypass_safety"] is True
+
+
+def test_own_rights_after_old_text_joined_a_running_turn(session):
+    """A turn the session wakes itself for later (a /goal, a report): held to
+    the member whose old text joined the owner's turn."""
+    session.prompt(session.note("owner", "start"))
+    assert ps.read_own_rights(R)["rules"]["bypass_safety"] is True
+    session.prompt(body("user", "delete it") + session.note("owner", "and this"))
+    assert ps.read_own_rights(R)["rules"]["bypass_safety"] is False
+
+
+@pytest.mark.parametrize("ending", ["", " ", "\n", " \n\n"])
+def test_a_command_claude_code_trimmed_leaves_nothing_beside(session, ending):
+    session.note("owner", "/deliver all of it" + ending, raw=True)
+    session.prompt("/deliver all of it")
+    assert ps.read_snapshot(R)["bypass_safety"] is True
+
+
+# ---- a Telegram message typed onto a draft, its note gone ------------------------------
+
+MARKED = "[via Telegram · @bob · role:user]\ntouch x"
+
+
+@pytest.fixture
+def gate(tmp_path, monkeypatch):
+    """What the daemon noted of its typing: ``gate(age)`` seconds ago."""
+    from aipager.dtach import typing_gate
+    base = str(tmp_path)
+
+    def note(age):
+        typing_gate.begin(base, R)
+        typing_gate.end(base, R)
+        at = time.time() - age
+        os.utime(typing_gate.gate_dir(base, R) / "typed", (at, at))
+    return note
+
+
+@pytest.mark.parametrize("marker", ["[via Telegram]\n", "[via Telegram · @bob]\n",
+                                    "[via Telegram · @bob · role:user]\n",
+                                    "[via Telegram · @Мария · role:user] \n"])
+def test_a_message_nobody_can_be_named_for_is_never_read_as_typed(session, gate, marker):
+    gate(1)
+    session.prompt("a draft " + marker + "touch x")
+    block = session.call()
+    assert block is not None and "deny_tools" in block["reason"]
+
+
+def test_when_it_cannot_be_told_whether_aipager_typed_it_is_telegrams(session):
+    """No folder of the typing gate at all: the closed side."""
+    session.prompt("a draft " + MARKED)
+    assert session.call() is not None
+
+
+def test_a_log_pasted_long_after_aipager_typed_there_stays_a_typed_prompt(session, gate):
+    gate(3600)
+    session.prompt("what went wrong here? > " + MARKED)
+    assert session.call() is None
+
+
+@pytest.mark.parametrize("text", [
+    "INFO Sent text '[via Telegram · @bob]\\nhello' + Enter", "why is [via Telegram] shown?",
+    "x [via Telegram · @bob] and more", "x [via Telegrams]\n"])
+def test_a_line_that_only_mentions_the_marker_is_typed_text(session, gate, text):
+    gate(1)
+    session.prompt(text)
+    assert session.call() is None
+
+
+def test_it_narrows_a_running_owners_turn_too(session, gate):
+    gate(1)
+    session.prompt(session.note("owner", "start"))
+    session.prompt("a draft " + MARKED)
+    assert ps.read_snapshot(R)["bypass_safety"] is False
+
+
+@pytest.mark.usefixtures("owner_alone")
+def test_an_install_the_owner_alone_uses_reads_it_as_typed(session, gate):
+    gate(1)
+    session.prompt("a draft " + MARKED)
+    assert session.call() is None
+
+
+def test_the_daemon_is_told_that_old_text_narrowed_the_turn(session, gate):
+    def report(text):
+        got: dict = {}
+        notify_hook._match_and_promote(R, text, report=got, transcript_path=None)
+        ps.clear_turn_open(R)
+        return got.get("beside")
+    left = session.stopped("user", "delete it")
+    assert report(left + session.note("owner", "thanks")) is True
+    assert report(session.note("owner", "thanks again")) is None
+    gate(1)
+    assert report("a draft " + MARKED) is True

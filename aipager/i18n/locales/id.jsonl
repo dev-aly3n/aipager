@@ -399,6 +399,7 @@
 {"k": "lang.row", "src": "69fc399f", "v": "🌐 Bahasa: {language}"}
 {"k": "launch.invalid_effort", "src": "c2d67240", "v": "Tingkat effort tidak valid"}
 {"k": "launch.mods_unknown", "src": "17d01f1e", "v": "Sesi tidak dimulai: aipager tidak bisa memeriksa apakah ada mod Claude Code yang akan melewati pemeriksaan keamanan. Detailnya ada di log aipager."}
+{"k": "launch.rules_unknown", "src": "9eb055b1", "v": "Sesi tidak dimulai: aipager tidak bisa menyiapkan aturan keamanannya. Detailnya ada di log aipager."}
 {"k": "life.daemon_restarted", "src": "7253e5d2", "v": "🔄 <b>{session}</b> · aipager dimulai ulang"}
 {"k": "life.session_ended", "src": "84bf802a", "v": "🔴 <b>{session}</b> · Sesi berakhir"}
 {"k": "log.agent", "src": "ff163576", "v": {"other": "- 🤖 {agent} ({clock}, {n} alat)"}}

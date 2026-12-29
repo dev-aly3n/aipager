@@ -883,6 +883,13 @@ AGENT_UNKNOWN_REASON = ("aipager no longer knows whose rights this agent runs wi
                         "refused this call. Start the agent again to go on.")
 
 
+#: Claude reads this (additionalContext) after Claude Code itself refused an
+#: edit in one of ``safety.never_edited``'s places: its own words give no
+#: reason. Nothing here says what is in the file, or whether it exists.
+CLOSED_TO_EDITS_NOTE = (
+    "aipager keeps its own files and Claude Code's login closed to edits when other people can "
+    "use the bot, so do not try another way: tell the user to change aipager's settings with "
+    "`aipager config` in a terminal or with their own editor.")
 #: A turn a cross-session notice started whose rights could not be told
 #: (:mod:`aipager.idle_notice`): refused, never halted.
 NOTICE_UNPROVEN_REASON = (

@@ -399,6 +399,7 @@
 {"k": "lang.row", "src": "69fc399f", "v": "🌐 Ngôn ngữ: {language}"}
 {"k": "launch.invalid_effort", "src": "c2d67240", "v": "Mức nỗ lực không hợp lệ"}
 {"k": "launch.mods_unknown", "src": "17d01f1e", "v": "Phiên chưa được khởi động: aipager không kiểm tra được liệu có mod nào của Claude Code vượt qua bước kiểm tra an toàn hay không. Chi tiết có trong log của aipager."}
+{"k": "launch.rules_unknown", "src": "9eb055b1", "v": "Phiên chưa được khởi động: aipager không chuẩn bị được các quy tắc an toàn cho phiên này. Chi tiết có trong log của aipager."}
 {"k": "life.daemon_restarted", "src": "7253e5d2", "v": "🔄 <b>{session}</b> · aipager đã khởi động lại"}
 {"k": "life.session_ended", "src": "84bf802a", "v": "🔴 <b>{session}</b> · Phiên đã kết thúc"}
 {"k": "log.agent", "src": "ff163576", "v": {"one": "- 🤖 {agent} ({clock}, {n} công cụ đã chạy)", "other": "- 🤖 {agent} ({clock}, {n} công cụ đã chạy)"}}

@@ -87,7 +87,9 @@ one `--settings` of aipager's, which Claude Code applies over both:
   aipager's hook on `PostToolBatch`: both against [guessing with
   edits](security.md#team-mode-enforcement) that Claude Code answers before
   any hook runs. The hook forwards nothing; it looks only at an `Edit` or
-  `NotebookEdit` that Claude Code answered with an error of its own;
+  `NotebookEdit` that Claude Code answered with an error of its own, and
+  when one of these rules refused an edit it tells Claude why (Claude
+  Code's words do not) and to send you to `aipager config`;
 - when the install has members, `enabledPlugins` with `false` for every
   plugin that holds a [mod](https://code.claude.com/docs/en/plugins/mods/overview)
   (a hooks module) or that aipager cannot look into. A mod answers after

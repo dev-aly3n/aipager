@@ -535,23 +535,17 @@ def turn_tail_since(transcript_path: str, since: float) -> str | None:
     return None
 
 
-def prompt_unanswered(transcript_path: str, typed_at: float | None = None) -> bool | None:
-    """Whether the newest entry of the conversation at *transcript_path* is
-    a prompt nothing followed, or is older than *typed_at* (when aipager
-    typed its last prompt: interrupted at once, that one is never written). After an interrupt that means Claude Code
-    (2.1.358, measured) put the prompt back into its input box: an
-    interrupt that leaves it in the conversation writes its marker, and an
-    answer that had begun its own entry. False when something followed it,
-    None when that cannot be told (no transcript, no entry in the last
-    :data:`TAIL_READ_BYTES`). Never raises."""
-    try:
-        tail = _tail_lines(transcript_path) if transcript_path else []
-    except FileNotFoundError:
-        # A new conversation's first prompt, never written.
-        return True if typed_at is not None else None
-    except OSError:
-        return None
-    for line in reversed(tail):
+#: Claude Code's whole interrupt entry ("[Request interrupted by user]", also
+#: "... for tool use]"): a prompt that merely holds the words is none.
+_INTERRUPT_ENTRY = re.compile(r"\[" + _MARKER_HEAD + r"[^\]\n]*\]")
+
+
+def _newest_turn_entry(transcript_path: str) -> tuple[str, str, float | None] | None:
+    """The conversation's newest entry, ``(kind, text, time)``: *kind* is
+    ``"prompt"``, ``"interrupt"``, or ``"answer"`` (Claude's, or a tool's
+    result). None when the last :data:`TAIL_READ_BYTES` hold none. Raises
+    OSError like ``open``."""
+    for line in reversed(_tail_lines(transcript_path)):
         try:
             entry = json.loads(line) if line.strip() else None
         except (ValueError, RecursionError):
@@ -559,18 +553,53 @@ def prompt_unanswered(transcript_path: str, typed_at: float | None = None) -> bo
         if (not isinstance(entry, dict) or entry.get("type") not in ("user", "assistant")
                 or entry.get("isMeta") is True or entry.get("isSidechain") is True):
             continue
-        stamp = _entry_timestamp(entry)
-        if typed_at is not None and stamp is not None and stamp < typed_at:
-            return True
-        if entry["type"] == "assistant":
-            return False
         msg = entry.get("message")
         content = msg.get("content") if isinstance(msg, dict) else None
-        if isinstance(content, list) and any(
+        stamp = _entry_timestamp(entry)
+        if entry["type"] == "assistant" or isinstance(content, list) and any(
                 isinstance(b, dict) and b.get("type") == "tool_result" for b in content):
-            return False
-        return _MARKER_HEAD not in _content_text(content)
+            return "answer", "", stamp
+        text = _content_text(content)
+        kind = "interrupt" if _INTERRUPT_ENTRY.fullmatch(text.strip()) else "prompt"
+        return kind, text, stamp
     return None
+
+
+def prompt_unanswered(transcript_path: str, typed_at: float | None = None) -> bool | None:
+    """Whether the newest entry of the conversation at *transcript_path* is
+    a prompt nothing followed, or is older than *typed_at* (when aipager
+    typed its last prompt: interrupted at once, that one is never written).
+    After an interrupt that means Claude Code
+    (2.1.358, measured) put the prompt back into its input box: an
+    interrupt that leaves it in the conversation writes its marker, and an
+    answer that had begun its own entry. False when something followed it,
+    None when that cannot be told (no transcript, no entry in the last
+    :data:`TAIL_READ_BYTES`). Never raises."""
+    if not transcript_path:
+        return None
+    try:
+        newest = _newest_turn_entry(transcript_path)
+    except FileNotFoundError:
+        # A new conversation's first prompt, never written.
+        return True if typed_at is not None else None
+    except OSError:
+        return None
+    if newest is None:
+        return None
+    kind, _text, stamp = newest
+    if typed_at is not None and stamp is not None and stamp < typed_at:
+        return True
+    return kind == "prompt"
+
+
+def running_prompt_chars(transcript_path: str) -> int:
+    """How long the prompt is that nothing has followed yet, 0 when there is
+    none (or it cannot be read). Never raises."""
+    try:
+        newest = _newest_turn_entry(transcript_path) if transcript_path else None
+    except OSError:
+        newest = None
+    return len(newest[1]) if newest is not None and newest[0] == "prompt" else 0
 
 
 #: ``system`` subtypes Claude Code writes when a turn ends: one dated after

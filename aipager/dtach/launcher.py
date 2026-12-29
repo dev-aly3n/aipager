@@ -24,7 +24,7 @@ from pathlib import Path
 from aipager import claude_launch, daemon_secrets, hook_guard, instance
 from aipager.dtach import bg_jobs
 from aipager.dtach import redraw as _dtach_redraw
-from aipager.dtach.inject import _RESERVED, mods_unknown, normalize_session_name
+from aipager.dtach.inject import _RESERVED, mods_unknown, normalize_session_name, rules_unknown
 from aipager.errors import friendly_error, friendly_warn
 from aipager.ui import console, ok
 
@@ -551,6 +551,9 @@ def launch(name: str, claude_args: list[str] | None = None,
                                                     claude_version=claude_version,
                                                     args=claude_args),
             cwd=here, private_file=lambda text: _private_settings(session, text))
+    except hook_guard.RulesUnknownError:
+        friendly_error(rules_unknown())
+        return 1
     except hook_guard.ModsUnknownError:
         friendly_error(mods_unknown())
         return 1
