@@ -1485,8 +1485,9 @@ def test_a_mark_that_cannot_be_written_holds_the_turn(pair, who, job, monkeypatc
     assert _bash(pair) is not None
 
 
-def test_nor_is_a_mark_left_that_is_not_ours(s, tmp_path, monkeypatch):
-    """Not even the empty one can be put in its place."""
+def test_nor_does_a_mark_that_is_not_ours_say_anything(s, tmp_path, monkeypatch):
+    """Not even the empty one can be put in its place: what is there is
+    not followed and not removed, and holds the session unproven."""
     path = idle_notice._mark_path(R)
     path.symlink_to(tmp_path / "elsewhere")
 
@@ -1494,7 +1495,8 @@ def test_nor_is_a_mark_left_that_is_not_ours(s, tmp_path, monkeypatch):
         raise OSError("disk full")
     monkeypatch.setattr(idle_notice, "_write_own", fails)
     idle_notice.settle(R, _notice(), str(s.path))
-    assert not path.is_symlink() and not (tmp_path / "elsewhere").exists()
+    assert path.is_symlink() and not (tmp_path / "elsewhere").exists()
+    assert idle_notice.read_mark(R) == {}
 
 
 def test_the_mark_is_private_and_goes_with_the_session(pair):

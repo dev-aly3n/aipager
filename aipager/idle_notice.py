@@ -217,10 +217,18 @@ def _write_own(path: Path, value) -> None:
     own_files.write(path, json.dumps(value))
 
 
+def _turns_lost() -> tuple[list[dict], dict]:
+    """The record of turns that nobody can read any more: one turn up to
+    now whose rights are not known, so nothing before is proven."""
+    return [{"at": 0.0, "end": time.time(), "key": None}], {}
+
+
 def _read_turns(session: str) -> tuple[list[dict], dict]:
     """``(turns, rules)``; both empty when there is no usable file."""
     try:
         raw = _read_own(_turns_path(session), _TURNS_MAX_BYTES)
+    except own_files.NotOurs:
+        return _turns_lost()
     except (OSError, ValueError, RecursionError):
         return [], {}
     turns = raw.get("turns") if isinstance(raw, dict) else None
@@ -257,8 +265,8 @@ def _update_turns(session: str, change) -> None:
     from aipager.policy_snapshot import snapshot_lock
     try:
         with snapshot_lock(session, timeout=1.0) as held:
-            if not held:
-                clear_turns(session)  # incomplete: nothing is proven by it
+            if not held:  # incomplete: nothing is proven by it
+                _write_turns(session, *_turns_lost())
                 return
             turns, rules = _read_turns(session)
             change(turns, rules)
@@ -412,6 +420,8 @@ def _hold_unread(session: str) -> None:
     its place, which reads as one that cannot be read."""
     try:
         own_files.touch(_mark_path(session))
+    except own_files.NotOurs:
+        pass                 # what is there cannot be read: it holds as it is
     except OSError:
         clear_mark(session)  # never an older notice's
 
@@ -421,6 +431,13 @@ def clear_mark(session: str) -> None:
         _mark_path(session).unlink(missing_ok=True)
     except OSError:
         pass
+
+
+def hold_linked_mark(session: str) -> None:
+    """A mark that is not to be trusted becomes one that cannot be read,
+    for good: see ``policy_snapshot.hold_linked_rules``."""
+    if own_files.foreign(_mark_path(session)):
+        _write_mark(session, {})
 
 
 def marked_with(session: str, text: str) -> bool:
@@ -436,7 +453,10 @@ def _change_mark(session: str, mark: dict, new: dict | None) -> None:
         if read_mark(session) != mark:
             return
         if new is None:
-            clear_mark(session)
+            # One with a second name is only said to be in the way: which
+            # session's it is cannot be told (:func:`own_files.foreign`).
+            if not own_files.foreign(_mark_path(session)):
+                clear_mark(session)
         else:
             _write_mark(session, new)
 

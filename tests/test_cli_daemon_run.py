@@ -140,6 +140,24 @@ def test_run_daemon_happy_path_personal_mode(monkeypatch):
     assert order == ["save", "bot.stop", "save"]
 
 
+def test_the_start_looks_after_an_older_aipagers_files_before_reading_any(monkeypatch):
+    """What 1.10.10 left with a umask of 002 is refused until then."""
+    from aipager import own_files
+    monkeypatch.setattr("aipager.config.BOT_TOKEN", "tok")
+    monkeypatch.setattr("aipager.config.CHAT_ID", "12345")
+    bot, _hook, _monitor, registry, _ = _patch_components(monkeypatch)
+    order: list[str] = []
+    monkeypatch.setattr(daemon, "_adopt_leftovers", lambda: order.append("adopt"))
+    monkeypatch.setattr("aipager.bot.TelegramBot", lambda r: order.append("bot") or bot)
+    registry.load.side_effect = lambda: order.append("load")
+    for name in ("open_own", "foreign", "folder"):
+        real = getattr(own_files, name)
+        monkeypatch.setattr(own_files, name, lambda *a, real=real, **k: order.append("read") or real(*a, **k))
+    asyncio.new_event_loop().run_until_complete(daemon._run_daemon("bot_username"))
+    assert order[0] == "adopt" and order.count("adopt") == 1
+    assert {"load", "bot"} <= set(order)
+
+
 def test_run_daemon_wires_the_pinned_bar_to_the_monitor_tick(monkeypatch):
     """8.31: the session monitor's scan is what refreshes the pinned bar
     for every transition no call site announces (8.112: through

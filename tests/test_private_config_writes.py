@@ -166,6 +166,36 @@ def test_two_writers_and_a_reader_see_whole_files_only(tmp_path):
     assert seen and os.listdir(target.parent) == [target.name]
 
 
+@pytest.mark.parametrize("what", PRIVATE)
+def test_a_killed_writes_copy_is_gone_after_the_next_write(folder, monkeypatch, what):
+    """A kill or a power cut leaves the new copy behind, with the token."""
+    path, write = PRIVATE[what](folder, monkeypatch)
+    n, hexes = path.name, "0123456789abcdef"
+    old = {f"{n}.{hexes}.tmp": "goes",
+           f"{n}.{'a' * 16}.tmp": "fresh: another process may be writing it",
+           f"{n}.bak.{hexes}.tmp": "another file's", f"x{n}.{hexes}.tmp": "another file's",
+           f"{'z' * len(n)}.{hexes}.tmp": "another file's",
+           f"{n}.{hexes}.tmp.bak": "a person's", f"{n}.{hexes}0.tmp": "a person's",
+           f"{n}.0123.tmp": "a person's"}
+    for name, text in old.items():
+        (folder / name).write_text(text)
+        if not text.startswith("fresh"):
+            os.utime(folder / name, (1.0, 1.0))
+    (folder / f"{n}.{'b' * 16}.tmp").mkdir()
+    os.utime(folder / f"{n}.{'b' * 16}.tmp", (1.0, 1.0))
+    write()
+    assert set(os.listdir(folder)) == ({n, f"{n}.{'b' * 16}.tmp", *old} - {f"{n}.{hexes}.tmp"})
+
+
+def test_another_users_copy_is_left_alone(tmp_path, monkeypatch):
+    f = tmp_path / f"a.{'a' * 16}.tmp"
+    f.write_text("x")
+    os.utime(f, (1.0, 1.0))
+    monkeypatch.setattr(own_files, "_uid", lambda: os.getuid() + 1)
+    own_files.drop_leftovers(tmp_path / "a")
+    assert f.exists()
+
+
 def test_a_leftover_that_is_not_ours_stays(tmp_path, monkeypatch):
     from aipager import private_file
     d = tmp_path / "conf"

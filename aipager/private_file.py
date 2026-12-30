@@ -22,9 +22,10 @@ def write_private(target: Path, text: str, *, dir_mode: int | None = None) -> No
 
     The temporary file beside it has a new name for every write
     (:func:`aipager.own_files.write`), so two processes that write at the
-    same moment each put their own whole file in place. The one name older
-    releases used, ``<name>.tmp``, is removed when one is left of ours (a
-    crash, a full disk; it can hold the bot token). A missing parent folder is
+    same moment each put their own whole file in place. What a killed write
+    left (it can hold the bot token) is removed: such a name, when it is
+    older than a minute (:func:`aipager.own_files.drop_leftovers`), and the
+    one name older releases used, ``<name>.tmp``. A missing parent folder is
     created, with *dir_mode* when given. Raises ``OSError`` (and, under
     pytest, :class:`aipager._test_guard.RealHomeWriteError`)."""
     target = Path(target)
@@ -39,4 +40,5 @@ def write_private(target: Path, text: str, *, dir_mode: int | None = None) -> No
             os.unlink(old)
     except OSError:
         pass
+    own_files.drop_leftovers(target)
     own_files.write(target, text)

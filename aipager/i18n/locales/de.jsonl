@@ -798,6 +798,7 @@
 {"k": "route.resume_then_resend", "src": "df2cce7e", "v": "Sende deine Nachricht nach „▶️ Fortsetzen“ noch einmal."}
 {"k": "route.retry_note_others", "src": "f54d6bb2", "v": "⏸ Nicht erneut gesendet: Gerade ist eine andere Person dran. Wenn sie fertig ist, tippe noch einmal auf „Erneut versuchen“."}
 {"k": "route.retry_note_prompt", "src": "a9f6356e", "v": "⏸ Nicht erneut gesendet: Eine Anfrage ist offen. Beantworte sie und tippe dann noch einmal auf „Erneut versuchen“."}
+{"k": "route.rules_linked", "src": "4e9e772e", "v": "⚠️ Nicht an <b>{session}</b> gesendet: <code>{path}</code> auf diesem Computer ist ein Link oder eine Datei mit einem zweiten Namen, deshalb kann sich aipager nicht darauf verlassen, wer was darf. Entferne es und sende die Nachricht noch einmal."}
 {"k": "route.rules_taken", "src": "44cf451e", "v": "⚠️ Nicht an <b>{session}</b> gesendet: <code>{path}</code> auf diesem Computer gehört einem anderen Benutzer, deshalb kann aipager nicht festhalten, wer was darf. Entferne es (als sein Besitzer oder root) und sende die Nachricht noch einmal, oder starte eine Sitzung mit anderem Namen."}
 {"k": "route.send_failed", "src": "3c65fe20", "v": "❌ Die Nachricht konnte nicht an [{session}] gesendet werden"}
 {"k": "route.sent_to", "src": "72283da2", "v": "{glyph} {what} an {session} gesendet"}

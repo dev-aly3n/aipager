@@ -798,6 +798,7 @@
 {"k": "route.resume_then_resend", "src": "df2cce7e", "v": "“▶️ Devam ettir” düğmesinden sonra mesajını tekrar gönder."}
 {"k": "route.retry_note_others", "src": "f54d6bb2", "v": "⏸ Tekrar gönderilmedi: şu an başka birinin sırası. Bittiğinde “Yeniden dene” düğmesine tekrar dokun."}
 {"k": "route.retry_note_prompt", "src": "a9f6356e", "v": "⏸ Tekrar gönderilmedi: açık bir istek var. Önce onu yanıtla, sonra “Yeniden dene” düğmesine tekrar dokun."}
+{"k": "route.rules_linked", "src": "4e9e772e", "v": "⚠️ <b>{session}</b> oturumuna gönderilmedi: bu bilgisayardaki <code>{path}</code> bir bağlantı ya da ikinci bir adı olan bir dosya, bu yüzden aipager kimin ne yapabileceği konusunda ona güvenemiyor. Sil ve mesajı yeniden gönder."}
 {"k": "route.rules_taken", "src": "44cf451e", "v": "⚠️ <b>{session}</b> oturumuna gönderilmedi: bu bilgisayardaki <code>{path}</code> başka bir kullanıcıya ait, bu yüzden aipager kimin ne yapabileceğini saklayamıyor. Sahibi ya da root olarak sil ve mesajı yeniden gönder ya da başka bir adla oturum başlat."}
 {"k": "route.send_failed", "src": "3c65fe20", "v": "❌ Mesaj [{session}] oturumuna gönderilemedi"}
 {"k": "route.sent_to", "src": "72283da2", "v": "{glyph} {what} gönderildi: {session}"}

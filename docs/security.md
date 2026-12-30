@@ -1016,13 +1016,25 @@ marks and the lock are opened in place, with the same check.
   or as root, or start a session with another name. In an install without
   roles the message goes out, since no rules hang on those files. A turn
   typed in the terminal is not announced like this; the log has the line.
+- A second name can be given to a file of yours by another user on macOS
+  and on a Linux with `fs.protected_hardlinks=0`. Which of the two names is
+  the right one cannot be told from the file, so aipager neither removes it
+  nor writes it anew with the same content. It is not trusted: the session
+  is held to the strictest rules, and with chat roles a message for it is
+  not sent, and the chat names the file. Remove the file with that name
+  (it is yours), best while the session is idle, and send the message
+  again; no restart is needed. If rights are taken from someone meanwhile,
+  the strictest rules take the file's place.
 - Sessions of another user's aipager on the same machine are not listed
   as yours, and their session names are refused with a sentence.
   `aipager uninstall` removes only your own files.
 - When the daemon starts, it closes files and folders of your own that an
-  older aipager left open to others (`0600`, `0700`). Between an update of
-  the program and that start, such a file is not used, which only makes
-  rules stricter for a moment.
+  older aipager left open to others (`0600`, `0700`). From an update of the
+  program until that restart such a file is not used. That makes rules
+  stricter, with one exception: after a background job that ended without
+  Claude Code reporting a stop, a turn the session starts by itself gets
+  the rules of that job instead of those of the last message. The same
+  happens in the first ten seconds after every turn, at any time.
 
 What this does not cover:
 

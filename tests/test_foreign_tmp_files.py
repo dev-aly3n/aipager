@@ -88,7 +88,7 @@ def test_nothing_there_is_said_as_such(tmp_path):
 
 
 @pytest.mark.parametrize("what", ["theirs", "link", "dangling", "pipe", "folder", "open", "second"])
-def test_what_is_not_our_own_file_is_not_read(tmp_path, theirs, what):
+def test_what_is_not_our_own_file_is_not_read(tmp_path, theirs, no_waiting, what):
     f = tmp_path / "a"
     if what == "second":                           # another file of ours, given this name
         own_files.write(tmp_path / "b", '{"code": 0}')
@@ -136,36 +136,40 @@ def test_one_sessions_rights_are_never_anothers(theirs):
     for path in (ps.own_rights_path, ps.snapshot_path):
         os.link(path("claude-a"), path(S))
     assert ps.read_own_rights(S) is None and ps.read_snapshot(S) is None
-    # Ours to remove, so nobody is asked: the session's own names go free.
-    assert ps.foreign_file(S) is None
-    assert not ps.own_rights_path(S).exists() and not ps.snapshot_path(S).exists()
+    assert ps.foreign_file(S) == ps.snapshot_path(S)
+    assert ps.snapshot_path(S).exists() and ps.own_rights_path(S).exists()
+    os.unlink(ps.snapshot_path(S))
+    os.unlink(ps.own_rights_path(S))
     assert ps.read_own_rights("claude-a") == {"terminal": True}
     assert ps.read_snapshot("claude-a")["bypass_safety"] is True
 
 
-@pytest.mark.parametrize("name", ["verify", "notice", "lock"])
-def test_a_pipe_somebody_left_holds_nothing_up(name):
-    """Opened for writing, a pipe waits for its reader: for ever."""
+@pytest.fixture
+def no_waiting():
+    """A pipe opened without its other end is waited for: for ever."""
     import signal
-    path = ps.snapshot_path(S).with_suffix(f".{name}")
-    os.mkfifo(path)
 
     def late(*a):
         raise AssertionError("it waits on the pipe")
     before = signal.signal(signal.SIGALRM, late)
     signal.alarm(60)
-    try:
-        if name == "verify":
-            ps.mark_verify_origin(S)
-            assert ps.verify_origin_flagged(S) is True
-        elif name == "notice":
-            idle_notice._hold_unread(S)
-        else:
-            with ps.snapshot_lock(S, timeout=0):
-                pass
-    finally:
-        signal.alarm(0)
-        signal.signal(signal.SIGALRM, before)
+    yield
+    signal.alarm(0)
+    signal.signal(signal.SIGALRM, before)
+
+
+@pytest.mark.parametrize("name", ["verify", "notice", "lock"])
+def test_a_pipe_somebody_left_holds_nothing_up(name, no_waiting):
+    path = ps.snapshot_path(S).with_suffix(f".{name}")
+    os.mkfifo(path)
+    if name == "verify":
+        ps.mark_verify_origin(S)
+        assert ps.verify_origin_flagged(S) is True
+    elif name == "notice":
+        idle_notice._hold_unread(S)
+    else:
+        with ps.snapshot_lock(S, timeout=0) as held:
+            assert held is False
 
 
 def test_an_empty_mark_is_ours_or_refused(tmp_path, theirs):
@@ -540,10 +544,222 @@ def test_with_chat_roles_the_message_is_kept_back_and_the_place_named(chat, thei
     chat.typed.assert_not_awaited()
     sent = [c.kwargs["text"] for c in chat.bot._app.bot.send_message.await_args_list]
     assert len(sent) == 2 and str(path) in sent[0]          # each time: never silent
+    assert "belongs to another user" in sent[0]
     assert caplog.text.count(f"{path} is not") == 1
     # Removed: the next message goes out.
     path.rmdir()
     assert run_async(chat.bot._inject_prompt(chat.sess, "hi", driver_user_id=1))
+
+
+SECOND = {".json": OWNER_RULES, ".own": {"terminal": True}, ".verify": "", ".lock": "",
+          ".notice": {"shas": ["x"], "rules": OWNER_RULES}, "floor": {"members": False}}
+
+
+@pytest.mark.parametrize("planted", [False, True])
+@pytest.mark.parametrize("what", SECOND)
+def test_a_file_with_a_second_name_is_neither_removed_nor_written_anew(
+        chat, run_async, tmp_path, monkeypatch, what, planted):
+    """Which name is the right one cannot be told: the session's own file
+    that somebody named again elsewhere, or (*planted*) another session's
+    put under this session's name. The message waits for a person."""
+    monkeypatch.setattr(own_files, "_WARNED", set())
+    path = ps.floor_path() if what == "floor" else ps.snapshot_path(S).with_suffix(what)
+    other = (ps.snapshot_path("claude-owners").with_suffix(what if what != "floor" else ".json")
+             if planted else tmp_path / "elsewhere")
+    path.unlink(missing_ok=True)
+    first, second = (other, path) if planted else (path, other)
+    own_files.write(first, SECOND[what] if SECOND[what] == "" else json.dumps(SECOND[what]))
+    os.link(first, second)
+    before = (path.read_bytes(), os.lstat(path).st_ino)
+    chat.bot.scopes = []
+    assert not run_async(chat.bot._inject_prompt(chat.sess, "hi", driver_user_id=1))
+    chat.typed.assert_not_awaited()
+    text = chat.bot._app.bot.send_message.await_args.kwargs["text"]
+    assert str(path) in text and "a second name" in text and "another user" not in text
+    assert (path.read_bytes(), os.lstat(path).st_ino) == before and os.lstat(path).st_nlink == 2
+    # What it says is not believed meanwhile.
+    assert ps.read_snapshot(S) is None and ps.read_own_rights(S) is None
+    if what == ".verify":
+        assert ps.verify_origin_flagged(S) is True
+        ps.mark_verify_origin(S)
+        assert ps.verify_origin_flagged(S) is True
+    elif what == ".notice":
+        assert idle_notice.read_mark(S) == {}
+    elif what == "floor":
+        monkeypatch.setattr(ps, "_live_floor_lists", None)
+        monkeypatch.setattr(ps, "_file_floor_lists", None)
+        ps.safety_floor_lists()
+        assert ps._file_members is None
+    os.unlink(other)                    # the second name goes: no restart needed
+    assert ps.foreign_file(S) is None
+    assert run_async(chat.bot._inject_prompt(chat.sess, "hi", driver_user_id=1))
+    assert path.exists()
+
+
+def test_a_planted_rules_file_gives_the_turn_the_strictest_rules(tmp_path):
+    """Another session's rules (an owner's), put under this session's name:
+    a member's prompt that is there already runs on the floor."""
+    ps.write_merged_snapshot("claude-owners", dict(OWNER_RULES))
+    os.link(ps.snapshot_path("claude-owners"), ps.snapshot_path(S))
+    t = tmp_path / "t.jsonl"
+    t.write_text("")
+    ps.mark_turn_open(S)                              # it joins a running turn
+    notify_hook._match_and_promote(S, "[via Telegram \u00b7 @bob]\nhi", transcript_path=str(t))
+    assert ps.read_snapshot(S)["bypass_safety"] is False
+    assert ps.read_snapshot("claude-owners")["bypass_safety"] is True
+
+
+def _linked_lock(tmp_path):
+    own_files.write(ps.lock_path("claude-owners"), "")
+    os.link(ps.lock_path("claude-owners"), ps.lock_path(S))
+
+
+def test_a_lock_with_a_second_name_is_not_taken_and_not_waited_for(monkeypatch, tmp_path):
+    """Another session's lock under this name, held by that session."""
+    _linked_lock(tmp_path)
+    waited = []
+    monkeypatch.setattr(ps, "time", SimpleNamespace(
+        monotonic=ps.time.monotonic, time=ps.time.time, sleep=waited.append))
+    with ps.snapshot_lock("claude-frontend2", timeout=0) as free:
+        assert free is True
+    import fcntl
+    fd = os.open(ps.lock_path("claude-owners"), os.O_RDWR)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        with ps.snapshot_lock(S, timeout=5.0) as held:
+            assert held is False
+    finally:
+        os.close(fd)
+    with ps.snapshot_lock(S, timeout=5.0) as held:      # nor when it is free
+        assert held is False
+    assert waited == []
+
+
+def test_with_such_a_lock_a_prompt_gets_the_strictest_rules(tmp_path):
+    _linked_lock(tmp_path)
+    ps.write_note(S, None, None, None, msg_id=2, chat_id=1, sender_key=(1, 7), body="hi", raw_text="hi")
+    note, = ps._notes_folder(S) and list(ps.notes_dir(S).glob("*.json"))
+    own_files.write(note, json.dumps({**json.loads(note.read_text()), **OWNER_RULES}))
+    t = tmp_path / "t.jsonl"
+    t.write_text("")
+    notify_hook._match_and_promote(S, "hi", transcript_path=str(t))
+    assert ps.read_snapshot(S)["bypass_safety"] is False
+
+
+# ---- rights taken away while a file has a second name ---------------------------------------
+
+@pytest.fixture
+def linked_rights(tmp_path):
+    """The owner's rules, own rights and notice mark, each with a second
+    name; ``free()`` takes the second names away."""
+    places = [ps.snapshot_path(S), ps.own_rights_path(S), idle_notice._mark_path(S)]
+    ps.write_merged_snapshot(S, dict(OWNER_RULES))
+    ps.write_own_rights(S, {"terminal": True})
+    idle_notice._write_mark(S, {"shas": ["x"], "rules": OWNER_RULES})
+    for p in places:
+        os.link(p, tmp_path / p.name)
+
+    def free():
+        for p in places:
+            os.unlink(tmp_path / p.name)
+    return free
+
+
+def _report():
+    return ("<task-notification>\n<task-id>a1</task-id>\n<tool-use-id>toolu_1</tool-use-id>\n"
+            "</task-notification>")
+
+
+def _reload(monkeypatch):
+    from aipager.bot import live_reload
+    from aipager.state import TrackedSession
+    monkeypatch.setattr(live_reload, "turn_authors", lambda s: set())
+    live_reload._narrow_turn(TrackedSession(name=S, label="frontend"), -100, [], None, [], None)
+
+
+@pytest.mark.parametrize("taken", ["reload", "wake", "earlier turn", "peer", "join"])
+def test_rights_taken_away_meanwhile_do_not_come_back(linked_rights, monkeypatch, taken):
+    """What cannot be read cannot be narrowed: without this the old, wider
+    file would count again as soon as its second name is gone."""
+    ps.mark_turn_open(S)
+    if taken == "reload":
+        _reload(monkeypatch)
+    elif taken == "wake":
+        ps.hold_wake_in_job(S, _report())
+    elif taken == "earlier turn":
+        ps.narrow_for_continuation(S, _report())
+    elif taken == "peer":
+        from aipager import peer_auth
+        monkeypatch.setattr(peer_auth, "parse_envelope", lambda c: {"body": "x"})
+        ps.narrow_for_peer_join(S, "x")
+    else:
+        ps.record_own_prompt(S, [{"author_user_id": 2}], joining=True)
+    linked_rights()
+    assert ps.foreign_file(S) is None
+    assert ps.read_snapshot(S)["bypass_safety"] is False
+    assert ps.read_snapshot(S)["verify_origin"] is True
+    assert ps.read_own_rights(S)["rules"]["bypass_safety"] is False
+    assert idle_notice.read_mark(S) == {}
+
+
+def test_files_that_are_ours_are_not_touched_by_that(tmp_path):
+    ps.write_merged_snapshot(S, dict(OWNER_RULES))
+    ps.write_own_rights(S, {"terminal": True})
+    idle_notice._write_mark(S, {"shas": ["x"]})
+    ps.hold_linked_rules(S)
+    assert ps.read_snapshot(S) == OWNER_RULES and ps.read_own_rights(S) == {"terminal": True}
+    assert idle_notice.read_mark(S) == {"shas": ["x"]}
+
+
+def _turn(rules):
+    idle_notice.note_turn_end(S, rules)
+
+
+@pytest.mark.parametrize("what", [".turns", ".lock"])
+def test_a_record_of_turns_with_a_gap_proves_nothing_from_before_it(tmp_path, what):
+    """An owner's notice asks from before the gap: a member's turn may be
+    in it. What ends after the gap is known again."""
+    import time
+    asked = time.time()
+    _turn(OWNER_RULES)
+    assert idle_notice.rights_since(S, asked, time.time())["bypass_safety"] is True
+    path = ps.snapshot_path(S).with_suffix(what)
+    os.link(path, tmp_path / "elsewhere")
+    _turn(ps.floor_snapshot())                       # the one that gets lost
+    (tmp_path / "elsewhere").unlink()
+    assert idle_notice.rights_since(S, asked, time.time()) is None or what == ".turns"
+    _turn(OWNER_RULES)
+    assert idle_notice.rights_since(S, asked, time.time()) is None
+    later = time.time()
+    assert idle_notice.rights_since(S, later, time.time())["bypass_safety"] is True
+
+
+@pytest.mark.parametrize("how", ["second", "open"])
+def test_a_notice_mark_that_cannot_be_trusted_goes_on_holding(tmp_path, how, monkeypatch):
+    """The new mark cannot be written and the one there is not to be read:
+    it stays, and holds the session as one that says nothing."""
+    path = idle_notice._mark_path(S)
+    idle_notice._write_mark(S, {"shas": ["old"], "rules": OWNER_RULES})
+    if how == "second":
+        os.link(path, tmp_path / "elsewhere")
+    else:
+        os.chmod(path, 0o664)
+    before = path.read_bytes()
+    idle_notice._hold_unread(S)
+    assert path.read_bytes() == before and idle_notice.read_mark(S) == {}
+    if how == "second":
+        idle_notice.note_stop(S)
+        idle_notice.next_prompt(S, lambda mark: True, running=False)
+        assert path.read_bytes() == before
+
+
+def test_a_folder_of_ours_is_never_taken_for_a_file_with_two_names(tmp_path, monkeypatch):
+    """A folder's link count is above one on most file systems."""
+    (tmp_path / "d" / "inner").mkdir(parents=True)
+    real = os.lstat
+    monkeypatch.setattr(own_files, "_lstat", lambda p: SimpleNamespace(
+        st_mode=real(p).st_mode, st_uid=real(p).st_uid, st_nlink=3))
+    assert own_files.foreign(tmp_path / "d") is False
 
 
 def test_our_own_files_are_never_in_the_way(chat, run_async):

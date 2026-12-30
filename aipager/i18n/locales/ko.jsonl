@@ -798,6 +798,7 @@
 {"k": "route.resume_then_resend", "src": "df2cce7e", "v": "▶️ 재개를 누른 뒤 메시지를 다시 보내세요."}
 {"k": "route.retry_note_others", "src": "f54d6bb2", "v": "⏸ 다시 보내지 않았어요. 지금은 다른 사람 차례예요. 끝나면 “다시 시도”를 한 번 더 눌러 주세요."}
 {"k": "route.retry_note_prompt", "src": "a9f6356e", "v": "⏸ 다시 보내지 않았어요. 답하지 않은 요청이 있어요. 먼저 답한 뒤 “다시 시도”를 한 번 더 눌러 주세요."}
+{"k": "route.rules_linked", "src": "4e9e772e", "v": "⚠️ <b>{session}</b>에 보내지 않았어요. 이 컴퓨터의 <code>{path}</code>은(는) 링크이거나 두 번째 이름이 있는 파일이라, 누가 무엇을 할 수 있는지에 대해 aipager가 믿을 수 없어요. 지운 뒤 메시지를 다시 보내 주세요."}
 {"k": "route.rules_taken", "src": "44cf451e", "v": "⚠️ <b>{session}</b>에 보내지 않았어요. 이 컴퓨터의 <code>{path}</code>은(는) 다른 사용자의 것이라, 누가 무엇을 할 수 있는지 aipager가 저장할 수 없어요. 소유자나 root로 지운 뒤 메시지를 다시 보내거나, 다른 이름으로 세션을 시작해 주세요."}
 {"k": "route.send_failed", "src": "3c65fe20", "v": "❌ [{session}] 세션에 메시지를 보내지 못했어요"}
 {"k": "route.sent_to", "src": "72283da2", "v": "{glyph} {session} 세션으로 보냈어요: {what}"}

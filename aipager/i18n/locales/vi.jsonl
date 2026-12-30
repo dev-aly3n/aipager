@@ -798,6 +798,7 @@
 {"k": "route.resume_then_resend", "src": "df2cce7e", "v": "Sau khi chạm ▶️ Tiếp tục, hãy gửi lại tin nhắn của bạn."}
 {"k": "route.retry_note_others", "src": "f54d6bb2", "v": "⏸ Chưa gửi lại - đang là lượt của người khác. Khi xong, hãy chạm “Thử lại” lần nữa."}
 {"k": "route.retry_note_prompt", "src": "a9f6356e", "v": "⏸ Chưa gửi lại - đang có một yêu cầu chưa trả lời. Hãy trả lời trước, rồi chạm “Thử lại” lần nữa."}
+{"k": "route.rules_linked", "src": "4e9e772e", "v": "⚠️ Chưa gửi đến <b>{session}</b>: <code>{path}</code> trên máy này là một liên kết hoặc một tệp có tên thứ hai, nên aipager không thể tin vào nó để biết ai được làm gì. Hãy xóa nó rồi gửi lại tin nhắn."}
 {"k": "route.rules_taken", "src": "44cf451e", "v": "⚠️ Chưa gửi đến <b>{session}</b>: <code>{path}</code> trên máy này thuộc về một người dùng khác, nên aipager không giữ được ai được làm gì. Hãy xóa nó (với tư cách chủ sở hữu hoặc root) rồi gửi lại tin nhắn, hoặc bắt đầu một phiên với tên khác."}
 {"k": "route.send_failed", "src": "3c65fe20", "v": "❌ Tin nhắn không gửi được đến [{session}]"}
 {"k": "route.sent_to", "src": "72283da2", "v": "{glyph} Đã gửi {what} đến {session}"}

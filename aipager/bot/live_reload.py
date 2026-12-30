@@ -403,7 +403,7 @@ async def _drop_held(bot, sess, chat_id, old_scopes, new_scopes,
 def _narrow_turn(sess, chat_id, old_scopes, old_policy, new_scopes,
                  new_policy) -> None:
     from aipager.policy_snapshot import (
-        delete_notes, list_outstanding_notes, narrow_own_rights,
+        delete_notes, hold_linked_rules, list_outstanding_notes, narrow_own_rights,
         narrow_queued_prompts, narrow_snapshot, narrow_task_pins,
         narrow_triggers, note_driver_id, read_snapshot,
     )
@@ -412,6 +412,7 @@ def _narrow_turn(sess, chat_id, old_scopes, old_policy, new_scopes,
         return narrowed_rules(old_scopes, old_policy, new_scopes, new_policy,
                               chat_id, uid)
 
+    hold_linked_rules(sess.name)
     authors = turn_authors(sess)
     snap = read_snapshot(sess.name)
     snap = snap if isinstance(snap, dict) else {}

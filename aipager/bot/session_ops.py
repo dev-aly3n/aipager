@@ -253,6 +253,14 @@ RULES_TAKEN = Msg(
     note="HTML. {path}: a file or folder in the shared temp folder that another user of the "
          "same computer made under this session's name",
     eg={"session": "x1", "path": "temp/claude-notes-claude-x1"})
+RULES_LINKED = Msg(
+    "route.rules_linked",
+    "⚠️ Not sent to <b>{session}</b>: <code>{path}</code> on this computer is a link or a file with "
+    "a second name, so aipager cannot trust it for who may do what. Remove it and send the "
+    "message again.",
+    note="HTML. {path}: a file in the shared temp folder, under this session's name, that is a "
+         "symbolic link or has a second name (a hard link)",
+    eg={"session": "x1", "path": "temp/claude-policy-claude-x1.json"})
 NO_SESSION_HERE = Msg("route.no_session_here", "⚠️ No session named <b>{session}</b> here.",
                       note="HTML. A typed name matches no session in this chat",
                       eg={"session": "x1"})
@@ -2227,7 +2235,7 @@ class SessionOpsMixin:
 
     async def _rules_taken(self, sess: TrackedSession) -> bool:
         """Another user of this machine made one of *sess*'s rules or notes
-        files first (:func:`aipager.policy_snapshot.foreign_file`): a message
+        files first, or one has a second name (:func:`aipager.policy_snapshot.foreign_file`): a message
         sent now would be held to the strictest rules, whoever wrote it, so
         with members it is not sent and the chat is told what to remove. In
         an install without chat roles no rules hang on it: sent as before,
@@ -2240,9 +2248,10 @@ class SessionOpsMixin:
         if self.scopes is None:
             return False
         try:
+            text = i18n.for_sess(sess).html(RULES_LINKED if own_files.linked(path) else RULES_TAKEN,
+                                            session=sess.label, path=str(path))
             await send_text(self._app.bot, chat_id=resolve_chat_id_int(sess), parse_mode="HTML",
-                            text=i18n.for_sess(sess).html(RULES_TAKEN, session=sess.label,
-                                                          path=str(path)))
+                            text=text)
         except Exception:
             log.warning("[%s] could not say why the message was not sent", sess.label,
                         exc_info=True)

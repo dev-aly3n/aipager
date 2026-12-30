@@ -798,6 +798,7 @@
 {"k": "route.resume_then_resend", "src": "df2cce7e", "v": "Setelah menekan ▶️ Lanjutkan, kirim lagi pesanmu."}
 {"k": "route.retry_note_others", "src": "f54d6bb2", "v": "⏸ Tidak dikirim ulang - sekarang giliran orang lain. Setelah selesai, ketuk “Coba lagi” lagi."}
 {"k": "route.retry_note_prompt", "src": "a9f6356e", "v": "⏸ Tidak dikirim ulang - masih ada permintaan yang terbuka. Jawab dulu, lalu ketuk “Coba lagi” lagi."}
+{"k": "route.rules_linked", "src": "4e9e772e", "v": "⚠️ Tidak dikirim ke <b>{session}</b>: <code>{path}</code> di komputer ini adalah tautan atau file dengan nama kedua, jadi aipager tidak bisa memercayainya soal siapa boleh melakukan apa. Hapus lalu kirim pesannya lagi."}
 {"k": "route.rules_taken", "src": "44cf451e", "v": "⚠️ Tidak dikirim ke <b>{session}</b>: <code>{path}</code> di komputer ini milik pengguna lain, jadi aipager tidak bisa menyimpan siapa boleh melakukan apa. Hapus (sebagai pemiliknya atau root) lalu kirim pesannya lagi, atau mulai sesi dengan nama lain."}
 {"k": "route.send_failed", "src": "3c65fe20", "v": "❌ Pesan tidak terkirim ke [{session}]"}
 {"k": "route.sent_to", "src": "72283da2", "v": "{glyph} {what} dikirim ke {session}"}

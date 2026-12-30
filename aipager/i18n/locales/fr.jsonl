@@ -798,6 +798,7 @@
 {"k": "route.resume_then_resend", "src": "df2cce7e", "v": "Après ▶️ Reprendre, renvoyez votre message."}
 {"k": "route.retry_note_others", "src": "f54d6bb2", "v": "⏸ Pas renvoyé : c'est le tour d'une autre personne. Quand il sera fini, touchez à nouveau « Réessayer »."}
 {"k": "route.retry_note_prompt", "src": "a9f6356e", "v": "⏸ Pas renvoyé : une demande est ouverte. Répondez-y d'abord, puis touchez à nouveau « Réessayer »."}
+{"k": "route.rules_linked", "src": "4e9e772e", "v": "⚠️ Pas envoyé à <b>{session}</b> : <code>{path}</code> sur cet ordinateur est un lien ou un fichier qui a un deuxième nom, aipager ne peut donc pas s'y fier pour savoir qui peut faire quoi. Supprimez-le et renvoyez le message."}
 {"k": "route.rules_taken", "src": "44cf451e", "v": "⚠️ Pas envoyé à <b>{session}</b> : <code>{path}</code> sur cet ordinateur appartient à un autre utilisateur, aipager ne peut donc pas retenir qui peut faire quoi. Supprimez-le (comme propriétaire ou root) et renvoyez le message, ou démarrez une session sous un autre nom."}
 {"k": "route.send_failed", "src": "3c65fe20", "v": "❌ Impossible d'envoyer le message à [{session}]"}
 {"k": "route.sent_to", "src": "72283da2", "v": "{glyph} {what} envoyé à {session}"}

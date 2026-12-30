@@ -9,7 +9,8 @@ file with rules of their own, a link that a write would follow. So:
   write, opened without following a link or waiting on a pipe (:func:`read`);
 - what is written goes to a new name nobody can have made before, and is
   then put in place (:func:`write`). In place of another user's file that
-  fails, and the caller treats the content as not there;
+  fails, and the caller treats the content as not there. A file with a
+  second name (a hard link) is not trusted either;
 - a folder of ours is a real one of this user with no access for others
   (:func:`folder`); an older one of ours with wider modes is narrowed.
 
@@ -84,13 +85,13 @@ def _ours(st: os.stat_result, uid: int | None) -> bool:
             and st.st_nlink <= 1)
 
 
-def read(path, limit: int = -1, *, uid: int | None = None) -> bytes:
-    """The content of our own regular file *path*, at most *limit* + 1
-    bytes when a limit is given (more than *limit*: too big, the caller's
-    to refuse). Raises :class:`FileNotFoundError` when there is none,
-    :class:`NotOurs` when it is not ours, any other ``OSError`` as it is."""
+def open_own(path, flags: int, *, uid: int | None = None) -> int:
+    """Our own regular file *path*, opened (with ``O_CREAT`` made, 0600)
+    without following a link or waiting on a pipe. Raises
+    :class:`FileNotFoundError` when there is none, :class:`NotOurs` when it
+    is not ours, any other ``OSError`` as it is."""
     try:
-        fd = os.open(path, os.O_RDONLY | _NOFOLLOW | _NONBLOCK)
+        fd = os.open(path, flags | _NOFOLLOW | _NONBLOCK, 0o600)
     except FileNotFoundError:
         raise
     except OSError as e:
@@ -101,11 +102,17 @@ def read(path, limit: int = -1, *, uid: int | None = None) -> bytes:
         st = _fstat(fd)
         if not stat.S_ISREG(st.st_mode) or not _ours(st, uid):
             raise NotOurs(f"not this user's own: {path}")
-        fh = os.fdopen(fd, "rb")
     except BaseException:
         os.close(fd)
         raise
-    with fh:
+    return fd
+
+
+def read(path, limit: int = -1, *, uid: int | None = None) -> bytes:
+    """The content of our own regular file *path* (:func:`open_own`), at
+    most *limit* + 1 bytes when a limit is given (more than *limit*: too
+    big, the caller's to refuse)."""
+    with os.fdopen(open_own(path, os.O_RDONLY, uid=uid), "rb") as fh:
         return fh.read(limit + 1 if limit >= 0 else -1)
 
 
@@ -129,16 +136,33 @@ def write(path, data: str | bytes) -> None:
 
 
 def touch(path) -> None:
-    """An empty file of ours at *path*, or the one that is there, emptied.
-    Raises ``OSError`` when it is not ours; never waits on a pipe."""
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | _NOFOLLOW | _NONBLOCK, 0o600)
+    """An empty file of ours at *path*, or the one that is there, emptied
+    (:func:`open_own`)."""
+    fd = open_own(path, os.O_WRONLY | os.O_CREAT)
     try:
-        st = _fstat(fd)
-        if not stat.S_ISREG(st.st_mode) or not _ours(st, None):
-            raise NotOurs(f"not this user's own: {path}")
         os.ftruncate(fd, 0)
     finally:
         os.close(fd)
+
+
+def drop_leftovers(path, older: float = 60.0) -> None:
+    """What a killed :func:`write` of *path* left beside it: a plain file of
+    ours under exactly such a name, last written more than *older* seconds
+    ago, so never one another process is writing now. Best effort."""
+    path = Path(path)
+    try:
+        names = os.listdir(path.parent)
+    except OSError:
+        return
+    for name in names:
+        if name.startswith(path.name) and _TEMPORARY.fullmatch(name, len(path.name)):
+            try:
+                st = _lstat(path.with_name(name))
+                if (stat.S_ISREG(st.st_mode) and st.st_uid == _uid()
+                        and time.time() - st.st_mtime > older):
+                    os.unlink(path.with_name(name))
+            except OSError:
+                continue
 
 
 def folder(path, *, create: bool = False) -> str:
@@ -166,32 +190,34 @@ def folder(path, *, create: bool = False) -> str:
 
 
 def foreign(path) -> bool:
-    """Something that is not ours, or is a link, lies at *path*: aipager can
-    neither trust nor replace it. (Another user's aipager keeps its sessions'
-    sockets under names like ours.)"""
+    """Something aipager can neither trust nor simply replace lies at
+    *path*: another user's (their aipager keeps its sessions' sockets under
+    names like ours), a link, or a file with a second name (a hard link).
+    Which of the two names is the right one cannot be told: ours that
+    somebody named again, or another session's put under this name. So it
+    is said, and neither removed nor written anew with what it holds."""
     try:
         st = _lstat(path)
     except FileNotFoundError:
         return False
     except (OSError, ValueError):
         return True
-    return st.st_uid != _uid() or stat.S_ISLNK(st.st_mode)
+    return (st.st_uid != _uid() or stat.S_ISLNK(st.st_mode)
+            or (stat.S_ISREG(st.st_mode) and st.st_nlink > 1))
 
 
-def drop_second_name(path) -> None:
-    """Remove *path* when it is only another name of a file of ours (a hard
-    link somebody made): the file keeps its own name. Best effort."""
+def linked(path) -> bool:
+    """What is in the way at *path* (:func:`foreign`) is this user's own: a
+    link, or a file with a second name."""
     try:
-        st = _lstat(path)
-        if stat.S_ISREG(st.st_mode) and st.st_uid == _uid() and st.st_nlink > 1:
-            os.unlink(path)
+        return _lstat(path).st_uid == _uid()
     except (OSError, ValueError):
-        pass
+        return False
 
 
 #: A write's temporary name (:func:`write`), and how old one must be to be
 #: a killed process' leftover.
-_TEMPORARY = re.compile(r"\.[0-9a-f]{16}\.tmp$")
+_TEMPORARY = re.compile(r"\.[0-9a-f]{16}\.tmp\Z")
 LEFTOVER_SECONDS = 3600.0
 
 
@@ -259,10 +285,12 @@ def _narrow(path) -> bool:
 
 
 def warn_foreign(path) -> None:
-    """Say in the log, once per process and place, that *path* is not ours."""
+    """Say in the log, once per process and place, that *path* is not ours
+    (:func:`foreign`)."""
     if str(path) in _WARNED:
         return
     _WARNED.add(str(path))
-    log.warning("%s is not this user's own (another user of this machine made it, or it is a "
-                "link): aipager neither reads nor replaces it. Remove it: its owner or root can",
+    log.warning("%s is not this user's own (another user of this machine made it, it is a link, "
+                "or it has a second name, a hard link): aipager does not trust it. Remove it: its "
+                "owner or root can",
                 path)

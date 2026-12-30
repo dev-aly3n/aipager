@@ -124,16 +124,32 @@ def _notes_folder(session_name: str, *, create: bool = False) -> bool:
 
 def foreign_file(session_name: str) -> Path | None:
     """What of the session's rules and notes another user of the machine
-    made first (or a link stands for), or None. A message sent now would be
+    made first, or has a second name (:func:`aipager.own_files.foreign`), or
+    None. A message sent now would be
     held to the strictest rules, whoever wrote it: the daemon says so
     instead of sending it."""
     rules = snapshot_path(session_name)
     for path in (notes_dir(session_name), floor_path(),
                  *(rules.with_suffix(suffix) for suffix in own_files.RULES_SUFFIXES)):
-        own_files.drop_second_name(path)
         if own_files.foreign(path):
             return path
     return None
+
+
+def hold_linked_rules(session_name: str) -> None:
+    """Rights are being taken from *session_name*, and a file that keeps
+    them is not to be trusted, so what it says cannot be narrowed. It would
+    count again, as wide as before, once its second name is gone: the
+    strictest rules take its place now. (Never what the file holds: it may
+    be another session's.) Nothing happens to another user's file: it
+    cannot be replaced."""
+    if own_files.foreign(snapshot_path(session_name)):
+        write_merged_snapshot(session_name, {**peer_floor_snapshot(), "verify_origin": True})
+    if own_files.foreign(own_rights_path(session_name)):
+        write_own_rights(session_name, {"rules": safety_rules(peer_floor_snapshot()),
+                                        "authors": []})
+    from aipager.idle_notice import hold_linked_mark
+    hold_linked_mark(session_name)
 
 
 def clear_turn_open(session_name: str) -> None:
@@ -262,6 +278,7 @@ def record_own_prompt(session_name: str, consumed: list[dict], *,
     if joining:
         cur = read_own_rights(session_name)
         if cur is None:
+            hold_linked_rules(session_name)
             return  # nothing recorded: a self-woken turn gets the floor
         if "rules" in cur:
             rules = _strictest_rules([cur["rules"], rules])
@@ -2975,7 +2992,10 @@ def narrow_for_continuation(session_name: str, prompt: str, transcript_path=None
     with snapshot_lock(session_name, timeout=5.0):
         for _attempt in range(3):
             cur = read_snapshot(session_name)
-            if not isinstance(cur, dict) or not isinstance(cur.get("earlier_turns"), dict):
+            if not isinstance(cur, dict):
+                hold_linked_rules(session_name)
+                return
+            if not isinstance(cur.get("earlier_turns"), dict):
                 return
             parts = []
             for pin, tid in pins or [(None, None)]:
@@ -3212,9 +3232,12 @@ def hold_wake_in_job(session_name: str, prompt: str, transcript_path=None) -> No
             return
         for _attempt in range(3):
             cur = read_snapshot(session_name)
-            if not isinstance(cur, dict) or isinstance(cur.get("earlier_turns"), dict):
-                # No snapshot: the hook holds the turn to the floor. A
-                # queued message's own turn meanwhile: ``enforce`` reads
+            if not isinstance(cur, dict):
+                # No snapshot: the hook holds the turn to the floor.
+                hold_linked_rules(session_name)
+                return
+            if isinstance(cur.get("earlier_turns"), dict):
+                # A queued message's own turn meanwhile: ``enforce`` reads
                 # this report again (``_later_continuations``).
                 return
             new = wake_in_job_snapshot(cur, parts, unknown, held_wake_mark(prompt))
@@ -3353,6 +3376,7 @@ def narrow_for_peer_join(session_name: str, content) -> bool:
                 return False
             cur = read_snapshot(session_name)
             if not isinstance(cur, dict):
+                hold_linked_rules(session_name)
                 return False  # no turn to narrow; enforce holds it to the floor
             peer = cur.get("peer")
             seen = {j.get("body_sha256") for j in cur.get("joined_peers") or ()
@@ -3406,10 +3430,10 @@ class snapshot_lock:
     def __enter__(self) -> bool:
         import fcntl
         try:
-            self.fd = os.open(lock_path(self.session_name),
-                              os.O_RDWR | os.O_CREAT
-                              | getattr(os, "O_NOFOLLOW", 0)
-                              | getattr(os, "O_NONBLOCK", 0), 0o600)
+            # Not ours, or another session's lock under this name: not
+            # taken, and not waited for.
+            self.fd = own_files.open_own(lock_path(self.session_name),
+                                         os.O_RDWR | os.O_CREAT)
         except (OSError, ValueError):
             return False
         deadline = time.monotonic() + max(0.0, self.timeout)

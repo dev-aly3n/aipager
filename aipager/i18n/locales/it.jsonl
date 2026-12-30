@@ -798,6 +798,7 @@
 {"k": "route.resume_then_resend", "src": "df2cce7e", "v": "Dopo «▶️ Riprendi», invia di nuovo il messaggio."}
 {"k": "route.retry_note_others", "src": "f54d6bb2", "v": "⏸ Non è stato reinviato: è in corso il turno di un'altra persona. Quando finisce, tocca di nuovo «Riprova»."}
 {"k": "route.retry_note_prompt", "src": "a9f6356e", "v": "⏸ Non è stato reinviato: c'è una richiesta aperta. Rispondi prima, poi tocca di nuovo «Riprova»."}
+{"k": "route.rules_linked", "src": "4e9e772e", "v": "⚠️ Non inviato a <b>{session}</b>: <code>{path}</code> su questo computer è un collegamento o un file con un secondo nome, quindi aipager non può fidarsi per sapere chi può fare cosa. Rimuovilo e invia di nuovo il messaggio."}
 {"k": "route.rules_taken", "src": "44cf451e", "v": "⚠️ Non inviato a <b>{session}</b>: <code>{path}</code> su questo computer appartiene a un altro utente, quindi aipager non può conservare chi può fare cosa. Rimuovilo (come proprietario o root) e invia di nuovo il messaggio, oppure avvia una sessione con un altro nome."}
 {"k": "route.send_failed", "src": "3c65fe20", "v": "❌ Non è stato possibile inviare il messaggio a [{session}]"}
 {"k": "route.sent_to", "src": "72283da2", "v": "{glyph} {what} inviato a {session}"}

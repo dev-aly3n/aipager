@@ -798,6 +798,7 @@
 {"k": "route.resume_then_resend", "src": "df2cce7e", "v": "Depois de ▶️ Continuar, envie sua mensagem de novo."}
 {"k": "route.retry_note_others", "src": "f54d6bb2", "v": "⏸ Não foi reenviado: agora é a vez de outra pessoa. Quando terminar, toque em “Tentar de novo” outra vez."}
 {"k": "route.retry_note_prompt", "src": "a9f6356e", "v": "⏸ Não foi reenviado: há um pedido aberto. Responda primeiro e depois toque em “Tentar de novo” outra vez."}
+{"k": "route.rules_linked", "src": "4e9e772e", "v": "⚠️ Não enviada para <b>{session}</b>: <code>{path}</code> neste computador é um link ou um arquivo com um segundo nome, então o aipager não pode confiar nele para saber quem pode fazer o quê. Remova e envie a mensagem de novo."}
 {"k": "route.rules_taken", "src": "44cf451e", "v": "⚠️ Não enviada para <b>{session}</b>: <code>{path}</code> neste computador pertence a outro usuário, então o aipager não consegue guardar quem pode fazer o quê. Remova (como dono ou root) e envie a mensagem de novo, ou inicie uma sessão com outro nome."}
 {"k": "route.send_failed", "src": "3c65fe20", "v": "❌ Não foi possível enviar a mensagem para [{session}]"}
 {"k": "route.sent_to", "src": "72283da2", "v": "{glyph} {what} enviado para {session}"}

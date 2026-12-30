@@ -68,7 +68,7 @@
  "aipager/miniapp/static/_styles.py": 1,
  "aipager/miniapp/tunnel_manager.py": 4,
  "aipager/miniapp/tunnel_state.py": 30,
- "aipager/own_files.py": 3,
+ "aipager/own_files.py": 2,
  "aipager/peer_auth.py": 35,
  "aipager/perm_modes.py": 1,
  "aipager/policy.py": 20,
