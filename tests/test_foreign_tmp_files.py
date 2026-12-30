@@ -814,6 +814,7 @@ def sockets(tmp_path, monkeypatch):
     def make(name):
         s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         s.bind(f"{d}/claude-dtach-{name}.sock")
+        s.listen(8)
         made.append(s)
         return f"{d}/claude-dtach-{name}.sock"
     yield make

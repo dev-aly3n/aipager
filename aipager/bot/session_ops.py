@@ -2619,7 +2619,7 @@ class SessionOpsMixin:
         _clear_turn_open(session_name)
         replaced = self.registry.get(session_name) if reuse_name else None
         if (replaced is not None
-                and not Path(f"{inject.SOCK_PREFIX}{short_name}.sock").is_socket()):
+                and not inject.answers(f"{inject.SOCK_PREFIX}{short_name}.sock")):
             # Replace keeps the old process's entry: a refusal still
             # waiting for one of its dialogs must never reach the fresh
             # claude, whichever caller killed the old one. While the old

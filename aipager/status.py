@@ -55,11 +55,13 @@ def _read_statusline(session_name: str) -> dict:
 
 
 def _live_sessions() -> set[str]:
-    """Names (``claude-<label>``) of dtach sessions with a live socket file."""
+    """Names (``claude-<label>``) of the dtach sessions that run: a socket
+    file whose process is gone is none (``inject.answers``)."""
+    from aipager.dtach import inject
     out: set[str] = set()
     for sock in Path(instance.runtime_tmp_dir()).glob("claude-dtach-*.sock"):
-        if own_files.foreign(sock):
-            continue            # another user's aipager's
+        if own_files.foreign(sock) or not inject.answers(sock):
+            continue            # another user's aipager's, or left behind
         name = "claude-" + sock.stem.removeprefix("claude-dtach-")
         out.add(name)
     return out

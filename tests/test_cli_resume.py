@@ -106,6 +106,7 @@ def test_resume_one_with_alive_socket_errors(monkeypatch, capsys):
         if hasattr(cli_resume, "Path") else "pathlib.Path.is_socket",
         lambda self: True,
     )
+    monkeypatch.setattr("aipager.dtach.inject._connect", lambda sock: None)
     rc = cli_resume._resume_one("jim")
     assert rc == 1
     err = capsys.readouterr().err
@@ -349,6 +350,7 @@ def test_resume_one_already_running_guard_uses_suffixed_socket(
         return str(self) == "/tmp/claude-dtach-ddd__d333444555.sock"
 
     monkeypatch.setattr("pathlib.Path.is_socket", _is_socket)
+    monkeypatch.setattr("aipager.dtach.inject._connect", lambda sock: None)
     monkeypatch.setattr(cli_resume, "_gone_history", lambda: [dict(_DDD)])
     launch = AsyncMock(return_value=(True, ""))
     monkeypatch.setattr("aipager.dtach.inject.launch_session", launch)
@@ -430,6 +432,7 @@ def test_resume_one_running_scoped_session_reports_already_running(
         "pathlib.Path.is_socket",
         lambda self: str(self) == "/tmp/claude-dtach-ddd__d333444555.sock",
     )
+    monkeypatch.setattr("aipager.dtach.inject._connect", lambda sock: None)
 
     rc = cli_resume._resume_one("ddd")
 

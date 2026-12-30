@@ -238,6 +238,7 @@ def _fake_sockets(monkeypatch, root: pathlib.Path):
         return real(self)
 
     monkeypatch.setattr(pathlib.Path, "is_socket", _is_socket)
+    monkeypatch.setattr("aipager.dtach.inject._connect", lambda sock: None)
 
 
 def test_list_sessions_scans_the_instance_folder(monkeypatch, tmp_path, run_async):
@@ -251,6 +252,7 @@ def test_list_sessions_scans_the_instance_folder(monkeypatch, tmp_path, run_asyn
 def test_status_live_sessions_scan_the_instance_folder(monkeypatch, tmp_path):
     from aipager import status
     monkeypatch.setenv("AIPAGER_INSTANCE_DIR", str(tmp_path))
+    _fake_sockets(monkeypatch, tmp_path)
     (tmp_path / "claude-dtach-st1__d1.sock").write_text("")
     assert status._live_sessions() == {"claude-st1__d1"}
 

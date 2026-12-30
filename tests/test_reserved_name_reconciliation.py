@@ -205,6 +205,7 @@ def test_an_existing_session_named_after_a_reserved_word_can_still_relaunch(
     # any box without it, it would launch a real session. The reviewer
     # proved that by intercepting create_subprocess_exec.
     monkeypatch.setattr(inject.Path, "is_socket", lambda self: True)
+    monkeypatch.setattr("aipager.dtach.inject._connect", lambda sock: None)
 
     _, err = asyncio.new_event_loop().run_until_complete(
         inject.launch_session("ls", mode="ask", resume_id="x", cwd="/tmp", is_relaunch=True))

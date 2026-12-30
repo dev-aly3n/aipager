@@ -648,6 +648,7 @@ def test_the_hard_limit_ends_the_wait(term, monkeypatch, run_async):
 def test_a_launch_refused_for_a_live_name_keeps_that_sessions_wipe(monkeypatch, run_async):
     inject._PENDING_WIPE["claude-jim"] = 12
     monkeypatch.setattr(inject.Path, "is_socket", lambda self: True)
+    monkeypatch.setattr("aipager.dtach.inject._connect", lambda sock: None)
     ok, err = run_async(inject.launch_session("jim", mode="ask"))
     assert not ok and "already exists" in err
     assert inject._PENDING_WIPE == {"claude-jim": 12}

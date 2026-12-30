@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- After a restart of the computer or container, sessions whose Claude was gone could stay listed as idle. That happened where the temp folder outlives a restart (many containers) and after a session's terminal was killed the hard way. Messages to them went nowhere, with no more than "Failed to send", and `aipager resume` said "already running". aipager now asks whether anybody still answers behind a session's socket file: such a session counts as ended, a message to it is answered with a **Resume** button, and `aipager resume` and `aipager status` say the same. The leftover file is removed when its name is used again, never while a process holds it.
+
 ## [1.10.11] - 2026-12-30
 
 ### Security

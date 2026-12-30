@@ -156,7 +156,7 @@ def _resume_one(label: str, *, force_full: bool = False) -> int:
             return 1
         live_label = live_sd["name"].removeprefix("claude-") if live_sd else label
         sock = Path(f"{instance.dtach_sock_prefix()}{live_label}.sock")
-        if sock.is_socket():
+        if dtach_inject.answers(sock):
             friendly_error(
                 f"session {live_label!r} is already running.",
                 f"  Socket: {sock}",
@@ -175,7 +175,7 @@ def _resume_one(label: str, *, force_full: bool = False) -> int:
     full_label = sd["name"].removeprefix("claude-")
     sock = Path(f"{instance.dtach_sock_prefix()}{full_label}.sock")
 
-    if sock.is_socket():
+    if dtach_inject.answers(sock):  # a dead one is cleared by the launch
         friendly_error(
             f"session {full_label!r} is already running.",
             f"  Socket: {sock}",

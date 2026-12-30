@@ -261,6 +261,7 @@ def test_is_alive_true_for_real_socket(tmp_path, run_async):
     sock_path = tmp_path / "claude-dtach-jim.sock"
     srv = _socket.socket(_socket.AF_UNIX, _socket.SOCK_STREAM)
     srv.bind(str(sock_path))
+    srv.listen(8)
     try:
         # is_alive uses /tmp/claude-dtach-<name>.sock — we need to redirect
         # via SOCK_PREFIX. Easier: just monkeypatch _sock_path.
@@ -294,6 +295,7 @@ def test_kill_session_sigterms_fuser_pids(tmp_path, monkeypatch, run_async):
     # Make a real Unix socket so is_socket() returns True
     srv = _socket.socket(_socket.AF_UNIX, _socket.SOCK_STREAM)
     srv.bind(str(sock_path))
+    srv.listen(8)
     monkeypatch.setattr(inject, "_sock_path", lambda s: str(sock_path))
 
     killed = []
@@ -342,6 +344,7 @@ def test_kill_session_fails_and_keeps_socket_when_fuser_missing(
     sock_path = tmp_path / "claude-dtach-jim.sock"
     srv = _socket.socket(_socket.AF_UNIX, _socket.SOCK_STREAM)
     srv.bind(str(sock_path))
+    srv.listen(8)
     monkeypatch.setattr(inject, "_sock_path", lambda s: str(sock_path))
     monkeypatch.setattr(inject, "_proc_socket_pids", lambda sock: [])
 
@@ -362,6 +365,7 @@ def test_kill_session_fails_when_no_pids_found(tmp_path, monkeypatch, run_async)
     sock_path = tmp_path / "claude-dtach-jim.sock"
     srv = _socket.socket(_socket.AF_UNIX, _socket.SOCK_STREAM)
     srv.bind(str(sock_path))
+    srv.listen(8)
     monkeypatch.setattr(inject, "_sock_path", lambda s: str(sock_path))
     monkeypatch.setattr(inject, "_proc_socket_pids", lambda sock: [])
 
@@ -385,6 +389,7 @@ def test_kill_session_fails_when_sigterm_raises(tmp_path, monkeypatch, run_async
     sock_path = tmp_path / "claude-dtach-jim.sock"
     srv = _socket.socket(_socket.AF_UNIX, _socket.SOCK_STREAM)
     srv.bind(str(sock_path))
+    srv.listen(8)
     monkeypatch.setattr(inject, "_sock_path", lambda s: str(sock_path))
     monkeypatch.setattr(inject, "_proc_socket_pids", lambda sock: [12345])
 
@@ -405,6 +410,7 @@ def test_kill_session_uses_proc_scan_without_fuser(tmp_path, monkeypatch, run_as
     sock_path = tmp_path / "claude-dtach-jim.sock"
     srv = _socket.socket(_socket.AF_UNIX, _socket.SOCK_STREAM)
     srv.bind(str(sock_path))
+    srv.listen(8)
     monkeypatch.setattr(inject, "_sock_path", lambda s: str(sock_path))
     monkeypatch.setattr(inject, "_proc_socket_pids", lambda sock: [4242])
 
@@ -464,6 +470,7 @@ def test_list_sessions_finds_socket_files(tmp_path, monkeypatch, run_async):
     sock = tmp_path / "claude-dtach-jim.sock"
     srv = _socket.socket(_socket.AF_UNIX, _socket.SOCK_STREAM)
     srv.bind(str(sock))
+    srv.listen(8)
     # Also create a regular file with the same naming pattern (should be ignored)
     (tmp_path / "claude-dtach-not-a-socket.sock").touch()
 
@@ -492,6 +499,7 @@ def test_kill_session_waits_before_unlinking(tmp_path, monkeypatch, run_async):
     sock_path = tmp_path / "claude-dtach-jim.sock"
     srv = _socket.socket(_socket.AF_UNIX, _socket.SOCK_STREAM)
     srv.bind(str(sock_path))
+    srv.listen(8)
     monkeypatch.setattr(inject, "_sock_path", lambda s: str(sock_path))
     monkeypatch.setattr(inject, "_proc_socket_pids", lambda sock: [4242])
     monkeypatch.setattr(inject, "_KILL_POLL_INTERVAL", 0.001)
@@ -528,6 +536,7 @@ def test_kill_session_escalates_to_sigkill(tmp_path, monkeypatch, run_async):
     sock_path = tmp_path / "claude-dtach-jim.sock"
     srv = _socket.socket(_socket.AF_UNIX, _socket.SOCK_STREAM)
     srv.bind(str(sock_path))
+    srv.listen(8)
     monkeypatch.setattr(inject, "_sock_path", lambda s: str(sock_path))
     monkeypatch.setattr(inject, "_proc_socket_pids", lambda sock: [4242])
     monkeypatch.setattr(inject, "_KILL_POLL_INTERVAL", 0.001)
@@ -561,6 +570,7 @@ def test_kill_session_gives_up_on_an_unkillable_process(
     sock_path = tmp_path / "claude-dtach-jim.sock"
     srv = _socket.socket(_socket.AF_UNIX, _socket.SOCK_STREAM)
     srv.bind(str(sock_path))
+    srv.listen(8)
     monkeypatch.setattr(inject, "_sock_path", lambda s: str(sock_path))
     monkeypatch.setattr(inject, "_proc_socket_pids", lambda sock: [4242])
     monkeypatch.setattr(inject, "_KILL_POLL_INTERVAL", 0.001)
@@ -757,6 +767,7 @@ def test_kill_session_warns_when_the_socket_cannot_be_removed(
     sock_path = tmp_path / "claude-dtach-jim.sock"
     srv = _socket.socket(_socket.AF_UNIX, _socket.SOCK_STREAM)
     srv.bind(str(sock_path))
+    srv.listen(8)
     monkeypatch.setattr(inject, "_sock_path", lambda s: str(sock_path))
 
     async def _fake_exec(*args, **kwargs):

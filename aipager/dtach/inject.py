@@ -15,6 +15,7 @@ import re
 import shlex
 import shutil
 import signal
+import socket
 import time
 from collections import deque
 from collections.abc import Awaitable, Callable
@@ -1508,6 +1509,9 @@ async def kill_session(session: str) -> bool:
     that relaunches immediately (``/perms``) cannot have its new socket
     deleted by the previous session's shutdown.
 
+    A socket nobody answers on, with no process behind it, is removed: that
+    session is gone already (True).
+
     Returns False — leaving the socket in place — when no process could
     be signalled. The socket is the only handle aipager has on a running
     session: unlinking it after a failed kill strands a live claude that
@@ -1525,6 +1529,8 @@ async def kill_session(session: str) -> bool:
     sock_path = Path(sock)
     if not sock_path.is_socket() or own_files.foreign(sock):
         return False
+    if await _clear_dead_socket(sock):
+        return True  # its process was gone already
 
     pids = _proc_socket_pids(sock) or await _fuser_socket_pids(sock)
 
@@ -1561,10 +1567,94 @@ async def kill_session(session: str) -> bool:
     return True
 
 
+#: How long the session scan (every 2 s) goes by a socket's last answer.
+#: Asking makes the dtach process wake up, and on macOS one that hangs says
+#: "refused" once enough askers wait for it.
+ANSWER_SECONDS = 30.0
+#: Path -> (which file, when it last answered).
+_ANSWERED: dict[str, tuple[tuple[int, int], float]] = {}
+#: Dead ones the log has named.
+_DEAD_TOLD: set[str] = set()
+
+
+_now_mono = time.monotonic  # a seam
+
+
+def _has_proc() -> bool:
+    return Path("/proc").is_dir()
+
+
+def _connect(sock: str) -> None:
+    """Knock on *sock* (a seam). Raises what the system says."""
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+        s.setblocking(False)  # a full queue says so, instead of waiting
+        s.connect(sock)
+
+
+def answers(sock: str | os.PathLike[str]) -> bool:
+    """Whether a process listens on the socket file *sock*. One left behind
+    by a process that is gone (killed, or a restart of the machine where
+    the folder outlives it) refuses, and only that counts as dead: with any
+    other answer (busy, no right to connect) a session may well run there."""
+    if not Path(sock).is_socket():
+        return False
+    try:
+        _connect(str(sock))
+    except (ConnectionRefusedError, FileNotFoundError):
+        return False
+    except OSError as e:
+        log.debug("%s did not take a connection: %s", sock, e)
+    return True
+
+
+def _answered_lately(sock_file: Path) -> bool:
+    """:func:`answers`, asked again only after :data:`ANSWER_SECONDS` while
+    it was yes; a no is asked again every time."""
+    try:
+        st = sock_file.stat()
+    except OSError:
+        return False
+    key, which, now = str(sock_file), (st.st_ino, st.st_mtime_ns), _now_mono()
+    last = _ANSWERED.get(key)
+    if last is not None and last[0] == which and 0 <= now - last[1] < ANSWER_SECONDS:
+        return True
+    if answers(sock_file):
+        _ANSWERED[key] = (which, now)
+        return True
+    if _ANSWERED.pop(key, None) is not None or key not in _DEAD_TOLD:
+        _DEAD_TOLD.add(key)
+        log.info("%s: nobody answers on it, its session is not running", key)
+    return False
+
+
+async def _clear_dead_socket(sock: str) -> bool:
+    """Remove the socket file *sock* when nobody answers on it **and** no
+    dtach process holds it. False, and it stays, in any doubt: it is the
+    only handle on a session that runs."""
+    if answers(sock):
+        return False
+    pids = _proc_socket_pids(sock)
+    if not pids and not _has_proc():
+        pids = await _fuser_socket_pids(sock)
+    if pids:
+        log.info("%s refuses connections, but process %s holds it: left as it is",
+                 sock, pids[0])
+        return False
+    try:
+        Path(sock).unlink(missing_ok=True)
+    except OSError as e:
+        log.warning("could not remove the dead socket %s: %s", sock, e)
+        return False
+    _ANSWERED.pop(sock, None)
+    _DEAD_TOLD.discard(sock)
+    log.info("removed the dead socket %s: no process was behind it", sock)
+    return True
+
+
 async def is_alive(session: str) -> bool:
-    """Check if a dtach session socket exists and is connectable."""
+    """Whether *session*'s dtach process is there and answers."""
     sock = _sock_path(session)
-    return Path(sock).is_socket() and not own_files.foreign(sock)
+    return not own_files.foreign(sock) and answers(sock)
 
 
 _VALID_NAME = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9_-]*$")
@@ -1882,7 +1972,7 @@ async def launch_session(
     if own_files.foreign(sock):
         own_files.warn_foreign(sock)
         return False, name_taken()
-    if Path(sock).is_socket():
+    if Path(sock).is_socket() and not await _clear_dead_socket(sock):
         return False, f"Session '{name}' already exists"
     # A new claude starts with an empty input box (roadmap 8.143); only
     # past the check above, which keeps a live session's own.
@@ -2148,13 +2238,16 @@ async def launch_session(
 
 
 def _scan_session_sockets() -> list[str]:
-    """Names of the claude-dtach sessions whose socket exists: every
+    """Names of the claude-dtach sessions whose socket answers: every
     ``claude-dtach-*.sock`` in the runtime folder (``/tmp``, or the
     instance folder; see :func:`aipager.instance.runtime_tmp_dir`) that is
-    a Unix socket of this user: another user's aipager keeps its own there."""
+    a Unix socket of this user: another user's aipager keeps its own there.
+    A file whose process is gone is no session (:func:`answers`); it stays
+    until its name is used again."""
     results = []
     for sock_file in Path(instance.runtime_tmp_dir()).glob("claude-dtach-*.sock"):
-        if not sock_file.is_socket() or own_files.foreign(sock_file):
+        if (not sock_file.is_socket() or own_files.foreign(sock_file)
+                or not _answered_lately(sock_file)):
             continue
         name = "claude-" + sock_file.stem.removeprefix("claude-dtach-")
         results.append(name)

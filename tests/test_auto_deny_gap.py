@@ -1259,6 +1259,7 @@ def _old_claude_survives(monkeypatch):
     monkeypatch.setattr(inject, "launch_session", _launch)
     monkeypatch.setattr("aipager.bot.callbacks._sleep", _no_sleep)
     monkeypatch.setattr("pathlib.Path.is_socket", lambda self: True)
+    monkeypatch.setattr("aipager.dtach.inject._connect", lambda sock: None)
     return kills, launches
 
 
@@ -1373,6 +1374,33 @@ def test_create_session_reusing_a_live_name_keeps_its_waiting_refusal(
     assert seen["due"] == 1
     assert seen["same_task"] is True
     assert drig.keys == ["Escape"]
+
+
+def test_create_session_reusing_a_name_whose_socket_is_dead_drops_the_refusal(
+        drig, monkeypatch, run_async):
+    """The old claude's socket file is there, but nobody answers behind it
+    (the machine was restarted): its dialog is gone, and the refusal must
+    never be typed into the fresh claude."""
+    _extra_waiting(drig)
+    bot, sess = drig.bot, drig.sess
+    _old_claude_survives(monkeypatch)
+
+    def refused(sock):
+        raise ConnectionRefusedError
+    monkeypatch.setattr("aipager.dtach.inject._connect", refused)
+    seen = {}
+
+    async def go():
+        hold = asyncio.Event()
+        await _due_after_timeout(drig, monkeypatch, hold)
+        await bot.create_session("api", scope_chat_id=GROUP, reuse_name=S, mode="ask",
+                                 driver_user_id=ALICE)
+        seen["due"] = len(due_orders(sess))
+        hold.set()
+        await drain(bot)
+
+    run_async(go())
+    assert seen["due"] == 0 and drig.keys == []
 
 
 # -- TrackedSession.drop_auto_deny_retry: the one place every close ends ----------------

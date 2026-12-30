@@ -7,7 +7,8 @@ the parent process can mask what a fresh daemon or hook would resolve.
 
 Reads only. It writes nothing, binds nothing and starts nothing. The
 one directory listing it does (``status._live_sessions`` and
-``inject.list_sessions``) only globs; ``is_socket`` is answered for
+``inject.list_sessions``) only globs; ``is_socket`` (and whether somebody
+answers) is answered for
 paths inside the instance folder so a plain file stands in for a socket
 there and nothing is ever bound.
 """
@@ -76,6 +77,7 @@ def main() -> None:
         for tool in ("Read", "Write", "Edit")
     }
 
+    inject._connect = lambda sock: None  # the plain file "answers"
     out = {
         "runtime": {
             "control_socket": config.SOCKET_PATH,
