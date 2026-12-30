@@ -11,7 +11,9 @@ from __future__ import annotations
 import errno
 import logging
 import os
+import shutil
 import socket
+import subprocess
 
 import pytest
 
@@ -150,7 +152,7 @@ def test_the_log_names_a_dead_one_once(folder, caplog):
 def test_a_dead_one_is_removed(folder, run_async):
     sock = _dead(folder, "old")
     assert run_async(inject._clear_dead_socket(str(sock))) is True
-    assert not sock.exists()
+    assert not sock.exists() and inject._DEAD_TOLD == set()
 
 
 def test_never_one_that_answers(folder, running, run_async):
@@ -168,15 +170,89 @@ def test_never_one_a_process_holds(folder, monkeypatch, run_async):
     assert sock.exists()
 
 
-def test_without_proc_fuser_is_asked(folder, monkeypatch, run_async):
+PS = """    1 /sbin/launchd
+  812 /opt/x/dtach -n {sock} -Ez bash -c claude
+  813 bash -c grep {sock}
+  900 /opt/x/dtach -n /tmp/claude-dtach-other.sock -Ez bash
+"""
+
+
+@pytest.mark.parametrize("said, holders", [
+    (PS, [812]), (PS.replace("812 /opt/x/dtach", "812 /opt/x/other"), []), ("", [])],
+    ids=["held", "nobody", "empty"])
+def test_without_proc_ps_says_who_holds_it(folder, monkeypatch, said, holders):
+    sock = _dead(folder, "web")
+    monkeypatch.setattr(inject, "_has_proc", lambda: False)
+    monkeypatch.setattr(inject, "_ps", lambda: said.format(sock=sock))
+    assert inject._holders(str(sock)) == holders
+    assert inject.clear_dead_socket(str(sock)) is (not holders)
+    assert sock.exists() is bool(holders)
+
+
+@pytest.mark.parametrize("error", [FileNotFoundError("ps"),
+                                   subprocess.TimeoutExpired("ps", 5),
+                                   subprocess.CalledProcessError(1, "ps")])
+def test_when_nobody_can_say_who_holds_it_the_file_stays(folder, monkeypatch, error):
     sock = _dead(folder, "web")
     monkeypatch.setattr(inject, "_has_proc", lambda: False)
 
-    async def held(s):
-        return [4242]
-    monkeypatch.setattr(inject, "_fuser_socket_pids", held)
-    assert run_async(inject._clear_dead_socket(str(sock))) is False
+    def fails():
+        raise error
+    monkeypatch.setattr(inject, "_ps", fails)
+    assert inject.clear_dead_socket(str(sock)) is False
     assert sock.exists()
+
+
+def test_the_real_ps_can_be_read(monkeypatch):
+    monkeypatch.setattr(inject, "_has_proc", lambda: False)
+    if shutil.which("ps") is None:
+        pytest.skip("no ps here")
+    assert str(os.getpid()) in inject._ps()
+    assert inject._holders("/nowhere/claude-dtach-x.sock") == []
+
+
+def test_a_session_started_there_meanwhile_is_left_alone(folder, running, monkeypatch):
+    sock = _dead(folder, "web")
+
+    def one_starts(path):
+        os.unlink(path)
+        (folder / "keeps-the-number").write_text("")
+        running("web")
+        return []
+    monkeypatch.setattr(inject, "_holders", one_starts)
+    assert inject.clear_dead_socket(str(sock)) is False
+    assert sock.exists()
+
+
+def test_a_file_that_goes_while_it_is_asked_is_no_session(folder, running, monkeypatch, run_async):
+    running("web")
+
+    def gone(sock):
+        raise FileNotFoundError(sock)
+    monkeypatch.setattr(inject, "_connect", gone)
+    assert run_async(inject.is_alive("claude-web")) is False
+
+
+def test_a_refused_message_and_the_scan_say_the_same(folder, running, run_async):
+    """Killed the hard way: the chat says "not found", and Resume beside it
+    must not say "already running" for another half minute."""
+    server = running("web")
+    assert set(inject._scan_session_sockets()) == {"claude-web"}
+    server.close()
+    assert run_async(inject.is_alive("claude-web")) is False
+    assert set(inject._scan_session_sockets()) == set()
+
+
+# -- aipager session ---------------------------------------------------------------------
+
+def test_a_terminal_start_takes_a_slow_session_for_alive(folder, running, monkeypatch):
+    from aipager.dtach import launcher
+    running("web")
+
+    def busy(sock):
+        raise BlockingIOError
+    monkeypatch.setattr(inject, "_connect", busy)
+    assert launcher._socket_alive(str(_path(folder, "web"))) is True
 
 
 def test_a_start_under_the_name_clears_it_and_goes_on(folder, monkeypatch, run_async, tmp_path):

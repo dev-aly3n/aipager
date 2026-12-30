@@ -263,12 +263,6 @@ def test_is_alive_true_for_real_socket(tmp_path, run_async):
     srv.bind(str(sock_path))
     srv.listen(8)
     try:
-        # is_alive uses /tmp/claude-dtach-<name>.sock — we need to redirect
-        # via SOCK_PREFIX. Easier: just monkeypatch _sock_path.
-        # Simpler: pretend the socket lives where _sock_path says it does.
-        # Use a session name and create the expected file at /tmp.
-        # NOTE: actually is_alive uses Path(...).is_socket() which we can
-        # verify by stubbing _sock_path.
         from unittest.mock import patch
         with patch.object(inject, "_sock_path", return_value=str(sock_path)):
             assert run_async(inject.is_alive("claude-jim")) is True

@@ -14,7 +14,6 @@ from __future__ import annotations
 import os
 import re
 import shutil
-import socket as _socket
 import subprocess
 import sys
 import threading
@@ -23,6 +22,7 @@ from pathlib import Path
 
 from aipager import claude_launch, daemon_secrets, hook_guard, instance
 from aipager.dtach import bg_jobs
+from aipager.dtach import inject as _inject
 from aipager.dtach import redraw as _dtach_redraw
 from aipager.dtach.inject import _RESERVED, env_trap, mods_unknown, normalize_session_name, rules_unknown
 from aipager.errors import friendly_error, friendly_warn
@@ -71,20 +71,10 @@ def _dtach_works(dtach_path: str) -> tuple[bool, str]:
 
 
 def _socket_alive(sock: str) -> bool:
-    """Return True iff *something* is currently listening on the dtach socket.
-
-    dtach uses AF_UNIX SOCK_STREAM, so we probe via connect(). A stale
-    socket left by a dead process raises ConnectionRefusedError.
-    """
-    s = _socket.socket(_socket.AF_UNIX, _socket.SOCK_STREAM)
-    s.settimeout(0.5)
-    try:
-        s.connect(sock)
-        return True
-    except (ConnectionRefusedError, FileNotFoundError, OSError):
-        return False
-    finally:
-        s.close()
+    """Whether a session runs behind the dtach socket *sock*: only one that
+    refuses is dead (``inject.answers``). A dtach that is busy or stopped
+    is not."""
+    return _inject.answers(sock)
 
 
 def _set_title(name: str) -> None:
@@ -563,13 +553,17 @@ def launch(name: str, claude_args: list[str] | None = None,
     except (OSError, ValueError) as e:
         return _cannot_start(session, e)
 
-    # Stale-socket cleanup: a socket file exists but nothing's listening.
+    # Stale-socket cleanup: a socket file exists but nothing's behind it.
     if sock_path.exists():
-        try:
-            sock_path.unlink()
-            console.print(f"  [muted](cleaned up stale socket {sock})[/muted]")
-        except OSError as e:
-            friendly_warn(f"stale socket {sock} could not be removed: {e}")
+        if not _inject.clear_dead_socket(sock):
+            friendly_error(
+                f"session '{session}' cannot be started: its socket {sock} is in the way.",
+                "  A process may still hold it without answering. Look for it with:",
+                f"      ps -axo pid,args | grep {sock}",
+                "  If there is none, remove the file and try again.",
+            )
+            return 1
+        console.print(f"  [muted](cleaned up stale socket {sock})[/muted]")
 
     console.print(f"[step]→[/step] starting [path]{session}[/path]")
     if console.is_terminal:

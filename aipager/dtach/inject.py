@@ -16,6 +16,7 @@ import shlex
 import shutil
 import signal
 import socket
+import subprocess
 import time
 from collections import deque
 from collections.abc import Awaitable, Callable
@@ -1601,6 +1602,7 @@ def answers(sock: str | os.PathLike[str]) -> bool:
     try:
         _connect(str(sock))
     except (ConnectionRefusedError, FileNotFoundError):
+        _ANSWERED.pop(str(sock), None)  # the scan and a tap say the same
         return False
     except OSError as e:
         log.debug("%s did not take a connection: %s", sock, e)
@@ -1620,35 +1622,75 @@ def _answered_lately(sock_file: Path) -> bool:
         return True
     if answers(sock_file):
         _ANSWERED[key] = (which, now)
+        _DEAD_TOLD.discard(key)
         return True
-    if _ANSWERED.pop(key, None) is not None or key not in _DEAD_TOLD:
+    if key not in _DEAD_TOLD:
         _DEAD_TOLD.add(key)
         log.info("%s: nobody answers on it, its session is not running", key)
     return False
 
 
-async def _clear_dead_socket(sock: str) -> bool:
+def _ps() -> str:
+    """Every process and its command line (a seam)."""
+    return subprocess.run(["ps", "-axo", "pid=,args="], capture_output=True, timeout=5,
+                          check=True).stdout.decode("utf-8", "replace")
+
+
+def _holders(sock: str) -> list[int] | None:
+    """The dtach processes started for *sock*, or None when that cannot be
+    told. Asked of ``ps`` where there is no /proc (macOS): ``fuser`` says
+    nothing about sockets there, and an empty answer is no proof."""
+    if _has_proc():
+        return _proc_socket_pids(sock)
+    try:
+        lines = _ps().splitlines()
+    except (OSError, subprocess.SubprocessError) as e:
+        log.warning("could not ask ps who holds %s: %s", sock, e)
+        return None
+    pids = []
+    for line in lines:
+        pid, _, args = line.strip().partition(" ")
+        if pid.isdigit() and sock in args and "dtach" in os.path.basename(args.split(" ")[0]):
+            pids.append(int(pid))
+    return pids
+
+
+def _file_id(path: str) -> tuple[int, int] | None:
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return None
+    return st.st_dev, st.st_ino
+
+
+def clear_dead_socket(sock: str) -> bool:
     """Remove the socket file *sock* when nobody answers on it **and** no
-    dtach process holds it. False, and it stays, in any doubt: it is the
-    only handle on a session that runs."""
+    dtach process holds it (a dtach that hangs can refuse too, on macOS).
+    False, and it stays, in any doubt: it is the only handle on a session
+    that runs."""
+    which = _file_id(sock)
     if answers(sock):
         return False
-    pids = _proc_socket_pids(sock)
-    if not pids and not _has_proc():
-        pids = await _fuser_socket_pids(sock)
-    if pids:
-        log.info("%s refuses connections, but process %s holds it: left as it is",
-                 sock, pids[0])
+    pids = _holders(sock)
+    if pids is None or pids:
+        log.info("%s refuses connections, but %s: left as it is", sock,
+                 f"process {pids[0]} holds it" if pids else "who holds it is not known")
         return False
+    if _file_id(sock) != which:
+        return False  # somebody started a session there meanwhile
     try:
         Path(sock).unlink(missing_ok=True)
     except OSError as e:
         log.warning("could not remove the dead socket %s: %s", sock, e)
         return False
-    _ANSWERED.pop(sock, None)
     _DEAD_TOLD.discard(sock)
     log.info("removed the dead socket %s: no process was behind it", sock)
     return True
+
+
+async def _clear_dead_socket(sock: str) -> bool:
+    """:func:`clear_dead_socket` off the event loop (``ps`` may take a while)."""
+    return await asyncio.to_thread(clear_dead_socket, sock)
 
 
 async def is_alive(session: str) -> bool:

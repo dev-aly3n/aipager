@@ -143,12 +143,8 @@ def test_launch_stale_socket_cleaned_up(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(launcher, "_dtach_works",
                         lambda p: (True, ""))
     monkeypatch.setattr(launcher, "_socket_alive", lambda s: False)
-    real_path = launcher.Path
-    def _fake_path(p):
-        if "claude-dtach-jim.sock" in str(p):
-            return sock_path
-        return real_path(p)
-    monkeypatch.setattr(launcher, "Path", _fake_path)
+    monkeypatch.setattr(launcher.instance, "dtach_sock_prefix",
+                        lambda: f"{tmp_path}/claude-dtach-")
     monkeypatch.setattr(launcher.time, "sleep", lambda s: None)
     monkeypatch.setattr(launcher, "_claude_version_diag", lambda: "")
     # The new socket appearance — pretend never
@@ -158,6 +154,26 @@ def test_launch_stale_socket_cleaned_up(monkeypatch, tmp_path, capsys):
     launcher.launch("jim")  # rc 1 expected; we mostly care unlink ran
     # The original sock file was deleted as stale
     assert not sock_path.exists()
+
+
+def test_launch_leaves_a_socket_a_process_holds(monkeypatch, tmp_path, capsys):
+    """It refuses, but a dtach was started for it: no second Claude beside
+    a session that only hangs."""
+    sock_path = tmp_path / "claude-dtach-jim.sock"
+    sock_path.touch()
+    monkeypatch.setattr(launcher, "_resolve_dtach", lambda: "/usr/bin/dtach")
+    monkeypatch.setattr(launcher, "_dtach_works", lambda p: (True, ""))
+    monkeypatch.setattr(launcher, "_claude_version", lambda *a: "")
+    monkeypatch.setattr(launcher.instance, "dtach_sock_prefix",
+                        lambda: f"{tmp_path}/claude-dtach-")
+    monkeypatch.setattr(launcher._inject, "_holders", lambda sock: [4242])
+    ran = []
+    monkeypatch.setattr(launcher.subprocess, "run",
+                        lambda *a, **k: ran.append(a[0]) or MagicMock(
+                            returncode=0, stderr="", stdout=""))
+    assert launcher.launch("jim") == 1
+    assert sock_path.exists() and not any("-n" in map(str, a) for a in ran)
+    assert "is in the way" in capsys.readouterr().err
 
 
 # ---- _claude_version_diag ----------------------------------------------

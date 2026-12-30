@@ -66,14 +66,14 @@ def test_socket_alive_listening(tmp_path):
         server.close()
 
 
-def test_socket_alive_dgram_socket_not_stream(tmp_path):
-    """If something bound SOCK_DGRAM there (wrong protocol), _socket_alive
-    should treat it as not-alive — dtach uses SOCK_STREAM."""
+def test_a_socket_that_is_no_dtachs_is_left_alone(tmp_path):
+    """Something bound SOCK_DGRAM there: no session, but somebody's, so it
+    does not count as one left behind (which a start removes)."""
     sock = tmp_path / "wrong.sock"
     server = _socket.socket(_socket.AF_UNIX, _socket.SOCK_DGRAM)
     server.bind(str(sock))
     try:
-        assert dtach_launcher._socket_alive(str(sock)) is False
+        assert dtach_launcher._socket_alive(str(sock)) is True
     finally:
         server.close()
 
