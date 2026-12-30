@@ -1036,6 +1036,20 @@ marks and the lock are opened in place, with the same check.
   the rules of that job instead of those of the last message. The same
   happens in the first ten seconds after every turn, at any time.
 
+**A damaged file with a sender's rights.** Every message leaves a small
+file (a note) with its text and its sender's rights until Claude Code takes
+the message. A note that cannot be read (a full disk, a power cut, not your
+own file) counts as the strictest rules: a message that matches no readable
+note gets them, and so does a slash command, which names no sender, even
+when somebody else sent the same one. A message that matches its own note
+keeps its sender's rights. The damaged note goes a few seconds after the
+turn's end, with the session, or after a day. Until then the worst an owner
+sees is one turn that is refused things it may normally do: a slash command,
+also one typed at the terminal, or a turn from Telegram that something else
+was typed into. When a note cannot be written at all, the message is not
+sent and the chat says so. None of this applies when nobody but the owner
+can use aipager.
+
 What this does not cover:
 
 - **The control socket in `/tmp`.** Without `XDG_RUNTIME_DIR` (macOS, some

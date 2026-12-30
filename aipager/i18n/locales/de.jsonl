@@ -792,6 +792,7 @@
 {"k": "route.no_session_here", "src": "d6bac23e", "v": "⚠️ Hier gibt es keine Sitzung namens <b>{session}</b>."}
 {"k": "route.not_alive", "src": "248cf0d5", "v": "⚠️ Sitzung [{session}] läuft nicht"}
 {"k": "route.not_working", "src": "40bb3d05", "v": "<b>{session}</b> macht gerade nichts."}
+{"k": "route.note_unwritten", "src": "d7168759", "v": "⚠️ Nicht an <b>{session}</b> gesendet: aipager konnte nicht speichern, wer die Nachricht geschrieben hat, und davon hängt ab, was sie darf. Vielleicht ist die Festplatte voll: Schaffe etwas Platz und sende die Nachricht noch einmal."}
 {"k": "route.nothing_running", "src": "3c49e2a3", "v": "Gerade läuft nichts."}
 {"k": "route.queue_full", "src": "f6582eab", "v": {"one": "⚠️ Die Warteschlange von [{session}] ist voll ({n} Nachricht wartet). Beantworte die Anfrage oder leere die Warteschlange.", "other": "⚠️ Die Warteschlange von [{session}] ist voll ({n} Nachrichten warten). Beantworte die Anfrage oder leere die Warteschlange."}}
 {"k": "route.refusal_frame", "src": "e19d24e3", "v": "⚠️ [{session}] {reason}"}

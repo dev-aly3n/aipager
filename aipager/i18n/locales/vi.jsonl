@@ -792,6 +792,7 @@
 {"k": "route.no_session_here", "src": "d6bac23e", "v": "⚠️ Ở đây không có phiên nào tên <b>{session}</b>."}
 {"k": "route.not_alive", "src": "248cf0d5", "v": "⚠️ Phiên [{session}] không chạy"}
 {"k": "route.not_working", "src": "40bb3d05", "v": "<b>{session}</b> hiện không làm gì."}
+{"k": "route.note_unwritten", "src": "d7168759", "v": "⚠️ Chưa gửi đến <b>{session}</b>: aipager không lưu được ai đã viết tin nhắn, mà điều đó quyết định tin nhắn được làm gì. Có thể ổ đĩa đã đầy: hãy giải phóng dung lượng rồi gửi lại tin nhắn."}
 {"k": "route.nothing_running", "src": "3c49e2a3", "v": "Hiện không có việc gì đang chạy."}
 {"k": "route.queue_full", "src": "f6582eab", "v": {"one": "⚠️ Hàng đợi của [{session}] đã đầy ({n} tin nhắn đang chờ). Hãy trả lời yêu cầu hoặc xóa hàng đợi.", "other": "⚠️ Hàng đợi của [{session}] đã đầy ({n} tin nhắn đang chờ). Hãy trả lời yêu cầu hoặc xóa hàng đợi."}}
 {"k": "route.refusal_frame", "src": "e19d24e3", "v": "⚠️ [{session}] {reason}"}

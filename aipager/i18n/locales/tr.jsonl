@@ -792,6 +792,7 @@
 {"k": "route.no_session_here", "src": "d6bac23e", "v": "⚠️ Burada <b>{session}</b> adında bir oturum yok."}
 {"k": "route.not_alive", "src": "248cf0d5", "v": "⚠️ [{session}] oturumu çalışmıyor"}
 {"k": "route.not_working", "src": "40bb3d05", "v": "<b>{session}</b> şu an bir şey yapmıyor."}
+{"k": "route.note_unwritten", "src": "d7168759", "v": "⚠️ <b>{session}</b> oturumuna gönderilmedi: aipager mesajı kimin yazdığını kaydedemedi, mesajın ne yapabileceği ise buna bağlı. Disk dolu olabilir: biraz yer aç, sonra mesajı yeniden gönder."}
 {"k": "route.nothing_running", "src": "3c49e2a3", "v": "Şu an çalışan bir şey yok."}
 {"k": "route.queue_full", "src": "f6582eab", "v": {"one": "⚠️ [{session}] kuyruğu dolu ({n} mesaj bekliyor). İsteği yanıtla ya da kuyruğu temizle.", "other": "⚠️ [{session}] kuyruğu dolu ({n} mesaj bekliyor). İsteği yanıtla ya da kuyruğu temizle."}}
 {"k": "route.refusal_frame", "src": "e19d24e3", "v": "⚠️ [{session}] {reason}"}

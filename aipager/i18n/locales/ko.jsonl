@@ -792,6 +792,7 @@
 {"k": "route.no_session_here", "src": "d6bac23e", "v": "⚠️ 여기에는 <b>{session}</b> 이름의 세션이 없어요."}
 {"k": "route.not_alive", "src": "248cf0d5", "v": "⚠️ [{session}] 세션이 실행 중이 아니에요"}
 {"k": "route.not_working", "src": "40bb3d05", "v": "<b>{session}</b> 세션은 지금 아무 작업도 하지 않아요."}
+{"k": "route.note_unwritten", "src": "d7168759", "v": "⚠️ <b>{session}</b>에 보내지 않았어요. 메시지를 누가 썼는지 aipager가 저장하지 못했는데, 메시지가 할 수 있는 일은 그에 따라 정해져요. 디스크가 가득 찼을 수 있으니 공간을 비운 뒤 메시지를 다시 보내 주세요."}
 {"k": "route.nothing_running", "src": "3c49e2a3", "v": "지금 진행 중인 작업이 없어요."}
 {"k": "route.queue_full", "src": "f6582eab", "v": {"other": "⚠️ [{session}] 세션의 대기열이 가득 찼어요 (메시지 {n}개 대기 중). 요청에 답하거나 대기열을 비워 주세요."}}
 {"k": "route.refusal_frame", "src": "e19d24e3", "v": "⚠️ [{session}] {reason}"}

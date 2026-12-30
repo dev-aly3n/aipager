@@ -292,7 +292,7 @@ def test_list_outstanding_notes_skips_corrupt_files(tmp_path, monkeypatch):
     d.mkdir()
     (d / "1-aaaa.json").write_text("{ not json")
     (d / "2-bbbb.json").write_text(
-        json.dumps({"body": "ok", "queued_at": time.time()}))
+        json.dumps({"bypass_safety": False, "body": "ok", "queued_at": time.time()}))
     monkeypatch.setattr(ps, "notes_dir", lambda n: d)
     notes = ps.list_outstanding_notes("claude-x")
     assert [n["body"] for n in notes] == ["ok"]
@@ -304,8 +304,9 @@ def test_list_outstanding_notes_prunes_ttl_expired_and_reports_them(tmp_path, mo
     d.mkdir()
     now = 2_000_000.0
     (d / "old.json").write_text(json.dumps(
-        {"body": "ancient", "queued_at": now - QUEUE_MAX_AGE_SECONDS - 1}))
-    (d / "new.json").write_text(json.dumps({"body": "fresh", "queued_at": now}))
+        {"bypass_safety": False, "body": "ancient", "queued_at": now - QUEUE_MAX_AGE_SECONDS - 1}))
+    (d / "new.json").write_text(json.dumps(
+        {"bypass_safety": False, "body": "fresh", "queued_at": now}))
     monkeypatch.setattr(ps, "notes_dir", lambda n: d)
 
     expired: list = []
@@ -416,11 +417,11 @@ def test_outstanding_sender_keys_excludes_notes_past_the_hold_window(
     d.mkdir()
     now = 2_000_000.0
     (d / "old.json").write_text(json.dumps({
-        "sender_key": [1, 1],
+        "bypass_safety": False, "sender_key": [1, 1],
         "queued_at": now - MIXED_SENDER_HOLD_WINDOW_SECONDS - 1,
     }))
     (d / "fresh.json").write_text(json.dumps({
-        "sender_key": [1, 2],
+        "bypass_safety": False, "sender_key": [1, 2],
         "queued_at": now,
     }))
     monkeypatch.setattr(ps, "notes_dir", lambda n: d)
@@ -443,7 +444,7 @@ def test_outstanding_sender_keys_still_full_TTL_reach_with_explicit_max_age(
     d.mkdir()
     now = 2_000_000.0
     (d / "old.json").write_text(json.dumps({
-        "sender_key": [1, 1],
+        "bypass_safety": False, "sender_key": [1, 1],
         "queued_at": now - MIXED_SENDER_HOLD_WINDOW_SECONDS - 1,
     }))
     monkeypatch.setattr(ps, "notes_dir", lambda n: d)

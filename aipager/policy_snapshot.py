@@ -1150,9 +1150,18 @@ def write_note(
 
 def list_outstanding_notes(
     session_name: str, *, now: float | None = None,
-    expired_out: list | None = None,
+    expired_out: list | None = None, damaged_out: list | None = None,
 ) -> list[dict]:
     """Every not-yet-consumed note for a session, oldest first.
+
+    A note that is there but cannot be read as one (cut off, bad bytes, not
+    ours, a read error) is not in the list: whose message it was, and what
+    that one may do, nobody can tell. A caller that derives rights from the
+    list passes ``damaged_out`` and counts what it collects, one entry with
+    the strictest rules for each (:func:`_damaged_note`); without it a
+    member's message would get the rights of whoever else is waiting. It
+    ages like any other note, by its file's time. One that is gone by the
+    time it is read was consumed.
 
     TTL-prunes as a side effect: any note whose ``queued_at`` is older
     than ``QUEUE_MAX_AGE_SECONDS`` is unlinked from disk (best-effort)
@@ -1197,9 +1206,12 @@ def list_outstanding_notes(
             continue
         try:
             note = json.loads(own_files.read(p))
-        except (OSError, ValueError):
-            continue
-        if not isinstance(note, dict):
+        except (OSError, ValueError, RecursionError):
+            note = None             # or gone meanwhile (_damaged_note looks)
+        if not _reads_as_note(note):
+            damaged = _damaged_note(p, cutoff)
+            if damaged is not None and damaged_out is not None:
+                damaged_out.append(damaged)
             continue
         try:
             queued_at_f = float(note.get("queued_at"))
@@ -1221,6 +1233,68 @@ def list_outstanding_notes(
     out.sort(key=lambda n: (n.get("queued_at") if isinstance(
         n.get("queued_at"), (int, float)) else now, str(n.get("_path"))))
     return out
+
+
+def _reads_as_note(note) -> bool:
+    """*note* has the parts its rules and its match are made of."""
+    return (isinstance(note, dict) and isinstance(note.get("bypass_safety"), bool)
+            and isinstance(note.get("body", ""), str)
+            and all(isinstance(note.get(f) or [], list)
+                    and all(isinstance(x, str) for x in note.get(f) or [])
+                    for f in _LIST_FIELDS))
+
+
+def _damaged_note(path: Path, cutoff: float) -> dict | None:
+    """What stands for the note at *path*, which cannot be read, in a merge:
+    the strictest rules, no text, no sender. ``None`` when it is gone, or
+    older than *cutoff*: then it is removed."""
+    try:
+        written = os.lstat(path).st_mtime
+    except FileNotFoundError:
+        return None
+    except OSError:
+        written = cutoff
+    if written < cutoff:
+        _unlink_note(path)
+        return None
+    return {**_oldest(peer_floor_snapshot()), "body": "", "_path": path}
+
+
+def damaged_notes(session_name: str) -> list[dict]:
+    """The stand-ins (:func:`_damaged_note`) of the session's notes that
+    cannot be read."""
+    damaged: list[dict] = []
+    list_outstanding_notes(session_name, damaged_out=damaged)
+    return damaged
+
+
+def notes_at_turn_end(session_name: str) -> list[dict]:
+    """What :func:`expire_notes_after_turn_end` may sweep: every note that
+    waits, one that cannot be read included. Claude Code reports a message
+    when it is typed, so by then its message has come."""
+    damaged: list[dict] = []
+    return [*list_outstanding_notes(session_name, damaged_out=damaged), *damaged]
+
+
+def count_damaged_notes(
+    prompt: str, outstanding: list[dict], consumed: list[dict], damaged: list[dict],
+) -> tuple[list[dict], list[dict]]:
+    """``(outstanding, consumed)`` with the notes that cannot be read
+    (*damaged*) counted, for :func:`snapshot_for_prompt`.
+
+    Each waits with the strictest rules, so *prompt* gets them unless it
+    matched a note of its own: a message carries its sender's marker, so a
+    match says whose it is. A slash command is typed without one. With a
+    damaged note beside it, it may be that note's, whoever else sent or
+    typed the same command: it is held to the strictest rules too, and
+    counts as a Telegram message.
+
+    Nothing changes in an install only the owner uses."""
+    if not damaged or not install_has_members():
+        return outstanding, consumed
+    if _first_token(prompt).startswith("/"):
+        consumed = [{**damaged[0], "body": prompt, "scope_mode": True}, *consumed]
+    return [*outstanding, *damaged], consumed
 
 
 #: How long a slash command's note outlives the moment it ran (roadmap
@@ -1491,7 +1565,7 @@ async def expire_notes_after_turn_end(
     ended and are STILL outstanding after a short grace period.
 
     Call once per Stop/StopFailure (turn end) event, with ``pre_notes``
-    captured (:func:`list_outstanding_notes`) BEFORE any turn-end
+    captured (:func:`notes_at_turn_end`) BEFORE any turn-end
     side effect (notably ``_drain_next_queued``, which may inject a
     brand-new prompt and write a brand-new note) has had a chance to
     run — that ordering is what keeps this sweep from ever touching a
@@ -1530,11 +1604,11 @@ async def expire_notes_after_turn_end(
     immediately, no sleep). Returns the number of notes removed.
     """
     if pre_notes is None:
-        pre_notes = list_outstanding_notes(session_name)
+        pre_notes = notes_at_turn_end(session_name)
     if not pre_notes:
         return 0
     await asyncio.sleep(MID_TURN_NOTE_GRACE_SECONDS if grace is None else grace)
-    still_paths = {n.get("_path") for n in list_outstanding_notes(session_name)}
+    still_paths = {n.get("_path") for n in notes_at_turn_end(session_name)}
     survivors = [n for n in pre_notes if n.get("_path") in still_paths]
     if survivors:
         delete_notes(session_name, survivors)

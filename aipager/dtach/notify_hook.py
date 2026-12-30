@@ -324,6 +324,10 @@ def _match_and_promote(
       the most restrictive thing still waiting" — nothing is deleted, so
       an unmatched note keeps feeding future merges too, never widening
       anything (design.md "Why the fallback is safe").
+    - A waiting note that cannot be read counts as the strictest rules in
+      both merges above; a match of another note stays as it is, but for a
+      slash command, which names no sender
+      (``policy_snapshot.count_damaged_notes``).
     - Otherwise, no notes outstanding at all: merges to the floor
       (``policy_snapshot.floor_snapshot``, built-in plus policy.yaml's
       ``safety:`` section; the "empty floor" path) — never assumed
@@ -358,6 +362,7 @@ def _match_and_promote(
         snapshot_for_prompt,
         clear_own_rights,
         clear_verify_origin,
+        count_damaged_notes,
         install_has_members,
         mark_verify_origin,
         _has_telegram_marker,
@@ -381,7 +386,9 @@ def _match_and_promote(
         report["fresh"] = not turn_open
     try:
         expired: list[dict] = []
-        outstanding = list_outstanding_notes(session, expired_out=expired)
+        damaged: list[dict] = []
+        outstanding = list_outstanding_notes(session, expired_out=expired,
+                                             damaged_out=damaged)
 
         # Reuse ONLY the pure matcher — never `consume_notes_matching`,
         # which calls `list_outstanding_notes` itself. Doing that here
@@ -416,6 +423,10 @@ def _match_and_promote(
 
         if consumed:
             delete_notes(session, consumed)
+        picked_up = consumed
+        if envelope is None and not drift:
+            outstanding, consumed = count_damaged_notes(
+                match_text, outstanding, consumed, damaged)
         # Matched → the consumed notes' merge; unmatched → keep the running
         # turn's snapshot unless the prompt carries unattributed Telegram
         # text (roadmap 8.49); else the all-outstanding fallback, or the
@@ -499,7 +510,7 @@ def _match_and_promote(
         report.update({
             "fresh": not turn_open,
             "origin": merged.get("turn_origin"),
-            "authors": [note_driver_id(n) for n in consumed],
+            "authors": [note_driver_id(n) for n in picked_up],
         })
         if envelope is not None and turn_open:
             # A message from another session joined the running turn.
@@ -507,7 +518,7 @@ def _match_and_promote(
         if merged.get("beside") is True or typed_on:
             # Text that was in the input box before: the daemon's log says so.
             report["beside"] = True
-    return consumed, expired
+    return picked_up, expired
 
 
 def _note_turn_running(session: str, data: dict) -> None:

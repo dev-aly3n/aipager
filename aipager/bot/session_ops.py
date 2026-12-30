@@ -261,6 +261,12 @@ RULES_LINKED = Msg(
     note="HTML. {path}: a file in the shared temp folder, under this session's name, that is a "
          "symbolic link or has a second name (a hard link)",
     eg={"session": "x1", "path": "temp/claude-policy-claude-x1.json"})
+NOTE_UNWRITTEN = Msg(
+    "route.note_unwritten",
+    "⚠️ Not sent to <b>{session}</b>: aipager could not save who wrote the message, and that "
+    "decides what it may do. The disk may be full: free some space, then send the message again.",
+    note="HTML. The small file with the sender's rights could not be written",
+    eg={"session": "x1"})
 NO_SESSION_HERE = Msg("route.no_session_here", "⚠️ No session named <b>{session}</b> here.",
                       note="HTML. A typed name matches no session in this chat",
                       eg={"session": "x1"})
@@ -2123,11 +2129,11 @@ class SessionOpsMixin:
         # THE critical path per design.md — a caller here that bypassed
         # it would make the per-session settings feature do nothing.
         # Best-effort.
+        from aipager.policy_snapshot import install_has_members, write_note
         note_path = None
         try:
             from aipager import member_root
             from aipager import preferences as prefs_mod
-            from aipager.policy_snapshot import write_note
             member = role = scope = None
             root_bound = None
             if self.scopes is not None:
@@ -2170,7 +2176,13 @@ class SessionOpsMixin:
                 root_bound=root_bound,
             )
         except Exception:
-            log.debug("policy note write failed", exc_info=True)
+            log.warning("[%s] policy note write failed", sess.label, exc_info=True)
+        if note_path is None and self.scopes is not None and install_has_members():
+            # Sent without it, nobody could tell whose message it is: the
+            # hook would go by whatever else waits, and a slash command, which
+            # carries no marker, would run as one typed at the terminal.
+            await self._say_not_sent(sess, NOTE_UNWRITTEN)
+            return False
         # An earlier message may still sit held back in Claude Code's box:
         # it goes first, or this one would be typed onto it.
         await self._enter_held_back_now(sess)
@@ -2247,15 +2259,19 @@ class SessionOpsMixin:
         own_files.warn_foreign(path)
         if self.scopes is None:
             return False
+        await self._say_not_sent(sess, RULES_LINKED if own_files.linked(path) else RULES_TAKEN,
+                                 path=str(path))
+        return True
+
+    async def _say_not_sent(self, sess: TrackedSession, why: i18n.Msg, **words) -> None:
+        """Tell *sess*'s chat why a message was not sent to it."""
         try:
-            text = i18n.for_sess(sess).html(RULES_LINKED if own_files.linked(path) else RULES_TAKEN,
-                                            session=sess.label, path=str(path))
+            text = i18n.for_sess(sess).html(why, session=sess.label, **words)
             await send_text(self._app.bot, chat_id=resolve_chat_id_int(sess), parse_mode="HTML",
                             text=text)
         except Exception:
             log.warning("[%s] could not say why the message was not sent", sess.label,
                         exc_info=True)
-        return True
 
     async def _terminal_dialog_before_typing(self, sess: TrackedSession) -> bool:
         """Whether a dialog no hook tells of is open in *sess*'s terminal
@@ -3551,6 +3567,11 @@ class SessionOpsMixin:
         # message sent meanwhile starts a turn of its own, and its mark must
         # not be cleared by this turn's halt (2026-12-23: 19 s).
         _clear_turn_open(sess.name)
+        # No Stop follows that would sweep a note nobody can read, and it
+        # may be why this turn was refused: the next one would be too.
+        from aipager.policy_snapshot import damaged_notes, expire_notes_after_turn_end
+        if left := damaged_notes(sess.name):
+            _spawn(expire_notes_after_turn_end(sess.name, left))
         # 2. Cancel the spinner (the piece whose absence wedged "thinking"),
         # and a self-woken turn's deferred card with it (roadmap 8.32) —
         # same reasoning, and the same card lock, as `_stop_session_core`.

@@ -792,6 +792,7 @@
 {"k": "route.no_session_here", "src": "d6bac23e", "v": "⚠️ Aquí no hay ninguna sesión llamada <b>{session}</b>."}
 {"k": "route.not_alive", "src": "248cf0d5", "v": "⚠️ La sesión [{session}] no está en marcha"}
 {"k": "route.not_working", "src": "40bb3d05", "v": "<b>{session}</b> no está haciendo nada ahora."}
+{"k": "route.note_unwritten", "src": "d7168759", "v": "⚠️ No se envió a <b>{session}</b>: aipager no pudo guardar quién escribió el mensaje, y de eso depende lo que puede hacer. Puede que el disco esté lleno: libera algo de espacio y envía el mensaje de nuevo."}
 {"k": "route.nothing_running", "src": "3c49e2a3", "v": "Ahora no hay nada en marcha."}
 {"k": "route.queue_full", "src": "f6582eab", "v": {"many": "⚠️ La cola de [{session}] está llena ({n} mensajes esperando). Responde a la solicitud o vacía la cola.", "one": "⚠️ La cola de [{session}] está llena ({n} mensaje esperando). Responde a la solicitud o vacía la cola.", "other": "⚠️ La cola de [{session}] está llena ({n} mensajes esperando). Responde a la solicitud o vacía la cola."}}
 {"k": "route.refusal_frame", "src": "e19d24e3", "v": "⚠️ [{session}] {reason}"}

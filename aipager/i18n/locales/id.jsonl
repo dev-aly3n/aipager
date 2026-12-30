@@ -792,6 +792,7 @@
 {"k": "route.no_session_here", "src": "d6bac23e", "v": "⚠️ Tidak ada sesi bernama <b>{session}</b> di sini."}
 {"k": "route.not_alive", "src": "248cf0d5", "v": "⚠️ Sesi [{session}] sedang tidak berjalan"}
 {"k": "route.not_working", "src": "40bb3d05", "v": "<b>{session}</b> sedang tidak mengerjakan apa pun."}
+{"k": "route.note_unwritten", "src": "d7168759", "v": "⚠️ Tidak dikirim ke <b>{session}</b>: aipager tidak bisa menyimpan siapa yang menulis pesan ini, padahal itu yang menentukan apa yang boleh dilakukannya. Mungkin disk penuh: kosongkan sedikit ruang, lalu kirim pesannya lagi."}
 {"k": "route.nothing_running", "src": "3c49e2a3", "v": "Sedang tidak ada yang dikerjakan."}
 {"k": "route.queue_full", "src": "f6582eab", "v": {"other": "⚠️ Antrean [{session}] penuh ({n} pesan menunggu). Jawab permintaannya atau kosongkan antrean."}}
 {"k": "route.refusal_frame", "src": "e19d24e3", "v": "⚠️ [{session}] {reason}"}

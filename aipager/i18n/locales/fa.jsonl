@@ -792,6 +792,7 @@
 {"k": "route.no_session_here", "src": "d6bac23e", "v": "⚠️ اینجا سشنی به اسم <b>{session}</b> نیست."}
 {"k": "route.not_alive", "src": "248cf0d5", "v": "⚠️ سشن [{session}] در حال اجرا نیست"}
 {"k": "route.not_working", "src": "40bb3d05", "v": "<b>{session}</b> الان کاری انجام نمی‌دهد."}
+{"k": "route.note_unwritten", "src": "d7168759", "v": "⚠️ به <b>{session}</b> ارسال نشد: aipager نتوانست نگه دارد که پیام را چه کسی نوشته، و اجازه‌های پیام به همین بستگی دارد. شاید دیسک پر است: کمی جا باز کنید و پیام را دوباره ارسال کنید."}
 {"k": "route.nothing_running", "src": "3c49e2a3", "v": "الان کاری در جریان نیست."}
 {"k": "route.queue_full", "src": "f6582eab", "v": {"one": "⚠️ صف [{session}] پر است ({n} پیام منتظر). به درخواست جواب بدهید یا صف را خالی کنید.", "other": "⚠️ صف [{session}] پر است ({n} پیام منتظر). به درخواست جواب بدهید یا صف را خالی کنید."}}
 {"k": "route.refusal_frame", "src": "e19d24e3", "v": "⚠️ [{session}] {reason}"}

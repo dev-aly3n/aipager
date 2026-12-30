@@ -792,6 +792,7 @@
 {"k": "route.no_session_here", "src": "d6bac23e", "v": "⚠️ 这里没有名为 <b>{session}</b> 的会话。"}
 {"k": "route.not_alive", "src": "248cf0d5", "v": "⚠️ [{session}] 会话没有在运行"}
 {"k": "route.not_working", "src": "40bb3d05", "v": "<b>{session}</b> 现在没有在处理任何事。"}
+{"k": "route.note_unwritten", "src": "d7168759", "v": "⚠️ 没有发送到 <b>{session}</b>：aipager 无法保存这条消息是谁写的，而这决定了它可以做什么。磁盘可能已满：请腾出一些空间，然后重新发送消息。"}
 {"k": "route.nothing_running", "src": "3c49e2a3", "v": "现在没有正在进行的任务。"}
 {"k": "route.queue_full", "src": "f6582eab", "v": {"other": "⚠️ [{session}] 的队列已满（{n} 条消息在等）。请回答请求，或清空队列。"}}
 {"k": "route.refusal_frame", "src": "e19d24e3", "v": "⚠️ [{session}] {reason}"}

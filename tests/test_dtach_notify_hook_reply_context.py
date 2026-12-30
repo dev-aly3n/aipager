@@ -98,6 +98,7 @@ def test_missing_reply_context_key_old_shape_snapshot_does_not_crash(
     notes_dir = ps.notes_dir("claude-old-shape")
     notes_dir.mkdir(parents=True, exist_ok=True)
     (notes_dir / "1-aaaa.json").write_text(json.dumps({
+        "bypass_safety": False,
         "style_text": "Use simple words.",
         "body": "do the thing",
         "queued_at": time.time(),

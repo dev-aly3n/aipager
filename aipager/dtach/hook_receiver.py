@@ -37,6 +37,7 @@ from aipager.policy_snapshot import (
     _TELEGRAM_MARKER,
     expire_notes_after_turn_end,
     list_outstanding_notes,
+    notes_at_turn_end,
     note_driver_id,
 )
 from aipager.report import relay as report_relay
@@ -1533,7 +1534,7 @@ class HookReceiver:
             # ordering matters (a note absorbed mid-turn must be swept;
             # a note some LATER turn writes must never be touched by
             # this one's sweep).
-            pre_notes = list_outstanding_notes(session_name)
+            pre_notes = notes_at_turn_end(session_name)
             _sf = self.registry.get(session_name)
             if _sf is not None:
                 _sf.last_prompt_origin = "telegram"  # fail-closed
@@ -3475,7 +3476,7 @@ class HookReceiver:
                 #
                 # Same pre-notify snapshot as the StopFailure branch above —
                 # see expire_notes_after_turn_end's docstring.
-                pre_notes = list_outstanding_notes(session_name)
+                pre_notes = notes_at_turn_end(session_name)
                 _idle = self.registry.get(session_name)
                 if _idle is not None:
                     _idle.last_prompt_origin = "telegram"
