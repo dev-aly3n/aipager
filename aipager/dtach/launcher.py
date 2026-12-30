@@ -557,11 +557,9 @@ def launch(name: str, claude_args: list[str] | None = None,
     if sock_path.exists():
         if not _inject.clear_dead_socket(sock):
             friendly_error(
-                f"session '{session}' cannot be started: its socket {sock} is in the way.",
-                "  A process may still hold it without answering. Look for it with:",
-                f"      ps -axo pid,args | grep {sock}",
-                "  If there is none, remove the file and try again.",
-            )
+                f"stale socket {sock} is in the way: a process may still hold it without "
+                "answering.\n  Look for it with `ps -axo pid,args`. If there is none, remove "
+                "the file and try again.")
             return 1
         console.print(f"  [muted](cleaned up stale socket {sock})[/muted]")
 
