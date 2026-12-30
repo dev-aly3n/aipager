@@ -149,6 +149,9 @@ _USER_PATHS_TO_REMOVE = [
     Path.home() / ".claude" / "aipager-cloudflared.log",
     Path.home() / ".claude" / "aipager-cloudflared.err",
     Path.home() / ".local" / "state" / "aipager" / "tunnel-status.json",
+    # What prompts Claude scheduled may do (policy_snapshot.schedules_root):
+    # rights, not data worth keeping.
+    Path.home() / ".local" / "state" / "aipager" / "schedules",
 ]
 
 _MACOS_PATHS_TO_REMOVE = [

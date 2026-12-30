@@ -840,6 +840,7 @@
 {"k": "safety.reason.unchecked", "src": "8ba35d77", "v": "no se pudo comprobar esta herramienta, así que se rechazó"}
 {"k": "safety.reason.wide_cwd_search", "src": "5112bac1", "v": "{tool} rechazado: esta sesión funciona en la carpeta personal (o en una superior), y este rol solo puede buscar dentro de una carpeta de proyecto"}
 {"k": "safety.reason.wide_cwd_write", "src": "90769493", "v": "{tool} rechazado: esta sesión funciona en la carpeta personal (o en una superior), y este rol solo puede escribir dentro de una carpeta de proyecto"}
+{"k": "safety.schedule_lost", "src": "092c785e", "v": "Era un prompt programado y aipager ya no sabe qué puede hacer, así que cada vez se le aplican las reglas más estrictas. Pídele a Claude aquí que lo borre y lo programe de nuevo."}
 {"k": "sendnow.btn.send", "src": "edac6f66", "v": "⚡ Enviar ahora"}
 {"k": "sendnow.line", "src": "41e9ef1b", "v": "⏳ En cola - Claude lo leerá después del paso actual"}
 {"k": "sendnow.line_unreached", "src": "d8eeb821", "v": "⏳ En cola: no se pudo llegar a Claude, toca «Enviar ahora» para reintentar"}

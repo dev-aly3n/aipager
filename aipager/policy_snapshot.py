@@ -1082,6 +1082,7 @@ def write_note(
     scope_mode: bool = False,
     policy=None,
     root_bound=None,
+    role_chat_id: int | None = None,
 ) -> Path | None:
     """Write one per-message policy note (design.md "queue handoff").
 
@@ -1113,6 +1114,10 @@ def write_note(
                             policy=policy, root_bound=root_bound)
     note["msg_id"] = msg_id
     note["chat_id"] = chat_id
+    if isinstance(role_chat_id, int) and not isinstance(role_chat_id, bool):
+        # The chat the author's role came from: what they may do later is
+        # looked up there (a scheduled prompt, ``bot.schedule_rights``).
+        note["role_chat_id"] = role_chat_id
     note["sender_key"] = list(sender_key) if sender_key is not None else None
     # The prompt's real author (see note_driver_id). Callers that know
     # the sender was only a fallback pass author_user_id=None explicitly.
@@ -2558,6 +2563,8 @@ def _drivers_of(notes) -> list[dict]:
         d = {"user_id": note_driver_id(n),
              "label": str(n.get("author_label") or "")[:64],
              "role": str(n.get("author_role") or "")[:32]}
+        if isinstance(n.get("role_chat_id"), int):
+            d["chat"] = n["role_chat_id"]
         if d not in out:
             out.append(d)
     return out[:8]
@@ -4285,11 +4292,21 @@ def launched_since(path, tool_use_id, start) -> bool:
 # scheduled it: the hook records them when it allows the scheduling call,
 # keyed by the prompt's text, and the pick-up reads them back. Never more:
 # the same text scheduled twice keeps the stricter rights.
+#
+# Claude Code brings a recurring prompt back whenever the session is resumed,
+# for up to 30 days, so the records outlive a restart of the machine: they lie
+# in the home (:func:`schedules_root`), not in the temp folder, where a restart
+# clears them and the prompt was refused from then on (roadmap 8.170). They
+# grant rights, so they are as closed as aipager's own configuration: no turn
+# without the owner's rights can reach the folder (``safety``'s
+# ``~/.local/state/aipager/**``), and only plain files of this user in private
+# folders of this user are read (:mod:`aipager.own_files`). The daemon holds
+# them to what their authors may still do, at its start and at every reload.
 
 #: Scheduled prompts recorded per session. A record lasts as long as the
-#: session (none expires or is pushed out: a fire that lost its record
-#: would fall back to a bare /loop's rights); past this many, scheduling
-#: another prompt is refused (``trigger_slot_free``).
+#: session (none is pushed out: a fire that lost its record would fall back
+#: to a bare /loop's rights); past this many, scheduling another prompt is
+#: refused (``trigger_slot_free``).
 TRIGGER_MAX_COUNT = 256
 
 #: Claude Code's tools that schedule a prompt of this session to fire
@@ -4297,8 +4314,46 @@ TRIGGER_MAX_COUNT = 256
 SCHEDULING_TOOLS = ("CronCreate", "ScheduleWakeup")
 
 
+def schedules_root() -> Path:
+    """The folder of every session's scheduled prompts. Computed at call
+    time (tests redirect it); one of its own per instance folder, whose
+    sessions can have the same names."""
+    from aipager import instance
+    root = Path.home() / ".local" / "state" / "aipager" / "schedules"
+    inst = instance.instance_dir()
+    if inst is None:
+        return root / "main"
+    import hashlib
+    return root / ("i-" + hashlib.sha256(inst.encode("utf-8", "surrogatepass")).hexdigest()[:16])
+
+
 def triggers_dir(session_name: str) -> Path:
+    if session_name in ("", ".", "..") or "/" in session_name or "\0" in session_name:
+        raise ValueError(session_name)
+    return schedules_root() / session_name
+
+
+def temp_triggers_dir(session_name: str) -> Path:
+    """Where an aipager before 1.10.12 kept them. Still read, for what one
+    wrote before the daemon took it over (:func:`adopt_triggers`)."""
     return snapshot_path(session_name).with_suffix(".triggers")
+
+
+def _trigger_folder(session_name: str, *, create: bool = False) -> Path | None:
+    """:func:`triggers_dir` when it, and the folders above it that are for
+    these records alone, are private folders of this user, else None. One
+    that was open to others is not closed and used: what lies in it may
+    have been put there."""
+    try:
+        d = triggers_dir(session_name)
+        for folder in (d.parent.parent, d.parent, d):
+            if _pins_dir_state(folder) == "missing" and create:
+                own_files.folder(folder, create=True)
+            if _pins_dir_state(folder) != "ours":
+                return None
+    except (OSError, ValueError):
+        return None
+    return d
 
 
 #: What a bare /loop (or a loop.md loop) schedules: Claude Code swaps the
@@ -4317,34 +4372,38 @@ def _trigger_name(prompt) -> str | None:
     return hashlib.sha256(prompt.strip().encode("utf-8", "surrogatepass")).hexdigest() + ".json"
 
 
-def write_trigger(session_name: str, prompt, rules: dict, authors=()) -> bool:
+def _pairs(value) -> list[list[int]]:
+    """``[[user id, chat id], ...]``, whatever else *value* holds left out."""
+    return [[a, c] for a, c in (p for p in value if isinstance(p, (list, tuple)) and len(p) == 2)
+            if all(isinstance(x, int) and not isinstance(x, bool) for x in (a, c))] \
+        if isinstance(value, (list, tuple)) else []
+
+
+def write_trigger(session_name: str, prompt, rules: dict, authors=(), chats=()) -> bool:
     """Record that *prompt*, when it fires, runs with *rules* (strictest
     of these and any record already there), scheduled by *authors* (the
-    Telegram users whose turn it was: a live reload that takes rights from
-    one of them narrows the record too). Never raises."""
+    Telegram users whose turn it was: when one of them loses rights, the
+    record is narrowed too). *chats*: ``(author, chat)`` for each whose
+    role is known to come from a chat. Never raises."""
     name = _trigger_name(prompt)
     if name is None or not session_name:
         return False
-    d = triggers_dir(session_name)
+    d = _trigger_folder(session_name, create=True)
+    if d is None:
+        return False
     try:
-        try:
-            d.mkdir(mode=0o700)
-        except FileExistsError:
-            pass
-        if _pins_dir_state(d) != "ours":
-            return False
-        old_record = _read_trigger_record(d, name)
-        if old_record is None and _trigger_count(d) >= 2 * TRIGGER_MAX_COUNT:
+        old = _trigger_records(session_name, name)
+        if not old and _trigger_count(d) >= 2 * TRIGGER_MAX_COUNT:
             # Full: never push another record out. The hard limit sits above
             # the one ``enforce`` checks before allowing the call, so two
             # calls allowed at the same moment are both still recorded.
             return False
-        old = old_record.get("rules") if old_record else None
-        merged = safety_rules(merge_snapshots(
-            [rules, old] if isinstance(old, dict) else [rules]))
-        who = sorted({a for a in (*(old_record or {}).get("authors", ()), *authors)
+        merged = safety_rules(merge_snapshots([rules, *(r["rules"] for r in old)]))
+        who = sorted({a for a in (*(a for r in old for a in r["authors"]), *authors)
                       if isinstance(a, int) and not isinstance(a, bool)})
-        _write_trigger_record(d, name, {"rules": merged, "authors": who})
+        where = [*(p for r in old for p in r["chats"]), *_pairs(chats)]
+        _write_trigger_record(d, name, {"rules": merged, "authors": who,
+                                        "chats": sorted({tuple(p) for p in where})})
         return True
     except Exception:
         log.debug("could not record a scheduled prompt for %s", session_name,
@@ -4365,35 +4424,33 @@ def trigger_slot_free(session_name: str, prompt) -> bool:
     name = _trigger_name(prompt)
     if name is None or not session_name:
         return True  # nothing to record (no text): Claude Code refuses it
-    d = triggers_dir(session_name)
-    state = _pins_dir_state(d)
-    if state == "missing":
-        return True
-    if state != "ours":
-        return False
+    d = _trigger_folder(session_name)
+    if d is None:
+        # None yet (fine), or not ours: it could not be recorded.
+        try:
+            d = triggers_dir(session_name)
+        except ValueError:
+            return False
+        states = [_pins_dir_state(f) for f in (d.parent.parent, d.parent, d)]
+        return "foreign" not in states
     return (_read_trigger_record(d, name) is not None
             or _trigger_count(d) < TRIGGER_MAX_COUNT)
 
 
 def _write_trigger_record(d: Path, name: str, record: dict) -> None:
-    path = d / name
-    tmp = path.with_suffix(f".{os.getpid()}.tmp")
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC
-                 | getattr(os, "O_NOFOLLOW", 0), 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as fh:
-        fh.write(json.dumps(record))
-    os.replace(tmp, path)
+    own_files.write(d / name, json.dumps(record))
 
 
 def _read_trigger_record(d: Path, name: str) -> dict | None:
     """A record as stored (``rules``, ``authors``), None when missing,
-    unreadable or not well formed."""
+    unreadable, not this user's own or not well formed."""
+    limit = 64 * 1024
     try:
-        fd = os.open(d / name, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
-                     | getattr(os, "O_NONBLOCK", 0))
-        with os.fdopen(fd, "rb") as fh:
-            data = json.loads(fh.read(64 * 1024 + 1))
-    except (OSError, ValueError):
+        raw = own_files.read(d / name, limit)
+        if len(raw) > limit:
+            return None
+        data = json.loads(raw)
+    except (OSError, ValueError, RecursionError):
         return None
     from aipager.peer_auth import well_formed_rules
     if not isinstance(data, dict) or not well_formed_rules(data.get("rules")):
@@ -4401,16 +4458,30 @@ def _read_trigger_record(d: Path, name: str) -> dict | None:
     authors = data.get("authors")
     return {"rules": data["rules"],
             "authors": [a for a in authors if isinstance(a, int) and not isinstance(a, bool)]
-            if isinstance(authors, list) else []}
+            if isinstance(authors, list) else [],
+            "chats": _pairs(data.get("chats"))}
+
+
+def _trigger_records(session_name: str, name: str) -> list[dict]:
+    """Every record under *name*: the one in the home, and one an older
+    aipager left in the temp folder. Both count (the strictest)."""
+    folders = [_trigger_folder(session_name)]
+    try:
+        old = temp_triggers_dir(session_name)
+        folders.append(old if _pins_dir_state(old) == "ours" else None)
+    except (OSError, ValueError):
+        pass
+    records = [_read_trigger_record(d, name) for d in folders if d is not None]
+    return [r for r in records if r is not None]
 
 
 def narrow_triggers(session_name: str, rules_for) -> int:
-    """Live reload: hold every scheduled prompt of *session_name* to what
-    its authors may still do. *rules_for(user_id)* gives the rules a user's
-    work in flight must now be held to, or None when nothing was taken.
+    """Hold every scheduled prompt of *session_name* to what its authors
+    may still do. *rules_for(user_id, record)* gives the rules a user's
+    part of *record* must now be held to, or None when nothing was taken.
     Returns how many records were narrowed. Never raises."""
-    d = triggers_dir(session_name)
-    if _pins_dir_state(d) != "ours":
+    d = _trigger_folder(session_name)
+    if d is None:
         return 0
     n = 0
     try:
@@ -4424,7 +4495,7 @@ def narrow_triggers(session_name: str, rules_for) -> int:
                 continue
             extra: list[dict] = []
             for uid in rec["authors"]:
-                r = rules_for(uid)
+                r = rules_for(uid, rec)
                 if r:
                     extra += list(r)
             if not extra:
@@ -4433,13 +4504,64 @@ def narrow_triggers(session_name: str, rules_for) -> int:
                 [{**rec["rules"], "queued_at": float("-inf")},
                  *({**r, "queued_at": float("-inf")} for r in extra)]))
             if merged != safety_rules(rec["rules"]):
-                _write_trigger_record(d, name, {"rules": merged,
-                                                "authors": rec["authors"]})
+                _write_trigger_record(d, name, {**rec, "rules": merged})
                 n += 1
         except Exception:
-            log.debug("could not narrow a scheduled prompt of %s", session_name,
-                      exc_info=True)
+            # What it may do now is not known: it may do nothing special.
+            log.warning("could not narrow a scheduled prompt of %s: its record goes",
+                        session_name, exc_info=True)
+            try:
+                (d / name).unlink(missing_ok=True)
+            except OSError:
+                pass
     return n
+
+
+def adopt_triggers() -> int:
+    """The daemon's start: what an older aipager recorded in the temp
+    folder goes to the home (the strictest where both have one). How many
+    records. Never raises."""
+    n = 0
+    try:
+        found = sorted(snapshot_path("*").parent.glob("claude-policy-*.triggers"))
+    except OSError:
+        return 0
+    for old in found:
+        session = old.name.removeprefix("claude-policy-").removesuffix(".triggers")
+        try:
+            if old != temp_triggers_dir(session) or _pins_dir_state(old) != "ours":
+                continue
+            d = _trigger_folder(session, create=True)
+            if d is None:
+                continue
+            for f in sorted(old.iterdir()):
+                rec = _read_trigger_record(old, f.name) if f.name.endswith(".json") else None
+                if rec is not None:
+                    both = _trigger_records(session, f.name)
+                    _write_trigger_record(d, f.name, {
+                        "rules": safety_rules(merge_snapshots([r["rules"] for r in both])),
+                        "authors": sorted({a for r in both for a in r["authors"]}),
+                        "chats": sorted({tuple(p) for r in both for p in r["chats"]})})
+                    n += 1
+            _remove_records(old)
+        except Exception:
+            log.warning("could not take over the scheduled prompts of %s", session,
+                        exc_info=True)
+    return n
+
+
+def scheduled_sessions() -> dict[str, float]:
+    """Every session with recorded prompts, and when one was last written
+    (wall clock)."""
+    out = {}
+    try:
+        for d in schedules_root().iterdir():
+            if _trigger_folder(d.name) is not None:
+                times = [f.stat().st_mtime for f in d.iterdir()]
+                out[d.name] = max(times, default=d.stat().st_mtime)
+    except (OSError, ValueError):
+        pass
+    return out
 
 
 def read_trigger(session_name: str, prompt) -> dict | None:
@@ -4448,11 +4570,12 @@ def read_trigger(session_name: str, prompt) -> dict | None:
     name = _trigger_name(prompt)
     if name is None or not session_name:
         return None
-    d = triggers_dir(session_name)
-    if _pins_dir_state(d) != "ours":
+    records = _trigger_records(session_name, name)
+    if not records:
         return None
-    rec = _read_trigger_record(d, name)
-    return safety_rules(rec["rules"]) if rec else None
+    if len(records) == 1:
+        return safety_rules(records[0]["rules"])
+    return safety_rules(merge_snapshots([r["rules"] for r in records]))
 
 
 def loop_rights(snap: dict) -> dict | None:
@@ -4514,8 +4637,7 @@ def wait_for_loop(session_name: str, limit: int) -> bool:
         return True
 
 
-def clear_triggers(session_name: str) -> None:
-    d = triggers_dir(session_name)
+def _remove_records(d: Path) -> None:
     try:
         for f in d.iterdir():
             try:
@@ -4525,6 +4647,19 @@ def clear_triggers(session_name: str) -> None:
         d.rmdir()
     except OSError:
         pass
+
+
+def clear_triggers(session_name: str) -> None:
+    """Forget every scheduled prompt of *session_name*: it was ended for
+    good, or another conversation begins under its name (Claude Code's
+    schedules end with the process that is not resumed)."""
+    try:
+        folders = [_trigger_folder(session_name), temp_triggers_dir(session_name)]
+    except ValueError:
+        return
+    for d in folders:
+        if d is not None and _pins_dir_state(d) == "ours":
+            _remove_records(d)
 
 
 # ---- Live reload (roadmap 8.80) --------------------------------------------
@@ -4704,8 +4839,9 @@ def clear_session_files(session_name: str, *, keep_triggers: bool = False) -> No
 
     *keep_triggers* (session GONE): the session's scheduled prompts stay
     recorded. Claude Code brings them back when the session is resumed
-    (session crons, a pending /loop wakeup) and keeps durable ones, so a
-    record must outlive the process; only ``/kill`` drops them.
+    (session crons, a pending /loop wakeup), so a record must outlive the
+    process and a restart of the machine; ``/kill`` drops them, and a new
+    conversation under the name.
     """
     clear_snapshot(session_name)
     clear_reply_context_file(session_name)

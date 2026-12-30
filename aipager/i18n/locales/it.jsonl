@@ -840,6 +840,7 @@
 {"k": "safety.reason.unchecked", "src": "8ba35d77", "v": "non è stato possibile controllare questo strumento, quindi è stato negato"}
 {"k": "safety.reason.wide_cwd_search", "src": "5112bac1", "v": "{tool} negato: questa sessione lavora nella cartella home (o in una cartella sopra) e questo ruolo può cercare solo dentro una cartella di progetto"}
 {"k": "safety.reason.wide_cwd_write", "src": "90769493", "v": "{tool} negato: questa sessione lavora nella cartella home (o in una cartella sopra) e questo ruolo può scrivere solo dentro una cartella di progetto"}
+{"k": "safety.schedule_lost", "src": "092c785e", "v": "Era un prompt programmato e aipager non sa più che cosa può fare, quindi ogni volta valgono le regole più severe. Chiedi qui a Claude di eliminarlo e di programmarlo di nuovo."}
 {"k": "sendnow.btn.send", "src": "edac6f66", "v": "⚡ Invia ora"}
 {"k": "sendnow.line", "src": "41e9ef1b", "v": "⏳ In coda: Claude lo leggerà dopo il passaggio in corso"}
 {"k": "sendnow.line_unreached", "src": "d8eeb821", "v": "⏳ In coda: Claude non è raggiungibile, tocca «Invia ora» per riprovare"}

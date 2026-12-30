@@ -2174,6 +2174,7 @@ class SessionOpsMixin:
                 # 8.96), from the same policy the role came from.
                 policy=getattr(self, "policy", None),
                 root_bound=root_bound,
+                role_chat_id=role_chat_id if self.scopes is not None else None,
             )
         except Exception:
             log.warning("[%s] policy note write failed", sess.label, exc_info=True)
@@ -3525,7 +3526,8 @@ class SessionOpsMixin:
                        reason=Safe(safety_notice.reason_text(tr, reason)))
         await send_text(self._app.bot, to_chat, text, parse_mode="HTML")
 
-    async def _halt_for_safety(self, sess: TrackedSession, reason: str) -> None:
+    async def _halt_for_safety(self, sess: TrackedSession, reason: str, *,
+                               schedule_lost: bool = False) -> None:
         """Cleanly halt a session after a safety block.
 
         Same teardown as :meth:`_stop_session` — interrupt Claude
@@ -3587,6 +3589,8 @@ class SessionOpsMixin:
         # the halt could not stop may go on (the line added below says so).
         notice = safety_notice.notice_html(tr, sess.label, reason,
                                            stopped=not job_left_running)
+        if schedule_lost:
+            notice = f"{notice}\n{tr.html(safety_notice.SCHEDULE_LOST)}"
         # A turn another Claude session started or narrowed: say so here,
         # and tell the sending session's chat ("peer message authority").
         peer_from = getattr(sess, "peer_from", None)

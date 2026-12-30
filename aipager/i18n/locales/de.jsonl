@@ -840,6 +840,7 @@
 {"k": "safety.reason.unchecked", "src": "8ba35d77", "v": "dieses Tool konnte nicht geprüft werden und wurde daher abgelehnt"}
 {"k": "safety.reason.wide_cwd_search", "src": "5112bac1", "v": "{tool} abgelehnt: Diese Sitzung läuft im Home-Ordner (oder einem Ordner darüber), und diese Rolle darf nur in einem Projektordner suchen"}
 {"k": "safety.reason.wide_cwd_write", "src": "90769493", "v": "{tool} abgelehnt: Diese Sitzung läuft im Home-Ordner (oder einem Ordner darüber), und diese Rolle darf nur in einem Projektordner schreiben"}
+{"k": "safety.schedule_lost", "src": "092c785e", "v": "Das war ein geplanter Prompt, und aipager weiß nicht mehr, was er darf. Deshalb gelten für ihn jedes Mal die strengsten Regeln. Bitte Claude hier, ihn zu löschen und neu zu planen."}
 {"k": "sendnow.btn.send", "src": "edac6f66", "v": "⚡ Jetzt senden"}
 {"k": "sendnow.line", "src": "41e9ef1b", "v": "⏳ In der Warteschlange: Claude liest sie nach dem aktuellen Schritt"}
 {"k": "sendnow.line_unreached", "src": "d8eeb821", "v": "⏳ In der Warteschlange: Claude war nicht erreichbar, tippe auf „Jetzt senden“, um es noch einmal zu versuchen"}

@@ -840,6 +840,7 @@
 {"k": "safety.reason.unchecked", "src": "8ba35d77", "v": "não deu para verificar esta ferramenta, então ela foi negada"}
 {"k": "safety.reason.wide_cwd_search", "src": "5112bac1", "v": "{tool} negado: esta sessão roda na pasta pessoal (ou numa pasta acima dela), e esta função só pode pesquisar dentro de uma pasta de projeto"}
 {"k": "safety.reason.wide_cwd_write", "src": "90769493", "v": "{tool} negado: esta sessão roda na pasta pessoal (ou numa pasta acima dela), e esta função só pode escrever dentro de uma pasta de projeto"}
+{"k": "safety.schedule_lost", "src": "092c785e", "v": "Era um prompt agendado, e o aipager não sabe mais o que ele pode fazer, então valem sempre as regras mais rígidas. Peça ao Claude aqui para apagá-lo e agendá-lo de novo."}
 {"k": "sendnow.btn.send", "src": "edac6f66", "v": "⚡ Enviar agora"}
 {"k": "sendnow.line", "src": "41e9ef1b", "v": "⏳ Na fila - o Claude vai ler depois da etapa atual"}
 {"k": "sendnow.line_unreached", "src": "d8eeb821", "v": "⏳ Na fila: não foi possível alcançar o Claude, toque em “Enviar agora” para tentar de novo"}

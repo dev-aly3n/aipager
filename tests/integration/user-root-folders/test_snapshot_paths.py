@@ -314,7 +314,7 @@ def test_a_trigger_narrowed_by_a_root_change_takes_the_narrower(snap_for, team_r
     ps.write_trigger(SESSION, "check", peer_auth.rules_of(snap_for(BOB, GROUP)), authors=(BOB,))
     narrower = {**peer_auth.rules_of(snap_for(BOB, GROUP)),
                 "root": os.path.realpath(str(team_root / "sub"))}
-    ps.narrow_triggers(SESSION, lambda uid: [narrower] if uid == BOB else None)
+    ps.narrow_triggers(SESSION, lambda uid, _rules: [narrower] if uid == BOB else None)
     assert ps.read_trigger(SESSION, "check")["root"] == os.path.realpath(str(team_root / "sub"))
 
 

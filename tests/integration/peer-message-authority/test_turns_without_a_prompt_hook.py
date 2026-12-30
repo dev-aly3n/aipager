@@ -736,7 +736,7 @@ def test_a_guard_writes_nothing_while_the_lock_is_held(tmp_path, monkeypatch):
 def test_a_shared_folder_of_scheduled_prompts_is_never_trusted(tmp_path):
     import json
     d = ps.triggers_dir(R)
-    d.mkdir()
+    d.mkdir(parents=True)
     os.chmod(d, 0o777)
     name = ps._trigger_name(PROMPT)
     (d / name).write_text(json.dumps({"rules": dict(kit.OWNER_RULES)}))
@@ -1342,7 +1342,7 @@ def test_a_reload_narrows_a_scheduled_prompt_to_its_authors_new_rights(tmp_path)
     ps.write_trigger(R, PROMPT, kit.admin_rules(), authors=[3])
     ps.write_trigger(R, "the operator's own", dict(kit.OWNER_RULES), authors=[])
     ro = [ps.safety_rules(ps.resolve_snapshot(kit.builtin_role("read_only"), None, None))]
-    assert ps.narrow_triggers(R, lambda uid: ro if uid == 3 else None) == 1
+    assert ps.narrow_triggers(R, lambda uid, _rules: ro if uid == 3 else None) == 1
     assert "Bash" in ps.read_trigger(R, PROMPT)["deny_tools"]
     assert ps.read_trigger(R, "the operator's own")["bypass_safety"] is True
 
@@ -1743,7 +1743,7 @@ def test_scheduling_into_a_folder_no_one_can_trust_is_refused(tmp_path):
     """Review 9 (Q9): the record could not be written, so the prompt would
     fire with no known rights."""
     d = ps.triggers_dir(R)
-    d.mkdir()
+    d.mkdir(parents=True)
     os.chmod(d, 0o777)
     _owner()
     t = _tx(tmp_path, [kit.telegram_entry("x")])

@@ -3210,7 +3210,8 @@ class NotifyMixin:
             from aipager.bot import safety_notice
             sticky = safety_notice.is_sticky(reason)
             if not sticky:
-                await self._halt_for_safety(sess, reason)
+                await self._halt_for_safety(
+                    sess, reason, schedule_lost=context.get("schedule_lost") is True)
             try:
                 from aipager import audit as audit_mod
                 driver = self._driver_user(sess)

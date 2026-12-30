@@ -1410,25 +1410,26 @@ Known limits:
 - aipager reads a scheduled prompt's turn from what the transcript gained
   since it began; past 8 MiB, from its first and last 4 MiB (what lies
   between was checked when it was the newest part).
-- A scheduled prompt's recorded rights stay until the session is killed
-  (`/kill`): an ended or resumed session keeps them, as Claude Code keeps
-  its crons and a pending `/loop` wakeup. At most 256 are kept per
+- A scheduled prompt's recorded rights lie in
+  `~/.local/state/aipager/schedules`, closed to every turn without the
+  owner's rights, and stay until the session is killed (`/kill`) or
+  another conversation is started under its name: an ended or resumed
+  session keeps them, also through a restart of the computer, as Claude
+  Code keeps its crons (up to 30 days) and a pending `/loop` wakeup.
+  When the person who asked for the prompt gets a lower role or is
+  removed, its rights are lowered too, never raised again; what counts is
+  their role in the chat they asked from. At most 256 are kept per
   session, and scheduling another past that is refused for everyone in
   it, so anyone who may schedule can use them up (then start a session
   under another name, or `/kill` this one). A prompt that fires with no
-  record gets the restricted rights, or in a session with a bare `/loop`
-  that loop's rights, once Claude Code has written it to the transcript;
-  until then aipager reads the turn by the one before it. That happens
-  for a prompt set up before this version; after a reboot (the records
-  live in the system's temporary folder, which a reboot clears, while
-  Claude Code can still bring a resumed session's wakeup back within the
-  hour); and for a durable cron, which Claude Code runs in another
-  session of the same folder once its own session has ended. A session
-  with fewer rights that schedules the same text can lower a prompt's
-  rights (never raise them).
-- A session started fresh under an earlier session's name (Replace)
-  keeps that session's records, its bare `/loop`'s rights included,
-  until `/kill`.
+  record gets the restricted rights, and the chat says that it has to be
+  scheduled again; in a session with a bare `/loop` it gets that loop's
+  rights, once Claude Code has written it to the transcript; until then
+  aipager reads the turn by the one before it. That happens for a prompt
+  set up before a restart of the computer with aipager 1.10.11 or older,
+  which kept the records in the system's temporary folder. A session with
+  fewer rights that schedules the same text can lower a prompt's rights
+  (never raise them).
 - A scheduled prompt that Claude Code runs right after another turn,
   with no prompt event of its own (from its queue), gets the stricter of
   its own rights and the rights of the turn it follows (after a turn

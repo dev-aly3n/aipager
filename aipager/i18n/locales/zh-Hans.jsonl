@@ -840,6 +840,7 @@
 {"k": "safety.reason.unchecked", "src": "8ba35d77", "v": "这个工具无法检查，因此被拒绝"}
 {"k": "safety.reason.wide_cwd_search", "src": "5112bac1", "v": "{tool} 已拒绝：这个会话在主文件夹（或其上级文件夹）中运行，而这个角色只能在项目文件夹内搜索"}
 {"k": "safety.reason.wide_cwd_write", "src": "90769493", "v": "{tool} 已拒绝：这个会话在主文件夹（或其上级文件夹）中运行，而这个角色只能在项目文件夹内写入"}
+{"k": "safety.schedule_lost", "src": "092c785e", "v": "这是一条定时提示词，aipager 已经不知道它可以做什么，所以每次都按最严格的规则执行。请在这里让 Claude 删除它并重新安排。"}
 {"k": "sendnow.btn.send", "src": "edac6f66", "v": "⚡ 立即发送"}
 {"k": "sendnow.line", "src": "41e9ef1b", "v": "⏳ 已排队：Claude 会在这一步之后读取"}
 {"k": "sendnow.line_unreached", "src": "d8eeb821", "v": "⏳ 已排队：还没送到 Claude；请再点一次“立即发送”"}

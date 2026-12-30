@@ -840,6 +840,7 @@
 {"k": "safety.reason.unchecked", "src": "8ba35d77", "v": "cet outil n'a pas pu être vérifié, il a donc été refusé"}
 {"k": "safety.reason.wide_cwd_search", "src": "5112bac1", "v": "{tool} refusé : cette session tourne dans le dossier personnel (ou au-dessus), et ce rôle ne peut chercher que dans un dossier de projet"}
 {"k": "safety.reason.wide_cwd_write", "src": "90769493", "v": "{tool} refusé : cette session tourne dans le dossier personnel (ou au-dessus), et ce rôle ne peut écrire que dans un dossier de projet"}
+{"k": "safety.schedule_lost", "src": "092c785e", "v": "C'était un prompt programmé, et aipager ne sait plus ce qu'il a le droit de faire : les règles les plus strictes s'appliquent donc à chaque fois. Demandez ici à Claude de le supprimer et de le programmer à nouveau."}
 {"k": "sendnow.btn.send", "src": "edac6f66", "v": "⚡ Envoyer maintenant"}
 {"k": "sendnow.line", "src": "41e9ef1b", "v": "⏳ En attente - Claude le lira après l'étape en cours"}
 {"k": "sendnow.line_unreached", "src": "d8eeb821", "v": "⏳ En attente : impossible de joindre Claude, touchez « Envoyer maintenant » pour réessayer"}

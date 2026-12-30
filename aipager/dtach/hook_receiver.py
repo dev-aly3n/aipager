@@ -3117,6 +3117,7 @@ class HookReceiver:
                 await self.notify_fn(sess, "safety_blocked", {
                     "tool": msg.get("tool", "?"),
                     "reason": msg.get("reason", ""),
+                    "schedule_lost": msg.get("schedule_lost") is True,
                 })
 
         elif event == "peer_resolved":

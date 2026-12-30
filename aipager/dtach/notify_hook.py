@@ -1244,6 +1244,27 @@ def _message_keys(data: dict) -> list[str] | None:
     return keys
 
 
+def _record_schedule(data: dict, rules: dict, info: dict) -> bool:
+    """Before an allowed call that schedules a prompt goes on: keep the
+    rights it was allowed under. The prompt fires later as a turn of its
+    own, with these and never more. False when they could not be kept: an
+    older, wider record under the same text could answer for it then."""
+    if not _schedules_a_prompt(data.get("tool_name")):
+        return True
+    from aipager import peer_auth
+    from aipager.policy_snapshot import _trigger_name, write_trigger
+    tool_input = data.get("tool_input")
+    prompt = tool_input.get("prompt") if isinstance(tool_input, dict) else None
+    session = data.get("session", "") or ""
+    if _trigger_name(prompt) is None or not session:
+        return True  # no text (a /loop that ends): nothing will fire
+    snap = info.get("snapshot") if isinstance(info.get("snapshot"), dict) else {}
+    drivers = [d for d in snap.get("drivers") or () if isinstance(d, dict)]
+    return write_trigger(session, prompt, peer_auth.rules_of(rules),
+                         authors=[d.get("user_id") for d in drivers],
+                         chats=[(d.get("user_id"), d.get("chat")) for d in drivers])
+
+
 def _record_launch(data: dict, rules: dict, info: dict) -> str | None:
     """Before an allowed call goes on: keep the rights a background task it
     starts reports back with (:func:`_pin_task`), an agent's launch, and a
@@ -2002,9 +2023,15 @@ def _run(session: str, cap_slot: list, worker: dict | None = None) -> None:
                         "session": data.get("session", ""),
                         "tool": block["tool"],
                         "reason": block["reason"],
+                        **({"schedule_lost": True} if info.get("schedule_lost") else {}),
                     })
                 except Exception as e:
                     _debug(f"safety_blocked notify failed: {e}")
+            elif rules is not None and not _record_schedule(data, rules, info):
+                # Refused softly: the turn goes on, nothing is scheduled.
+                from aipager.peer_auth import SCHEDULE_NOT_SAVED_REASON
+                print(enforce.soft_deny_json(SCHEDULE_NOT_SAVED_REASON))
+                sys.stdout.flush()
             elif rules is not None and (refused := _record_launch(data, rules, info)):
                 # Its rights could not be kept: refused softly, so the turn
                 # goes on with what it may do (batch s2a).
@@ -2028,22 +2055,6 @@ def _run(session: str, cap_slot: list, worker: dict | None = None) -> None:
                         raise
                     except Exception as e:
                         _debug(f"send receipt failed: {e}")
-                elif rules is not None and _schedules_a_prompt(data.get("tool_name")):
-                    # The prompt fires later as a turn of its own: it gets
-                    # the rights this call was allowed under, never more.
-                    try:
-                        from aipager import peer_auth
-                        from aipager.policy_snapshot import write_trigger
-                        snap = info.get("snapshot") if isinstance(info.get("snapshot"), dict) else {}
-                        authors = [d.get("user_id") for d in snap.get("drivers") or ()
-                                   if isinstance(d, dict)]
-                        write_trigger(data.get("session", "") or "",
-                                      (data.get("tool_input") or {}).get("prompt"),
-                                      peer_auth.rules_of(rules), authors=authors)
-                    except MemoryError:
-                        raise
-                    except Exception as e:
-                        _debug(f"scheduled prompt record failed: {e}")
             if info.get("peer_resolved"):
                 try:
                     _udp({"hook_event_name": "peer_resolved",

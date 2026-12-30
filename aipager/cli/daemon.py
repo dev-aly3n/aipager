@@ -427,6 +427,8 @@ async def _run_daemon(bot_username: str) -> None:
     registry = SessionRegistry()
     registry.load()
     bot = TelegramBot(registry)
+    from aipager.bot import schedule_rights
+    schedule_rights.at_start(bot)
     # Kept for problem reports: never probed again at tap time.
     bot.claude_auth_source = (provenance.auth_source if provenance is not None
                               else "unknown")

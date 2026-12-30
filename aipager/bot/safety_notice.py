@@ -191,6 +191,16 @@ NOTICE_NOT_STOPPED = Msg(
          "says it may still be running in Claude Code's background); {reason} is why",
     eg={"session": "x1", "reason": "Write on protected path ~/.ssh/**"})
 
+#: Under the notice, when a prompt Claude scheduled itself was stopped
+#: because aipager has no record of what it may do.
+SCHEDULE_LOST = Msg(
+    "safety.schedule_lost",
+    "This was a scheduled prompt, and aipager no longer knows what it may do, so it gets the "
+    "strictest rules each time. Ask Claude here to delete it and schedule it again.",
+    note="Under the notice that a scheduled prompt (one Claude runs by itself at set times) was "
+         "stopped. Its permissions were lost, for example by a restart of the computer with an "
+         "older aipager")
+
 #: safety.py's shapes, in its order (enforce's two first).
 _SHAPES: tuple[tuple[str, re.Pattern], ...] = tuple(
     (code, re.compile(shape, re.S)) for code, shape in safety.REASON_SHAPES)

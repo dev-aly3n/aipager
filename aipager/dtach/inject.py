@@ -2029,6 +2029,11 @@ async def launch_session(
     # A new claude starts with an empty input box (roadmap 8.143); only
     # past the check above, which keeps a live session's own.
     _forget_box(f"claude-{name}")
+    if not resume_id:
+        # Another conversation: the prompts the one before had scheduled
+        # ended with its process, and so do their rights.
+        from aipager.policy_snapshot import clear_triggers
+        clear_triggers(f"claude-{name}")
 
     launch_cwd = cwd or _PROJECT_DIR
     if cwd and not Path(cwd).is_dir():

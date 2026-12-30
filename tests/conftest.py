@@ -1326,6 +1326,14 @@ def _isolate_peer_receipts(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _isolate_schedules(tmp_path, monkeypatch):
+    """The rights of scheduled prompts live in the home
+    (``policy_snapshot.schedules_root``): to tmp for every test."""
+    root = tmp_path / "home" / ".local" / "state" / "aipager" / "schedules" / "main"
+    monkeypatch.setattr("aipager.policy_snapshot.schedules_root", lambda: root)
+
+
+@pytest.fixture(autouse=True)
 def _isolate_notes_dir(tmp_path, monkeypatch):
     """Redirect ``policy_snapshot.notes_dir`` to ``tmp_path`` for every test.
 

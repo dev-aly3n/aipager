@@ -840,6 +840,7 @@
 {"k": "safety.reason.unchecked", "src": "8ba35d77", "v": "이 도구를 검사할 수 없어서 거부했어요"}
 {"k": "safety.reason.wide_cwd_search", "src": "5112bac1", "v": "{tool} 거부됨: 이 세션은 홈 폴더(또는 그 위 폴더)에서 실행 중이고, 이 역할은 프로젝트 폴더 안에서만 검색할 수 있어요"}
 {"k": "safety.reason.wide_cwd_write", "src": "90769493", "v": "{tool} 거부됨: 이 세션은 홈 폴더(또는 그 위 폴더)에서 실행 중이고, 이 역할은 프로젝트 폴더 안에만 쓸 수 있어요"}
+{"k": "safety.schedule_lost", "src": "092c785e", "v": "예약된 프롬프트였는데, 무엇을 해도 되는지 aipager가 더 이상 알 수 없어 매번 가장 엄격한 규칙이 적용됩니다. 여기에서 Claude에게 삭제하고 다시 예약해 달라고 하세요."}
 {"k": "sendnow.btn.send", "src": "edac6f66", "v": "⚡ 지금 보내기"}
 {"k": "sendnow.line", "src": "41e9ef1b", "v": "⏳ 대기 중 - Claude가 이 단계 다음에 읽어요"}
 {"k": "sendnow.line_unreached", "src": "d8eeb821", "v": "⏳ 대기 중 - 아직 Claude에 전달되지 않았어요. “지금 보내기”를 다시 눌러 주세요"}

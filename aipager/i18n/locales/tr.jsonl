@@ -840,6 +840,7 @@
 {"k": "safety.reason.unchecked", "src": "8ba35d77", "v": "bu araç kontrol edilemedi, bu yüzden reddedildi"}
 {"k": "safety.reason.wide_cwd_search", "src": "5112bac1", "v": "{tool} reddedildi: bu oturum ev klasöründe (ya da üstündeki bir klasörde) çalışıyor ve bu rol yalnızca bir proje klasörünün içinde arama yapabilir"}
 {"k": "safety.reason.wide_cwd_write", "src": "90769493", "v": "{tool} reddedildi: bu oturum ev klasöründe (ya da üstündeki bir klasörde) çalışıyor ve bu rol yalnızca bir proje klasörünün içine yazabilir"}
+{"k": "safety.schedule_lost", "src": "092c785e", "v": "Bu zamanlanmış bir istekti ve aipager artık neye izni olduğunu bilmiyor, bu yüzden her seferinde en sıkı kurallar geçerli oluyor. Buradan Claude'dan onu silip yeniden zamanlamasını isteyin."}
 {"k": "sendnow.btn.send", "src": "edac6f66", "v": "⚡ Şimdi gönder"}
 {"k": "sendnow.line", "src": "41e9ef1b", "v": "⏳ Kuyrukta: Claude bunu mevcut adımdan sonra okuyacak"}
 {"k": "sendnow.line_unreached", "src": "d8eeb821", "v": "⏳ Kuyrukta: Claude'a ulaşılamadı, tekrar denemek için “Şimdi gönder” düğmesine dokun"}

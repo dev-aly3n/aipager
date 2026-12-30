@@ -840,6 +840,7 @@
 {"k": "safety.reason.unchecked", "src": "8ba35d77", "v": "không thể kiểm tra công cụ này, nên nó bị từ chối"}
 {"k": "safety.reason.wide_cwd_search", "src": "5112bac1", "v": "{tool} bị từ chối - phiên này chạy trong thư mục home (hoặc thư mục cấp trên), và vai trò này chỉ được tìm trong một thư mục dự án"}
 {"k": "safety.reason.wide_cwd_write", "src": "90769493", "v": "{tool} bị từ chối - phiên này chạy trong thư mục home (hoặc thư mục cấp trên), và vai trò này chỉ được ghi trong một thư mục dự án"}
+{"k": "safety.schedule_lost", "src": "092c785e", "v": "Đây là một prompt đã lên lịch, và aipager không còn biết nó được phép làm gì, nên lần nào cũng áp dụng quy tắc nghiêm ngặt nhất. Hãy nhờ Claude ở đây xóa nó và lên lịch lại."}
 {"k": "sendnow.btn.send", "src": "edac6f66", "v": "⚡ Gửi ngay"}
 {"k": "sendnow.line", "src": "41e9ef1b", "v": "⏳ Trong hàng đợi - Claude sẽ đọc sau bước này"}
 {"k": "sendnow.line_unreached", "src": "d8eeb821", "v": "⏳ Trong hàng đợi - chưa tới được Claude; hãy chạm “Gửi ngay” lần nữa"}

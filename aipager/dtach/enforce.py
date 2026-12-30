@@ -809,9 +809,11 @@ def _fire_rights(session: str, text) -> dict:
     """The rights a scheduled prompt fires with: those recorded for its
     text; with none (a bare /loop's fire carries Claude Code's loop
     instructions, never the scheduled placeholder), the session's bare
-    loop record; else the floor. A record never expires or is pushed out
-    while the session runs, so only a bare loop's fire, a prompt scheduled
-    before aipager recorded them, or a failed write lacks one."""
+    loop record; else the floor, and the chat is told why
+    (``info["schedule_lost"]``). A record never expires or is pushed out
+    while the session is there, so only a bare loop's fire, a prompt
+    scheduled before aipager recorded them, or a record that was lost
+    lacks one."""
     rec = read_trigger(session, text)
     if rec is None and isinstance(text, str):
         # A scheduled slash command is written as Claude Code's command
@@ -821,7 +823,10 @@ def _fire_rights(session: str, text) -> dict:
             rec = read_trigger(session, typed)
     if rec is None:
         rec = read_trigger(session, LOOP_SENTINELS[0])
-    return rec if rec is not None else safety_rules(floor_snapshot())
+    if rec is None:
+        _cur["info"]["schedule_lost"] = True
+        return safety_rules(floor_snapshot())
+    return rec
 
 
 _COMMAND_ARGS = re.compile(r"<command-args>(.*?)</command-args>", re.S)

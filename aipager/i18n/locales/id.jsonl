@@ -840,6 +840,7 @@
 {"k": "safety.reason.unchecked", "src": "8ba35d77", "v": "alat ini tidak bisa diperiksa, jadi ditolak"}
 {"k": "safety.reason.wide_cwd_search", "src": "5112bac1", "v": "{tool} ditolak - sesi ini berjalan di folder home (atau di atasnya), dan peran ini hanya boleh mencari di dalam folder proyek"}
 {"k": "safety.reason.wide_cwd_write", "src": "90769493", "v": "{tool} ditolak - sesi ini berjalan di folder home (atau di atasnya), dan peran ini hanya boleh menulis di dalam folder proyek"}
+{"k": "safety.schedule_lost", "src": "092c785e", "v": "Ini prompt terjadwal, dan aipager tidak tahu lagi apa yang boleh dilakukannya, jadi setiap kali berlaku aturan paling ketat. Minta Claude di sini untuk menghapusnya dan menjadwalkannya lagi."}
 {"k": "sendnow.btn.send", "src": "edac6f66", "v": "⚡ Kirim sekarang"}
 {"k": "sendnow.line", "src": "41e9ef1b", "v": "⏳ Dalam antrean - Claude akan membacanya setelah langkah ini"}
 {"k": "sendnow.line_unreached", "src": "d8eeb821", "v": "⏳ Dalam antrean - belum sampai ke Claude; ketuk “Kirim sekarang” lagi"}

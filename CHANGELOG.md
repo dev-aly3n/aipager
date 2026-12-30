@@ -7,7 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- When other people can use the bot: a prompt that Claude scheduled in a member's turn kept that member's rights if the member was removed, or got a lower role, while aipager was not running or the session had ended. Such prompts are now held to what the person who asked for them may do now, at every start and every change of roles. A prompt whose rights cannot be saved (a full disk) is no longer scheduled.
+
 ### Fixed
+- A recurring prompt that Claude scheduled (every morning, say) was refused every day after a restart of the computer, with only "Bash is in this role's deny_tools": Claude Code brings it back when the session is resumed, but aipager had kept its permissions in the temp folder, where a restart clears them. They now live in aipager's own folder in your home. For a scheduled prompt that lost its permissions already, the chat now says so: ask Claude there to delete it and schedule it again.
 - After a restart of the computer or container, sessions whose Claude was gone could stay listed as idle. That happened where the temp folder outlives a restart (many containers) and after a session's process was killed the hard way. Messages to them went nowhere, with no more than "Failed to send", and `aipager resume` said "already running". aipager now asks whether anybody still answers behind a session's socket file: such a session counts as ended, a message to it is answered with a **Resume** button, and `aipager resume` and `aipager status` say the same. The leftover file is removed when its name is used again, never while a process holds it. `aipager session` follows the same rule now: it no longer takes a session that is only slow to answer for a dead one and starts a second Claude in its place.
 
 ## [1.10.11] - 2026-12-30

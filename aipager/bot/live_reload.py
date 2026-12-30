@@ -305,6 +305,14 @@ async def reach_work_in_flight(bot: Any, old_scopes: list[Scope],
         except Exception:
             log.warning("[%s] live reload could not reach this session's "
                         "work in flight", sess.label, exc_info=True)
+    # The scheduled prompts of sessions that have ended too: they come back
+    # with a resume.
+    try:
+        from aipager.bot import schedule_rights
+        schedule_rights.hold_schedules(new_scopes, new_policy,
+                                       schedule_rights.chats_of(bot.registry))
+    except Exception:
+        log.warning("live reload could not reach the scheduled prompts", exc_info=True)
     _drop_receipts(bot, old_scopes, old_policy, new_scopes, new_policy)
 
 
@@ -479,7 +487,7 @@ def _narrow_turn(sess, chat_id, old_scopes, old_policy, new_scopes,
     # Prompts this session scheduled (a /loop, a cron) fire later with the
     # rights of the turn that scheduled them: never more than their author
     # may still have ("peer message authority").
-    if narrow_triggers(sess.name, _rules):
+    if narrow_triggers(sess.name, lambda uid, _recorded: _rules(uid)):
         log.info("[%s] Live reload narrowed this session's scheduled "
                  "prompts", sess.label)
     # The rights a turn the session wakes itself for gets (a /goal
