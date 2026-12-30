@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.10.12] - 2026-12-30
+
 ### Security
 - When other people can use the bot: a prompt that Claude scheduled in a member's turn kept that member's rights if the member was removed, or got a lower role, while aipager was not running or the session had ended. Such prompts are now held to what the person who asked for them may do now, at every start and every change of roles. A prompt whose rights cannot be saved (a full disk) is no longer scheduled.
 
