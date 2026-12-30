@@ -345,6 +345,17 @@ def _claude_version(claude_bin: str | None) -> str | None:
     return resolved.chosen.version
 
 
+def _goes_on(claude_args: list[str]) -> bool:
+    """Whether these arguments may go on with an earlier conversation. In
+    doubt yes: its scheduled prompts then keep what they may do."""
+    return any(a == "--" or a.split("=", 1)[0] in _GOES_ON
+               or (a[:1] == "-" and a[1:2] != "-" and set(a[1:]) & {"c", "r"})
+               for a in claude_args)
+
+
+_GOES_ON = frozenset({"--resume", "--continue", "--session-id", "--from-pr", "--teleport"})
+
+
 def _resume_arg(claude_args: list[str]) -> tuple[int, str, str] | None:
     """Where *claude_args* name a conversation to resume: ``(index,
     prefix, id)`` for ``--resume X``, ``-r X`` (the id at *index*, no
@@ -552,6 +563,12 @@ def launch(name: str, claude_args: list[str] | None = None,
         return 1
     except (OSError, ValueError) as e:
         return _cannot_start(session, e)
+
+    if not _goes_on(claude_args):
+        # Another conversation: what the one before had scheduled ended with
+        # its process, and so do its rights.
+        from aipager.policy_snapshot import clear_triggers
+        clear_triggers(f"claude-{name}")
 
     # Stale-socket cleanup: a socket file exists but nothing's behind it.
     if sock_path.exists():

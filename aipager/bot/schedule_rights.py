@@ -23,15 +23,6 @@ log = logging.getLogger(__name__)
 UNKNOWN_SESSION_SECONDS = 45 * 86400.0
 KNOWN_SESSION_SECONDS = 400 * 86400.0
 
-#: What makes rights wide or narrow, beside the lists of protected things
-#: (which a new version of aipager may lengthen for everybody).
-_WIDTH = ("bypass_safety", "confine_writes", "root", "allow_tools", "deny_tools")
-
-
-def _strictest(rules: list[dict]) -> dict:
-    return ps.safety_rules(ps.merge_snapshots(
-        [{**r, "queued_at": float("-inf")} for r in rules]))
-
 
 def _rules_from(scopes, policy, role_chat, session_chat, user_id) -> list[dict]:
     """The rules a message of *user_id* in the session of *session_chat*
@@ -56,26 +47,21 @@ def _rules_from(scopes, policy, role_chat, session_chat, user_id) -> list[dict]:
 def rules_now(scopes, policy, chat_id, user_id, record: dict) -> list[dict]:
     """What *user_id*'s part of *record* (a scheduled prompt of the session
     of *chat_id*) is held to now: their role in the chat it came from.
-    Where that is not known (an older record): when one of their chats
-    still gives what is recorded, that one, else the session's own chat.
-    In no chat any more: the floor."""
+    Where that is not known (an older record): in the session's own chat,
+    or, when they are not in it, in the chat of theirs that allows least.
+    In no chat any more, and for somebody unknown: the floor."""
     from aipager.bot.live_reload import _member_in
 
-    known = [chat for uid, chat in record["chats"] if uid == user_id]
-    if known:
-        return [r for chat in known
-                for r in _rules_from(scopes, policy, chat, chat_id, user_id)]
-    chats = [s.chat_id for s in scopes or () if _member_in(s, user_id) is not None]
+    if user_id is None:
+        return [ps.floor_snapshot()]
+    chats = [chat for uid, chat in record["chats"] if uid == user_id]
+    if not chats:
+        chats = [s.chat_id for s in scopes or () if _member_in(s, user_id) is not None]
+        if chat_id in chats:
+            chats = [chat_id]
     if not chats:
         return [ps.floor_snapshot()]
-    chats.sort(key=lambda c: c != chat_id)  # the session's own first
-    recorded = ps.safety_rules(record["rules"])
-    for chat in chats:
-        now = _rules_from(scopes, policy, chat, chat_id, user_id)
-        held = _strictest([recorded, *now])
-        if all(held.get(k) == recorded.get(k) for k in _WIDTH):
-            return now
-    return _rules_from(scopes, policy, chats[0], chat_id, user_id)
+    return [r for chat in chats for r in _rules_from(scopes, policy, chat, chat_id, user_id)]
 
 
 def hold_schedules(scopes, policy, chat_of: dict[str, int | None]) -> int:

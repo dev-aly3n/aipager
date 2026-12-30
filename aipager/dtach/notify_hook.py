@@ -1260,9 +1260,14 @@ def _record_schedule(data: dict, rules: dict, info: dict) -> bool:
         return True  # no text (a /loop that ends): nothing will fire
     snap = info.get("snapshot") if isinstance(info.get("snapshot"), dict) else {}
     drivers = [d for d in snap.get("drivers") or () if isinstance(d, dict)]
+    # Typed in the terminal: the operator's, nobody else's. Otherwise the
+    # turn says whose it is, or it is not known.
+    known = (info.get("origin") == "terminal"
+             or ("drivers" in snap and all(isinstance(d.get("user_id"), int) for d in drivers)))
     return write_trigger(session, prompt, peer_auth.rules_of(rules),
                          authors=[d.get("user_id") for d in drivers],
-                         chats=[(d.get("user_id"), d.get("chat")) for d in drivers])
+                         chats=[(d.get("user_id"), d.get("chat")) for d in drivers],
+                         unknown=not known)
 
 
 def _record_launch(data: dict, rules: dict, info: dict) -> str | None:

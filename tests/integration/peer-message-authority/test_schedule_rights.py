@@ -21,7 +21,7 @@ import pytest
 from aipager import own_files
 from aipager import policy_snapshot as ps
 from aipager.bot import live_reload, schedule_rights
-from aipager.dtach import enforce
+from aipager.dtach import enforce, notify_hook
 from aipager.policy import load_policy
 from aipager.scope import Member, Scope
 
@@ -37,6 +37,7 @@ def _kit():
 
 
 kit = _kit()
+R_ = kit.RECEIVER
 S, T = "claude-web", "look at the logs and say what is new"
 OWNER = dict(kit.OWNER_RULES)
 ALICE, BOB = 11, 22
@@ -145,6 +146,7 @@ def test_a_name_that_is_no_name_reaches_no_folder(name):
 
 
 @pytest.mark.parametrize("raw", [b"{", b"\xff\xfe", b"[]", b'{"rules": 1}', b"x" * 70000,
+                                 json.dumps({"rules": OWNER, "x": "y" * 70000}).encode(),
                                  b'{"rules": {"bypass_safety": "yes"}}'])
 def test_a_damaged_record_gives_nothing(raw):
     record()
@@ -270,15 +272,19 @@ def test_one_of_two_authors_is_enough():
     assert hold(scopes(alice="owner", bob="read_only")) == 1 and not wide()
 
 
-def test_a_role_from_another_chat_still_counts():
-    """The owner wrote from another chat of theirs: a restart must not take
-    the job's rights away."""
+def test_an_older_record_names_no_chat_the_sessions_own_counts():
+    """Being an owner elsewhere keeps nothing for somebody lowered here."""
+    record()
+    hold(scopes(alice="read_only", alice2="owner"))
+    assert not wide()
+
+
+def test_an_older_record_of_somebody_who_wrote_from_another_chat():
     record()
     hold(scopes(bob="user", alice2="owner"))
     assert wide()
-    hold(scopes(alice="user", alice2="owner"))
-    assert wide()
-    assert hold(scopes(alice="user", alice2="read_only")) == 1 and not wide()
+    hold(scopes(bob="user", alice2="read_only"))
+    assert not wide()
 
 
 def test_the_chat_the_role_came_from_decides_when_it_is_known():
@@ -382,6 +388,183 @@ def test_a_reload_reaches_ended_sessions_jobs(monkeypatch, run_async):
                           scopes=scopes(bob="owner"), policy=load_policy())
     run_async(live_reload.reach_work_in_flight(bot, scopes(alice="owner"), load_policy()))
     assert not wide("claude-gone")
+
+
+# -- everybody who has a part in it ---------------------------------------------------------
+
+def rec(session=S, text=T):
+    return ps.trigger_record(session, text)
+
+
+def test_whoever_scheduled_it_first_still_counts():
+    """bob schedules it, then the owner schedules the same text: when bob
+    goes, his part goes, and with it what the job may do."""
+    ps.write_trigger(S, T, OWNER, authors=(BOB,), chats=[(BOB, GROUP)])
+    ps.write_trigger(S, T, OWNER, authors=(ALICE,), chats=[(ALICE, GROUP)])
+    assert rec()["authors"] == [ALICE, BOB]
+    assert rec()["chats"] == [[ALICE, GROUP], [BOB, GROUP]]
+    hold(scopes(alice="owner"))
+    assert not wide()
+
+
+def _pick_up(text=T, session=R_):
+    snap = ps.snapshot_for_prompt(session, text, [], [], turn_open=False)
+    ps.write_merged_snapshot(session, snap)
+    return snap
+
+
+def test_what_a_scheduled_prompt_schedules_is_its_authors_too(tmp_path, run_hook):
+    """A job that sets up the next one: alice is removed, and all of the
+    chain goes, not only her first."""
+    ps.write_trigger(R_, T, OWNER, authors=(ALICE,), chats=[(ALICE, GROUP)])
+    assert [d["user_id"] for d in _pick_up()["drivers"]] == [ALICE]
+    t = tmp_path / "chain.jsonl"
+    t.write_text(json.dumps({"type": "user", "isMeta": True, "turnOrigin": "scheduled",
+                             "message": {"role": "user", "content": T}}) + "\n")
+    run_hook({"hook_event_name": "PreToolUse", "tool_name": "CronCreate",
+              "tool_input": {"cron": "1 * * * *", "prompt": "and then this"},
+              "transcript_path": str(t), "cwd": kit.PROJECT, "session_id": "s1"})
+    child = rec(R_, "and then this")
+    assert child["authors"] == [ALICE] and child["chats"] == [[ALICE, GROUP]]
+    assert child["unknown"] is False and wide(R_, "and then this")
+    schedule_rights.hold_schedules(scopes(bob="owner"), load_policy(), {R_: GROUP})
+    assert not wide(R_, "and then this")
+
+
+def test_a_fire_found_only_in_the_transcript_names_its_people(tmp_path):
+    ps.write_merged_snapshot(R_, {**ps.floor_snapshot(), "turn_origin": "terminal"})
+    ps.write_trigger(R_, T, OWNER, authors=(ALICE,), chats=[(ALICE, GROUP)])
+    _block, _rules, info = _fire(tmp_path)
+    assert ALICE in [d["user_id"] for d in info["snapshot"]["drivers"]]
+
+
+def test_a_bare_loops_people_go_with_it():
+    ps.write_trigger(S, ps.LOOP_SENTINELS[0], OWNER, authors=(ALICE,), chats=[(ALICE, GROUP)])
+    ps.write_merged_snapshot(S, {**ps.floor_snapshot(), "loop_rules": OWNER})
+    new = ps.adopt_loop_rules(S)
+    assert [d["user_id"] for d in new["drivers"]] == [ALICE]
+
+
+def test_somebody_unknown_keeps_nothing_past_the_next_look():
+    ps.write_trigger(S, T, OWNER, unknown=True)
+    assert wide()
+    hold(scopes(alice="owner"))
+    assert not wide()
+
+
+@pytest.mark.parametrize("snap, origin, unknown", [
+    ({"drivers": [{"user_id": ALICE}]}, "telegram", False),
+    ({"drivers": []}, "telegram", False),              # the operator's own rights
+    ({"drivers": [{"user_id": None}]}, "telegram", True),
+    ({"drivers": [{"user_id": ALICE}, {"user_id": None}]}, "telegram", True),
+    ({}, "telegram", True),
+    ({}, "terminal", False),
+])
+def test_when_the_people_of_a_turn_are_known(snap, origin, unknown):
+    data = {"tool_name": "CronCreate", "tool_input": {"prompt": T}, "session": S}
+    assert notify_hook._record_schedule(data, OWNER, {"snapshot": snap, "origin": origin})
+    assert rec()["unknown"] is unknown
+
+
+@pytest.mark.parametrize("receipts, joins, want", [
+    ([{"authors": [ALICE]}], [], [ALICE]),
+    ([{"authors": [ALICE]}, {"authors": [BOB, ALICE]}], [], [ALICE, BOB]),
+    ([{"authors": [], "driver": {"class": "terminal"}}], [], []),
+    ([{"authors": [], "driver": {"class": "peer"}}], [], [None]),
+    ([{"authors": "x"}], [], [None]),
+    ([], [], [None]),
+    ([{"authors": [ALICE]}], [{}], [None, ALICE]),
+])
+def test_the_people_behind_a_message_from_another_session(receipts, joins, want):
+    assert [d["user_id"] for d in enforce._people_behind(receipts, joins)] == want
+
+
+# -- two at the same record ------------------------------------------------------------------
+
+def test_the_hook_and_the_daemon_take_turns(monkeypatch):
+    record()
+    with ps.snapshot_lock(S, timeout=1.0) as held:
+        assert held
+        real = ps.snapshot_lock
+
+        class Quick(real):
+            def __init__(self, name, timeout=0.05):
+                super().__init__(name, timeout=0.05)
+        monkeypatch.setattr(ps, "snapshot_lock", Quick)
+        assert ps.write_trigger(S, "another", OWNER) is False   # refused, not guessed
+        # the daemon narrows all the same: only ever stricter
+        assert ps.narrow_triggers(S, lambda uid, _r: [kit.member_rules()]) == 1
+    assert not wide()
+
+
+# -- a folder that is hard to look at -----------------------------------------------------------
+
+def test_a_file_that_goes_while_the_daemon_looks_hides_no_session():
+    record()
+    os.symlink("/nowhere", ps.triggers_dir(S) / "x.json")
+    record("claude-b")
+    assert set(ps.scheduled_sessions()) == {S, "claude-b"}
+    hold(scopes(bob="owner"))
+    assert not wide()
+
+
+def test_one_session_that_cannot_be_looked_at_hides_no_other(monkeypatch):
+    record("claude-a")
+    record("claude-b")
+    real = ps._trigger_folder
+
+    def folder(name, **kw):
+        if name == "claude-a":
+            raise ValueError
+        return real(name, **kw)
+    monkeypatch.setattr(ps, "_trigger_folder", folder)
+    assert set(ps.scheduled_sessions()) == {"claude-b"}
+
+
+# -- when a conversation is another one ----------------------------------------------------------
+
+@pytest.mark.parametrize("args, goes_on", [
+    ([], False), (["--model", "opus"], False), (["fix the tests"], False),
+    (["--resume"], True), (["--resume", "abc"], True), (["--resume=abc"], True),
+    (["-r", "abc"], True), (["--continue"], True), (["-c"], True), (["-pc"], True),
+    (["--session-id", "x"], True), (["--", "x"], True)])
+def test_which_terminal_starts_go_on_with_a_conversation(args, goes_on):
+    from aipager.dtach import launcher
+    assert launcher._goes_on(args) is goes_on
+
+
+@pytest.mark.parametrize("args, stays", [([], False), (["--resume", "abc"], True)])
+def test_a_terminal_start_forgets_the_conversation_before(monkeypatch, tmp_path, args, stays):
+    from aipager.dtach import launcher
+    monkeypatch.setattr(launcher, "_resolve_dtach", lambda: "/usr/bin/dtach")
+    monkeypatch.setattr(launcher, "_dtach_works", lambda p: (True, ""))
+    monkeypatch.setattr(launcher, "_claude_version", lambda *a: "")
+    monkeypatch.setattr(launcher, "prepare_resume", lambda sid: (sid, 0))
+    monkeypatch.setattr(launcher.instance, "dtach_sock_prefix",
+                        lambda: f"{tmp_path}/claude-dtach-")
+    (tmp_path / "claude-dtach-web.sock").touch()
+    # it stops at the socket, past what is looked at here
+    monkeypatch.setattr(launcher._inject, "_holders", lambda sock: [4242])
+    record()
+    assert launcher.launch("web", args) == 1
+    assert wide() is stays
+
+
+def test_kill_forgets_what_an_older_aipager_left_too():
+    old_place()
+    ps.clear_triggers(S)
+    assert ps.read_trigger(S, T) is None
+
+
+def test_a_bare_loop_answers_for_a_month_at_most():
+    loop = ps.LOOP_SENTINELS[0]
+    record(text=loop)
+    record()
+    long_ago = 1_000_000_000
+    for f in ps.triggers_dir(S).iterdir():
+        os.utime(f, (long_ago, long_ago))
+    assert ps.read_trigger(S, loop) is None
+    assert wide()                        # a prompt's own text has no such end
 
 
 # -- scheduling and firing through the hook -----------------------------------------------

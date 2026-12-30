@@ -1411,8 +1411,9 @@ Known limits:
   since it began; past 8 MiB, from its first and last 4 MiB (what lies
   between was checked when it was the newest part).
 - A scheduled prompt's recorded rights lie in
-  `~/.local/state/aipager/schedules`, closed to every turn without the
-  owner's rights, and stay until the session is killed (`/kill`) or
+  `~/.local/state/aipager/schedules`, closed to the file tools and Bash
+  rules of every turn without the owner's rights like the rest of that
+  folder, and stay until the session is killed (`/kill`) or
   another conversation is started under its name: an ended or resumed
   session keeps them, also through a restart of the computer, as Claude
   Code keeps its crons (up to 30 days) and a pending `/loop` wakeup.
@@ -1427,7 +1428,12 @@ Known limits:
   rights, once Claude Code has written it to the transcript; until then
   aipager reads the turn by the one before it. That happens for a prompt
   set up before a restart of the computer with aipager 1.10.11 or older,
-  which kept the records in the system's temporary folder. A session with
+  which kept the records in the system's temporary folder, and for a
+  durable cron of an older Claude Code, which can fire in another session
+  of the same folder. A prompt set up in a turn whose people aipager
+  cannot name (a message from another session that nobody it knows sent)
+  gets the restricted rights from the next start or change of roles on. A
+  session with
   fewer rights that schedules the same text can lower a prompt's rights
   (never raise them).
 - A scheduled prompt that Claude Code runs right after another turn,

@@ -487,7 +487,7 @@ def _narrow_turn(sess, chat_id, old_scopes, old_policy, new_scopes,
     # Prompts this session scheduled (a /loop, a cron) fire later with the
     # rights of the turn that scheduled them: never more than their author
     # may still have ("peer message authority").
-    if narrow_triggers(sess.name, lambda uid, _recorded: _rules(uid)):
+    if narrow_triggers(sess.name, lambda uid, _recorded: None if uid is None else _rules(uid)):
         log.info("[%s] Live reload narrowed this session's scheduled "
                  "prompts", sess.label)
     # The rights a turn the session wakes itself for gets (a /goal

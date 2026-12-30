@@ -49,7 +49,7 @@ from aipager.policy_snapshot import (
     joined_record,
     joined_record_for,
     loop_rights,
-    read_trigger,
+    record_drivers,
     marked_for_verification,
     merge_snapshots,
     narrow_for_continuation,
@@ -68,6 +68,7 @@ from aipager.policy_snapshot import (
     safety_floor_lists,
     safety_rules,
     snapshot_lock,
+    trigger_record,
     trigger_slot_free,
     verify_origin_flagged,
     wait_for_loop,
@@ -805,28 +806,29 @@ def _region_fire(out: dict, entry: dict) -> None:
     out["first"] = out["first"] or "fire"
 
 
-def _fire_rights(session: str, text) -> dict:
-    """The rights a scheduled prompt fires with: those recorded for its
-    text; with none (a bare /loop's fire carries Claude Code's loop
+def _fire_rights(session: str, text) -> tuple[dict, list[dict]]:
+    """The rights a scheduled prompt fires with, and whose they are
+    (``drivers``): those recorded for its text; with none (a bare /loop's fire carries Claude Code's loop
     instructions, never the scheduled placeholder), the session's bare
     loop record; else the floor, and the chat is told why
     (``info["schedule_lost"]``). A record never expires or is pushed out
     while the session is there, so only a bare loop's fire, a prompt
     scheduled before aipager recorded them, or a record that was lost
     lacks one."""
-    rec = read_trigger(session, text)
+    rec = trigger_record(session, text)
     if rec is None and isinstance(text, str):
         # A scheduled slash command is written as Claude Code's command
         # record; its record is keyed by the text that was scheduled.
         typed = _typed_command(text)
         if typed is not None:
-            rec = read_trigger(session, typed)
+            rec = trigger_record(session, typed)
     if rec is None:
-        rec = read_trigger(session, LOOP_SENTINELS[0])
+        rec = trigger_record(session, LOOP_SENTINELS[0])
     if rec is None:
-        _cur["info"]["schedule_lost"] = True
-        return safety_rules(floor_snapshot())
-    return rec
+        if isinstance(text, str):   # else it could not be read: not known
+            _cur["info"]["schedule_lost"] = True
+        return safety_rules(floor_snapshot()), []
+    return rec["rules"], record_drivers(rec)
 
 
 _COMMAND_ARGS = re.compile(r"<command-args>(.*?)</command-args>", re.S)
@@ -888,9 +890,9 @@ def _scheduled_view(session: str, early, path, bodies, *, adopt: bool):
     if len(region["fires"]) > 1:
         # Fires Claude Code ran after this one with no prompt hook: each
         # with its own rights, never wider than the turn's.
-        snap = {**snap, **_strictest([safety_rules(snap),
-                                      *(_fire_rights(session, f)
-                                        for f in region["fires"][1:])])}
+        later = [_fire_rights(session, f) for f in region["fires"][1:]]
+        snap = {**snap, **_strictest([safety_rules(snap), *(r for r, _who in later)]),
+                "drivers": _with_drivers(snap, later)}
     scan = {"origin": "telegram", "entry_origin": {},
             "peer_enqueues": list(region["peer_enqueues"]),
             "peer_queued": list(region["peer_queued"]),
@@ -2542,6 +2544,22 @@ def _driver_of(receipts: list[dict]) -> dict:
     return d if isinstance(d, dict) else {"class": "unknown", "labels": []}
 
 
+def _people_behind(receipts: list[dict], joins: list) -> list[dict]:
+    """Whose rights a turn that a message from another session started runs
+    with: whoever drove the turns that sent it (a scheduled prompt set up
+    here is theirs). Somebody unknown when a receipt names nobody and was
+    not typed in a terminal, when there is none, or when a message joined
+    whose author is not kept here."""
+    ids: list = [None] if joins or not receipts else []
+    for r in receipts:
+        authors = [a for a in r.get("authors") or ()
+                   if isinstance(a, int) and not isinstance(a, bool)]
+        if not authors and _driver_of([r]).get("class") != "terminal":
+            authors = [None]
+        ids += [a for a in authors if a not in ids]
+    return [{"user_id": a, "label": "", "role": ""} for a in ids]
+
+
 #: Tool calls step 0 waits for Claude Code to write the message that
 #: started the turn (its transcript is written lazily) before it settles
 #: on "not verified".
@@ -2640,6 +2658,7 @@ def _resolve_pending_peer(session: str, scan: dict, info: dict, *,
         new.update(final)
         new["peer"] = {**peer, "status": status, "sender_session": sender,
                        "driver": driver, "via": via}
+        new["drivers"] = _people_behind(receipts, joins)
         new["pending_joins"] = []
         new.pop(PRIOR_TURN, None)
         if status == "verified":
@@ -3134,7 +3153,8 @@ def _fire_view(session: str, early, scan: dict, path):
         return scan, base
     texts = (region["fires"] if region is not None
              else [(scan.get("entry_origin") or {}).get("text")])
-    fires = [_fire_rights(session, text) for text in texts]
+    fired = [_fire_rights(session, text) for text in texts]
+    fires = [rules for rules, _who in fired]
     if region is not None:
         # What came into the turn from outside narrows the fire as any turn
         # (the guards below).
@@ -3145,7 +3165,15 @@ def _fire_view(session: str, early, scan: dict, path):
             [*(scan.get("peer_queued") or ()), *region["peer_queued"]]))
     own = (dict(peer_auth.UNRESTRICTED_RULES)
            if region is not None and _pure_terminal(base) else safety_rules(base))
-    return scan, {**base, **_strictest([own, *fires])}
+    return scan, {**base, **_strictest([own, *fires]), "drivers": _with_drivers(base, fired)}
+
+
+def _with_drivers(snap: dict, fired: list[tuple[dict, list[dict]]]) -> list[dict]:
+    """The people behind *snap* and the prompts that *fired* into it."""
+    out = [d for d in snap.get("drivers") or () if isinstance(d, dict)]
+    for _rules, who in fired:
+        out += [d for d in who if d not in out]
+    return out
 
 
 def _owners_turn(session: str, snap, path) -> bool:
