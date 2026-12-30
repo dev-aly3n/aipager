@@ -105,7 +105,7 @@ def read_own_json(path) -> dict | None:
         return None
     try:
         st = os.fstat(fd)
-        if not stat.S_ISREG(st.st_mode) or st.st_uid != _getuid():
+        if not stat.S_ISREG(st.st_mode) or st.st_uid != _getuid() or st.st_nlink > 1:
             return None
         raw = os.read(fd, MAX_BYTES + 1)
     except OSError:

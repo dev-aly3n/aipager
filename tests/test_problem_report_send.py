@@ -837,24 +837,6 @@ def test_a_link_planted_as_the_temporary_file_is_not_followed(tmp_path):
     assert (tmp_path / "f.json").read_text() == "new"
 
 
-def test_a_link_planted_after_the_cleanup_is_refused(tmp_path, monkeypatch):
-    victim = tmp_path / "victim"
-    victim.write_text("keep")
-    real_unlink = os.unlink
-
-    def _race(path, *a, **k):  # another process wins the race after the cleanup
-        try:
-            real_unlink(path, *a, **k)
-        finally:
-            if str(path).endswith(".tmp") and not os.path.lexists(path):
-                os.symlink(victim, path)
-
-    monkeypatch.setattr(private_file.os, "unlink", _race)
-    with pytest.raises(OSError):
-        private_file.write_private(tmp_path / "f.json", "new")
-    assert victim.read_text() == "keep"
-
-
 def test_a_failed_rename_leaves_the_old_file_and_no_temporary(tmp_path, monkeypatch):
     target = tmp_path / "f.json"
     target.write_text("old")
@@ -865,7 +847,7 @@ def test_a_failed_rename_leaves_the_old_file_and_no_temporary(tmp_path, monkeypa
     monkeypatch.setattr(private_file.os, "replace", _fails)
     with pytest.raises(OSError):
         private_file.write_private(target, "new")
-    assert target.read_text() == "old" and not (tmp_path / "f.json.tmp").exists()
+    assert target.read_text() == "old" and not list(tmp_path.glob("f.json.*"))
 
 
 def test_an_existing_folder_keeps_its_mode(tmp_path):

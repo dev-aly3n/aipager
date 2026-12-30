@@ -376,6 +376,23 @@ def _wire_dialog_probe(registry, hook_receiver) -> None:
     inject.set_record_probe(record_dialog)
 
 
+def _adopt_leftovers(shared=None, beside=None) -> None:
+    """Before anything reads them: the control files an older aipager left
+    with the login's modes become private (:func:`aipager.own_files.adopt`),
+    and its half-written session list goes. Never raises."""
+    from aipager import instance, own_files
+    from aipager.config import SESSION_STATE_FILE, SOCKET_PATH
+    try:
+        n = own_files.adopt(shared or instance.runtime_tmp_dir())
+        n += own_files.adopt(beside or os.path.dirname(SOCKET_PATH) or "/tmp",
+                             own_files.BESIDE_SOCKET)
+        if n:
+            log.info("made %d control file(s) of an older aipager private", n)
+        own_files.remove_family(os.path.dirname(SESSION_STATE_FILE), ("aipager-sessions.tmp",))
+    except Exception:
+        log.warning("could not look after an older aipager's files", exc_info=True)
+
+
 async def _run_daemon(bot_username: str) -> None:
     """Boot the daemon and run until SIGINT/SIGTERM."""
     from aipager.config import (
@@ -406,6 +423,7 @@ async def _run_daemon(bot_username: str) -> None:
         log.warning("OBSERVER_BOTS is set but observer bots were removed; "
                     "to let someone watch, add them to a group with the read_only role")
 
+    _adopt_leftovers()
     registry = SessionRegistry()
     registry.load()
     bot = TelegramBot(registry)

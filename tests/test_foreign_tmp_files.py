@@ -23,9 +23,12 @@ from aipager import idle_notice, own_files, statusline_file
 from aipager import policy_snapshot as ps
 from aipager import status as status_cli
 from aipager.bot import flood
+from aipager.cli import daemon as daemon_cli
 from aipager.dtach import bg_jobs, inject, model_switch_marker, notify_hook
 
 S = "claude-frontend"
+#: The daemon's own (the suite replaces it in every test).
+ADOPT = daemon_cli._adopt_leftovers
 OWNER_RULES = {"bypass_safety": True, "origin": "telegram", "deny_tools": [], "allow_tools": [],
                "deny_paths_no_access": [], "deny_paths_no_write": [], "deny_bash_patterns": []}
 
@@ -38,7 +41,7 @@ def theirs(monkeypatch):
 
     def other(st):
         return SimpleNamespace(st_mode=st.st_mode, st_uid=st.st_uid + 1, st_mtime=st.st_mtime,
-                               st_size=st.st_size)
+                               st_size=st.st_size, st_nlink=st.st_nlink)
 
     def lstat(path):
         st = real_lstat(path)
@@ -84,9 +87,17 @@ def test_nothing_there_is_said_as_such(tmp_path):
     assert own_files.folder(tmp_path / "a") == "missing"
 
 
-@pytest.mark.parametrize("what", ["theirs", "link", "dangling", "pipe", "folder", "open"])
+@pytest.mark.parametrize("what", ["theirs", "link", "dangling", "pipe", "folder", "open", "second"])
 def test_what_is_not_our_own_file_is_not_read(tmp_path, theirs, what):
     f = tmp_path / "a"
+    if what == "second":                           # another file of ours, given this name
+        own_files.write(tmp_path / "b", '{"code": 0}')
+        assert bg_jobs.read_own_json(tmp_path / "b") == {"code": 0}
+        os.link(tmp_path / "b", f)
+        with pytest.raises(own_files.NotOurs):
+            own_files.read(f)
+        assert bg_jobs.read_own_json(f) is None
+        return
     if what == "link":
         (tmp_path / "b").write_text("x")
         f.symlink_to(tmp_path / "b")
@@ -103,6 +114,159 @@ def test_what_is_not_our_own_file_is_not_read(tmp_path, theirs, what):
             theirs(f)
     with pytest.raises(own_files.NotOurs):
         own_files.read(f)
+
+
+def test_a_file_replaced_while_it_is_read_is_still_ours(tmp_path, monkeypatch):
+    """Its writer put a new one in place: the open one has no name left."""
+    f, real = tmp_path / "a", os.fstat
+    own_files.write(f, "old")
+
+    def fstat(fd):
+        own_files.write(f, "new")
+        return real(fd)
+    monkeypatch.setattr(own_files, "_fstat", fstat)
+    assert own_files.read(f) == b"old"
+
+
+def test_one_sessions_rights_are_never_anothers(theirs):
+    """macOS, and a Linux without protected_hardlinks, let another user
+    give our file a second name."""
+    ps.write_own_rights("claude-a", {"terminal": True})
+    ps.write_merged_snapshot("claude-a", dict(OWNER_RULES))
+    for path in (ps.own_rights_path, ps.snapshot_path):
+        os.link(path("claude-a"), path(S))
+    assert ps.read_own_rights(S) is None and ps.read_snapshot(S) is None
+    # Ours to remove, so nobody is asked: the session's own names go free.
+    assert ps.foreign_file(S) is None
+    assert not ps.own_rights_path(S).exists() and not ps.snapshot_path(S).exists()
+    assert ps.read_own_rights("claude-a") == {"terminal": True}
+    assert ps.read_snapshot("claude-a")["bypass_safety"] is True
+
+
+@pytest.mark.parametrize("name", ["verify", "notice", "lock"])
+def test_a_pipe_somebody_left_holds_nothing_up(name):
+    """Opened for writing, a pipe waits for its reader: for ever."""
+    import signal
+    path = ps.snapshot_path(S).with_suffix(f".{name}")
+    os.mkfifo(path)
+
+    def late(*a):
+        raise AssertionError("it waits on the pipe")
+    before = signal.signal(signal.SIGALRM, late)
+    signal.alarm(60)
+    try:
+        if name == "verify":
+            ps.mark_verify_origin(S)
+            assert ps.verify_origin_flagged(S) is True
+        elif name == "notice":
+            idle_notice._hold_unread(S)
+        else:
+            with ps.snapshot_lock(S, timeout=0):
+                pass
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, before)
+
+
+def test_an_empty_mark_is_ours_or_refused(tmp_path, theirs):
+    own_files.touch(tmp_path / "a")
+    assert stat.S_IMODE(os.lstat(tmp_path / "a").st_mode) == 0o600
+    (tmp_path / "a").write_text("x")
+    own_files.touch(tmp_path / "a")
+    assert (tmp_path / "a").read_text() == ""
+    theirs(tmp_path / "a").write_text("x")
+    with pytest.raises(own_files.NotOurs):
+        own_files.touch(tmp_path / "a")
+    assert (tmp_path / "a").read_text() == "x"
+
+
+# ---- one list of names --------------------------------------------------------------
+
+def test_every_name_beside_the_rules_is_on_the_list():
+    """A new file of a session's rules that is not in ``RULES_SUFFIXES``
+    would not be looked at before a message goes out."""
+    import re
+    from pathlib import Path
+    root, found = Path(ps.__file__).parent, set()
+    for path in root.rglob("*.py"):
+        text = path.read_text(encoding="utf-8")
+        found |= set(re.findall(r"""snapshot_path\([^()]*\)\.with_suffix\(["'](\.[a-z]+)["']\)""", text))
+    assert {".own", ".lock", ".verify", ".notice", ".turns", ".pins", ".triggers"} <= found
+    assert found <= set(own_files.RULES_SUFFIXES)
+
+
+def test_every_name_in_the_shared_folder_is_on_the_list(monkeypatch):
+    import re
+    from pathlib import Path
+
+    from aipager import instance, safety
+    root, found = Path(ps.__file__).parent, set()
+    for path in root.rglob("*.py"):
+        found |= set(re.findall(r"""["'/](claude-[a-z]+-)(?=[{*"'.])""", path.read_text(encoding="utf-8")))
+    assert {"claude-policy-", "claude-notes-", "claude-dtach-"} <= found
+    assert {f"{n}*" for n in found} == set(own_files.FAMILY)
+    monkeypatch.setenv("AIPAGER_INSTANCE_DIR", "/i")
+    assert {g.removeprefix("/i/") for g in instance.protected_globs()} == set(own_files.FAMILY)
+    assert {f"/tmp/{g}" for g in own_files.FAMILY} <= set(safety.DENY_PATHS_NO_ACCESS)
+
+
+# ---- what an older aipager left ------------------------------------------------------
+
+def test_the_daemons_start_makes_our_leftovers_private(tmp_path, theirs):
+    """1.10.10 wrote with the login's umask: 0664 with 002."""
+    from aipager.cli import daemon
+    d = tmp_path / "t"
+    notes = d / f"claude-notes-{S}"
+    notes.mkdir(parents=True)
+    os.chmod(notes, 0o775)
+    files = [d / f"claude-status-{S}.json", notes / "turn-ended", notes / "1-a.ran",
+             d / "aipager-flood-mute.json", d / "aipager-modelswitch-x.json"]
+    others = [d / "claude-code.json", d / "mine.txt", theirs(d / "claude-status-claude-b.json")]
+    for f in files + others:
+        f.write_text("1.0")
+        os.chmod(f, 0o664)
+    os.link(files[0], d / "claude-status-claude-c.json")       # a second name: left alone
+    os.link(others[1], d / "claude-reply-claude-c.txt")
+    (d / f"claude-reply-{S}.txt").symlink_to(others[0])
+    fresh, stale = d / f"claude-policy-{S}.json.{'a' * 16}.tmp", d / f"claude-policy-{S}.json.{'b' * 16}.tmp"
+    for f in (fresh, stale):
+        f.write_text("{}")
+    os.utime(stale, (1.0, 1.0))
+    os.unlink(d / "claude-status-claude-c.json")
+    ADOPT(d, d)
+    assert [oct(os.stat(f).st_mode & 0o777) for f in files] == ["0o600"] * 5
+    assert [oct(os.stat(f).st_mode & 0o777) for f in others] == ["0o664"] * 3
+    assert stat.S_IMODE(os.stat(notes).st_mode) == 0o700
+    assert fresh.exists() and not stale.exists()
+    assert own_files.read(notes / "turn-ended") == b"1.0"
+    assert daemon._adopt_leftovers is not ADOPT          # the suite never runs it on the real folder
+
+
+def test_the_half_written_list_of_sessions_goes(tmp_path, monkeypatch):
+    d = tmp_path / "claude"
+    d.mkdir()
+    monkeypatch.setattr("aipager.config.SESSION_STATE_FILE", d / "aipager-sessions.json")
+    for n in ("aipager-sessions.json", "aipager-sessions.tmp", "other.tmp"):
+        (d / n).write_text("x")
+    ADOPT(tmp_path / "t", tmp_path / "t")
+    assert sorted(os.listdir(d)) == ["aipager-sessions.json", "other.tmp"]
+
+
+def test_uninstall_removes_ours_and_nobody_elses(tmp_path, monkeypatch, theirs):
+    from aipager import updater
+    tmp_path = tmp_path / "t"
+    tmp_path.mkdir()
+    monkeypatch.setenv("AIPAGER_INSTANCE_DIR", str(tmp_path))
+    monkeypatch.setattr("aipager.config.SOCKET_PATH", str(tmp_path / "aipager.sock"))
+    (tmp_path / "claude-notes-a").mkdir()
+    (tmp_path / "claude-notes-a" / "1.json").write_text("x")
+    for n in ("claude-policy-a.json", "claude-status-a.json", "claude-dtach-a.sock", "claude-other"):
+        (tmp_path / n).write_text("x")
+    theirs(tmp_path / "claude-dtach-b.sock").write_text("x")
+    theirs(tmp_path / "claude-policy-b.json").write_text("x")
+    updater._remove_tmp_sockets()
+    assert sorted(os.listdir(tmp_path)) == ["claude-dtach-b.sock", "claude-other",
+                                            "claude-policy-b.json"]
 
 
 def test_writing_never_follows_a_link(tmp_path):
@@ -168,11 +332,30 @@ def _planted_note(name=S, rules=OWNER_RULES, body="[via Telegram \u00b7 @bob]\nh
     return d
 
 
+@pytest.mark.parametrize("inside", [True, False])
+def test_a_folder_that_is_not_ours_never_says_the_turn_is_over(theirs, inside):
+    ps.notes_dir(S).mkdir(parents=True)
+    if inside:
+        (ps.notes_dir(S) / ps.TURN_OPEN_FILE).write_text("1.0")
+    theirs(ps.notes_dir(S))
+    assert ps.turn_is_open(S) is True
+
+
+def test_a_sessions_end_removes_nothing_through_a_link(tmp_path):
+    other = tmp_path / "other"
+    other.mkdir()
+    (other / ps.TURN_ENDED_FILE).write_text("1.0")
+    ps.notes_dir(S).parent.mkdir(exist_ok=True)
+    ps.notes_dir(S).symlink_to(other)
+    ps.clear_session_files(S)
+    assert (other / ps.TURN_ENDED_FILE).exists()
+
+
 def test_another_users_notes_folder_is_not_used(theirs, caplog):
     d = theirs(_planted_note())
     (d / ps.TURN_ENDED_FILE).write_text("1.0")
     (d / ps.TURN_OPEN_FILE).write_text("1.0")
-    before = sorted(os.listdir(d))
+    before = {p.name: p.read_text() for p in d.iterdir()}
     assert ps.list_outstanding_notes(S) == []
     assert ps.write_note(S, None, None, None, msg_id=2, chat_id=1, sender_key=(1, 7), body="x",
                          raw_text="x") is None
@@ -180,7 +363,7 @@ def test_another_users_notes_folder_is_not_used(theirs, caplog):
     ps.mark_turn_open(S)
     ps.clear_turn_open(S)
     assert ps.clear_notes_dir(S) == 0
-    assert sorted(os.listdir(d)) == before
+    assert {p.name: p.read_text() for p in d.iterdir()} == before
     assert caplog.text.count(str(d)) == 1
 
 
@@ -343,11 +526,12 @@ def chat(mk_bot, monkeypatch):
     return SimpleNamespace(bot=bot, sess=sess, typed=typed)
 
 
-@pytest.mark.parametrize("what", ["notes", "rules", "own", "lock", "pins", "triggers"])
+@pytest.mark.parametrize("what", ["notes", "floor", *own_files.RULES_SUFFIXES])
 def test_with_chat_roles_the_message_is_kept_back_and_the_place_named(chat, theirs, run_async,
                                                                        caplog, what):
-    path = {"notes": ps.notes_dir(S), "rules": ps.snapshot_path(S), "own": ps.own_rights_path(S),
-            "lock": ps.lock_path(S), "pins": ps.pins_dir(S), "triggers": ps.triggers_dir(S)}[what]
+    path = (ps.notes_dir(S) if what == "notes" else ps.floor_path() if what == "floor"
+            else ps.snapshot_path(S).with_suffix(what))
+    path.unlink(missing_ok=True)
     path.mkdir(parents=True)
     theirs(path)
     chat.bot.scopes = []
@@ -360,6 +544,16 @@ def test_with_chat_roles_the_message_is_kept_back_and_the_place_named(chat, thei
     # Removed: the next message goes out.
     path.rmdir()
     assert run_async(chat.bot._inject_prompt(chat.sess, "hi", driver_user_id=1))
+
+
+def test_our_own_files_are_never_in_the_way(chat, run_async):
+    ps.write_merged_snapshot(S, {"a": 1})
+    ps.write_own_rights(S, {"terminal": True})
+    ps.mark_verify_origin(S)
+    chat.bot.scopes = []
+    assert run_async(chat.bot._inject_prompt(chat.sess, "hi", driver_user_id=1))
+    assert ps.read_snapshot(S) == {"a": 1} and ps.read_own_rights(S) == {"terminal": True}
+    assert ps.verify_origin_flagged(S) is True
 
 
 def test_without_chat_roles_it_goes_out_and_the_log_says_it(chat, theirs, run_async, caplog):

@@ -19,12 +19,42 @@ one user this costs a stat or two per file.
 
 from __future__ import annotations
 
+import fnmatch
 import logging
 import os
+import re
 import stat
+import time
 from pathlib import Path
 
 log = logging.getLogger(__name__)
+
+#: Every name aipager makes in the shared temp folder: what uninstall
+#: removes and the daemon's start looks after (:func:`adopt`). The safety
+#: floor names the same ones (``instance.protected_globs``).
+FAMILY = ("claude-policy-*", "claude-notes-*", "claude-status-*", "claude-reply-*",
+          "claude-dtach-*", "claude-bgjob-*", "claude-exit-*")
+
+#: What lies beside the control socket: moved events, the typing gates, the
+#: model switch notes and the flood signals. (The reply sockets have names
+#: nobody can know; the socket itself is open to all on purpose.)
+BESIDE_SOCKET = ("aipager-spill-*", "aipager-gate-*", "aipager-modelswitch-*",
+                 "aipager-flood-*")
+
+#: The files and folders beside a session's rules, ``claude-policy-<s><suffix>``.
+#: With the notes folder and the floor file they decide what a turn may do:
+#: with one of them in another user's hands no message goes out
+#: (``policy_snapshot.foreign_file``).
+RULES_SUFFIXES = (
+    ".json",        # the turn's rules
+    ".own",         # the rights for a turn the session starts itself
+    ".lock",        # the lock around both
+    ".verify",      # set: the turn's sender is to be checked
+    ".notice",      # set: the turn is a notice's
+    ".turns",       # who ran the last turns
+    ".pins",        # the rights of running agents and tasks
+    ".triggers",    # the rights of scheduled prompts
+)
 
 _NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
 _NONBLOCK = getattr(os, "O_NONBLOCK", 0)
@@ -47,7 +77,11 @@ class NotOurs(OSError):
 
 
 def _ours(st: os.stat_result, uid: int | None) -> bool:
-    return st.st_uid == (_uid() if uid is None else uid) and not st.st_mode & 0o022
+    # Not with a second name (a hard link): that is another file of ours that
+    # somebody gave this name, one session's rights for another's. (None at
+    # all: replaced by its writer since it was opened, which is fine.)
+    return (st.st_uid == (_uid() if uid is None else uid) and not st.st_mode & 0o022
+            and st.st_nlink <= 1)
 
 
 def read(path, limit: int = -1, *, uid: int | None = None) -> bytes:
@@ -94,6 +128,19 @@ def write(path, data: str | bytes) -> None:
         raise
 
 
+def touch(path) -> None:
+    """An empty file of ours at *path*, or the one that is there, emptied.
+    Raises ``OSError`` when it is not ours; never waits on a pipe."""
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | _NOFOLLOW | _NONBLOCK, 0o600)
+    try:
+        st = _fstat(fd)
+        if not stat.S_ISREG(st.st_mode) or not _ours(st, None):
+            raise NotOurs(f"not this user's own: {path}")
+        os.ftruncate(fd, 0)
+    finally:
+        os.close(fd)
+
+
 def folder(path, *, create: bool = False) -> str:
     """``"ours"``, ``"missing"`` or ``"foreign"`` for the folder *path*.
     *create*: made (0700) when missing. One of ours with access for others
@@ -129,6 +176,86 @@ def foreign(path) -> bool:
     except (OSError, ValueError):
         return True
     return st.st_uid != _uid() or stat.S_ISLNK(st.st_mode)
+
+
+def drop_second_name(path) -> None:
+    """Remove *path* when it is only another name of a file of ours (a hard
+    link somebody made): the file keeps its own name. Best effort."""
+    try:
+        st = _lstat(path)
+        if stat.S_ISREG(st.st_mode) and st.st_uid == _uid() and st.st_nlink > 1:
+            os.unlink(path)
+    except (OSError, ValueError):
+        pass
+
+
+#: A write's temporary name (:func:`write`), and how old one must be to be
+#: a killed process' leftover.
+_TEMPORARY = re.compile(r"\.[0-9a-f]{16}\.tmp$")
+LEFTOVER_SECONDS = 3600.0
+
+
+def adopt(base, patterns=FAMILY) -> int:
+    """The daemon's start: what an older aipager left under *patterns* in
+    the folder *base*, and in the folders there, with the login's modes
+    (0664 with a umask of 002) becomes private, so that it is not refused
+    (:func:`read`); a killed write's leftover goes. Only what is ours: a
+    plain file with one name, a real folder. How many were narrowed."""
+    done = 0
+    for path in _matching(base, patterns):
+        if folder(path) == "ours":
+            done += sum(_narrow(p) for p in _matching(path, ("*",)))
+        else:
+            done += _narrow(path)
+    return done
+
+
+def remove_family(base, patterns=FAMILY) -> None:
+    """Uninstall: everything of ours under *patterns* in *base*, files,
+    sockets and the folders with the files in them. Best effort."""
+    for path in _matching(base, patterns):
+        try:
+            st = _lstat(path)
+            if st.st_uid != _uid():
+                continue
+            if stat.S_ISDIR(st.st_mode):
+                for inner in _matching(path, ("*",)):
+                    os.unlink(inner)
+                os.rmdir(path)
+            else:
+                os.unlink(path)
+        except OSError:
+            continue
+
+
+def _matching(base, patterns) -> list[Path]:
+    try:
+        names = sorted(os.listdir(base))
+    except OSError:
+        return []
+    return [Path(base) / n for n in names if any(fnmatch.fnmatchcase(n, p) for p in patterns)]
+
+
+def _narrow(path) -> bool:
+    try:
+        fd = os.open(path, os.O_RDONLY | _NOFOLLOW | _NONBLOCK)
+    except OSError:
+        return False            # a socket, a link, another user's
+    try:
+        st = _fstat(fd)
+        if not stat.S_ISREG(st.st_mode) or st.st_uid != _uid() or st.st_nlink > 1:
+            return False
+        if _TEMPORARY.search(str(path)) and time.time() - st.st_mtime > LEFTOVER_SECONDS:
+            os.unlink(path)
+            return False
+        if not st.st_mode & 0o077:
+            return False
+        os.fchmod(fd, 0o600)
+        return True
+    except OSError:
+        return False
+    finally:
+        os.close(fd)
 
 
 def warn_foreign(path) -> None:

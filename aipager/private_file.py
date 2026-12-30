@@ -13,15 +13,18 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from aipager import own_files
 from aipager._test_guard import check_write
 
 
 def write_private(target: Path, text: str, *, dir_mode: int | None = None) -> None:
     """Atomically replace *target* with *text* (UTF-8), mode 0600.
 
-    The temporary file beside it is created with ``O_EXCL``: a leftover
-    from a crash (or anything planted there, a symlink included) is
-    removed first and never written through. A missing parent folder is
+    The temporary file beside it has a new name for every write
+    (:func:`aipager.own_files.write`), so two processes that write at the
+    same moment each put their own whole file in place. The one name older
+    releases used, ``<name>.tmp``, is removed when one is left of ours (a
+    crash, a full disk; it can hold the bot token). A missing parent folder is
     created, with *dir_mode* when given. Raises ``OSError`` (and, under
     pytest, :class:`aipager._test_guard.RealHomeWriteError`)."""
     target = Path(target)
@@ -30,23 +33,10 @@ def write_private(target: Path, text: str, *, dir_mode: int | None = None) -> No
         target.parent.mkdir(parents=True, exist_ok=True)
     else:
         target.parent.mkdir(parents=True, exist_ok=True, mode=dir_mode)
-    tmp = target.with_name(target.name + ".tmp")
+    old = target.with_name(target.name + ".tmp")
     try:
-        os.unlink(tmp)
-    except FileNotFoundError:
+        if os.lstat(old).st_uid == os.getuid():
+            os.unlink(old)
+    except OSError:
         pass
-    data = memoryview(text.encode("utf-8"))
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    try:
-        try:
-            while data:
-                data = data[os.write(fd, data):]
-        finally:
-            os.close(fd)
-        os.replace(tmp, target)
-    except BaseException:
-        try:
-            os.unlink(tmp)
-        except OSError:
-            pass
-        raise
+    own_files.write(target, text)

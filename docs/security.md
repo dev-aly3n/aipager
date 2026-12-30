@@ -1000,29 +1000,42 @@ Inbound:
 
 **Another user of the same machine.** Without an instance folder,
 aipager's per-session files lie in `/tmp` under names other users of the
-machine can know: the notes, the rules, the rights for later turns, the
-status-line and reply files, the job links and the session sockets. So
-what lies there counts only when it is this user's own and no one else can
-write it; links are never followed, and every file is written under a new
-random name first and then put in place.
+machine can know: the notes, the rules and what lies beside them, the
+status-line and reply files, the job links and the session sockets. What is
+read there counts only when it is a file of this user's own with no second
+name (a hard link) that no one else can write; links are never followed.
+Content is written under a new random name and then put in place; empty
+marks and the lock are opened in place, with the same check.
 
 - A file or folder another user made first under such a name is neither
-  read nor written. Its session is held to the strictest rules, and
-  aipager's log names the place once.
+  read nor written. Its session is held to the strictest rules (every
+  session, when it is the file with the safety floor), and aipager's log
+  names the place once.
 - In an install with chat roles a message for that session is not sent:
   the chat says which file or folder is in the way. Remove it as its owner
   or as root, or start a session with another name. In an install without
-  roles the message goes out, since no rules hang on those files.
+  roles the message goes out, since no rules hang on those files. A turn
+  typed in the terminal is not announced like this; the log has the line.
 - Sessions of another user's aipager on the same machine are not listed
   as yours, and their session names are refused with a sentence.
-- A folder of your own that an older aipager left open to others is
-  closed to them (mode `0700`) at its next use.
+  `aipager uninstall` removes only your own files.
+- When the daemon starts, it closes files and folders of your own that an
+  older aipager left open to others (`0600`, `0700`). Between an update of
+  the program and that start, such a file is not used, which only makes
+  rules stricter for a moment.
 
-This does not hide that a session exists: the names in `/tmp` can be
-listed. Nor does it cover the control socket itself (see above), and
-another user can still take a name first, which stops that session until
-the file is gone. `XDG_RUNTIME_DIR` (set on most Linux systems with
-systemd) keeps the socket and what lies beside it in a folder of your own.
+What this does not cover:
+
+- **The control socket in `/tmp`.** Without `XDG_RUNTIME_DIR` (macOS, some
+  containers) another user can take the socket's name before the daemon
+  does and then gets every hook event, prompts and tool inputs included, or
+  send events of their own to it (see above). `XDG_RUNTIME_DIR` (set on
+  most Linux systems with systemd) keeps the socket and what lies beside it
+  in a folder of your own; elsewhere set `AIPAGER_SOCKET_PATH` to a path in
+  a folder only you can open.
+- The names themselves: that a session exists can be seen in `/tmp`.
+- Another user can still take a name first, which stops that session until
+  the file is gone.
 
 This means: the daemon is not a remote attack surface. A network-
 level attacker cannot reach it without a foothold on the host.

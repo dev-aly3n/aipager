@@ -411,8 +411,7 @@ def _hold_unread(session: str) -> None:
     """The mark could not be written (a full disk): leave an empty one in
     its place, which reads as one that cannot be read."""
     try:
-        os.close(os.open(_mark_path(session), os.O_WRONLY | os.O_CREAT | os.O_TRUNC
-                         | getattr(os, "O_NOFOLLOW", 0), 0o600))
+        own_files.touch(_mark_path(session))
     except OSError:
         clear_mark(session)  # never an older notice's
 

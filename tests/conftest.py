@@ -20,7 +20,9 @@ _HOME_AT_IMPORT = Path.home()
 #: A control file a test writes by hand has the same modes on every machine
 #: (022, as on CI). With a login's 002 it would be open to the group, and
 #: aipager refuses to read such a file (``aipager/own_files.py``).
-os.umask(0o022)
+#: ``AIPAGER_TEST_UMASK=002`` plays such a login: what fails then writes its
+#: files by hand.
+os.umask(int(os.environ.get("AIPAGER_TEST_UMASK", "022"), 8))
 
 # ── color-environment scrub — MUST run before any aipager import ──────
 #
@@ -606,10 +608,11 @@ def snapshot_guarded(roots=None, skip=None) -> dict[str, tuple[int, int]]:
     for root in roots:
         paths = [root, *root.rglob("*")] if root.is_dir() else [root]
         for p in paths:
-            # A left-out file's atomic write passes through "<name>.tmp"
-            # beside it (private_file.write_private, write_marker).
+            # A left-out file's atomic write passes through "<name>.tmp" or
+            # "<name>.<random>.tmp" beside it (own_files.write).
             if any(p == s or s in p.parents
-                   or (p.parent == s.parent and p.name == s.name + ".tmp")
+                   or (p.parent == s.parent and p.name.startswith(s.name + ".")
+                       and p.name.endswith(".tmp"))
                    for s in skip):
                 continue
             key = _stat_key(p)
@@ -1248,6 +1251,7 @@ def _isolate_session_tmp_files(tmp_path, monkeypatch):
     snap = lambda name: base / f"claude-policy-{name}.json"  # noqa: E731
     reply = lambda name: base / f"claude-reply-{name}.txt"  # noqa: E731
     monkeypatch.setattr("aipager.policy_snapshot.snapshot_path", snap)
+    monkeypatch.setattr("aipager.cli.daemon._adopt_leftovers", lambda *a, **k: None)
     monkeypatch.setattr("aipager.policy_snapshot.reply_context_path", reply)
     monkeypatch.setattr("aipager.dtach.enforce.reply_context_path", reply)
     downloads = base / "aipager-files"

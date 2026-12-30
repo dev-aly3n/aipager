@@ -127,9 +127,10 @@ def foreign_file(session_name: str) -> Path | None:
     made first (or a link stands for), or None. A message sent now would be
     held to the strictest rules, whoever wrote it: the daemon says so
     instead of sending it."""
-    for path in (notes_dir(session_name), snapshot_path(session_name),
-                 own_rights_path(session_name), lock_path(session_name),
-                 pins_dir(session_name), triggers_dir(session_name)):
+    rules = snapshot_path(session_name)
+    for path in (notes_dir(session_name), floor_path(),
+                 *(rules.with_suffix(suffix) for suffix in own_files.RULES_SUFFIXES)):
+        own_files.drop_second_name(path)
         if own_files.foreign(path):
             return path
     return None
@@ -2327,9 +2328,7 @@ def mark_verify_origin(session_name: str) -> None:
     if not session_name:
         return
     try:
-        fd = os.open(verify_flag_path(session_name),
-                     os.O_WRONLY | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
-        os.close(fd)
+        own_files.touch(verify_flag_path(session_name))
     except (OSError, ValueError):
         log.debug("could not flag %s for an origin check", session_name,
                   exc_info=True)
@@ -3409,7 +3408,8 @@ class snapshot_lock:
         try:
             self.fd = os.open(lock_path(self.session_name),
                               os.O_RDWR | os.O_CREAT
-                              | getattr(os, "O_NOFOLLOW", 0), 0o600)
+                              | getattr(os, "O_NOFOLLOW", 0)
+                              | getattr(os, "O_NONBLOCK", 0), 0o600)
         except (OSError, ValueError):
             return False
         deadline = time.monotonic() + max(0.0, self.timeout)
@@ -4613,11 +4613,12 @@ def clear_session_files(session_name: str, *, keep_triggers: bool = False) -> No
     clear_reply_context_file(session_name)
     clear_notes_dir(session_name)
     clear_turn_open(session_name)
-    try:
-        # After clear_turn_open, which records the end of a turn it closes.
-        (notes_dir(session_name) / TURN_ENDED_FILE).unlink(missing_ok=True)
-    except OSError:
-        pass
+    if _notes_folder(session_name):
+        try:
+            # After clear_turn_open, which records the end of a turn it closes.
+            (notes_dir(session_name) / TURN_ENDED_FILE).unlink(missing_ok=True)
+        except OSError:
+            pass
     clear_own_rights(session_name)
     clear_pins(session_name)
     from aipager.idle_notice import clear_mark, clear_turns

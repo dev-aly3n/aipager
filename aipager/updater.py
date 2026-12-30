@@ -241,8 +241,8 @@ def _unlink_quietly(path: Path) -> None:
 
 
 def _remove_tmp_sockets() -> None:
-    """Remove the daemon control socket, /tmp/claude-dtach-*.sock and
-    /tmp/claude-status-*.json — best-effort.
+    """Remove the daemon control socket and this user's session files in
+    /tmp (``own_files.FAMILY``) — best-effort.
 
     The control socket moved off /tmp to $XDG_RUNTIME_DIR, so this reads
     ``config.SOCKET_PATH`` rather than hardcoding a path that uninstall
@@ -263,7 +263,7 @@ def _remove_tmp_sockets() -> None:
     and updater is reachable from cold CLI paths that must not pay that
     cost just to print a help string.
     """
-    from aipager import instance
+    from aipager import instance, own_files
     from aipager.config import SOCKET_PATH
 
     _unlink_quietly(Path(SOCKET_PATH))
@@ -275,16 +275,9 @@ def _remove_tmp_sockets() -> None:
         # host with $XDG_RUNTIME_DIR set), not only when a genuine
         # pre-move leftover exists — it is a no-op when there is none.
         _unlink_quietly(Path("/tmp/aipager.sock"))
-    for p in Path(runtime_dir).glob("claude-dtach-*.sock"):
-        try:
-            p.unlink()
-        except OSError:
-            pass
-    for p in Path(runtime_dir).glob("claude-status-*.json"):
-        try:
-            p.unlink()
-        except OSError:
-            pass
+    # Only this user's: another account's aipager keeps its own there, and
+    # uninstall can run as root.
+    own_files.remove_family(Path(runtime_dir))
 
 
 def _uninstall_binary(installer: str | None) -> int:
@@ -333,8 +326,7 @@ def cmd_uninstall(args=None) -> int:
     console.print(f"  • aipager binary ({installer or 'no installer detected'})")
     for p in _USER_PATHS_TO_REMOVE:
         console.print(f"  • [path]{p}[/path]")
-    console.print("  • the daemon control socket, /tmp/claude-dtach-*.sock, "
-                  "/tmp/claude-status-*.json")
+    console.print("  • the daemon control socket and the session files in the temp folder")
     if is_macos:
         for p in _MACOS_PATHS_TO_REMOVE:
             console.print(f"  • [path]{p}[/path]")
@@ -417,7 +409,7 @@ def cmd_uninstall(args=None) -> int:
 
     # 3. Remove tmp sockets / statusline files
     _remove_tmp_sockets()
-    ui_ok("cleaned up /tmp sockets and statusline files")
+    ui_ok("cleaned up the sockets and session files")
 
     # 4. macOS service artifacts
     if is_macos:

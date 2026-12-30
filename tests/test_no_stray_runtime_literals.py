@@ -39,9 +39,6 @@ ALLOWED = {
     ("root_rule.py", "/tmp/claude-*"),
     # Uninstall removes a pre-XDG leftover socket (normal install only).
     ("updater.py", "/tmp/aipager.sock"),
-    # User-facing uninstall summary text (describes a normal install).
-    ("updater.py", "  • the daemon control socket, /tmp/claude-dtach-*.sock, "
-                   "/tmp/claude-status-*.json"),
     # The two hook binaries inline the control-socket rule (stdlib-only,
     # <5 ms); tests/test_hook_socket_path_precedence.py pins agreement.
     ("dtach/notify_hook.py", "/tmp/aipager.sock"),

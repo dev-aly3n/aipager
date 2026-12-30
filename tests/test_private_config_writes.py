@@ -16,6 +16,8 @@ import os
 import resource
 import signal
 import stat
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -135,6 +137,41 @@ def test_an_older_file_open_to_others_is_closed_at_its_next_write(folder, monkey
     assert stat.S_IMODE(path.stat().st_mode) == 0o666
     write()
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
+
+
+_WRITER = """
+import sys
+from pathlib import Path
+from aipager import private_file
+name, n = sys.argv[2], int(sys.argv[3])
+for i in range(n):
+    private_file.write_private(Path(sys.argv[1]), (name * 200_000) + "END")
+"""
+
+
+def test_two_writers_and_a_reader_see_whole_files_only(tmp_path):
+    """The daemon and ``aipager config`` can write at the same moment."""
+    target = tmp_path / "conf" / "aipager.yaml"
+    target.parent.mkdir()
+    target.write_text("aEND")
+    env = {**os.environ, "PYTHONPATH": str(Path(scope.__file__).parents[1])}
+    writers = [subprocess.Popen([sys.executable, "-c", _WRITER, str(target), who, "150"], env=env,
+                                stderr=subprocess.PIPE, text=True) for who in "ab"]
+    seen = 0
+    while any(w.poll() is None for w in writers):
+        text = target.read_text()
+        assert text.endswith("END") and len(set(text[:-3])) == 1
+        seen += 1
+    assert [(w.returncode, w.communicate()[1]) for w in writers] == [(0, ""), (0, "")]
+    assert seen and os.listdir(target.parent) == [target.name]
+
+
+def test_a_leftover_that_is_not_ours_stays(tmp_path, monkeypatch):
+    from aipager import private_file
+    d = tmp_path / "conf"
+    (d / "a.tmp").mkdir(parents=True)
+    private_file.write_private(d / "a", "x")
+    assert sorted(os.listdir(d)) == ["a", "a.tmp"]
 
 
 def test_a_config_that_is_a_link_is_read_and_written_as_before(folder, tmp_path):

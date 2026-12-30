@@ -256,32 +256,17 @@ def test_status_live_sessions_scan_the_instance_folder(monkeypatch, tmp_path):
 
 
 def test_updater_cleanup_stays_inside_the_instance(monkeypatch, tmp_path):
-    """Uninstall cleanup of an instance globs only its folder and never
-    the legacy /tmp socket. Path is replaced by a recorder, so nothing on
+    """Uninstall cleanup of an instance looks only in its folder and never
+    at the legacy /tmp socket. The remover is a recorder, so nothing on
     disk is touched even if the code regresses."""
-    from aipager import updater
+    from aipager import own_files, updater
     monkeypatch.setenv("AIPAGER_INSTANCE_DIR", str(tmp_path))
     monkeypatch.setattr("aipager.config.SOCKET_PATH", str(tmp_path / "aipager.sock"))
-    seen: list[tuple[str, str]] = []
-
-    class _Rec:
-        def __init__(self, p):
-            self.p = str(p)
-            seen.append(("path", self.p))
-
-        def glob(self, pattern):
-            seen.append(("glob", f"{self.p}/{pattern}"))
-            return []
-
-        def unlink(self, missing_ok=False):
-            seen.append(("unlink", self.p))
-
-    monkeypatch.setattr(updater, "Path", _Rec)
-    monkeypatch.setattr(updater, "_unlink_quietly", lambda p: seen.append(("unlink", p.p)))
+    looked, unlinks = [], []
+    monkeypatch.setattr(own_files, "remove_family", lambda base: looked.append(str(base)))
+    monkeypatch.setattr(updater, "_unlink_quietly", lambda p: unlinks.append(str(p)))
     updater._remove_tmp_sockets()
-    globs = [v for k, v in seen if k == "glob"]
-    assert globs == [f"{tmp_path}/claude-dtach-*.sock", f"{tmp_path}/claude-status-*.json"]
-    unlinks = [v for k, v in seen if k == "unlink"]
+    assert looked == [str(tmp_path)]
     assert unlinks == [str(tmp_path / "aipager.sock")]
 
 
