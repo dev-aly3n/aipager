@@ -169,6 +169,7 @@ def test_a_group_prompt_runs_with_the_group_role_not_the_dm_owner(
     assert note["bypass_safety"] is False
     assert note["confine_writes"] is True
     assert note["author_user_id"] == CARA
+    assert note["role_chat_id"] == GROUP  # where to look for a role that changes
 
 
 def test_a_dm_prompt_runs_with_the_dm_role(gbot, typed, run_async, order):

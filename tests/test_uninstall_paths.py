@@ -241,6 +241,12 @@ def test_the_list_is_shown_before_anything_is_removed(monkeypatch, capsys):
     assert str(data) in out and "rm -rf" not in out
 
 
+def test_what_scheduled_prompts_may_do_is_removed():
+    """Rights, not data: they lie in a folder uninstall otherwise keeps."""
+    assert (".local", "state", "aipager", "schedules") in _uninstall_lists()[
+        "_USER_PATHS_TO_REMOVE"]
+
+
 def test_nothing_kept_means_no_kept_section(monkeypatch, capsys):
     out = _uninstall(monkeypatch, capsys)
     assert "Kept" not in out and "rm -rf" not in out

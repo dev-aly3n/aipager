@@ -11,16 +11,17 @@ import importlib.util
 import json
 import os
 import shutil
+import socket
 import sys
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
-from aipager import own_files, peer_auth
+from aipager import own_files
 from aipager import policy_snapshot as ps
-from aipager.bot import live_reload, safety_notice, schedule_rights
-from aipager.dtach import enforce, notify_hook
+from aipager.bot import live_reload, schedule_rights
+from aipager.dtach import enforce
 from aipager.policy import load_policy
 from aipager.scope import Member, Scope
 
@@ -441,8 +442,62 @@ def test_a_lost_record_is_said_and_a_kept_one_is_not(tmp_path):
     assert "schedule_lost" not in info
 
 
-def test_the_chat_hears_why(monkeypatch, run_async):
-    from aipager import i18n
-    line = i18n.get("en").html(safety_notice.SCHEDULE_LOST)
-    assert "schedule it again" in line
-    assert peer_auth.SCHEDULE_NOT_SAVED_REASON and notify_hook._record_schedule
+def test_the_hook_tells_the_daemon(tmp_path, run_hook):
+    ps.write_merged_snapshot(R, {**ps.floor_snapshot(), "turn_origin": "terminal"})
+    t = tmp_path / "f.jsonl"
+    t.write_text(json.dumps({"type": "user", "isMeta": True, "turnOrigin": "scheduled",
+                             "message": {"role": "user", "content": T}}) + "\n")
+    call = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": "ls"},
+            "transcript_path": str(t), "cwd": kit.PROJECT, "session_id": "s1"}
+    with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as daemon:
+        daemon.bind(str(tmp_path / "no-daemon"))    # where run_hook sends its events
+        daemon.setblocking(False)
+
+        def blocked():
+            got = []
+            while True:
+                try:
+                    msg = json.loads(daemon.recv(1 << 20))
+                except BlockingIOError:
+                    return [m for m in got if m.get("hook_event_name") == "safety_blocked"]
+                got.append(msg)
+        assert '"deny"' in run_hook(call)
+        assert [m.get("schedule_lost") for m in blocked()] == [True]
+        record(R, rules=kit.member_rules())     # recorded, and still not allowed to
+        run_hook(call)
+        after = blocked()
+        assert after and all("schedule_lost" not in m for m in after)
+
+
+@pytest.mark.parametrize("lost", [True, False])
+def test_the_daemon_tells_the_chat(mk_bot, run_async, monkeypatch, lost):
+    from unittest.mock import AsyncMock
+
+    from aipager.dtach.hook_receiver import HookReceiver
+    from aipager.state import Status, TrackedSession
+    bot = mk_bot()
+    bot._app.bot.send_message = AsyncMock()
+    bot._maybe_update_bot_name = AsyncMock()
+    monkeypatch.setattr("aipager.dtach.inject.send_keys", AsyncMock(return_value=True))
+    monkeypatch.setattr("aipager.audit.append", lambda **k: None)
+    sess = TrackedSession(name="claude-x__g100", label="x", status=Status.BUSY)
+    sess.scope_chat_id = 999
+    bot.registry._sessions[sess.name] = sess
+    run_async(HookReceiver(bot.registry, bot.notify)._handle_datagram(json.dumps(
+        {"hook_event_name": "safety_blocked", "session": sess.name, "tool": "Bash",
+         "reason": "Bash is in this role's deny_tools",
+         "schedule_lost": lost}).encode(), spilled=0, wake_routing=[]))
+    text = bot._app.bot.send_message.await_args.args[1]
+    assert "Blocked by safety policy" in text
+    assert ("schedule it again" in text) is lost
+
+
+def test_an_author_whose_role_may_not_prompt_any_more_leaves_the_floor(monkeypatch):
+    """Whatever else that role may do."""
+    from dataclasses import replace
+    policy = load_policy()
+    role = replace(policy.get_role("owner"), can_prompt=False)
+    monkeypatch.setattr(type(policy), "get_role", lambda self, name: role)
+    record()
+    schedule_rights.hold_schedules(scopes(alice="owner"), policy, {S: GROUP})
+    assert not wide()
