@@ -564,12 +564,6 @@ def launch(name: str, claude_args: list[str] | None = None,
     except (OSError, ValueError) as e:
         return _cannot_start(session, e)
 
-    if not _goes_on(claude_args):
-        # Another conversation: what the one before had scheduled ended with
-        # its process, and so do its rights.
-        from aipager.policy_snapshot import clear_triggers
-        clear_triggers(f"claude-{name}")
-
     # Stale-socket cleanup: a socket file exists but nothing's behind it.
     if sock_path.exists():
         if not _inject.clear_dead_socket(sock):
@@ -579,6 +573,12 @@ def launch(name: str, claude_args: list[str] | None = None,
                 "the file and try again.")
             return 1
         console.print(f"  [muted](cleaned up stale socket {sock})[/muted]")
+
+    if not _goes_on(claude_args):
+        # Another conversation: what the one before had scheduled ended with
+        # its process, and so do its rights.
+        from aipager.policy_snapshot import clear_triggers
+        clear_triggers(f"claude-{name}")
 
     console.print(f"[step]→[/step] starting [path]{session}[/path]")
     if console.is_terminal:

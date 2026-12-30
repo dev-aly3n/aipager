@@ -828,6 +828,8 @@ def _fire_rights(session: str, text) -> tuple[dict, list[dict]]:
         if isinstance(text, str):   # else it could not be read: not known
             _cur["info"]["schedule_lost"] = True
         return safety_rules(floor_snapshot()), []
+    if rec["unknown"]:   # held to the strictest rules since the last start or reload
+        _cur["info"]["schedule_lost"] = True
     return rec["rules"], record_drivers(rec)
 
 

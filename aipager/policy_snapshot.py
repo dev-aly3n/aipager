@@ -2201,6 +2201,7 @@ def _fresh_turn_snapshot(
             base["reply_context"] = ""
             if outstanding:
                 snap = merge_snapshots([base, *outstanding])
+                snap["drivers"] = _drivers_of(outstanding)
             elif scheduled is not None:
                 snap = dict(base)
                 del snap["queued_at"]
@@ -2218,6 +2219,9 @@ def _fresh_turn_snapshot(
             merged["note_bodies"] = carried
             merged["scope_mode"] = current.get("scope_mode") is True
         merged["verify_origin"] = True
+        if outstanding:
+            # Whose rights these are, though which message it was is not known.
+            merged["drivers"] = _drivers_of(outstanding)
         return merged
     kept = snapshot_for_unattributed_prompt(current, outstanding, prompt_text)
     if kept is not None:
@@ -2237,6 +2241,8 @@ def _fresh_turn_snapshot(
         # or running named, as the consumed branch does (8.74).
         merged["note_bodies"] = carried
         merged["scope_mode"] = current.get("scope_mode") is True
+    if outstanding:
+        merged["drivers"] = _drivers_of(outstanding)
     return merged
 
 
@@ -4513,8 +4519,10 @@ def narrow_triggers(session_name: str, rules_for) -> int:
     for a part of somebody unknown, *user_id* is None. Returns how many
     records were narrowed. Never raises."""
     n = 0
+    if _trigger_folder(session_name) is None:
+        return 0
     try:
-        with snapshot_lock(session_name, timeout=5.0) as held:
+        with snapshot_lock(session_name, timeout=1.0) as held:
             if not held:
                 # Somebody holds it, or it is not ours: narrowed all the
                 # same, for what is written meanwhile can only be stricter

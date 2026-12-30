@@ -538,6 +538,62 @@ def test_a_message_from_another_session_names_its_people(tmp_path):
     assert [d["user_id"] for d in info["snapshot"]["drivers"]] == [ALICE]
 
 
+@pytest.mark.parametrize("text, want", [
+    ("[via Telegram · @alice · role:owner]\nanother wording", [ALICE]),
+    ("typed or not, no message says", [ALICE])], ids=["marked", "unmarked"])
+def test_a_message_that_matches_no_note_still_has_its_people(text, want):
+    """An owner's message whose text came out differently: what they
+    schedule in that turn must not be nobody's, or it is refused from the
+    next start on."""
+    note = {**OWNER, "author_user_id": ALICE, "role_chat_id": GROUP, "queued_at": 1.0,
+            "body": "x", "raw_text": "x", "scope_mode": True}
+    snap = ps.snapshot_for_prompt(R_, text, [note], [], turn_open=False)
+    assert [(d["user_id"], d["chat"]) for d in snap["drivers"]] == [(a, GROUP) for a in want]
+
+
+def test_a_message_that_joins_a_turn_unmatched_adds_its_people():
+    ps.write_merged_snapshot(R_, {**OWNER, "turn_origin": "telegram",
+                                  "drivers": [{"user_id": ALICE, "label": "", "role": ""}]})
+    note = {**kit.member_rules(), "author_user_id": BOB, "queued_at": 1.0, "body": "x",
+            "raw_text": "x"}
+    snap = ps.snapshot_for_prompt(R_, "[via Telegram · @bob · role:user]\nother", [note], [],
+                                  turn_open=True)
+    assert {d["user_id"] for d in snap["drivers"]} == {ALICE, BOB}
+
+
+def test_a_fire_beside_a_waiting_message_has_the_people_of_both():
+    ps.write_trigger(R_, T, OWNER, authors=(ALICE,), chats=[(ALICE, GROUP)])
+    note = {**OWNER, "author_user_id": BOB, "queued_at": 1.0, "body": "x", "raw_text": "x"}
+    snap = ps.snapshot_for_prompt(R_, T, [note], [], turn_open=False)
+    assert {d["user_id"] for d in snap["drivers"]} == {ALICE, BOB}
+
+
+def test_a_job_of_somebody_unknown_is_told_as_lost(tmp_path):
+    ps.write_trigger(R_, T, kit.member_rules(), unknown=True)
+    ps.write_merged_snapshot(R_, {**ps.floor_snapshot(), "turn_origin": "terminal"})
+    block, _rules, info = _fire(tmp_path)
+    assert block is not None and info.get("schedule_lost") is True
+
+
+def test_taking_over_waits_for_whoever_has_the_lock():
+    f = old_place()
+    real = ps.snapshot_lock
+
+    class Never(real):
+        def __enter__(self):
+            return False
+
+        def __exit__(self, *a):
+            return None
+    ps.snapshot_lock = Never
+    try:
+        assert ps.adopt_triggers() == 0
+    finally:
+        ps.snapshot_lock = real
+    assert f.exists() and wide()        # still read where it is
+    assert ps.adopt_triggers() == 1 and wide()
+
+
 # -- two at the same record ------------------------------------------------------------------
 
 def test_the_hook_and_the_daemon_take_turns(monkeypatch):
@@ -600,18 +656,27 @@ def test_which_terminal_starts_go_on_with_a_conversation(args, goes_on):
     assert launcher._goes_on(args) is goes_on
 
 
-@pytest.mark.parametrize("args, stays", [([], False), (["--resume", "abc"], True)])
-def test_a_terminal_start_forgets_the_conversation_before(monkeypatch, tmp_path, args, stays):
+@pytest.mark.parametrize("args, in_the_way, stays", [
+    ([], False, False), (["--resume", "abc"], False, True), ([], True, True)],
+    ids=["another", "goes-on", "a-session-that-hangs"])
+def test_a_terminal_start_forgets_the_conversation_before(monkeypatch, tmp_path, args,
+                                                          in_the_way, stays):
+    """Only once it is known that no session runs under the name."""
+    from unittest.mock import MagicMock
+
     from aipager.dtach import launcher
     monkeypatch.setattr(launcher, "_resolve_dtach", lambda: "/usr/bin/dtach")
     monkeypatch.setattr(launcher, "_dtach_works", lambda p: (True, ""))
     monkeypatch.setattr(launcher, "_claude_version", lambda *a: "")
+    monkeypatch.setattr(launcher, "_claude_version_diag", lambda: "")
     monkeypatch.setattr(launcher, "prepare_resume", lambda sid: (sid, 0))
+    monkeypatch.setattr(launcher.time, "sleep", lambda s: None)
+    monkeypatch.setattr(launcher.subprocess, "run",
+                        lambda *a, **k: MagicMock(returncode=0, stderr="", stdout=""))
     monkeypatch.setattr(launcher.instance, "dtach_sock_prefix",
                         lambda: f"{tmp_path}/claude-dtach-")
     (tmp_path / "claude-dtach-web.sock").touch()
-    # it stops at the socket, past what is looked at here
-    monkeypatch.setattr(launcher._inject, "_holders", lambda sock: [4242])
+    monkeypatch.setattr(launcher._inject, "_holders", lambda sock: [4242] if in_the_way else [])
     record()
     assert launcher.launch("web", args) == 1
     assert wide() is stays

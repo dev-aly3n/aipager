@@ -877,7 +877,7 @@ SCHEDULE_FULL_REASON = (
 SCHEDULE_NOT_SAVED_REASON = (
     "aipager could not save what this scheduled prompt may do, so it was not "
     "scheduled. Do not try it again in this turn; tell the user (the disk may "
-    "be full).")
+    "be full, or aipager was busy: later it may work).")
 
 SOFT_DENY_REASON = (
     "aipager is still checking who sent this message from another "
