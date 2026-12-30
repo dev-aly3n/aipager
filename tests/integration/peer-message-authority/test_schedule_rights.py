@@ -538,17 +538,33 @@ def test_a_message_from_another_session_names_its_people(tmp_path):
     assert [d["user_id"] for d in info["snapshot"]["drivers"]] == [ALICE]
 
 
-@pytest.mark.parametrize("text, want", [
-    ("[via Telegram · @alice · role:owner]\nanother wording", [ALICE]),
-    ("typed or not, no message says", [ALICE])], ids=["marked", "unmarked"])
-def test_a_message_that_matches_no_note_still_has_its_people(text, want):
+def test_a_message_that_matches_no_note_still_has_its_people():
     """An owner's message whose text came out differently: what they
     schedule in that turn must not be nobody's, or it is refused from the
     next start on."""
     note = {**OWNER, "author_user_id": ALICE, "role_chat_id": GROUP, "queued_at": 1.0,
             "body": "x", "raw_text": "x", "scope_mode": True}
+    text = "[via Telegram · @alice · role:owner]\nanother wording"
     snap = ps.snapshot_for_prompt(R_, text, [note], [], turn_open=False)
-    assert [(d["user_id"], d["chat"]) for d in snap["drivers"]] == [(a, GROUP) for a in want]
+    assert [(d["user_id"], d["chat"]) for d in snap["drivers"]] == [(ALICE, GROUP)]
+
+
+def test_what_is_typed_in_the_terminal_is_nobodys_who_waits(tmp_path, run_hook):
+    """The operator sets up a job in the terminal while a member's message
+    waits: the member has no part in it."""
+    waiting = {**kit.member_rules(), "author_user_id": BOB, "queued_at": 1.0, "body": "x",
+               "raw_text": "x"}
+    ps.write_merged_snapshot(R_, ps.snapshot_for_prompt(R_, "set it up", [waiting], [],
+                                                        turn_open=False))
+    t = tmp_path / "typed.jsonl"
+    t.write_text(json.dumps(kit.human_entry("set it up")) + "\n")
+    run_hook({"hook_event_name": "PreToolUse", "tool_name": "CronCreate",
+              "tool_input": {"cron": "1 * * * *", "prompt": T},
+              "transcript_path": str(t), "cwd": kit.PROJECT, "session_id": "s1"})
+    got = rec(R_)
+    assert got["authors"] == [] and got["unknown"] is False and wide(R_)
+    schedule_rights.hold_schedules(scopes(bob="user"), load_policy(), {R_: GROUP})
+    assert wide(R_)
 
 
 def test_a_message_that_joins_a_turn_unmatched_adds_its_people():

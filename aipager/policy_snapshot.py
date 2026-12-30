@@ -2201,7 +2201,6 @@ def _fresh_turn_snapshot(
             base["reply_context"] = ""
             if outstanding:
                 snap = merge_snapshots([base, *outstanding])
-                snap["drivers"] = _drivers_of(outstanding)
             elif scheduled is not None:
                 snap = dict(base)
                 del snap["queued_at"]
