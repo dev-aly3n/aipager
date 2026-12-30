@@ -1631,9 +1631,12 @@ def _answered_lately(sock_file: Path) -> bool:
 
 
 def _ps() -> str:
-    """Every process and its command line (a seam)."""
-    return subprocess.run(["ps", "-axo", "pid=,args="], capture_output=True, timeout=5,
-                          check=True).stdout.decode("utf-8", "replace")
+    """Every process and its whole command line (a seam). ``ps`` cuts lines
+    to ``COLUMNS`` or to the terminal it reads from: neither is given."""
+    env = {k: v for k, v in os.environ.items() if k != "COLUMNS"}
+    return subprocess.run(["ps", "-axww", "-o", "pid=,args="], stdin=subprocess.DEVNULL,
+                          capture_output=True, timeout=5, check=True,
+                          env=env).stdout.decode("utf-8", "replace")
 
 
 def _holders(sock: str) -> list[int] | None:
@@ -1647,11 +1650,18 @@ def _holders(sock: str) -> list[int] | None:
     except (OSError, subprocess.SubprocessError) as e:
         log.warning("could not ask ps who holds %s: %s", sock, e)
         return None
-    pids = []
+    pids, whole = [], False
     for line in lines:
         pid, _, args = line.strip().partition(" ")
-        if pid.isdigit() and sock in args and "dtach" in os.path.basename(args.split(" ")[0]):
+        if not pid.isdigit():
+            continue
+        whole = whole or int(pid) == os.getpid()
+        before, named, _rest = args.partition(sock)
+        if named and "dtach" in before:  # its path may hold a blank
             pids.append(int(pid))
+    if not whole:  # a list without this very process is no list
+        log.warning("ps did not list every process: who holds %s is not known", sock)
+        return None
     return pids
 
 

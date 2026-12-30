@@ -14,6 +14,7 @@ import os
 import shutil
 import socket
 import subprocess
+import sys
 
 import pytest
 
@@ -171,22 +172,24 @@ def test_never_one_a_process_holds(folder, monkeypatch, run_async):
 
 
 PS = """    1 /sbin/launchd
-  812 /opt/x/dtach -n {sock} -Ez bash -c claude
-  813 bash -c grep {sock}
+  812 /Users/Al Ice/venv/bin/dtach -n {sock} -Ez bash -c claude
+  813 grep {sock}
   900 /opt/x/dtach -n /tmp/claude-dtach-other.sock -Ez bash
+{me} python -m pytest
 """
 
 
 @pytest.mark.parametrize("said, holders", [
-    (PS, [812]), (PS.replace("812 /opt/x/dtach", "812 /opt/x/other"), []), ("", [])],
-    ids=["held", "nobody", "empty"])
+    (PS, [812]), (PS.replace("venv/bin/dtach", "venv/bin/other"), []),
+    (PS.replace("{me} ", "77 "), None), ("", None)],
+    ids=["held", "nobody", "without-ourselves", "empty"])
 def test_without_proc_ps_says_who_holds_it(folder, monkeypatch, said, holders):
     sock = _dead(folder, "web")
     monkeypatch.setattr(inject, "_has_proc", lambda: False)
-    monkeypatch.setattr(inject, "_ps", lambda: said.format(sock=sock))
+    monkeypatch.setattr(inject, "_ps", lambda: said.format(sock=sock, me=os.getpid()))
     assert inject._holders(str(sock)) == holders
-    assert inject.clear_dead_socket(str(sock)) is (not holders)
-    assert sock.exists() is bool(holders)
+    assert inject.clear_dead_socket(str(sock)) is (holders == [])
+    assert sock.exists() is (holders != [])
 
 
 @pytest.mark.parametrize("error", [FileNotFoundError("ps"),
@@ -203,12 +206,21 @@ def test_when_nobody_can_say_who_holds_it_the_file_stays(folder, monkeypatch, er
     assert sock.exists()
 
 
-def test_the_real_ps_can_be_read(monkeypatch):
-    monkeypatch.setattr(inject, "_has_proc", lambda: False)
+def test_the_real_ps_gives_whole_lines(monkeypatch, tmp_path):
+    """Long paths, a narrow terminal: a line cut before the socket's name
+    would say that nobody holds it."""
     if shutil.which("ps") is None:
         pytest.skip("no ps here")
-    assert str(os.getpid()) in inject._ps()
-    assert inject._holders("/nowhere/claude-dtach-x.sock") == []
+    monkeypatch.setattr(inject, "_has_proc", lambda: False)
+    monkeypatch.setenv("COLUMNS", "40")
+    name = "x" * 150 + os.urandom(8).hex()  # in nobody else's line
+    holder = subprocess.Popen([sys.executable, "-c", "input()", "bin/dtach", name],
+                              stdin=subprocess.PIPE)
+    try:
+        assert inject._holders(name) == [holder.pid]
+        assert inject._holders(os.urandom(8).hex()) == []
+    finally:
+        holder.communicate(b"\n", timeout=30)
 
 
 def test_a_session_started_there_meanwhile_is_left_alone(folder, running, monkeypatch):
