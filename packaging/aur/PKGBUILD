@@ -1,6 +1,6 @@
 # Maintainer: dev-aly3n <dev.aly3n@gmail.com>
 pkgname=aipager
-pkgver=1.10.10
+pkgver=1.10.11
 pkgrel=1
 pkgdesc="Telegram remote-control daemon for Claude Code CLI sessions"
 arch=('any')
@@ -35,7 +35,7 @@ optdepends=(
   'faster-whisper: optional voice input transcription'
 )
 source=("https://files.pythonhosted.org/packages/source/${pkgname:0:1}/${pkgname}/${pkgname}-${pkgver}.tar.gz")
-sha256sums=('e3deef01a5d6dedf557a50adbd511a79c8d683747750b9ea9c0b38e19e324930')
+sha256sums=('ca43c64b11bf09d4c2efae7e7d0cabe3344e740c6652743e6afbba138053bcc2')
 
 build() {
   cd "${pkgname}-${pkgver}"
