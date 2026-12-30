@@ -25,6 +25,7 @@ class Claude:
         self.env = env
         self.mono0 = time.monotonic()
         self.t = 0.0
+        self.pinned = set()
         self.opened = None
         self.readable = True
         self.waiting_for = "permission prompt"
@@ -36,6 +37,18 @@ class Claude:
     # the seams
     def mono(self):
         return self.mono0 + self.t
+
+    def pin(self):
+        """The stamps aipager just made with the real clock become this
+        clock's: how long the machine took between two lines of a test is
+        nothing Claude Code or aipager did."""
+        for perm in self.env.rig.sess.open_prompts():
+            info = perm.get("tool_info") or {}
+            for where, key in ((info.get("order") or {}, "arrived"),
+                               (info.get("order") or {}, "timed_out_at"), (info, "rm_called")):
+                if where.get(key) and (id(perm), key) not in self.pinned:
+                    self.pinned.add((id(perm), key))
+                    where[key] = self.mono()
 
     def wall(self):
         return WALL0 + self.t
@@ -105,6 +118,12 @@ def _env(card, mk_bot, monkeypatch, run_async, tmp_path, wall):
     async def _list():
         return [S]
     monkeypatch.setattr("aipager.dtach.inject.list_sessions", _list)
+    for of, name in ((env, "rm"), (env.rig, "timeout")):
+        def then_pin(*a, _real=getattr(of, name), **kw):
+            out = _real(*a, **kw)
+            c.pin()
+            return out
+        setattr(of, name, then_pin)
     return env
 
 

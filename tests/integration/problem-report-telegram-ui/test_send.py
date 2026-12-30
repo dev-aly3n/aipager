@@ -195,7 +195,7 @@ def _gated(h):
     return fake, gate
 
 
-async def _wait(pred, timeout=5.0):
+async def _wait(pred, timeout=60.0):
     loop = asyncio.get_running_loop()
     end = loop.time() + timeout
     while loop.time() < end and not pred():
@@ -265,6 +265,11 @@ def test_send_runs_in_worker_thread(bot, drive, h, run_async, net):
     assert net.threads and all(t is not loop_thread for t in net.threads)
 
 
+#: The send is held until the test opens its gate, so an answer that comes at
+#: all came meanwhile; the limit only ends a loop that hangs.
+HELD = 60.0
+
+
 def test_loop_stays_responsive_during_send(bot, drive, h, run_async, use_net):
     """While Sentry holds the send open, the next update (here /help in
     the owner DM, delivered after the Send tap's handler returned, as
@@ -277,10 +282,10 @@ def test_loop_stays_responsive_during_send(bot, drive, h, run_async, use_net):
         cid, mid = await _open(bot, d, h)
         try:
             await asyncio.wait_for(d.tap("_:rp:send", chat=cid, message_id=mid,
-                                         wait_outcome=False), 2.0)
+                                         wait_outcome=False), HELD)
             await _wait(lambda: len(fake.posts) >= 1)
             before = len(bot.tg.sent(h.OWNER))
-            await asyncio.wait_for(d.command("/help"), 2.0)
+            await asyncio.wait_for(d.command("/help"), HELD)
             answered = len(bot.tg.sent(h.OWNER)) - before
             still_pending = not gate.is_set() and h.SENDING in bot.tg.text_of(cid, mid)
         finally:
