@@ -34,13 +34,13 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
 
 from aipager import perm_modes
 from aipager._test_guard import check_write
+from aipager.private_file import write_private
 from aipager.config import KEEP_FINISHED_CARD
 
 log = logging.getLogger(__name__)
@@ -123,17 +123,14 @@ def _ensure_loaded() -> dict[str, object]:
 
 
 def _save_raw(store: dict[str, object]) -> None:
-    """Atomic write: temp file + ``os.replace`` (mirrors
-    ``policy_snapshot.write_snapshot``) — a daemon restart mid-write never
+    """Atomic write, private from the first byte
+    (:func:`aipager.private_file.write_private`) — a daemon restart mid-write never
     observes a torn file. Best-effort: a write failure is logged, not
     raised, so a read-only filesystem can't crash a prompt handler.
     """
     check_write(_PREFERENCES_PATH)
     try:
-        _PREFERENCES_PATH.parent.mkdir(parents=True, exist_ok=True)
-        tmp = _PREFERENCES_PATH.with_suffix(_PREFERENCES_PATH.suffix + ".tmp")
-        tmp.write_text(json.dumps(store, indent=2, sort_keys=True), encoding="utf-8")
-        os.replace(tmp, _PREFERENCES_PATH)
+        write_private(_PREFERENCES_PATH, json.dumps(store, indent=2, sort_keys=True))
     except OSError:
         log.warning("could not write %s", _PREFERENCES_PATH, exc_info=True)
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 
 import pytest
 
@@ -102,12 +103,12 @@ def test_atomic_write_via_os_replace(tmp_path, monkeypatch):
     path = tmp_path / "preferences.json"
     monkeypatch.setattr(prefs, "_PREFERENCES_PATH", path)
     calls = []
-    real_replace = prefs.os.replace
+    real_replace = os.replace
 
     def _spy(src, dst):
         calls.append((str(src), str(dst)))
         return real_replace(src, dst)
-    monkeypatch.setattr(prefs.os, "replace", _spy)
+    monkeypatch.setattr(os, "replace", _spy)
     prefs.set_preference(42, "layout", "replace")
     assert calls and calls[0][0].endswith(".tmp")
     assert calls[0][1] == str(path)

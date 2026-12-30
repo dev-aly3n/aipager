@@ -18,7 +18,6 @@ import hashlib
 import itertools
 import json
 import logging
-import os
 import time
 import weakref
 from collections import deque
@@ -32,6 +31,7 @@ from aipager import agent_tree as _agent_tree
 from aipager import bg_shells as _bg_shells
 from aipager import perm_modes as _perm_modes
 from aipager._test_guard import check_write
+from aipager.private_file import write_private
 from aipager import prompt_stack as _prompt_stack
 from aipager.open_prompt import (
     snapshot as snapshot_open_prompt, validate as validate_open_prompt,
@@ -5472,13 +5472,10 @@ class SessionRegistry:
         state_file = Path(SESSION_STATE_FILE)
         check_write(state_file)
         state_file.parent.mkdir(parents=True, exist_ok=True)
-        tmp = state_file.with_suffix(".tmp")
         try:
-            tmp.write_text(json.dumps(data, indent=2))
-            os.rename(tmp, state_file)  # atomic on Linux
+            write_private(state_file, json.dumps(data, indent=2))  # it holds prompts
         except OSError:
             log.exception("Failed to save session state")
-            tmp.unlink(missing_ok=True)
         self._shown_saved = shown_saved
 
     def _shown_moved(self) -> bool:

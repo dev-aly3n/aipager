@@ -40,11 +40,11 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import time
 from pathlib import Path
 
 from aipager._test_guard import check_write
+from aipager.private_file import write_private
 
 log = logging.getLogger(__name__)
 
@@ -132,9 +132,9 @@ def save_if_dirty(*, path=None, force: bool = False) -> bool:
     ``config.FLOOD_STATE_VOLUME_REFRESH_SECONDS`` instead: the rolling hour
     `aipager status` shows is at most a minute old while a chat is busy.
 
-    Atomic: ``tmp.write_text`` then ``os.replace``, the same shape
-    ``SessionRegistry.save`` and both signal writers use, so a reader in
-    another process never sees a half-written document.
+    Atomic and private from the first byte
+    (:func:`aipager.private_file.write_private`), so a reader in another
+    process never sees a half-written document.
     """
     global _dirty, _last_write_at, _volume
 
@@ -148,15 +148,11 @@ def save_if_dirty(*, path=None, force: bool = False) -> bool:
     target = _path(path)
     check_write(target)
     try:
-        target.parent.mkdir(parents=True, exist_ok=True)
-        tmp = target.with_name(target.name + ".tmp")
         # `allow_nan=False`: a non-finite value anywhere in the document
         # raises here rather than being written as the bare `NaN` literal
         # that `read` would then have to discard the whole file over. One
         # unwritten diagnostic beats a file that poisons the next start.
-        tmp.write_text(json.dumps(_document(), indent=2, allow_nan=False),
-                       encoding="utf-8")
-        os.replace(tmp, target)
+        write_private(target, json.dumps(_document(), indent=2, allow_nan=False))
     except OSError:
         log.debug("could not write the flood state file %s", target,
                   exc_info=True)

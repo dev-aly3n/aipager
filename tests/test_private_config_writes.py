@@ -20,7 +20,8 @@ from pathlib import Path
 
 import pytest
 
-from aipager import own_files, peer_auth, scope, self_update, session_store
+from aipager import own_files, peer_auth, preferences, scope, self_update, session_store
+from aipager.bot import flood_state
 from aipager.dtach import bg_jobs, model_switch_marker, typing_gate
 from aipager.wizard import draft
 
@@ -51,6 +52,22 @@ def _team(path):
     return lambda: dump_team(Team(group_id=-100, users={1: user}), path)
 
 
+def _sessions(path, m):
+    from aipager.state import SessionRegistry
+    m.setattr("aipager.state.SESSION_STATE_FILE", path)
+    registry = SessionRegistry()
+    registry.get_or_create(S).last_prompt = LONG
+    return registry.save
+
+
+def _flood(path, m):
+    m.setattr(flood_state, "_document", lambda: {"t": LONG})
+    return lambda: flood_state.save_if_dirty(path=path, force=True)
+
+
+#: These say it in the log (or by their answer) and go on.
+QUIET = {"the chats' settings", "the sessions", "the flood state"}
+
 #: name -> (file name, the write): what raises when it cannot be written.
 PRIVATE = {
     "aipager.yaml": lambda d, m: (d / "aipager.yaml", lambda: scope._atomic_write_yaml(
@@ -62,6 +79,11 @@ PRIVATE = {
                                         (d / "draft.json", lambda: draft.save_draft({"t": LONG})))[1],
     "a session's description": lambda d, m: (d / "SESSION.md", lambda: session_store.write_private(
         d / "SESSION.md", LONG)),
+    "the chats' settings": lambda d, m: (
+        m.setattr(preferences, "_PREFERENCES_PATH", d / "preferences.json"),
+        (d / "preferences.json", lambda: preferences._save_raw({"1": {"t": LONG}})))[1],
+    "the sessions": lambda d, m: (d / "sessions.json", _sessions(d / "sessions.json", m)),
+    "the flood state": lambda d, m: (d / "flood.json", _flood(d / "flood.json", m)),
     "the update marker": lambda d, m: (
         m.setattr(self_update, "UPDATE_MARKER_PATH", str(d / "marker.json")),
         (d / "marker.json", lambda: self_update.write_marker({"t": LONG})))[1],
@@ -89,7 +111,7 @@ def test_a_private_file_is_ours_alone(folder, monkeypatch, what):
 def test_a_full_disk_leaves_the_old_file_and_no_other(folder, monkeypatch, what):
     path, write = PRIVATE[what](folder, monkeypatch)
     path.write_text("old")
-    with pytest.raises(OSError), full_disk():
+    with contextlib.nullcontext() if what in QUIET else pytest.raises(OSError), full_disk():
         write()
     assert path.read_text() == "old" and os.listdir(folder) == [path.name]
 
@@ -104,6 +126,15 @@ def test_what_an_older_aipager_left_is_gone_after_the_next_write(folder, monkeyp
     tmp.symlink_to(victim) if left == "link" else tmp.write_text("the token, half")
     write()
     assert os.listdir(folder) == [path.name] and victim.read_text() == "mine"
+
+
+@pytest.mark.parametrize("what", PRIVATE)
+def test_an_older_file_open_to_others_is_closed_at_its_next_write(folder, monkeypatch, what):
+    path, write = PRIVATE[what](folder, monkeypatch)
+    path.write_text("{}")
+    assert stat.S_IMODE(path.stat().st_mode) == 0o666
+    write()
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
 
 
 def test_a_config_that_is_a_link_is_read_and_written_as_before(folder, tmp_path):
@@ -153,7 +184,8 @@ def test_a_cut_off_receipt_is_not_called_written(monkeypatch, tmp_path):
     assert json.loads(own_files.read(store / name))["driver"]["labels"] == [LONG]
 
 
-@pytest.mark.parametrize("module", ["scope", "team", "wizard/draft", "session_store", "self_update"])
+@pytest.mark.parametrize("module", ["scope", "team", "wizard/draft", "session_store", "self_update",
+                                    "state", "preferences", "bot/flood_state"])
 def test_these_writers_leave_it_to_the_private_one(module):
     text = (Path(scope.__file__).parent / f"{module}.py").read_text(encoding="utf-8")
     assert "tmp.write_text(" not in text and "os.O_TRUNC" not in text
