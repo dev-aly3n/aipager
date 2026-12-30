@@ -18,7 +18,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from aipager import own_files
+from aipager import own_files, peer_auth
 from aipager import policy_snapshot as ps
 from aipager.bot import live_reload, schedule_rights
 from aipager.dtach import enforce, notify_hook
@@ -146,9 +146,9 @@ def test_a_name_that_is_no_name_reaches_no_folder(name):
 
 
 @pytest.mark.parametrize("raw", [b"{", b"\xff\xfe", b"[]", b'{"rules": 1}', b"x" * 70000,
-                                 json.dumps({"rules": OWNER, "x": "y" * 70000}).encode(),
-                                 b'{"rules": {"bypass_safety": "yes"}}'])
-def test_a_damaged_record_gives_nothing(raw):
+                                 b'{"rules": {"bypass_safety": "yes"}}',
+                                 json.dumps({"rules": OWNER}).encode() + b" " * 70000])
+def test_a_damaged_record_gives_nothing(raw):  # the last one is whole, but too big to be ours
     record()
     f = ps.triggers_dir(S) / ps._trigger_name(T)
     f.write_bytes(raw)
@@ -479,6 +479,65 @@ def test_the_people_behind_a_message_from_another_session(receipts, joins, want)
     assert [d["user_id"] for d in enforce._people_behind(receipts, joins)] == want
 
 
+def test_one_unknown_part_is_enough():
+    ps.write_trigger(S, T, OWNER, authors=(ALICE,), chats=[(ALICE, GROUP)])
+    ps.write_trigger(S, T, OWNER, unknown=True)
+    ps.write_trigger(S, T, OWNER, authors=(ALICE,), chats=[(ALICE, GROUP)])
+    assert rec()["unknown"] is True
+    assert [d["user_id"] for d in ps.record_drivers(rec())] == [ALICE, None]
+
+
+def test_lowered_here_an_older_record_does_not_look_elsewhere_at_all():
+    """Not even for what is stricter there: the session's chat decides."""
+    record(rules=kit.member_rules())
+    sc = scopes(alice="user", alice2="read_only")
+    hold(sc)
+    now = [r for r in schedule_rights.rules_now(sc, load_policy(), GROUP, ALICE, rec())]
+    assert len(now) == 1
+
+
+def test_a_second_fire_in_the_same_turn_adds_its_people(tmp_path):
+    """Claude Code runs a fire that waited with no prompt event of its own."""
+    other = "and the other job"
+    ps.write_trigger(R_, T, OWNER, authors=(ALICE,), chats=[(ALICE, GROUP)])
+    ps.write_trigger(R_, other, OWNER, authors=(BOB,), chats=[(BOB, GROUP)])
+    t = tmp_path / "two.jsonl"
+    t.write_text("")
+    snap = _pick_up()
+    snap["turn_start_size"] = 0
+    ps.write_merged_snapshot(R_, snap)
+    t.write_text("".join(json.dumps({
+        "type": "user", "isMeta": True, "turnOrigin": "scheduled",
+        "message": {"role": "user", "content": text}}) + "\n" for text in (T, other)))
+    data = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": "ls"},
+            "transcript_path": str(t), "cwd": kit.PROJECT, "session_id": "s1", "session": R_}
+    _block, _rules, info = enforce.decide_full(data)
+    assert {ALICE, BOB} <= {d["user_id"] for d in info["snapshot"]["drivers"]}
+
+
+def test_a_fire_whose_text_cannot_be_read_is_not_called_lost():
+    enforce._cur = {"rules": None, "info": {}, "read_only": False}
+    rules, who = enforce._fire_rights(S, None)
+    assert rules["bypass_safety"] is False and who == []
+    assert enforce._cur["info"] == {}
+
+
+def test_a_message_from_another_session_names_its_people(tmp_path):
+    peer_auth.write_receipt(
+        sender_session=kit.SENDER, chain=[{"pid": kit.SENDER_PID, "start": kit.SENDER_START}],
+        message=kit.BODY, rules=OWNER, turn_origin="telegram",
+        driver={"class": "owner", "labels": ["@alice"]}, via=None, sender_chat=None,
+        authors=[ALICE])
+    text = kit.envelope_text()
+    snap = ps.snapshot_for_prompt(R_, text, [], [], envelope=peer_auth.parse_envelope(text))
+    ps.write_merged_snapshot(R_, snap)
+    t = kit.write_transcript(tmp_path / "p.jsonl", [kit.peer_entry()])
+    data = {**kit.pretool(t, "Bash", {"command": "ls"}), "session": R_}
+    _block, _rules, info = enforce.decide_full(data)
+    assert info["snapshot"]["peer"]["status"] == "verified"
+    assert [d["user_id"] for d in info["snapshot"]["drivers"]] == [ALICE]
+
+
 # -- two at the same record ------------------------------------------------------------------
 
 def test_the_hook_and_the_daemon_take_turns(monkeypatch):
@@ -499,10 +558,18 @@ def test_the_hook_and_the_daemon_take_turns(monkeypatch):
 
 # -- a folder that is hard to look at -----------------------------------------------------------
 
-def test_a_file_that_goes_while_the_daemon_looks_hides_no_session():
+def test_a_file_that_goes_while_the_daemon_looks_hides_no_session(monkeypatch):
     record()
-    os.symlink("/nowhere", ps.triggers_dir(S) / "x.json")
     record("claude-b")
+    gone = ps.triggers_dir(S) / "x.json"
+    gone.write_text("{}")
+    real = os.lstat
+
+    def lstat(path, *a, **kw):
+        if Path(path) == gone:
+            raise FileNotFoundError(path)
+        return real(path, *a, **kw)
+    monkeypatch.setattr(ps, "_lstat", lstat)
     assert set(ps.scheduled_sessions()) == {S, "claude-b"}
     hold(scopes(bob="owner"))
     assert not wide()

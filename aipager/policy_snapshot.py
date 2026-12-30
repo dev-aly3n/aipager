@@ -4591,6 +4591,9 @@ def adopt_triggers() -> int:
     return n
 
 
+_lstat = os.lstat  # a seam
+
+
 def scheduled_sessions() -> dict[str, float]:
     """Every session with recorded prompts, and when one was last written
     (wall clock). One that cannot be looked at closely counts as written
@@ -4606,16 +4609,10 @@ def scheduled_sessions() -> dict[str, float]:
                 continue
         except ValueError:
             continue
-        times = []
         try:
-            for f in [d, *d.iterdir()]:
-                try:
-                    times.append(os.lstat(f).st_mtime)
-                except OSError:
-                    continue  # written anew at this moment
+            out[d.name] = max(_lstat(f).st_mtime for f in [d, *d.iterdir()])
         except OSError:
-            times = []
-        out[d.name] = max(times, default=time.time())
+            out[d.name] = time.time()  # one was written anew at this moment
     return out
 
 
