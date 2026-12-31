@@ -763,6 +763,7 @@
 {"k": "resume.state.unknown", "src": "50d8b4a9", "v": "tidak diketahui"}
 {"k": "resume.tap", "src": "c118e3b9", "v": "Ketuk tombol di bawah untuk melanjutkan."}
 {"k": "resume.title", "src": "d5cecda8", "v": {"other": "📚 <b>Sesi sebelumnya</b> (total {n})"}}
+{"k": "route.already_stopped", "src": "fc696dbd", "v": "<b>{session}</b> sudah dihentikan."}
 {"k": "route.btn.resume", "src": "2db3fd81", "v": "🔁 Lanjutkan"}
 {"k": "route.btn.resume_label", "src": "5a3f876a", "v": "▶️ Lanjutkan {session}"}
 {"k": "route.cant_clear_busy", "src": "cf8384cd", "v": "⚠️ Percakapan tidak bisa dihapus saat sesi sedang bekerja"}

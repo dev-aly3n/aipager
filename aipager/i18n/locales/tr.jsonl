@@ -763,6 +763,7 @@
 {"k": "resume.state.unknown", "src": "50d8b4a9", "v": "bilinmiyor"}
 {"k": "resume.tap", "src": "c118e3b9", "v": "Devam ettirmek için aşağıdaki bir düğmeye dokun."}
 {"k": "resume.title", "src": "d5cecda8", "v": {"one": "📚 <b>Önceki oturumlar</b> (toplam {n})", "other": "📚 <b>Önceki oturumlar</b> (toplam {n})"}}
+{"k": "route.already_stopped", "src": "fc696dbd", "v": "<b>{session}</b> zaten durduruldu."}
 {"k": "route.btn.resume", "src": "2db3fd81", "v": "🔁 Devam ettir"}
 {"k": "route.btn.resume_label", "src": "5a3f876a", "v": "▶️ Devam ettir: {session}"}
 {"k": "route.cant_clear_busy", "src": "cf8384cd", "v": "⚠️ Oturum çalışırken konuşma temizlenemez"}

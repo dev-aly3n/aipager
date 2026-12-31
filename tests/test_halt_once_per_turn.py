@@ -240,3 +240,20 @@ def test_a_second_block_is_audited_but_not_halted(world, run_async, monkeypatch,
     assert audited == [REASON, REASON]
     assert escapes(w) == 2
     _new_turn_untouched(w)
+
+
+def test_a_stop_command_for_a_stopped_turn_says_so(world, run_async, mk_update):
+    """/stop while the Stop (or a safety stop) of this very turn runs: one
+    short sentence, never silence; the next turn is not touched."""
+    from aipager import i18n
+    from aipager.bot.handlers import ALREADY_STOPPED
+    w = world
+    w.bot.registry.last_active_session = w.sess.name
+    w.sess.stopped_entries = w.sess.turn_entries        # a Stop of it runs
+    update = mk_update("/stop")
+    w.sess.scope_chat_id = update.effective_chat.id
+    run_async(w.bot._handle_stop_cmd(update, None))
+    texts = [c.args[0] for c in update.message.reply_text.await_args_list]
+    assert texts == [i18n.get("en").html(ALREADY_STOPPED, session="web")]
+    assert texts == ["<b>web</b> is already stopped."]
+    assert escapes(w) == 0 and w.sess.status is Status.BUSY

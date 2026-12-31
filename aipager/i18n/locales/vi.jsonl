@@ -763,6 +763,7 @@
 {"k": "resume.state.unknown", "src": "50d8b4a9", "v": "không rõ"}
 {"k": "resume.tap", "src": "c118e3b9", "v": "Chạm vào một nút bên dưới để tiếp tục."}
 {"k": "resume.title", "src": "d5cecda8", "v": {"one": "📚 <b>Các phiên trước</b> (tổng {n})", "other": "📚 <b>Các phiên trước</b> (tổng {n})"}}
+{"k": "route.already_stopped", "src": "fc696dbd", "v": "<b>{session}</b> đã dừng rồi."}
 {"k": "route.btn.resume", "src": "2db3fd81", "v": "🔁 Tiếp tục"}
 {"k": "route.btn.resume_label", "src": "5a3f876a", "v": "▶️ Tiếp tục {session}"}
 {"k": "route.cant_clear_busy", "src": "cf8384cd", "v": "⚠️ Không thể xóa cuộc trò chuyện khi phiên đang làm việc"}

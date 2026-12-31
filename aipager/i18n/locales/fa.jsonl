@@ -763,6 +763,7 @@
 {"k": "resume.state.unknown", "src": "50d8b4a9", "v": "نامعلوم"}
 {"k": "resume.tap", "src": "c118e3b9", "v": "برای ادامه، یکی از دکمه‌های زیر را بزنید."}
 {"k": "resume.title", "src": "d5cecda8", "v": {"one": "📚 <b>سشن‌های قبلی</b> ({n} سشن)", "other": "📚 <b>سشن‌های قبلی</b> ({n} سشن)"}}
+{"k": "route.already_stopped", "src": "fc696dbd", "v": "<b>{session}</b> قبلاً متوقف شده است."}
 {"k": "route.btn.resume", "src": "2db3fd81", "v": "🔁 ادامه"}
 {"k": "route.btn.resume_label", "src": "5a3f876a", "v": "▶️ ادامه {session}"}
 {"k": "route.cant_clear_busy", "src": "cf8384cd", "v": "⚠️ وقتی سشن در حال کار است نمی‌شود گفتگو را پاک کرد"}

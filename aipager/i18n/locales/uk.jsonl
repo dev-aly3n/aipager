@@ -763,6 +763,7 @@
 {"k": "resume.state.unknown", "src": "50d8b4a9", "v": "невідомо"}
 {"k": "resume.tap", "src": "c118e3b9", "v": "Натисни кнопку нижче, щоб продовжити."}
 {"k": "resume.title", "src": "d5cecda8", "v": {"few": "📚 <b>Попередні сесії</b> (усього {n})", "many": "📚 <b>Попередні сесії</b> (усього {n})", "one": "📚 <b>Попередні сесії</b> (усього {n})", "other": "📚 <b>Попередні сесії</b> (усього {n})"}}
+{"k": "route.already_stopped", "src": "fc696dbd", "v": "<b>{session}</b> вже зупинена."}
 {"k": "route.btn.resume", "src": "2db3fd81", "v": "🔁 Продовжити"}
 {"k": "route.btn.resume_label", "src": "5a3f876a", "v": "▶️ Продовжити {session}"}
 {"k": "route.cant_clear_busy", "src": "cf8384cd", "v": "⚠️ Не можна очистити розмову, поки сесія працює"}

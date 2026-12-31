@@ -763,6 +763,7 @@
 {"k": "resume.state.unknown", "src": "50d8b4a9", "v": "inconnu"}
 {"k": "resume.tap", "src": "c118e3b9", "v": "Touchez un bouton ci-dessous pour reprendre."}
 {"k": "resume.title", "src": "d5cecda8", "v": {"many": "📚 <b>Sessions précédentes</b> ({n} au total)", "one": "📚 <b>Sessions précédentes</b> ({n} au total)", "other": "📚 <b>Sessions précédentes</b> ({n} au total)"}}
+{"k": "route.already_stopped", "src": "fc696dbd", "v": "<b>{session}</b> est déjà arrêtée."}
 {"k": "route.btn.resume", "src": "2db3fd81", "v": "🔁 Reprendre"}
 {"k": "route.btn.resume_label", "src": "5a3f876a", "v": "▶️ Reprendre {session}"}
 {"k": "route.cant_clear_busy", "src": "cf8384cd", "v": "⚠️ Impossible d'effacer la conversation pendant que la session travaille"}

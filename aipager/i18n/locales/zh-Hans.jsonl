@@ -763,6 +763,7 @@
 {"k": "resume.state.unknown", "src": "50d8b4a9", "v": "未知"}
 {"k": "resume.tap", "src": "c118e3b9", "v": "点按下方按钮即可恢复。"}
 {"k": "resume.title", "src": "d5cecda8", "v": {"other": "📚 <b>以前的会话</b>（共 {n} 个）"}}
+{"k": "route.already_stopped", "src": "fc696dbd", "v": "<b>{session}</b> 已经停止了。"}
 {"k": "route.btn.resume", "src": "2db3fd81", "v": "🔁 恢复"}
 {"k": "route.btn.resume_label", "src": "5a3f876a", "v": "▶️ 恢复 {session}"}
 {"k": "route.cant_clear_busy", "src": "cf8384cd", "v": "⚠️ 会话正在工作，无法清空对话"}

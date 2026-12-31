@@ -763,6 +763,7 @@
 {"k": "resume.state.unknown", "src": "50d8b4a9", "v": "알 수 없음"}
 {"k": "resume.tap", "src": "c118e3b9", "v": "아래 버튼을 눌러 재개하세요."}
 {"k": "resume.title", "src": "d5cecda8", "v": {"other": "📚 <b>이전 세션</b> (총 {n}개)"}}
+{"k": "route.already_stopped", "src": "fc696dbd", "v": "<b>{session}</b> 세션은 이미 중지됐어요."}
 {"k": "route.btn.resume", "src": "2db3fd81", "v": "🔁 재개"}
 {"k": "route.btn.resume_label", "src": "5a3f876a", "v": "▶️ {session} 재개"}
 {"k": "route.cant_clear_busy", "src": "cf8384cd", "v": "⚠️ 세션이 작업 중이라 대화를 지울 수 없어요"}

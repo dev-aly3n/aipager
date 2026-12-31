@@ -412,6 +412,9 @@ NO_LIVE_HERE = Msg("route.no_live_here", "⚠️ No live session named <b>{sessi
                    eg={"session": "x1"})
 NOT_WORKING = Msg("route.not_working", "<b>{session}</b> is not working.",
                   note="HTML. Stop asked of a session that is idle", eg={"session": "x1"})
+ALREADY_STOPPED = Msg("route.already_stopped", "<b>{session}</b> is already stopped.",
+                      note="HTML. /stop for a turn a Stop or a safety stop already ended",
+                      eg={"session": "x1"})
 NOTHING_RUNNING = Msg("route.nothing_running", "Nothing is running.",
                       note="/stop with no session working")
 WHICH_STOP = Msg("route.which_stop", "Which one to stop?",
@@ -1757,6 +1760,11 @@ class CommandHandlersMixin:
         if not outcome.ok and outcome.reason == "":
             # A refusal with a reason already said why (_stop_session).
             await reply_text(update.message, tr.html(NOT_WORKING, session=sess.label),
+                             parse_mode="HTML")
+        elif not outcome.ok and outcome.reason == "stale":
+            # A Stop or a safety stop of this very turn ran or runs (roadmap
+            # 8.158): never silence.
+            await reply_text(update.message, tr.html(ALREADY_STOPPED, session=sess.label),
                              parse_mode="HTML")
 
     async def _handle_clearqueue_cmd(

@@ -763,6 +763,7 @@
 {"k": "resume.state.unknown", "src": "50d8b4a9", "v": "неизвестно"}
 {"k": "resume.tap", "src": "c118e3b9", "v": "Нажми кнопку ниже, чтобы продолжить."}
 {"k": "resume.title", "src": "d5cecda8", "v": {"few": "📚 <b>Прошлые сессии</b> (всего {n})", "many": "📚 <b>Прошлые сессии</b> (всего {n})", "one": "📚 <b>Прошлые сессии</b> (всего {n})", "other": "📚 <b>Прошлые сессии</b> (всего {n})"}}
+{"k": "route.already_stopped", "src": "fc696dbd", "v": "<b>{session}</b> уже остановлена."}
 {"k": "route.btn.resume", "src": "2db3fd81", "v": "🔁 Продолжить"}
 {"k": "route.btn.resume_label", "src": "5a3f876a", "v": "▶️ Продолжить {session}"}
 {"k": "route.cant_clear_busy", "src": "cf8384cd", "v": "⚠️ Нельзя очистить переписку, пока сессия работает"}

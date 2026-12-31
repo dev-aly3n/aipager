@@ -763,6 +763,7 @@
 {"k": "resume.state.unknown", "src": "50d8b4a9", "v": "unbekannt"}
 {"k": "resume.tap", "src": "c118e3b9", "v": "Tippe unten auf einen Button, um fortzusetzen."}
 {"k": "resume.title", "src": "d5cecda8", "v": {"one": "📚 <b>Frühere Sitzungen</b> ({n} insgesamt)", "other": "📚 <b>Frühere Sitzungen</b> ({n} insgesamt)"}}
+{"k": "route.already_stopped", "src": "fc696dbd", "v": "<b>{session}</b> ist schon gestoppt."}
 {"k": "route.btn.resume", "src": "2db3fd81", "v": "🔁 Fortsetzen"}
 {"k": "route.btn.resume_label", "src": "5a3f876a", "v": "▶️ {session} fortsetzen"}
 {"k": "route.cant_clear_busy", "src": "cf8384cd", "v": "⚠️ Die Unterhaltung lässt sich nicht leeren, solange die Sitzung arbeitet"}
