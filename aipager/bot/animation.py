@@ -3647,6 +3647,33 @@ class AnimationMixin:
                 sess.busy_msg_id = None
             return True
 
+    async def _take_card(self, sess: TrackedSession) -> int | None:
+        """Retire the busy card now, under the card-edit lock, and return
+        its message id (None when there is no live card): an edit queued or
+        in flight before lands first, one that gets the lock afterwards
+        finds ``busy_msg_id`` retired and sends nothing. For a close path
+        that returns the session to IDLE before its last word on the card
+        goes out (:meth:`_write_taken_card`, roadmap 8.158): a new turn
+        started meanwhile gets a card of its own, never this one."""
+        async with _card_edit_lock(sess):
+            msg_id = sess.busy_msg_id
+            sess.busy_msg_id = None  # also a -1 claim, as the close paths do
+        return msg_id if msg_id and msg_id > 0 else None
+
+    async def _write_taken_card(self, sess: TrackedSession, msg_id: int | None,
+                                text: str) -> bool:
+        """Write *text* (HTML, no keyboard) on a card :meth:`_take_card`
+        retired. No lock: no card edit reaches a retired card (each reads
+        ``busy_msg_id`` under the lock), and one in flight landed before the
+        take. False, writing nothing, when there was no card (the caller
+        sends its own notice instead); True once it was written to, whatever
+        the edit's outcome. To the session's own chat
+        (:func:`resolve_chat_id`), as :meth:`_settle_card_text`."""
+        if not msg_id:
+            return False
+        await self._edit_busy_raw(msg_id, text, chat_id=resolve_chat_id(sess))
+        return True
+
     async def _close_superseded_card(self, sess: TrackedSession) -> None:
         """Settle the waiting card a genuinely new prompt is reclaiming.
 

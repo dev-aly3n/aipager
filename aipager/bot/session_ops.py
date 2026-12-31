@@ -2981,19 +2981,19 @@ class SessionOpsMixin:
             sess.close_turn()  # no card for this turn from here (8.57)
         self._stop_animation(sess)
 
-        # 3. Edit busy message to show "Stopped" (no keyboard), and retire
-        # it, under the card-edit lock: the Escapes above make Claude fire
-        # tool hooks right now, and a card edit of theirs landing after
-        # this line would put "Working" and a live Stop button back.
-        await self._settle_card_text(sess, _stopped_card_text(sess.label, by,
-                                                              i18n.for_sess(sess)))
-        sess.busy_msg_id = None  # also a -1 claim, which the helper skips
+        # 3. Retire the busy card, under the card-edit lock: the Escapes
+        # above make Claude fire tool hooks right now, and a card edit of
+        # theirs landing after the "Stopped" line would put "Working" and a
+        # live Stop button back. Its line is written below, after the
+        # session is IDLE (roadmap 8.158): that edit can wait seconds for
+        # its turn, and a message sent meanwhile must start a turn of its
+        # own, not be dropped with what waited before the Stop.
+        card = await self._take_card(sess)
 
         # 4. Transition to IDLE directly (skip notify — we handle UI here)
         dropped = len(sess.pending_queue) + len(held)
-        # Every one of them is now never going to be taken (R3).
-        await self._mark_not_delivered(
-            sess, reactions.held_entries(sess.pending_queue) + held)
+        # Every one of them is now never going to be taken (R3): 🤷 below.
+        not_taken = reactions.held_entries(sess.pending_queue) + held
         sess.pending_queue.clear()
         clear_notes_dir(sess.name)
         # An interrupt may fire no Stop hook: the turn is over here
@@ -3031,6 +3031,9 @@ class SessionOpsMixin:
         sess.user_stopped_at = time.monotonic()
         sess.last_idle_at = time.monotonic()  # prevent debounce of next real IDLE
         self.registry.mark_dirty()
+        await self._write_taken_card(sess, card, _stopped_card_text(sess.label, by,
+                                                                   i18n.for_sess(sess)))
+        await self._mark_not_delivered(sess, not_taken)
         stripped = await self._show_prompts_closed(sess, closed_records)
 
         log.info("[%s] Stopped by user (dropped %d queued)", sess.label, dropped)
@@ -3544,6 +3547,7 @@ class SessionOpsMixin:
         # that fails the notice says so: the blocked work may go on there.
         job_left_running = False
         bg_outcome = None
+        held: list = []
         if sess.parked_job:
             try:
                 bg_outcome = await self._halt_bring_back(sess)
@@ -3558,12 +3562,32 @@ class SessionOpsMixin:
                             exc_info=True)
         else:
             try:
+                # What Claude's own queue holds for this turn, read as Stop
+                # reads it, before the Escapes (roadmap 8.158). They pull it
+                # into the input box, and the session goes IDLE below before
+                # the notice goes out: the next message, maybe another
+                # person's, would be typed onto it and run with that
+                # person's rights. Wiped with Stop's keys and dropped (R3).
+                from aipager.policy_snapshot import list_outstanding_notes
+                await self._settle_queued_targets(sess, reanchor=False)
+                outstanding = list_outstanding_notes(sess.name)
+                held = held_by_claude(sess, outstanding + self._queued_candidates(sess))
+                held += [n for n in _drop_held_back(sess, outstanding) if n not in held]
+            except Exception:
+                held = []
+                log.warning("[%s] safety halt: Claude's queue could not be read",
+                            sess.label, exc_info=True)
+            try:
                 # Stop's own keys, so a session whose turn already ended
                 # (a background agent's call was blocked) gets none.
-                await self._send_stop_keys(sess, [], 0)
+                await self._send_stop_keys(sess, held,
+                                           queued_chars(sess, held) if held else 0)
             except Exception:
                 log.debug("[%s] safety halt interrupt failed", sess.label,
                           exc_info=True)
+            if held:
+                from aipager.policy_snapshot import delete_notes
+                delete_notes(sess.name, held)
         # Interrupted like /stop: the turn is over (roadmap 8.77). Said now,
         # not after the messages below, which can take many seconds: a
         # message sent meanwhile starts a turn of its own, and its mark must
@@ -3581,8 +3605,9 @@ class SessionOpsMixin:
             self._cancel_lazy_card(sess)
             sess.close_turn()  # no card for this turn from here (8.57)
         self._stop_animation(sess)
-        # 3. Replace the busy message with the block notice (or send fresh),
-        # in the chat's language; the reason Claude got stays English.
+        # 3. The block notice, in the chat's language; the reason Claude got
+        # stays English. Built before the session goes IDLE below: a turn
+        # started then has its own sender and peer.
         from aipager.bot import peer_notice, safety_notice
         tr = i18n.for_sess(sess)
         # The first line says "(stopped)" only when it was: a background job
@@ -3601,27 +3626,14 @@ class SessionOpsMixin:
         if job_left_running:
             from aipager.bg_text import halt_not_stopped_html
             notice = f"{notice}\n{halt_not_stopped_html(tr, bg_outcome, sess.label)}"
-        try:
-            # Written and retired under the card-edit lock, as in
-            # `_stop_session_core`.
-            if not await self._settle_card_text(
-                    sess, notice) and self._app:
-                await send_text(self._app.bot,
-                    resolve_chat_id(sess), notice, parse_mode="HTML")
-        except Exception:
-            log.debug("[%s] safety halt notice failed", sess.label,
-                      exc_info=True)
-        try:
-            await self._tell_peer_sender(sess, peer_from, reason)
-        except Exception:
-            log.debug("[%s] peer sender notice failed", sess.label,
-                      exc_info=True)
-        # 4. Return to IDLE. Held messages are dropped (R3); what Claude
-        # had queued is only pulled back into its input box by the
-        # Escapes, not wiped, so its fate stays unknown and its 👀 stays.
-        sess.busy_msg_id = None
-        await self._mark_not_delivered(
-            sess, reactions.held_entries(sess.pending_queue))
+        # 4. Take the card and what waits, and return to IDLE, before the
+        # notice goes out (roadmap 8.158): it can wait seconds for its turn,
+        # and a message sent meanwhile was held behind this turn and dropped
+        # with the others. Now it starts a turn of its own, as its sender,
+        # with a card of its own. Held messages are dropped (R3), and what
+        # Claude had queued was wiped above.
+        card = await self._take_card(sess)
+        queued = reactions.held_entries(sess.pending_queue)
         sess.pending_queue.clear()
         sess.close_all_prompts()  # every open prompt (roadmap 8.120)
         sess.pending_permission = None
@@ -3633,7 +3645,22 @@ class SessionOpsMixin:
         sess.user_stopped_at = time.monotonic()
         sess.last_idle_at = time.monotonic()
         self.registry.mark_dirty()
-        log.info("[%s] halted by safety policy", sess.label)
+        # 5. The notice in place of the busy message (or sent fresh).
+        try:
+            if not await self._write_taken_card(sess, card, notice) and self._app:
+                await send_text(self._app.bot,
+                    resolve_chat_id(sess), notice, parse_mode="HTML")
+        except Exception:
+            log.debug("[%s] safety halt notice failed", sess.label,
+                      exc_info=True)
+        try:
+            await self._tell_peer_sender(sess, peer_from, reason)
+        except Exception:
+            log.debug("[%s] peer sender notice failed", sess.label,
+                      exc_info=True)
+        await self._mark_not_delivered(sess, queued + held)
+        log.info("[%s] halted by safety policy (dropped %d)", sess.label,
+                 len(queued) + len(held))
 
     async def _halt_bring_back(self, sess: TrackedSession) -> RestartOutcome:
         """A safety halt's forced bring-back of a parked session. While

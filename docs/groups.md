@@ -669,7 +669,8 @@ the chat they sent it from. Someone who is `user` in the group and
   owner's message (or, in a DM, its own member's) joins it. Your own
   messages never wait for your own turn. If the turn they wait for is
   stopped, or halted because a tool was blocked, held messages are
-  dropped (🤷): send them again.
+  dropped (🤷): send them again. A message sent after that runs as its
+  own turn.
 - **Strictest wins.** If messages from different people do end up in
   one turn, the turn runs under the most restrictive combination of
   everyone in it. A message that joins a running turn never widens it:

@@ -1493,10 +1493,10 @@ def test_the_ready_cards_mode_switch_says_why(world, run_async, monkeypatch, how
 
 def _halt(world, run_async):
     world.bot.registry.transition(NAME, Status.BUSY)
-    world.bot._settle_card_text = AsyncMock(return_value=True)
+    world.bot._write_taken_card = AsyncMock(return_value=True)
     world.bot._mark_not_delivered = AsyncMock()
     run_async(world.bot._halt_for_safety(world.sess, "rm -rf outside the project"))
-    return world.bot._settle_card_text.await_args.args[1]
+    return world.bot._write_taken_card.await_args.args[2]
 
 
 def test_a_halt_whose_stop_failed_says_the_job_may_still_run(world, run_async):
@@ -1720,7 +1720,7 @@ def test_a_safety_halt_ends_the_turn_before_its_notices_go_out(world, run_async,
         ps.mark_turn_open(NAME)  # the next message's turn begins
         return True
 
-    monkeypatch.setattr(world.bot, "_settle_card_text", settle)
+    monkeypatch.setattr(world.bot, "_write_taken_card", settle)
     run_async(world.bot._halt_for_safety(world.sess, "Bash is not allowed"))
     assert seen == [False]
     assert ps.turn_is_open(NAME)

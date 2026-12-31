@@ -461,7 +461,9 @@ def test_stopped_line_is_not_overwritten_by_a_card_edit(
         assert outcome.ok is True
         return await late[0]
 
-    assert run_async(scenario()) is None
+    # The card was retired before its line went out (roadmap 8.158): the
+    # late edit finds none, before the lock (False) or in it (None).
+    assert run_async(scenario()) in (None, False)
     assert chat.log == [("edit", "Stopped", 42)], chat.log
     assert s.busy_msg_id is None
 
@@ -483,9 +485,94 @@ def test_safety_halt_line_is_not_overwritten_by_a_card_edit(
         await bot._halt_for_safety(s, "zzrace test block")
         return await late[0]
 
-    assert run_async(scenario()) is None
+    # The card was retired before its line went out (roadmap 8.158): the
+    # late edit finds none, before the lock (False) or in it (None).
+    assert run_async(scenario()) in (None, False)
     assert chat.log == [("edit", "safety policy", 42)], chat.log
     assert s.busy_msg_id is None
+
+
+@pytest.mark.parametrize("how", ["stop", "halt"])
+def test_a_card_edit_in_flight_lands_before_the_stopped_line(
+        mk_bot, monkeypatch, run_async, how):
+    """The card is taken under the edit lock (roadmap 8.158): an edit that
+    already holds it lands first, then the line, and the session is IDLE
+    only once the card is taken."""
+    chat = _Chat(monkeypatch)
+    bot = _bot(mk_bot, chat)
+    s = _sess()
+    bot.registry._sessions[s.name] = s
+    monkeypatch.setattr("aipager.dtach.inject.send_keys",
+                        AsyncMock(return_value=True))
+    seen = []
+
+    async def edit_text(text, **kw):
+        seen.append(s.status)
+        chat.log.append(("edit", "line", kw.get("message_id")))
+        return True
+    bot._app.bot.edit_message_text = edit_text
+
+    async def scenario():
+        tick = asyncio.ensure_future(bot._edit_busy_rich(s, "Working"))
+        await _spin()
+        close = asyncio.ensure_future(
+            bot._stop_session_core(s) if how == "stop"
+            else bot._halt_for_safety(s, "zzrace test block"))
+        await asyncio.sleep(0.05)
+        assert s.status is Status.BUSY and s.busy_msg_id == 42
+        chat.release.set()
+        await close
+        await tick
+
+    run_async(scenario())
+    assert [e for e in chat.log if e[0] == "edit"] == [
+        ("edit", "busy", 42), ("edit", "line", 42)], chat.log
+    assert seen == [Status.IDLE] and s.busy_msg_id is None
+
+
+@pytest.mark.parametrize("how", ["stop", "halt"])
+def test_a_card_move_in_flight_gives_the_line_its_new_copy(
+        mk_bot, monkeypatch, run_async, how):
+    """A move of the card (a new copy under another message) holds the edit
+    lock and names the copy when it is done. The card is taken under that
+    lock (roadmap 8.158): the line goes on the copy, and the copy is
+    retired, never left as the live card of a session that is IDLE."""
+    from aipager.bot.animation import _card_edit_lock
+    chat = _Chat(monkeypatch)
+    bot = _bot(mk_bot, chat)
+    s = _sess()
+    bot.registry._sessions[s.name] = s
+    monkeypatch.setattr("aipager.dtach.inject.send_keys",
+                        AsyncMock(return_value=True))
+    lines = []
+
+    async def edit_text(text, **kw):
+        lines.append(kw.get("message_id"))
+        return True
+    bot._app.bot.edit_message_text = edit_text
+    moved = asyncio.Event()
+
+    async def move():
+        async with _card_edit_lock(s):
+            await moved.wait()
+            s.busy_msg_id = 77
+
+    async def scenario():
+        mover = asyncio.ensure_future(move())
+        await _spin()
+        close = asyncio.ensure_future(
+            bot._stop_session_core(s) if how == "stop"
+            else bot._halt_for_safety(s, "zzrace test block"))
+        for _ in range(100):            # the Escapes take a moment
+            if s.status is not Status.BUSY:
+                break
+            await asyncio.sleep(0.01)
+        moved.set()
+        await close
+        await mover
+
+    run_async(scenario())
+    assert lines == [77] and s.busy_msg_id is None
 
 
 @pytest.fixture(autouse=True)

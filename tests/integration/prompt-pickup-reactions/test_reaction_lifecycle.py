@@ -205,11 +205,12 @@ def test_stop_marks_queued_and_held_messages_not_delivered(
     assert got.get(1) == [EYES, THUMBS]
 
 
-def test_safety_halt_drops_held_messages_but_leaves_claudes_queue_open(
+def test_safety_halt_drops_held_messages_and_claudes_queue(
         wired, run_async, send_text, pickup, reactions):
-    """The halt's Escapes pull Claude's queue into the input box without
-    wiping it, so a queued message's fate is unknown: it keeps 👀. A held
-    message is simply dropped: 🤷."""
+    """The halt's Escapes pull Claude's queue into the input box, and the
+    session is IDLE before the notice goes out (roadmap 8.158): the queue
+    is wiped there, as Stop wipes it, so the next message is never typed
+    onto it. Both the queued and the held message are dropped: 🤷."""
     bot, sess, _inj, _keys = wired
     _busy_with_m1(bot, sess, run_async, send_text, pickup)
     _queue_m2(bot, sess, run_async, send_text, pickup)
@@ -217,7 +218,7 @@ def test_safety_halt_drops_held_messages_but_leaves_claudes_queue_open(
     run_async(bot._halt_for_safety(sess, "blocked"))
     got = reactions(bot)
     assert got.get(3) == [EYES, SHRUG]
-    assert got.get(2) == [EYES]
+    assert got.get(2) == [EYES, SHRUG]
 
 
 def test_killed_session_marks_its_queued_message_not_delivered(

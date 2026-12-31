@@ -1167,8 +1167,9 @@ queued prompt turns from grey to white:
   turn already running, or handed it to a running background agent.
 - 🤷 - it will never be taken: a held message dropped by `/stop`,
   `/clearqueue` or `/kill`, or one that could not be sent on release; a
-  message or command still waiting when `/stop`, `/clearqueue`, `/kill`
-  or the session ending (not `/clear` or `/resume`) dropped it; or a
+  message or command still waiting when `/stop`, `/clearqueue`, `/kill`,
+  a safety halt or the session ending (not `/clear` or `/resume`) dropped
+  it; or a
   prompt Claude Code refused (see below). Messages Claude had already
   queued are only marked while aipager can see that queue - the live
   transcript scan is running and no background job is waiting; otherwise
@@ -1241,7 +1242,8 @@ example a sender aipager does not know, which is never held), the turn
 runs under the strictest rules of everyone in it (see
 [groups](groups.md#who-a-message-runs-as)). If the turn a message waits
 for is stopped, or halted by a blocked tool, held messages are dropped
-with a 🤷.
+with a 🤷; a message sent after the Stop or the halt starts a turn of its
+own, even while the notice is still on its way.
 
 Held messages are capped at 50 per session and expire after 24 h;
 `/clearqueue` drops them along with anything Claude is holding.

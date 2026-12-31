@@ -28,7 +28,7 @@ from __future__ import annotations
 import json
 from datetime import datetime, timezone
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import ANY, AsyncMock, MagicMock
 
 import pytest
 from telegram import Chat, Message, Update, User
@@ -174,7 +174,7 @@ def stop_bot(gbot, monkeypatch):
     """The real Stop core, its PTY and card plumbing recorded."""
     monkeypatch.setattr(inject, "send_keys", AsyncMock(return_value=True))
     monkeypatch.setattr(inject, "discard_queued_input", AsyncMock(return_value=True))
-    gbot._settle_card_text = AsyncMock()
+    gbot._write_taken_card = AsyncMock()
     gbot._settle_queued_targets = AsyncMock()
     gbot._stop_animation = MagicMock()
     gbot._cancel_lazy_card = MagicMock()
@@ -191,8 +191,8 @@ def test_busy_card_stop_in_a_group_names_who_stopped_it(stop_bot, run_async, mk_
     sess.busy_msg_id = 1
     outcome = run_async(stop_bot._stop_session(sess, update=update, query=query))
     assert outcome.ok and outcome.by == "@bob"
-    stop_bot._settle_card_text.assert_awaited_once_with(
-        sess, "⚠️ <b>x1</b> · Stopped by @bob")
+    stop_bot._write_taken_card.assert_awaited_once_with(
+        sess, 1, "⚠️ <b>x1</b> · Stopped by @bob")
     assert _edit_texts(query) == ["⚠️ <b>x1</b> · Stopped by @bob"]
     assert _toasts(query) == ["⏹ Stopped x1 by @bob"]
 
@@ -203,7 +203,7 @@ def test_busy_card_stop_in_a_dm_is_unchanged(stop_bot, run_async):
     sess.busy_msg_id = 1
     outcome = run_async(stop_bot._stop_session(sess, update=update, query=query))
     assert outcome.ok and outcome.by == ""
-    stop_bot._settle_card_text.assert_awaited_once_with(sess, "⚠️ <b>d1</b> · Stopped")
+    stop_bot._write_taken_card.assert_awaited_once_with(sess, 1, "⚠️ <b>d1</b> · Stopped")
     assert _edit_texts(query) == ["⚠️ <b>d1</b> · Stopped"]
     assert _toasts(query) == ["⏹ Stopped d1"]
 
@@ -212,16 +212,16 @@ def test_stop_command_in_a_group_names_the_sender(stop_bot, run_async, mk_update
     u = _msg(mk_update, "/stop", CAROL)
     run_async(stop_bot._stop_session(_sess(stop_bot, X1), update=u))
     assert _card(u)[0] == "⏹ Stopped <b>x1</b> by @carol"
-    stop_bot._settle_card_text.assert_awaited_once_with(
-        _sess(stop_bot, X1), "⚠️ <b>x1</b> · Stopped by @carol")
+    stop_bot._write_taken_card.assert_awaited_once_with(
+        _sess(stop_bot, X1), ANY, "⚠️ <b>x1</b> · Stopped by @carol")
 
 
 def test_stop_command_in_a_dm_is_unchanged(stop_bot, run_async, mk_update):
     u = _msg(mk_update, "/stop", ALICE, chat=DM)
     run_async(stop_bot._stop_session(_sess(stop_bot, D1), update=u))
     assert _card(u)[0] == "⏹ Stopped <b>d1</b>"
-    stop_bot._settle_card_text.assert_awaited_once_with(
-        _sess(stop_bot, D1), "⚠️ <b>d1</b> · Stopped")
+    stop_bot._write_taken_card.assert_awaited_once_with(
+        _sess(stop_bot, D1), ANY, "⚠️ <b>d1</b> · Stopped")
 
 
 def test_stop_line_carries_the_dropped_count_after_the_name():
