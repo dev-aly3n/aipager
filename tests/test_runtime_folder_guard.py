@@ -69,3 +69,102 @@ def test_a_tmp_path_is_free(tmp_path):
     os.unlink(p)
 
 
+
+
+# ---- names relative to a folder descriptor, re-permits, writing opens ---------
+# (review 3 of 8.173: the audit events carry only the relative name then.)
+
+REAL = f"/run/user/{os.getuid()}"
+
+
+@pytest.fixture
+def real_folder_fd():
+    """An open descriptor of the real runtime folder: only read through, never
+    used to change anything (the guard refuses each try first)."""
+    if not os.path.isdir(REAL):
+        pytest.skip(f"no {REAL} on this machine")
+    fd = os.open(REAL, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+    yield fd
+    os.close(fd)
+
+
+NAME = "aipager-guard-probe-not-there"
+
+
+@pytest.mark.parametrize("what", ["unlink", "rename", "mkdir", "rmdir", "chmod", "chown",
+                                  "symlink", "link", "os.open", "open"])
+def test_a_name_relative_to_the_real_folder_is_refused(what, real_folder_fd,
+                                                      real_home_refusals_expected):
+    fd = real_folder_fd
+    def act():
+        if what == "unlink":
+            os.unlink(NAME, dir_fd=fd)
+        elif what == "rename":
+            os.rename(NAME, NAME + ".x", src_dir_fd=fd, dst_dir_fd=fd)
+        elif what == "mkdir":
+            os.mkdir(NAME + "/x", dir_fd=fd)      # its parent does not exist either
+        elif what == "rmdir":
+            os.rmdir(NAME, dir_fd=fd)
+        elif what == "chmod":
+            os.chmod(NAME, 0o600, dir_fd=fd)
+        elif what == "chown":
+            os.chown(NAME, -1, -1, dir_fd=fd)
+        elif what == "symlink":
+            os.symlink("/nowhere", NAME + "/x", dir_fd=fd)
+        elif what == "link":
+            os.link("/nowhere", NAME + "/x", dst_dir_fd=fd)
+        elif what == "os.open":
+            os.open(NAME + "/x", os.O_WRONLY | os.O_CREAT, 0o600, dir_fd=fd)
+        else:
+            open(f"/proc/self/fd/{fd}/{NAME}/x", "w")
+    with pytest.raises(_test_guard.RuntimeFolderError):
+        act()
+
+
+@pytest.mark.parametrize("how", ["chmod", "chown"])
+def test_the_real_folder_itself_is_never_re_permitted(how, real_folder_fd,
+                                                     real_home_refusals_expected):
+    """By its name, and through its descriptor (``fchmod``): the mode stays."""
+    before = os.stat(REAL).st_mode
+    with pytest.raises(_test_guard.RuntimeFolderError):
+        if how == "chmod":
+            os.chmod(REAL, before & 0o7777)
+        else:
+            os.chown(REAL, -1, -1)
+    with pytest.raises(_test_guard.RuntimeFolderError):
+        if how == "chmod":
+            os.chmod(real_folder_fd, before & 0o7777)
+        else:
+            os.chown(real_folder_fd, -1, -1)
+    assert os.stat(REAL).st_mode == before
+
+
+@pytest.mark.parametrize("how", ["open", "os.open"])
+def test_a_writing_open_by_its_full_name_is_refused(how, real_home_refusals_expected):
+    with pytest.raises(_test_guard.RuntimeFolderError):
+        if how == "open":
+            open(PROBE, "a")
+        else:
+            os.open(PROBE, os.O_WRONLY | os.O_CREAT, 0o600)
+
+
+def test_reading_and_tmp_folders_stay_free(tmp_path, real_folder_fd):
+    """Only writes are refused; a folder descriptor elsewhere works as before,
+    and shutil still takes its descriptor-based way."""
+    import shutil
+    assert os.listdir(REAL) is not None
+    d = tmp_path / "d"
+    d.mkdir()
+    fd = os.open(d, os.O_RDONLY)
+    try:
+        f = os.open("x", os.O_WRONLY | os.O_CREAT, 0o600, dir_fd=fd)
+        os.close(f)
+        os.chmod("x", 0o644, dir_fd=fd)
+        os.rename("x", "y", src_dir_fd=fd, dst_dir_fd=fd)
+        os.unlink("y", dir_fd=fd)
+    finally:
+        os.close(fd)
+    assert shutil.rmtree.avoids_symlink_attacks
+    shutil.rmtree(d)
+    # Code that asks whether os.open takes a dir_fd still hears yes.
+    assert os.open in os.supports_dir_fd
