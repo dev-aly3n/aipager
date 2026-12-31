@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Security
+- Where people have roles in your chats: when the path of your home folder held a `[` or `]` (or a `*` or `?`), some of the files a member's turn may never read were not protected, such as `~/.netrc`, `~/.git-credentials` and Claude's login, and the same went for an instance folder (`AIPAGER_INSTANCE_DIR`) or the control socket's folder with such a name. They are protected now, whatever the folder is called.
 - aipager now finds `git` (for the Mini App's diff) and `dtach` only in the folders of `PATH` that are full paths. A `.` or an empty entry in the daemon's `PATH` could have made it run a `git` that lies in a session's project folder.
 - A tool call in a turn with the owner's rights skipped the full check only when the end of Claude Code's transcript showed no message from outside the session. A transcript that was there but could not be read counted as showing none; such a call now takes the full check.
 

@@ -93,6 +93,13 @@ def self_restart_log_path() -> str:
     return "/tmp/aipager.log"
 
 
+def _as_glob(path: str) -> str:
+    """*path* as a pattern that matches only itself: a folder named
+    ``al[i]ce`` put in front of a wildcard would match ``alice`` instead
+    (roadmap 8.160; ``safety.path_as_glob``)."""
+    return "".join(f"[{c}]" if c in "*?[" else c for c in path)
+
+
 def protected_globs() -> tuple[str, ...]:
     """The relocated control-file globs a restricted turn may not touch.
 
@@ -102,7 +109,7 @@ def protected_globs() -> tuple[str, ...]:
     if not inst:
         return ()
     return tuple(
-        os.path.join(inst, f"claude-{kind}-*")
+        os.path.join(_as_glob(inst), f"claude-{kind}-*")
         for kind in ("policy", "notes", "status", "reply", "dtach", "bgjob", "exit")
     )
 
@@ -114,7 +121,7 @@ def spill_globs() -> tuple[str, ...]:
     chats. They follow the socket whether or not the instance is set. No
     ``/**``: an anchored ``**`` glob is matched as a literal prefix, while
     ``*`` here also spans the ``/`` below it."""
-    folder = os.path.dirname(control_socket_path())
+    folder = _as_glob(os.path.dirname(control_socket_path()))
     return tuple(os.path.join(folder, name)
                  for name in ("aipager-spill-*", "aipager-flood-*"))
 
@@ -128,8 +135,8 @@ def no_write_globs() -> tuple[str, ...]:
     itself and all below it.)"""
     socket = control_socket_path()
     folder = os.path.dirname(socket) or "/tmp"      # as the hook and the daemon do
-    return (os.path.join(socket, "**"),
-            *(os.path.join(folder, name) for name in ("aipager-gate-*",
+    return (os.path.join(_as_glob(socket), "**"),
+            *(os.path.join(_as_glob(folder), name) for name in ("aipager-gate-*",
                                                       "aipager-modelswitch-*")))
 
 

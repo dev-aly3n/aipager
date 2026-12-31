@@ -1504,14 +1504,55 @@ def _realpath(path: str) -> str:
         return path
 
 
+#: A character of a path put into a pattern, written so that it means
+#: itself (``glob.escape``'s spelling: ``[`` as ``[[]``, ``*`` as ``[*]``,
+#: ``?`` as ``[?]``; ``]`` alone means itself already).
+_ESCAPED_CHAR = re.compile(r"\[([*?\[])\]")
+_MAGIC_CHAR = re.compile(r"[*?\[]")
+
+
+def path_as_glob(path: str) -> str:
+    """*path* as a pattern that matches only itself (roadmap 8.160): a home
+    folder, an instance folder or a socket's folder put in front of a
+    wildcard. Read as a pattern, a folder named ``al[i]ce`` is a class
+    that matches ``alice`` and never the folder itself."""
+    return _MAGIC_CHAR.sub(r"[\g<0>]", path)
+
+
+def glob_as_path(glob: str) -> str:
+    """The plain path an escaped literal part of a pattern spells
+    (:func:`path_as_glob` undone)."""
+    return _ESCAPED_CHAR.sub(r"\1", glob)
+
+
+def _is_magic(part: str) -> bool:
+    """A component of a pattern that is more than literal characters
+    (escaped ones count as literal)."""
+    return bool(_GLOB_MAGIC.search(_ESCAPED_CHAR.sub("", part)))
+
+
+def _expand_glob_home(glob: str) -> str:
+    """``glob`` with a leading ``~`` (or ``~name``) expanded as
+    ``os.path.expanduser`` expands it, the home folder written as a
+    pattern that means itself (:func:`path_as_glob`)."""
+    if not glob.startswith("~"):
+        return glob
+    head, sep, rest = glob.partition("/")
+    home = os.path.expanduser(head)
+    if home == head:
+        return glob
+    return path_as_glob(home) + sep + rest
+
+
 def _literal_prefix(glob: str) -> str:
     """The leading directory of an absolute glob up to its first magic
     component (``/tmp/claude-policy-*`` → ``/tmp``; ``~/.claude/**`` →
-    ``~/.claude`` expanded)."""
+    ``~/.claude`` expanded), as written in the glob (escaped characters
+    stay escaped: :func:`glob_as_path` gives the folder)."""
     parts = glob.split("/")
     keep: list[str] = []
     for part in parts[:-1] if not glob.endswith("**") else parts:
-        if _GLOB_MAGIC.search(part):
+        if _is_magic(part):
             break
         keep.append(part)
     return "/".join(keep) or "/"
@@ -1519,14 +1560,16 @@ def _literal_prefix(glob: str) -> str:
 
 def _glob_variants(glob: str) -> set[str]:
     """``glob`` ~-expanded, and again with its literal anchor resolved
-    through ``realpath`` (``/tmp/…`` → ``/private/tmp/…`` on macOS)."""
-    g = os.path.expanduser(glob)
+    through ``realpath`` (``/tmp/…`` → ``/private/tmp/…`` on macOS). The
+    folders put in are written as patterns that mean themselves."""
+    g = _expand_glob_home(glob)
     out = {g}
     if g.startswith("/"):
         anchor = _literal_prefix(g)
-        real = _realpath(anchor)
-        if real != anchor:
-            out.add(real.rstrip("/") + g[len(anchor.rstrip("/")):])
+        folder = glob_as_path(anchor)
+        real = _realpath(folder)
+        if real != folder:
+            out.add(path_as_glob(real.rstrip("/")) + g[len(anchor.rstrip("/")):])
     return out
 
 
@@ -1545,17 +1588,24 @@ _NEVER_EDITED = ("~/.claude/.credentials.json", "/proc/**")
 _NEVER_EDITED_DARWIN = ("/System/Volumes/Data/**", "/.vol/**")
 
 
+def _never_edited_globs() -> list[str]:
+    """:func:`never_edited`'s places as this module's patterns (a folder
+    put in is escaped, :func:`path_as_glob`)."""
+    spelled: list[str] = []
+    for glob in [*(g for g in DENY_PATHS_NO_ACCESS if g != _CLAUDE_HOME_GLOB), *_NEVER_EDITED,
+                 *(_NEVER_EDITED_DARWIN if sys.platform == "darwin" else ())]:
+        given = _expand_glob_home(glob)
+        spelled += [glob, *sorted(v for v in _glob_variants(glob) if v != given)]
+    return list(dict.fromkeys(spelled))
+
+
 def never_edited() -> list[str]:
     """The places of :data:`_NEVER_EDITED` and aipager's own, as globs the
     launch's deny rules name (``hook_guard.no_edit_rules``): as written
     (``~`` is Claude Code's to expand), and through the disk when the folder
-    is behind a link (``/tmp`` on macOS, a linked home)."""
-    spelled: list[str] = []
-    for glob in [*(g for g in DENY_PATHS_NO_ACCESS if g != _CLAUDE_HOME_GLOB), *_NEVER_EDITED,
-                 *(_NEVER_EDITED_DARWIN if sys.platform == "darwin" else ())]:
-        given = os.path.expanduser(glob)
-        spelled += [glob, *sorted(v for v in _glob_variants(glob) if v != given)]
-    return list(dict.fromkeys(spelled))
+    is behind a link (``/tmp`` on macOS, a linked home). Plain: a bracket
+    in them is a folder's own (the rules escape every one)."""
+    return list(dict.fromkeys(glob_as_path(g) for g in _never_edited_globs()))
 
 
 def is_never_edited(path: str, cwd: str | None = None) -> bool:
@@ -1563,7 +1613,7 @@ def is_never_edited(path: str, cwd: str | None = None) -> bool:
     :func:`never_edited`'s places. By its spelling, as a deny rule is
     matched: a link that leads there is not."""
     target = _norm(path, cwd)
-    return any(_matches_targets({target}, g) for g in never_edited())
+    return any(_matches_targets({target}, g) for g in _never_edited_globs())
 
 
 def _fold(s: str) -> str:
@@ -1668,7 +1718,7 @@ def _matches_one(target: str, g: str) -> bool:
     target, g = _fold(target), _fold(g)
     if g.startswith("/"):
         if g.endswith("**"):
-            base = g[:-2].rstrip("/")
+            base = glob_as_path(g[:-2].rstrip("/"))
             return target == base or target.startswith(base + "/")
         return fnmatch.fnmatchcase(target, g)
     tail = g[3:] if g.startswith("**/") else g
@@ -1850,10 +1900,10 @@ def _search_violation(
     for glob in no_access:
         if _matches_targets({spelled, real}, glob):
             return f"{tool_name} on protected path {glob}"
-        g = os.path.expanduser(glob)
+        g = _expand_glob_home(glob)
         if not g.startswith("/"):
             return f"{tool_name} search could reach protected path {glob}"
-        if any(_under(_literal_prefix(v), t)
+        if any(_under(glob_as_path(_literal_prefix(v)), t)
                for v in _glob_variants(g) for t in (spelled, real)):
             return f"{tool_name} search reaches protected path {glob}"
     key = "glob" if tool_name == "Grep" else "pattern"
@@ -1926,19 +1976,19 @@ def _protected_spots(glob: str) -> list[tuple[str, str | None]] | None:
     ``/tmp/claude-policy-*`` is the entries of ``/tmp`` named
     ``claude-policy-*``. ``None`` for an unanchored glob, which can match
     in any folder."""
-    g = os.path.expanduser(glob)
+    g = _expand_glob_home(glob)
     if not g.startswith("/"):
         return None
     spots: list[tuple[str, str | None]] = []
     for v in _glob_variants(g):
         parts = v.split("/")
         for i, part in enumerate(parts):
-            if _GLOB_MAGIC.search(part):
-                spots.append((os.path.normpath("/".join(parts[:i]) or "/"),
+            if _is_magic(part):
+                spots.append((os.path.normpath(glob_as_path("/".join(parts[:i])) or "/"),
                               part))
                 break
         else:
-            spots.append((os.path.normpath(v), None))
+            spots.append((os.path.normpath(glob_as_path(v)), None))
     return spots
 
 
