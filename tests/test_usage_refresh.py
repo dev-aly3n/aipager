@@ -405,6 +405,32 @@ def test_stop_all_with_nothing_running_does_nothing(fake_usage_check):
     assert fake_usage_check.signals == []
 
 
+def test_stop_all_spares_a_number_that_is_another_process_now(monkeypatch):
+    """An ended check's group is ended while its number is nobody's (what it
+    started may run); once a process has the number, never."""
+    import os
+    import types
+    sent = []
+    free = 2_000_000_000
+    while True:
+        try:
+            os.kill(free, 0)
+        except ProcessLookupError:
+            break
+        except OSError:
+            pass
+        free -= 1
+    taken = os.getppid()
+    running = os.getpid()       # a check still running: its number is its own
+    monkeypatch.setattr(usage_refresh, "_killpg", lambda pid, sig: sent.append((pid, sig)))
+    # 1 is another user's (PermissionError) unless this runs as root: taken either way.
+    for pid, rc in ((taken, 0), (1, 0), (free, 0), (running, None)):
+        monkeypatch.setitem(usage_refresh._children, pid,
+                            types.SimpleNamespace(pid=pid, returncode=rc))
+    usage_refresh.stop_all()
+    assert sorted(sent) == sorted([(free, signal.SIGKILL), (running, signal.SIGKILL)])
+
+
 def test_stop_all_survives_a_gone_process(monkeypatch):
     def gone(_pid, _sig):
         raise ProcessLookupError

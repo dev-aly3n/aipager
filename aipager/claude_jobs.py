@@ -137,7 +137,10 @@ def _dtach_pids(session: str) -> list[int]:
 def _pid_alive(pid: int) -> bool:
     """True while *pid* exists (signal 0 checks without delivering) and,
     where ``/proc`` tells, is not a zombie: a killed claude its parent has
-    not reaped yet still answers signal 0."""
+    not reaped yet still answers signal 0. Number 0 and below name process
+    groups (``os.kill(0, 0)`` reaches our own): never a process."""
+    if type(pid) is not int or not 0 < pid < 1 << 31:
+        return False
     try:
         os.kill(pid, 0)
     except ProcessLookupError:

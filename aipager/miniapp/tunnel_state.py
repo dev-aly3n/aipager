@@ -274,7 +274,11 @@ def delete_status_file() -> None:
 
 
 def _daemon_alive(pid: int) -> bool:
-    """Whether *pid* is a running process (a seam tests replace)."""
+    """Whether *pid* is a running process (a seam tests replace). Number 0
+    and below name process groups (``os.kill(0, 0)`` reaches our own), and a
+    number this system cannot have raises: neither is a process."""
+    if type(pid) is not int or not 0 < pid < 1 << 31:
+        return False
     try:
         os.kill(pid, 0)
     except ProcessLookupError:

@@ -502,13 +502,31 @@ async def refresh_for_view() -> CheckResult:
         return CheckResult("failed", reason="error")
 
 
+def _number_taken(pid: int) -> bool:
+    """Whether a process has the number *pid* now. For a check whose end was
+    seen that is never its own leader, so its group is not ours any more;
+    while the number is nobody's, the group may still run (what the check
+    started), and it is ended as before."""
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except (PermissionError, OverflowError, ValueError):
+        return True
+    except OSError:
+        return False
+    return True
+
+
 def stop_all() -> None:
     """SIGKILL the process group of every live check (daemon stop); from
     now on no check starts (the bot and the Mini App still answer for a
     moment). Never raises."""
     global _stopping
     _stopping = True
-    for pid in list(_children):
+    for pid, proc in list(_children.items()):
+        if getattr(proc, "returncode", None) is not None and _number_taken(pid):
+            continue            # its end was seen and the number is another process's now
         try:
             _killpg(pid, signal.SIGKILL)
         except (ProcessLookupError, PermissionError, OSError):

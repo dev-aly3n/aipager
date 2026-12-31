@@ -26,6 +26,8 @@ import os
 from dataclasses import dataclass
 from typing import Any
 
+from aipager import programs
+
 log = logging.getLogger(__name__)
 
 GIT_TIMEOUT_SECONDS = 5.0
@@ -81,9 +83,14 @@ async def _run_git(
         max_bytes = MAX_DIFF_BYTES_PER_FILE
     if timeout is None:
         timeout = GIT_TIMEOUT_SECONDS
+    # Never by its bare name: git runs in the project folder, and a ``.`` in
+    # PATH would make execvp take a ``git`` the project holds (roadmap 8.169).
+    git = programs.find("git")
+    if git is None:
+        return _GitResult(None, b"", True, False, False)
     try:
         proc = await asyncio.create_subprocess_exec(
-            "git", *args, cwd=cwd,
+            git, *args, cwd=cwd,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )

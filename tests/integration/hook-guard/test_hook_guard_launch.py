@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import re
 import shlex
+import shutil
 from unittest.mock import AsyncMock
 
 import pytest
@@ -247,7 +248,7 @@ def test_no_launch_when_its_mods_cannot_be_worked_out(tmp_path, monkeypatch, run
     monkeypatch.setattr(dtach_launcher, "_resolve_dtach", lambda: "/fake/dtach")
     monkeypatch.setattr(dtach_launcher, "_dtach_works", lambda p: (True, ""))
     monkeypatch.setattr(dtach_launcher, "_socket_alive", lambda s: False)
-    monkeypatch.setattr(dtach_launcher.shutil, "which", lambda n: "/fake/claude")
+    monkeypatch.setattr(shutil, "which", lambda n, path=None: "/fake/claude")
     assert dtach_launcher.launch("guarded", []) == 1
     assert "mod" in capsys.readouterr().err
     ok, err = run_async(dtach_inject.launch_session("guarded", mode="ask", cwd=str(tmp_path)))

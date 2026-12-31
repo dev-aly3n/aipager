@@ -32,14 +32,14 @@ def test_resolve_dtach_falls_back_to_path(monkeypatch):
     import sys
     # Force the dtach_bin import to fail
     monkeypatch.setitem(sys.modules, "dtach_bin", None)
-    monkeypatch.setattr(inject.shutil, "which", lambda name: "/usr/bin/dtach")
+    monkeypatch.setattr(inject.programs, "find", lambda name: "/usr/bin/dtach")
     assert inject._resolve_dtach() == "/usr/bin/dtach"
 
 
 def test_resolve_dtach_returns_dtach_literal_when_no_install(monkeypatch):
     import sys
     monkeypatch.setitem(sys.modules, "dtach_bin", None)
-    monkeypatch.setattr(inject.shutil, "which", lambda name: None)
+    monkeypatch.setattr(inject.programs, "find", lambda name: None)
     assert inject._resolve_dtach() == "dtach"
 
 

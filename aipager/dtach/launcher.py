@@ -13,14 +13,13 @@ from __future__ import annotations
 
 import os
 import re
-import shutil
 import subprocess
 import sys
 import threading
 import time
 from pathlib import Path
 
-from aipager import claude_launch, daemon_secrets, hook_guard, instance
+from aipager import claude_launch, daemon_secrets, hook_guard, instance, programs
 from aipager.dtach import bg_jobs
 from aipager.dtach import inject as _inject
 from aipager.dtach import redraw as _dtach_redraw
@@ -46,7 +45,7 @@ def _resolve_dtach() -> str | None:
         return path()
     except (ImportError, FileNotFoundError):
         pass
-    return shutil.which("dtach")
+    return programs.find("dtach")
 
 
 def _dtach_works(dtach_path: str) -> tuple[bool, str]:

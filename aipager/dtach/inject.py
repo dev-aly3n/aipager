@@ -13,7 +13,6 @@ import logging
 import os
 import re
 import shlex
-import shutil
 import signal
 import socket
 import subprocess
@@ -29,6 +28,7 @@ from aipager import (
     instance,
     own_files,
     perm_modes,
+    programs,
 )
 from aipager.dtach import bg_jobs, typing_gate
 
@@ -241,7 +241,7 @@ def _resolve_dtach() -> str:
         return path()
     except (ImportError, FileNotFoundError):
         pass
-    return shutil.which("dtach") or "dtach"
+    return programs.find("dtach") or "dtach"
 
 
 _DTACH = _resolve_dtach()
