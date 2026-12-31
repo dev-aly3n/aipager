@@ -308,10 +308,12 @@ def test_service_install_with_yes_never_checks(monkeypatch, tmp_path):
     assert calls == [], "a scripted `service install --yes` demanded a terminal"
 
 
-def test_doctor_without_fix_never_checks(monkeypatch):
+def test_doctor_without_fix_never_checks(monkeypatch, tmp_path):
     """`aipager doctor` is the command users are told to run and paste,
     frequently through a pipe. It must never require a terminal."""
     from aipager import doctor
+    # Its daemon check probes the socket: never the live daemon's.
+    monkeypatch.setattr("aipager.config.SOCKET_PATH", str(tmp_path / "aipager.sock"))
 
     calls = _spy(monkeypatch)
     doctor.run_all()

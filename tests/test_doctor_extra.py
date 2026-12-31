@@ -179,9 +179,11 @@ def test_check_daemon_no_socket(monkeypatch):
     assert r.status == doctor.FAIL
 
 
-def test_check_daemon_socket_refused(monkeypatch):
+def test_check_daemon_socket_refused(tmp_path, monkeypatch):
     from pathlib import Path
     from unittest.mock import patch
+    # Never the live daemon's socket, even with a fake (_test_guard.check_send).
+    monkeypatch.setattr("aipager.config.SOCKET_PATH", str(tmp_path / "aipager.sock"))
     with patch.object(Path, "exists", lambda self: True):
         fake_sock = MagicMock()
         fake_sock.sendto.side_effect = ConnectionRefusedError
@@ -191,9 +193,11 @@ def test_check_daemon_socket_refused(monkeypatch):
     assert r.status == doctor.FAIL
 
 
-def test_check_daemon_socket_other_oserror_warns(monkeypatch):
+def test_check_daemon_socket_other_oserror_warns(tmp_path, monkeypatch):
     from pathlib import Path
     from unittest.mock import patch
+    # Never the live daemon's socket, even with a fake (_test_guard.check_send).
+    monkeypatch.setattr("aipager.config.SOCKET_PATH", str(tmp_path / "aipager.sock"))
     with patch.object(Path, "exists", lambda self: True):
         fake_sock = MagicMock()
         fake_sock.sendto.side_effect = OSError("EPERM")
@@ -203,9 +207,11 @@ def test_check_daemon_socket_other_oserror_warns(monkeypatch):
     assert r.status == doctor.WARN
 
 
-def test_check_daemon_socket_reachable(monkeypatch):
+def test_check_daemon_socket_reachable(tmp_path, monkeypatch):
     from pathlib import Path
     from unittest.mock import patch
+    # Never the live daemon's socket, even with a fake (_test_guard.check_send).
+    monkeypatch.setattr("aipager.config.SOCKET_PATH", str(tmp_path / "aipager.sock"))
     with patch.object(Path, "exists", lambda self: True):
         fake_sock = MagicMock()
         fake_sock.sendto.return_value = None  # success

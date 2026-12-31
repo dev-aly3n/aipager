@@ -76,6 +76,9 @@ def _detect_daemon_running() -> int | None:
     import socket as _socket
     p = _socket_path()
     try:
+        # Never the live daemon's socket from a test (roadmap 8.112).
+        from aipager._test_guard import check_send
+        check_send(p)
         s = _socket.socket(_socket.AF_UNIX, _socket.SOCK_DGRAM)
         s.settimeout(0.3)
         s.sendto(b'{"event":"_wizard_probe"}', p)

@@ -260,6 +260,14 @@ def test_a_lowered_role_lowers_the_job():
     assert not wide()  # never raised again
 
 
+def test_what_was_lowered_still_says_whose_it_is():
+    """Lowered again later: by the same chat, and by whoever is not known."""
+    assert ps.write_trigger(S, T, OWNER, authors=[ALICE], chats=[(ALICE, OTHER)], unknown=True)
+    assert ps.narrow_triggers(S, lambda uid, _r: [kit.member_rules()]) == 1
+    rec = ps.trigger_record(S, T)
+    assert (rec["authors"], rec["chats"], rec["unknown"]) == ([ALICE], [[ALICE, OTHER]], True)
+
+
 def test_a_removed_member_leaves_the_floor():
     record()
     assert hold(scopes(bob="owner")) == 1

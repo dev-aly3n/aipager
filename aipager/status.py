@@ -74,6 +74,9 @@ def _daemon_alive() -> bool:
         return False
     s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
     try:
+        # Never the live daemon's socket from a test (roadmap 8.112).
+        from aipager._test_guard import check_send
+        check_send(SOCKET_PATH)
         s.settimeout(0.5)
         s.sendto(b'{"event":"_status_ping"}', SOCKET_PATH)
         return True

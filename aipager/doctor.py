@@ -552,6 +552,9 @@ def check_daemon() -> CheckResult:
     # send a payload the daemon will silently discard (unknown event).
     s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
     try:
+        # Never the live daemon's socket from a test (roadmap 8.112).
+        from aipager._test_guard import check_send
+        check_send(SOCKET_PATH)
         s.settimeout(1.0)
         s.sendto(json.dumps({"event": "_doctor_ping"}).encode(), SOCKET_PATH)
     except (ConnectionRefusedError, FileNotFoundError):

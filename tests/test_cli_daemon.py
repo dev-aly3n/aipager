@@ -28,9 +28,11 @@ def test_check_existing_daemon_no_socket_returns(monkeypatch):
     daemon._check_existing_daemon()
 
 
-def test_check_existing_daemon_stale_socket_returns(monkeypatch):
+def test_check_existing_daemon_stale_socket_returns(tmp_path, monkeypatch):
     """ConnectionRefusedError on sendto → stale socket, return cleanly."""
     monkeypatch.setattr("aipager.cli.daemon.Path.exists", lambda self: True)
+    # Never the live daemon's socket, even with a fake (_test_guard.check_send).
+    monkeypatch.setattr("aipager.config.SOCKET_PATH", str(tmp_path / "aipager.sock"))
 
     fake_sock = MagicMock()
     fake_sock.sendto.side_effect = ConnectionRefusedError("stale")
@@ -41,8 +43,10 @@ def test_check_existing_daemon_stale_socket_returns(monkeypatch):
     fake_sock.close.assert_called_once()
 
 
-def test_check_existing_daemon_other_oserror_warns(monkeypatch, capsys):
+def test_check_existing_daemon_other_oserror_warns(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr("aipager.cli.daemon.Path.exists", lambda self: True)
+    # Never the live daemon's socket, even with a fake (_test_guard.check_send).
+    monkeypatch.setattr("aipager.config.SOCKET_PATH", str(tmp_path / "aipager.sock"))
     fake_sock = MagicMock()
     fake_sock.sendto.side_effect = OSError("EPERM")
     monkeypatch.setattr("aipager.cli.daemon.socket.socket", lambda *a, **k: fake_sock)
@@ -50,9 +54,11 @@ def test_check_existing_daemon_other_oserror_warns(monkeypatch, capsys):
     daemon._check_existing_daemon()
 
 
-def test_check_existing_daemon_live_responder_exits_1(monkeypatch):
+def test_check_existing_daemon_live_responder_exits_1(tmp_path, monkeypatch):
     """A daemon answering on the socket → friendly error + sys.exit(1)."""
     monkeypatch.setattr("aipager.cli.daemon.Path.exists", lambda self: True)
+    # Never the live daemon's socket, even with a fake (_test_guard.check_send).
+    monkeypatch.setattr("aipager.config.SOCKET_PATH", str(tmp_path / "aipager.sock"))
     fake_sock = MagicMock()
     fake_sock.sendto.return_value = None  # success
     monkeypatch.setattr("aipager.cli.daemon.socket.socket", lambda *a, **k: fake_sock)
@@ -277,3 +283,38 @@ def test_acquire_daemon_lock_pid_written_correctly(tmp_path, monkeypatch):
         assert int(lock_path.read_text().strip()) == os.getpid()
     finally:
         _release_lock()
+
+
+def test_no_probe_reaches_the_live_daemon_in_a_test(monkeypatch, real_home_refusals_expected):
+    """Every probe asks ``_test_guard.check_send`` first (roadmap 8.112)."""
+    import socket as _socket
+
+    from aipager import config, doctor, status
+    from aipager._test_guard import LiveSocketSendError, _live_control_sockets
+    from aipager.wizard import daemon_io
+    live = sorted(_live_control_sockets())[0]
+    monkeypatch.setattr(config, "SOCKET_PATH", live)
+    monkeypatch.setattr(status, "SOCKET_PATH", live)
+    monkeypatch.setattr(daemon_io, "_socket_path", lambda: live)
+    monkeypatch.setattr("aipager.cli.daemon.Path.exists", lambda self: True)
+    monkeypatch.setattr("aipager.doctor.Path.exists", lambda self: True, raising=False)
+    monkeypatch.setattr(status, "Path", type("P", (), {
+        "__init__": lambda self, p: None, "exists": lambda self: True}))
+
+    class _NoSend:
+        def __init__(self, *a):
+            pass
+
+        def settimeout(self, t):
+            pass
+
+        def sendto(self, *a):
+            pytest.fail("sent to the live daemon")
+
+        def close(self):
+            pass
+    monkeypatch.setattr(_socket, "socket", _NoSend)
+    for probe in (doctor.check_daemon, status._daemon_alive, daemon._check_existing_daemon,
+                  daemon_io._detect_daemon_running):
+        with pytest.raises(LiveSocketSendError):
+            probe()

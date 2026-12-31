@@ -11,7 +11,9 @@ from miniapp_tunnel_state_bb import write_status  # noqa: I001 (the package conf
 
 
 @pytest.fixture
-def keyed(monkeypatch, status_file_seams):
+def keyed(monkeypatch, status_file_seams, tmp_path):
+    # The daemon check probes the socket: never the live daemon's.
+    monkeypatch.setattr("aipager.config.SOCKET_PATH", str(tmp_path / "aipager.sock"))
     monkeypatch.setattr("aipager.config.MINIAPP_ENABLED", True)
     monkeypatch.setattr("aipager.config.MINIAPP_PORT", 8765)
     monkeypatch.setattr("aipager.miniapp.server.miniapp_extra_available", lambda: True)

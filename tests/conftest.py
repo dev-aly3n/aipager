@@ -445,6 +445,9 @@ def _isolate_problem_report_sends(tmp_path, monkeypatch):
     target = str(tmp_path / "no-daemon-reports.sock")
     monkeypatch.setattr(errors, "_report_socket_path", lambda: target)
     monkeypatch.setattr(notify_hook, "SOCKET_PATH", target)
+    # The status line's datagrams likewise: it has no check of its own.
+    from aipager.dtach import statusline_notify
+    monkeypatch.setattr(statusline_notify, "SOCKET_PATH", target, raising=True)
     return target
 
 
