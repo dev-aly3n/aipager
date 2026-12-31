@@ -247,6 +247,8 @@ def _resolve_dtach() -> str | None:
 
 
 _DTACH = _resolve_dtach()
+#: A launch's error when there is no dtach to start (the launcher's words).
+_NOT_INSTALLED = "dtach not installed"
 
 # Logical key names → ANSI escape sequences
 KEYS = {
@@ -2270,7 +2272,7 @@ async def launch_session(
                         exc_info=True)
 
     if not _DTACH:
-        return False, "dtach not installed"     # never the bare name (8.169)
+        return False, _NOT_INSTALLED     # never the bare name (8.169)
     try:
         proc = await _create_subprocess_exec(
             _DTACH, "-n", sock, "-Ez", "bash", "-c", bash_cmd,
@@ -2288,7 +2290,7 @@ async def launch_session(
             _count_dtach_failure()
             return False, f"dtach failed: {_describe_dtach_failure(proc.returncode, raw)}"
     except FileNotFoundError:
-        return False, "dtach not installed"
+        return False, _NOT_INSTALLED
     except asyncio.TimeoutError:
         return False, "dtach launch timed out"
 
