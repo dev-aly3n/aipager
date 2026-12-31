@@ -13,6 +13,13 @@ import time
 
 import pytest
 
+# Before anything else of aipager's runs (roadmap 8.173): no test, and no
+# broken copy of the code a test runs, may bind, remove, rename or send on
+# the operator's real runtime folder, where the live daemon's socket is.
+from aipager import _test_guard as _runtime_guard  # noqa: E402
+
+assert _runtime_guard.install_runtime_guard(), "the runtime folder guard is off"
+
 #: The home every module-level ``Path.home()`` path was built from (a test
 #: may point ``HOME`` elsewhere later).
 _HOME_AT_IMPORT = Path.home()

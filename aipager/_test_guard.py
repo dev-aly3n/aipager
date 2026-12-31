@@ -172,3 +172,82 @@ def check_write(path) -> None:
         f"{message} [test: {os.environ.get('PYTEST_CURRENT_TEST', '?')}; "
         f"thread: {threading.current_thread().name}]")
     raise RealHomeWriteError(message)
+
+
+class RuntimeFolderError(RuntimeError):
+    """A bind, unlink, rename or send on the real runtime folder (where the
+    operator's own daemon keeps its control socket) was refused under
+    pytest."""
+
+
+#: The audit events refused on the real runtime folder: what removes,
+#: replaces or takes a file there, or reaches a socket there.
+_RUNTIME_EVENTS = frozenset({
+    "os.remove", "os.rmdir", "os.rename", "shutil.rmtree", "os.mkdir",
+    "socket.bind", "socket.connect", "socket.sendto", "socket.sendmsg",
+})
+_runtime_guard_on = False
+
+
+def _real_runtime_places() -> tuple[str, ...]:
+    """The operator's own runtime folder (from the uid, never from
+    ``$XDG_RUNTIME_DIR``, which tests and pt.sh redirect) and the fallback
+    socket: whatever a test patched, nothing below them is touched."""
+    places = [f"/run/user/{os.getuid()}", "/tmp/aipager.sock"]
+    return tuple(os.path.realpath(p) if os.path.exists(p) else p for p in places)
+
+
+def _path_of(value) -> str | None:
+    if isinstance(value, (str, bytes)) or hasattr(value, "__fspath__"):
+        try:
+            raw = os.fsdecode(os.fspath(value))
+        except (TypeError, ValueError):
+            return None
+        if not raw or raw.startswith("\x00"):
+            return None                    # an abstract socket name
+        return os.path.realpath(os.path.abspath(raw))
+    return None
+
+
+def _runtime_audit(event: str, args) -> None:
+    """``sys.addaudithook`` hook: below every patch and every copy of the
+    code (roadmap 8.173: a mutant in a test removed the live daemon's
+    socket). Refuses the event when a path it names is in a real runtime
+    place."""
+    if event not in _RUNTIME_EVENTS:
+        return
+    if event.startswith("socket."):
+        candidates = args[1:2]
+    elif event == "os.rename":
+        candidates = args[:2]
+    else:
+        candidates = args[:1]
+    for value in candidates:
+        path = _path_of(value)
+        if path is None:
+            continue
+        for place in _RUNTIME_PLACES:
+            if _inside(path, place):
+                message = (f"refusing {event} on {path} in the real runtime folder while "
+                           "pytest is running (roadmap 8.173): point the test at a tmp path")
+                refusals.append(
+                    f"{message} [test: {os.environ.get('PYTEST_CURRENT_TEST', '?')}; "
+                    f"thread: {threading.current_thread().name}]")
+                raise RuntimeFolderError(message)
+
+
+def install_runtime_guard() -> bool:
+    """Refuse every bind, unlink, rename or send on the real runtime folder
+    for the rest of the process (an audit hook cannot be taken away).
+    Only under pytest; True when it is on."""
+    global _runtime_guard_on
+    if not under_pytest():
+        return False
+    if not _runtime_guard_on:
+        sys.addaudithook(_runtime_audit)
+        _runtime_guard_on = True
+    return True
+
+
+_RUNTIME_PLACES = _real_runtime_places()
+install_runtime_guard()
