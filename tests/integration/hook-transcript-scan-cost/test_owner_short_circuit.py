@@ -333,8 +333,11 @@ def test_failing_snapshot_read_verdict_equals_166a3f6(tmp_path, old,
 
 @pytest.mark.parametrize("snap,tx_kind,call,want", [
     ("undecodable", "terminal", "bash_ls", None),
+    # A damaged file, as broken JSON is: the floor's rules.
+    ("corrupt_json", "telegram", "bash_ls",
+     {"tool": "Bash", "reason": "Bash is in this role's deny_tools"}),
     ("undecodable", "telegram", "bash_ls",
-     {"tool": "Bash", "reason": kit.FAIL_CLOSED_REASON}),
+     {"tool": "Bash", "reason": "Bash is in this role's deny_tools"}),
     ("json_list", "terminal", "bash_ls", None),
     ("json_list", "telegram", "read_in_project",
      {"tool": "Read", "reason": kit.FAIL_CLOSED_REASON}),

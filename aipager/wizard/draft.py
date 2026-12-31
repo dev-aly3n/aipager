@@ -32,7 +32,7 @@ def load_draft() -> dict | None:
         return None
     try:
         data = json.loads(DRAFT_PATH.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError):
         return None
     return data if isinstance(data, dict) else None
 

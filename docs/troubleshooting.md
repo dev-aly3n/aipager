@@ -634,7 +634,9 @@ write leaves the old file whole. If the file is missing, unreadable or
 not valid JSON anyway, the daemon logs that it is starting fresh (a
 warning when the file was there but could not be read) and starts with
 an empty list; it does not stop.
-There are no backups of this file. Nothing is lost that matters:
+A damaged file is not thrown away: it is kept beside the new one as
+`aipager-sessions.json.damaged-<time>` (the last three), and the log says
+so. There are no other backups of this file. Nothing is lost that matters:
 
 - live sessions are found again on the first monitor tick, by their
   dtach sockets (`/tmp/claude-dtach-*.sock`);

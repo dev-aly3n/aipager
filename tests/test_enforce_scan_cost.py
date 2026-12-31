@@ -990,8 +990,9 @@ def test_a_non_owner_snapshot_keeps_the_old_verdict(
     ("list", "terminal", None),
     ("number", "terminal", None),
     ("string", "terminal", None),
-    ("undecodable", "telegram",
-     {"tool": "Bash", "reason": "this tool call could not be checked, so it was denied"}),
+    # Bytes that are no text are a damaged file as broken JSON is: the floor.
+    ("corrupt", "telegram", {"tool": "Bash", "reason": "Bash is in this role's deny_tools"}),
+    ("undecodable", "telegram", {"tool": "Bash", "reason": "Bash is in this role's deny_tools"}),
     ("list", "telegram",
      {"tool": "Bash", "reason": "this tool call could not be checked, so it was denied"}),
 ])

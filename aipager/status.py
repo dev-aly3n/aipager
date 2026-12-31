@@ -45,7 +45,7 @@ def _read_state() -> dict:
     path = Path(SESSION_STATE_FILE)
     try:
         return json.loads(path.read_text())
-    except (FileNotFoundError, PermissionError, json.JSONDecodeError, OSError):
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError):
         return {}
 
 
@@ -158,7 +158,7 @@ def read_flood_chats(path: str | None = None) -> list[dict]:
 
     try:
         data = json.loads(Path(path or config.FLOOD_STATE_FILE).read_text())
-    except (FileNotFoundError, PermissionError, json.JSONDecodeError, OSError):
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError):
         return []
     if not isinstance(data, dict) or data.get("version") != 1:
         return []

@@ -1139,6 +1139,8 @@ def read_and_clear_marker() -> dict | None:
     except OSError:
         log.warning("could not read the update marker", exc_info=True)
         return None
+    except UnicodeDecodeError:
+        raw = ""  # damaged, as broken JSON is below
     clear_marker()
     try:
         data = json.loads(raw)
@@ -1162,6 +1164,8 @@ def read_hook_notices() -> list[dict]:
     except OSError:
         log.warning("could not read the hook notices file", exc_info=True)
         return []
+    except UnicodeDecodeError:
+        raw = ""  # damaged, as broken JSON is below
     try:
         data = json.loads(raw)
     except ValueError:

@@ -305,7 +305,7 @@ def _raw_yaml(path: Path) -> dict:
         return {}
     try:
         raw = yaml.safe_load(path.read_text(encoding="utf-8"))
-    except (yaml.YAMLError, OSError):
+    except (yaml.YAMLError, OSError, UnicodeDecodeError):
         return {}
     return raw if isinstance(raw, dict) else {}
 

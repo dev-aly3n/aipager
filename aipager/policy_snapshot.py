@@ -1042,7 +1042,7 @@ def read_snapshot(session_name: str) -> dict | None:
     user's own (another user's rules: held to the strictest instead)."""
     try:
         return json.loads(own_files.read(snapshot_path(session_name)).decode("utf-8"))
-    except (OSError, json.JSONDecodeError):
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError):
         return None
 
 

@@ -106,7 +106,7 @@ def _load_raw() -> dict[str, object]:
         return {}
     try:
         data = json.loads(_PREFERENCES_PATH.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as e:
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError) as e:
         log.warning("preferences.json could not be loaded (%s); using defaults", e)
         return {}
     if not isinstance(data, dict):

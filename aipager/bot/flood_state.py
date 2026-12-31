@@ -222,6 +222,10 @@ def read(*, path=None) -> dict:
         log.warning("flood state file %s could not be read — starting with no "
                     "state", target, exc_info=True)
         return {}
+    except UnicodeDecodeError as e:
+        log.warning("flood state file %s is corrupt (%d bytes) — discarded, "
+                    "starting with no state", target, len(e.object))
+        return {}
     try:
         data = json.loads(raw, parse_constant=_reject_non_finite)
     except ValueError:

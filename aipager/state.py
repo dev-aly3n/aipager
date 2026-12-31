@@ -4358,6 +4358,50 @@ def _drop_bg_files(name: str, sess: TrackedSession | None) -> None:
         log.debug("background-job files of %s not removed", name, exc_info=True)
 
 
+#: How many damaged sessions files are kept, the newest (:func:`_set_aside`).
+DAMAGED_KEPT = 3
+
+
+def damaged_copies(state_file: Path) -> list[Path]:
+    """The damaged sessions files kept beside *state_file*, oldest first."""
+    start = state_file.name + ".damaged-"
+    try:
+        found = [p for p in state_file.parent.iterdir()
+                 if p.name.startswith(start) and p.name[len(start):].isdecimal()]
+    except OSError:
+        return []
+    return sorted(found, key=lambda p: int(p.name[len(start):]))
+
+
+def _move_aside(src: Path, dst: Path) -> None:
+    """Rename *src* to *dst* (its own name so tests can make it fail)."""
+    src.rename(dst)
+
+
+def _set_aside(state_file: Path) -> None:
+    """Move a damaged sessions file out of the way, to
+    ``<name>.damaged-<time>``: the registry starts empty, and its next save
+    would write that over everything the file still holds."""
+    at = int(time.time())
+    kept = state_file.with_name(f"{state_file.name}.damaged-{at}")
+    while kept.exists():
+        at += 1
+        kept = state_file.with_name(f"{state_file.name}.damaged-{at}")
+    check_write(kept)
+    try:
+        _move_aside(state_file, kept)
+    except OSError:
+        log.warning("The damaged session state file %s could not be set aside: the next "
+                    "save replaces it", state_file, exc_info=True)
+        return
+    log.warning("The damaged session state file is kept as %s", kept)
+    for old in damaged_copies(state_file)[:-DAMAGED_KEPT]:
+        try:
+            old.unlink()
+        except OSError:
+            log.debug("could not remove %s", old, exc_info=True)
+
+
 class SessionRegistry:
     """Single source of truth for all tracked Claude sessions."""
 
@@ -5487,7 +5531,8 @@ class SessionRegistry:
                    for name, sess in self._sessions.items())
 
     def load(self) -> None:
-        """Load persisted state from JSON. Missing or corrupt file → start fresh."""
+        """Load persisted state from JSON. Missing or corrupt file → start fresh;
+        a corrupt one is kept (:func:`_set_aside`)."""
         state_file = Path(SESSION_STATE_FILE)
         try:
             raw = state_file.read_text()
@@ -5502,15 +5547,19 @@ class SessionRegistry:
             log.warning("Cannot read session state file — starting fresh")
             self.button_tables_lost = True
             return
+        except UnicodeDecodeError:
+            raw = ""  # damaged, as broken JSON is below
 
         try:
             data = json.loads(raw)
         except json.JSONDecodeError:
             log.warning("Corrupt session state JSON — starting fresh")
+            _set_aside(state_file)
             self.button_tables_lost = True
             return
         if not isinstance(data, dict):
             log.warning("Corrupt session state JSON — starting fresh")
+            _set_aside(state_file)
             self.button_tables_lost = True
             return
 

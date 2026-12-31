@@ -380,9 +380,12 @@ def cmd_uninstall(args=None) -> int:
     kill_recorded_tunnel()
 
     # 2. Remove user state
-    for p in _USER_PATHS_TO_REMOVE:
-        if _remove_path(p):
-            ui_ok(f"removed [path]{p}[/path]")
+    from aipager.state import damaged_copies
+    for path in _USER_PATHS_TO_REMOVE:
+        # With the damaged session lists aipager kept beside the good one.
+        for p in (path, *damaged_copies(path)):
+            if _remove_path(p):
+                ui_ok(f"removed [path]{p}[/path]")
 
     # 2b. aipager's hooks and statusLine in Claude Code's settings (roadmap
     # 8.119): left there, every session would run a program removed below.

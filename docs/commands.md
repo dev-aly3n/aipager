@@ -1812,7 +1812,7 @@ markup), and anything shaped like a bot token is replaced by
 
 ## Command line: `aipager uninstall`
 
-`aipager uninstall` stops the daemon and removes its service, removes the config folder (`~/.config/aipager`: the bot token, chats and settings) and the session list (`~/.claude/aipager-sessions.json`), cleans up aipager's files in `/tmp`, and uninstalls aipager itself. It asks first (`-y` skips the question).
+`aipager uninstall` stops the daemon and removes its service, removes the config folder (`~/.config/aipager`: the bot token, chats and settings) and the session list (`~/.claude/aipager-sessions.json`, with any damaged copies kept beside it), cleans up aipager's files in `/tmp`, and uninstalls aipager itself. It asks first (`-y` skips the question).
 
 It keeps aipager's data, so a reinstall picks up where it left off: `~/.local/share/aipager` (session folders, downloaded helpers, lock and marker files), `~/.local/state/aipager` (problem report records and the language state), `~/.claude/aipager-audit.jsonl` (the log of permission answers), `~/.claude/aipager-flood-state.json` (Telegram rate-limit history), `~/.claude/aipager-pending-users.json` (people who tried the bot without access) and `~/aipager-users` (members' [root folders](groups.md#root-folders), with their work). Before asking, it lists the ones that exist on your machine, and at the end it prints the `rm -rf` command that removes them too.
 
