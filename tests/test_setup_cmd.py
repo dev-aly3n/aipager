@@ -85,8 +85,8 @@ class Env:
                 for n in ("dtach", "claude", "aipager-hook", "aipager-statusline")]
 
         monkeypatch.setattr(settings_patch, "check_deps", _check_deps)
-        monkeypatch.setattr(settings_patch.shutil, "which",
-                            lambda name: f"/usr/bin/{name}")
+        monkeypatch.setattr("shutil.which",
+                            lambda name, path=None: f"/usr/bin/{name}")
         self.daemon_pid = None
         monkeypatch.setattr(daemon_io, "_detect_daemon_running",
                             lambda: self.daemon_pid)

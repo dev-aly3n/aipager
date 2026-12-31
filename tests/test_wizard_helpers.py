@@ -354,7 +354,7 @@ def test_detect_daemon_running_with_pgrep_finds_pid(monkeypatch):
         def close(self): pass
     monkeypatch.setattr(_sock, "socket", lambda *a, **k: _OkSocket())
     import shutil as _shutil
-    monkeypatch.setattr(_shutil, "which", lambda name: "/usr/bin/pgrep")
+    monkeypatch.setattr(_shutil, "which", lambda name, path=None: "/usr/bin/pgrep")
 
     import subprocess as _subprocess
     class _R:
@@ -384,7 +384,7 @@ def test_detect_daemon_running_pgrep_not_available(monkeypatch):
         def close(self): pass
     monkeypatch.setattr(_sock, "socket", lambda *a, **k: _OkSocket())
     import shutil as _shutil
-    monkeypatch.setattr(_shutil, "which", lambda name: None)
+    monkeypatch.setattr(_shutil, "which", lambda name, path=None: None)
     # Daemon is up but pgrep is missing — returns -1 sentinel
     assert daemon_io._detect_daemon_running() == -1
 
@@ -397,7 +397,7 @@ def test_detect_daemon_running_pgrep_fails(monkeypatch):
         def close(self): pass
     monkeypatch.setattr(_sock, "socket", lambda *a, **k: _OkSocket())
     import shutil as _shutil
-    monkeypatch.setattr(_shutil, "which", lambda name: "/usr/bin/pgrep")
+    monkeypatch.setattr(_shutil, "which", lambda name, path=None: "/usr/bin/pgrep")
     import subprocess as _subprocess
     def _boom(*a, **k):
         raise _subprocess.TimeoutExpired(cmd="pgrep", timeout=2)
@@ -486,7 +486,7 @@ def test_validate_settings_schema_rejects_str_event_value():
 # ---- _merge_hooks (idempotent + adds new) ------------------------------
 
 def test_merge_hooks_adds_all_event_entries(monkeypatch):
-    monkeypatch.setattr("shutil.which", lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr("shutil.which", lambda name, path=None: f"/usr/bin/{name}")
     settings = {}
     settings_patch._merge_hooks(settings)
     assert "hooks" in settings
@@ -498,7 +498,7 @@ def test_merge_hooks_adds_all_event_entries(monkeypatch):
 
 def test_merge_hooks_idempotent_for_existing_entry(monkeypatch):
     """Calling _merge_hooks twice doesn't duplicate entries."""
-    monkeypatch.setattr("shutil.which", lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr("shutil.which", lambda name, path=None: f"/usr/bin/{name}")
     settings = {}
     settings_patch._merge_hooks(settings)
     first = json.dumps(settings, sort_keys=True)
@@ -508,7 +508,7 @@ def test_merge_hooks_idempotent_for_existing_entry(monkeypatch):
 
 
 def test_merge_hooks_includes_tool_matcher_for_tool_events(monkeypatch):
-    monkeypatch.setattr("shutil.which", lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr("shutil.which", lambda name, path=None: f"/usr/bin/{name}")
     settings = {}
     settings_patch._merge_hooks(settings)
     # PreToolUse / PostToolUse / PermissionRequest get a matcher: "*"
@@ -523,7 +523,7 @@ def test_merge_hooks_includes_tool_matcher_for_tool_events(monkeypatch):
 def test_merge_hooks_fresh_install_permission_request_gets_timeout_others_dont(monkeypatch):
     """PermissionRequest (30 s) and PreModelSwitch (5 s, roadmap 8.35)
     carry their own timeouts; no other event gets one."""
-    monkeypatch.setattr("shutil.which", lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr("shutil.which", lambda name, path=None: f"/usr/bin/{name}")
     settings = {}
     settings_patch._merge_hooks(settings)
     perm_hook = settings["hooks"]["PermissionRequest"][0]["hooks"][0]
@@ -539,7 +539,7 @@ def test_merge_hooks_fresh_install_permission_request_gets_timeout_others_dont(m
 
 
 def test_merge_hooks_backfills_timeout_on_already_wired_entry_and_counts_it(monkeypatch):
-    monkeypatch.setattr("shutil.which", lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr("shutil.which", lambda name, path=None: f"/usr/bin/{name}")
     settings = {
         "hooks": {
             "PermissionRequest": [
@@ -556,7 +556,7 @@ def test_merge_hooks_backfills_timeout_on_already_wired_entry_and_counts_it(monk
 
 
 def test_merge_hooks_leaves_correct_timeout_untouched_idempotent(monkeypatch):
-    monkeypatch.setattr("shutil.which", lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr("shutil.which", lambda name, path=None: f"/usr/bin/{name}")
     settings = {}
     settings_patch._merge_hooks(settings)
     first = json.dumps(settings, sort_keys=True)
@@ -620,21 +620,22 @@ def test_has_hook_cmd_empty_list():
 # ---- _resolve -----------------------------------------------------------
 
 def test_resolve_returns_which_path(monkeypatch):
-    monkeypatch.setattr("shutil.which", lambda name: "/usr/bin/" + name)
+    monkeypatch.setattr("shutil.which", lambda name, path=None: "/usr/bin/" + name)
     assert settings_patch._resolve("aipager-hook") == "/usr/bin/aipager-hook"
 
 
-def test_resolve_returns_name_when_not_on_path(monkeypatch, tmp_path):
-    """Bare-name fallback only fires when sys.executable.parent also misses."""
-    monkeypatch.setattr("shutil.which", lambda name: None)
+def test_resolve_returns_none_when_not_on_path(monkeypatch, tmp_path):
+    """No bare-name fallback (roadmap 8.169): what is written into Claude
+    Code's settings is always a full path. Changed on purpose."""
+    monkeypatch.setattr("shutil.which", lambda name, path=None: None)
     # Point sys.executable to a dir that has no aipager-hook binary
     monkeypatch.setattr("sys.executable", str(tmp_path / "python3"))
-    assert settings_patch._resolve("aipager-hook") == "aipager-hook"
+    assert settings_patch._resolve("aipager-hook") is None
 
 
 def test_resolve_falls_back_to_sys_executable_parent(monkeypatch, tmp_path):
     """PATH misses but the binary lives in <venv>/bin/ next to python — use it."""
-    monkeypatch.setattr("shutil.which", lambda name: None)
+    monkeypatch.setattr("shutil.which", lambda name, path=None: None)
     fake_bin = tmp_path / "fake-bin"
     fake_bin.write_text("#!/bin/sh\necho hi\n")
     fake_bin.chmod(0o755)
@@ -644,12 +645,12 @@ def test_resolve_falls_back_to_sys_executable_parent(monkeypatch, tmp_path):
 
 def test_resolve_ignores_non_executable_file(monkeypatch, tmp_path):
     """A file next to sys.executable that isn't executable doesn't count."""
-    monkeypatch.setattr("shutil.which", lambda name: None)
+    monkeypatch.setattr("shutil.which", lambda name, path=None: None)
     f = tmp_path / "fake-bin"
     f.write_text("not a script")
     f.chmod(0o644)  # readable but not executable
     monkeypatch.setattr("sys.executable", str(tmp_path / "python3"))
-    assert settings_patch._resolve("fake-bin") == "fake-bin"
+    assert settings_patch._resolve("fake-bin") is None
 
 
 # ---- _merge_hooks statusLine idempotency -------------------------------
@@ -657,7 +658,7 @@ def test_resolve_ignores_non_executable_file(monkeypatch, tmp_path):
 def test_merge_hooks_keeps_existing_reachable_statusline(monkeypatch):
     """A statusLine pointing at a real binary on PATH is preserved."""
     monkeypatch.setattr("shutil.which",
-                        lambda name: f"/usr/bin/{name}"
+                        lambda name, path=None: f"/usr/bin/{name}"
                         if name in ("aipager-hook", "aipager-statusline", "/usr/bin/true")
                         else None)
     settings = {"statusLine": {"type": "command", "command": "/usr/bin/true"}}
@@ -668,14 +669,14 @@ def test_merge_hooks_keeps_existing_reachable_statusline(monkeypatch):
 def test_merge_hooks_keeps_existing_absolute_executable_statusline(monkeypatch, tmp_path):
     """An absolute-path statusLine that exists and is executable is preserved
     even when shutil.which can't find it on PATH."""
-    monkeypatch.setattr("shutil.which", lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr("shutil.which", lambda name, path=None: f"/usr/bin/{name}")
     real_bin = tmp_path / "real-statusline"
     real_bin.write_text("#!/bin/sh\n")
     real_bin.chmod(0o755)
     settings = {"statusLine": {"type": "command", "command": str(real_bin)}}
     # shutil.which would not find this path under any name lookup
     monkeypatch.setattr("shutil.which",
-                        lambda name: None if name == str(real_bin) else f"/usr/bin/{name}")
+                        lambda name, path=None: None if name == str(real_bin) else f"/usr/bin/{name}")
     settings_patch._merge_hooks(settings)
     assert settings["statusLine"]["command"] == str(real_bin)
 
@@ -684,7 +685,7 @@ def test_merge_hooks_repairs_broken_bare_statusline(monkeypatch):
     """A bare-name statusLine that's NOT on PATH gets re-resolved."""
     # which() returns absolute paths for the wizard's known commands
     # but None for the broken bare name in the existing entry.
-    def _which(name):
+    def _which(name, path=None):
         if name == "broken-name":
             return None
         return f"/opt/venv/bin/{name}"
@@ -698,7 +699,7 @@ def test_merge_hooks_repairs_broken_bare_statusline(monkeypatch):
 
 def test_merge_hooks_writes_fresh_statusline_when_absent(monkeypatch):
     """Empty settings get a fresh statusLine entry."""
-    monkeypatch.setattr("shutil.which", lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr("shutil.which", lambda name, path=None: f"/usr/bin/{name}")
     settings = {}
     settings_patch._merge_hooks(settings)
     assert settings["statusLine"]["command"] == "/usr/bin/aipager-statusline"
@@ -706,7 +707,7 @@ def test_merge_hooks_writes_fresh_statusline_when_absent(monkeypatch):
 
 def test_merge_hooks_handles_non_dict_existing_statusline(monkeypatch):
     """Defensive: existing settings.statusLine as a non-dict is overwritten."""
-    monkeypatch.setattr("shutil.which", lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr("shutil.which", lambda name, path=None: f"/usr/bin/{name}")
     settings = {"statusLine": "garbage"}  # malformed
     settings_patch._merge_hooks(settings)
     assert isinstance(settings["statusLine"], dict)

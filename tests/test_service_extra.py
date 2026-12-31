@@ -34,12 +34,12 @@ def test_platform_other(monkeypatch):
 
 def test_resolve_aipager_bin_found(monkeypatch):
     monkeypatch.setattr(service.shutil, "which",
-                        lambda n: "/usr/bin/aipager")
+                        lambda n, path=None: "/usr/bin/aipager")
     assert service._resolve_aipager_bin() == "/usr/bin/aipager"
 
 
 def test_resolve_aipager_bin_missing_raises(monkeypatch, tmp_path):
-    monkeypatch.setattr(service.shutil, "which", lambda name: None)
+    monkeypatch.setattr(service.shutil, "which", lambda name, path=None: None)
     monkeypatch.setattr(service.Path, "home", classmethod(lambda cls: tmp_path))
     monkeypatch.setattr(service.sys, "argv", ["python"])
     monkeypatch.setattr(service.sys, "executable", str(tmp_path / "py" / "python"))
@@ -116,14 +116,14 @@ def test_run_file_not_found(monkeypatch):
 # ---- _systemd_user_available --------------------------------------------
 
 def test_systemd_user_available_no_systemctl(monkeypatch):
-    monkeypatch.setattr(service.shutil, "which", lambda n: None)
+    monkeypatch.setattr(service.shutil, "which", lambda n, path=None: None)
     avail, _ = service._systemd_user_available()
     assert avail is False
 
 
 def test_systemd_user_available_offline(monkeypatch):
     monkeypatch.setattr(service.shutil, "which",
-                        lambda n: "/usr/bin/systemctl")
+                        lambda n, path=None: "/usr/bin/systemctl")
     monkeypatch.setattr(service, "_run",
                         lambda *a, **k: (0, "offline\n", ""))
     avail, _ = service._systemd_user_available()
@@ -132,7 +132,7 @@ def test_systemd_user_available_offline(monkeypatch):
 
 def test_systemd_user_available_running(monkeypatch):
     monkeypatch.setattr(service.shutil, "which",
-                        lambda n: "/usr/bin/systemctl")
+                        lambda n, path=None: "/usr/bin/systemctl")
     monkeypatch.setattr(service, "_run",
                         lambda *a, **k: (0, "running\n", ""))
     avail, _ = service._systemd_user_available()
@@ -141,7 +141,7 @@ def test_systemd_user_available_running(monkeypatch):
 
 def test_systemd_user_available_127_unreachable(monkeypatch):
     monkeypatch.setattr(service.shutil, "which",
-                        lambda n: "/usr/bin/systemctl")
+                        lambda n, path=None: "/usr/bin/systemctl")
     monkeypatch.setattr(service, "_run",
                         lambda *a, **k: (127, "", "not found"))
     avail, _ = service._systemd_user_available()
@@ -244,20 +244,20 @@ def test_install_linux_daemon_reload_failure_warns_then_continues(monkeypatch, t
 # ---- _check_linger ------------------------------------------------------
 
 def test_check_linger_no_loginctl(monkeypatch):
-    monkeypatch.setattr(service.shutil, "which", lambda n: None)
+    monkeypatch.setattr(service.shutil, "which", lambda n, path=None: None)
     service._check_linger()  # no raise
 
 
 def test_check_linger_no_user_env(monkeypatch):
     monkeypatch.setattr(service.shutil, "which",
-                        lambda n: "/usr/bin/loginctl")
+                        lambda n, path=None: "/usr/bin/loginctl")
     monkeypatch.setenv("USER", "")
     service._check_linger()  # no raise
 
 
 def test_check_linger_linger_no_warns(monkeypatch, capsys):
     monkeypatch.setattr(service.shutil, "which",
-                        lambda n: "/usr/bin/loginctl")
+                        lambda n, path=None: "/usr/bin/loginctl")
     monkeypatch.setenv("USER", "alice")
     monkeypatch.setattr(service, "_run",
                         lambda *a, **k: (0, "Linger=no\n", ""))
@@ -268,7 +268,7 @@ def test_check_linger_linger_no_warns(monkeypatch, capsys):
 
 def test_check_linger_linger_yes_silent(monkeypatch, capsys):
     monkeypatch.setattr(service.shutil, "which",
-                        lambda n: "/usr/bin/loginctl")
+                        lambda n, path=None: "/usr/bin/loginctl")
     monkeypatch.setenv("USER", "alice")
     monkeypatch.setattr(service, "_run",
                         lambda *a, **k: (0, "Linger=yes\n", ""))
@@ -300,13 +300,13 @@ def test_post_install_probe_daemon_down_warns(monkeypatch, capsys):
 # ---- _install_macos paths ----------------------------------------------
 
 def test_install_macos_no_launchctl(monkeypatch, capsys):
-    monkeypatch.setattr(service.shutil, "which", lambda n: None)
+    monkeypatch.setattr(service.shutil, "which", lambda n, path=None: None)
     rc = service._install_macos()
     assert rc == 2
 
 
 def test_install_macos_success(monkeypatch, tmp_path):
-    monkeypatch.setattr(service.shutil, "which", lambda n: "/usr/bin/launchctl")
+    monkeypatch.setattr(service.shutil, "which", lambda n, path=None: "/usr/bin/launchctl")
     monkeypatch.setattr(service, "MACOS_PLIST_PATH",
                         tmp_path / "com.aipager.daemon.plist")
     monkeypatch.setattr(service, "MACOS_LOG_PATH", tmp_path / "aipager.log")
@@ -320,7 +320,7 @@ def test_install_macos_success(monkeypatch, tmp_path):
 
 
 def test_install_macos_bootstrap_fails(monkeypatch, tmp_path, capsys):
-    monkeypatch.setattr(service.shutil, "which", lambda n: "/usr/bin/launchctl")
+    monkeypatch.setattr(service.shutil, "which", lambda n, path=None: "/usr/bin/launchctl")
     monkeypatch.setattr(service, "MACOS_PLIST_PATH",
                         tmp_path / "com.aipager.daemon.plist")
     monkeypatch.setattr(service, "MACOS_LOG_PATH", tmp_path / "aipager.log")

@@ -6,7 +6,6 @@ import contextlib
 import json
 import os
 import re
-import shutil
 import sys
 import time
 from dataclasses import dataclass
@@ -15,7 +14,7 @@ from pathlib import Path
 
 from aipager._test_guard import check_write
 from aipager.ui import console, ok, step, warn
-from aipager import claude_paths, hook_command
+from aipager import claude_paths, hook_command, programs
 from aipager.wizard._constants import (
     HOOK_CMD, STATUSLINE_CMD, HOOK_EVENTS, TOOL_MATCHER_EVENTS,
     PERMISSION_REQUEST_HOOK_TIMEOUT_SECONDS, MODEL_SWITCH_HOOK_TIMEOUT_SECONDS,
@@ -55,15 +54,16 @@ def check_deps() -> list[DepStatus]:
         from dtach_bin import path as _dtach_path
         dtach_p = _dtach_path()
     except (ImportError, FileNotFoundError):
-        dtach_p = shutil.which("dtach")
+        dtach_p = programs.find("dtach")
 
     # The resolver, not a bare shutil.which("claude") — so this table
     # shows the exact binary the daemon will actually launch.
     from aipager import claude_resolve
     _resolved = claude_resolve.try_resolve_claude_binary()
     claude_p = _resolved.chosen.path if _resolved else None
-    hook_p = shutil.which(HOOK_CMD)
-    statusline_p = shutil.which(STATUSLINE_CMD)
+    # Only through the absolute PATH entries (roadmap 8.169), as written.
+    hook_p = programs.find(HOOK_CMD)
+    statusline_p = programs.find(STATUSLINE_CMD)
 
     return [
         DepStatus("dtach", dtach_p,
@@ -102,24 +102,24 @@ def _step_deps(step_label: str = "[3/5]") -> bool:
     return all(path for _name, path, _fix in rows)
 
 
-def _resolve(cmd: str) -> str:
-    """Resolve a console-script to an absolute path.
+def _resolve(cmd: str) -> str | None:
+    """Resolve a console-script to an absolute path, or None.
 
-    Tries PATH first; if that misses, checks the bin directory next
-    to the running Python interpreter (true for pip / uv tool /
-    pipx installs — console-scripts live in ``<venv>/bin/`` next to
-    the interpreter that imported this module). Falls back to the
-    bare name only when neither succeeds — Claude Code does NOT
-    augment PATH when running hook commands, so the bare-name
-    fallback typically means a broken settings.json entry.
+    Tries the absolute PATH entries first (roadmap 8.169: a ``.`` there
+    would give a relative command, which Claude Code would then run in
+    every project); if that misses, checks the bin directory next to the
+    running Python interpreter (true for pip / uv tool / pipx installs —
+    console-scripts live in ``<venv>/bin/`` next to the interpreter that
+    imported this module). Never the bare name: Claude Code does NOT
+    augment PATH when running hook commands.
     """
-    found = shutil.which(cmd)
+    found = programs.find(cmd)
     if found:
         return found
     candidate = Path(sys.executable).parent / cmd
-    if candidate.exists() and os.access(candidate, os.X_OK):
+    if candidate.is_absolute() and candidate.exists() and os.access(candidate, os.X_OK):
         return str(candidate)
-    return cmd
+    return None
 
 
 def _is_aipager_hook(cmd: str, bare_name: str) -> bool:
@@ -227,7 +227,11 @@ def _validate_settings_schema(settings: dict) -> None:
 
 def _merge_hooks(settings: dict) -> int:
     # Run by its interpreter with -E: a folder's PYTHONPATH cannot reach it.
-    hook_path = hook_command.build(_resolve(HOOK_CMD))
+    hook_script = _resolve(HOOK_CMD)
+    # Never a bare or relative command in Claude Code's settings: with no
+    # hook found through a full path, the hooks stay as they are (the
+    # dependency step has said it is missing).
+    hook_path = hook_command.build(hook_script) if hook_script else None
     statusline_path = _resolve(STATUSLINE_CMD)
     hooks = settings.setdefault("hooks", {})
     entry = {"type": "command", "command": hook_path}
@@ -247,7 +251,7 @@ def _merge_hooks(settings: dict) -> int:
         "timeout": MODEL_SWITCH_HOOK_TIMEOUT_SECONDS,
     }
     repointed = 0
-    for event in HOOK_EVENTS:
+    for event in HOOK_EVENTS if hook_path else ():
         entries = hooks.setdefault(event, [])
         if _has_hook_cmd(entries, HOOK_CMD):
             # Already wired — but possibly to a different install. Bring it
@@ -286,7 +290,7 @@ def _merge_hooks(settings: dict) -> int:
         existing_cmd = ""
     sl_already_good = bool(
         existing_cmd and (
-            shutil.which(existing_cmd)
+            programs.find(existing_cmd)
             or (os.path.isabs(existing_cmd)
                 and os.path.exists(existing_cmd)
                 and os.access(existing_cmd, os.X_OK))
@@ -298,11 +302,11 @@ def _merge_hooks(settings: dict) -> int:
     # hooks. Repoint when the existing entry is our own console script at a
     # different path, and we have an absolute path to move it to.
     sl_is_ours_but_stale = (
-        _is_aipager_hook(existing_cmd, STATUSLINE_CMD)
+        statusline_path is not None
+        and _is_aipager_hook(existing_cmd, STATUSLINE_CMD)
         and existing_cmd != statusline_path
-        and os.path.isabs(statusline_path)
     )
-    if not sl_already_good or sl_is_ours_but_stale:
+    if statusline_path and (not sl_already_good or sl_is_ours_but_stale):
         settings["statusLine"] = {
             "type": "command", "command": statusline_path,
         }

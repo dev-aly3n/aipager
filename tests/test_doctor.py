@@ -84,7 +84,7 @@ def test_check_chat_reachable_ok(monkeypatch):
 
 def test_check_dtach_missing(monkeypatch):
     monkeypatch.setitem(__import__("sys").modules, "dtach_bin", None)
-    monkeypatch.setattr(doctor.shutil, "which", lambda name: None)
+    monkeypatch.setattr(doctor.shutil, "which", lambda name, path=None: None)
     r = doctor.check_dtach()
     assert r.status == doctor.FAIL
     assert "PATH" in " ".join(r.detail)
@@ -99,13 +99,13 @@ def test_check_claude_missing(monkeypatch):
 
 
 def test_check_hook_scripts_missing(monkeypatch):
-    monkeypatch.setattr(doctor.shutil, "which", lambda name: None)
+    monkeypatch.setattr(doctor.shutil, "which", lambda name, path=None: None)
     r = doctor.check_hook_scripts()
     assert r.status == doctor.FAIL
 
 
 def test_check_hook_scripts_present(monkeypatch):
-    monkeypatch.setattr(doctor.shutil, "which", lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr(doctor.shutil, "which", lambda name, path=None: f"/usr/bin/{name}")
     r = doctor.check_hook_scripts()
     assert r.status == doctor.OK
 

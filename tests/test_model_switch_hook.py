@@ -367,7 +367,7 @@ def test_a_confirmed_switch_tidies_a_marker_nobody_claimed(run_async):
 def test_the_wizard_adds_premodelswitch_idempotently_with_its_timeout(monkeypatch):
     from aipager.wizard import settings_patch
 
-    monkeypatch.setattr("shutil.which", lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr("shutil.which", lambda name, path=None: f"/usr/bin/{name}")
     settings = {"hooks": {"Stop": [{"hooks": [
         {"type": "command", "command": "/usr/bin/aipager-hook"}]}]}}
     settings_patch._merge_hooks(settings)
@@ -381,7 +381,7 @@ def test_the_wizard_adds_premodelswitch_idempotently_with_its_timeout(monkeypatc
 def test_the_wizard_backfills_the_timeout_on_an_existing_entry(monkeypatch):
     from aipager.wizard import settings_patch
 
-    monkeypatch.setattr("shutil.which", lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr("shutil.which", lambda name, path=None: f"/usr/bin/{name}")
     settings = {"hooks": {"PreModelSwitch": [{"hooks": [
         {"type": "command", "command": "/usr/bin/aipager-hook"}]}]}}
     settings_patch._merge_hooks(settings)
@@ -402,8 +402,8 @@ def test_daemon_start_adds_premodelswitch_to_an_existing_install_idempotently(
         "statusLine": {"type": "command", "command": "/usr/bin/aipager-statusline"}}))
     monkeypatch.setattr(claude_paths, "DEFAULT_CONFIG_HOME", Path(settings).parent)
     monkeypatch.setattr(
-        claude_bootstrap.shutil, "which",
-        lambda cmd: f"/usr/bin/{cmd}"
+        "shutil.which",
+        lambda cmd, path=None: f"/usr/bin/{cmd}"
         if cmd in {"aipager-hook", "aipager-statusline"} else None)
     assert claude_bootstrap._ensure_hooks_and_statusline(claude_paths.locate({})) is True
     data = json.loads(settings.read_text())

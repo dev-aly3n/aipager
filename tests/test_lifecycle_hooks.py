@@ -254,8 +254,8 @@ def test_merge_hooks_does_not_duplicate_user_authored_hook_for_new_event(monkeyp
     }
     settings = {"hooks": existing_hooks, "theme": "dark"}
 
-    monkeypatch.setattr(settings_patch.shutil, "which",
-                        lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr("shutil.which",
+                        lambda name, path=None: f"/usr/bin/{name}")
 
     settings_patch._merge_hooks(settings)
 
@@ -286,8 +286,8 @@ def test_merge_hooks_preserves_unrelated_top_level_keys(monkeypatch):
         "verboseLogs": False,
     }
 
-    monkeypatch.setattr(settings_patch.shutil, "which",
-                        lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr("shutil.which",
+                        lambda name, path=None: f"/usr/bin/{name}")
 
     settings_patch._merge_hooks(settings)
 
@@ -323,8 +323,8 @@ def test_merge_hooks_does_not_add_excluded_event(monkeypatch, excluded_event):
     from aipager.wizard import settings_patch
 
     settings: dict = {"hooks": {}}
-    monkeypatch.setattr(settings_patch.shutil, "which",
-                        lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr("shutil.which",
+                        lambda name, path=None: f"/usr/bin/{name}")
 
     settings_patch._merge_hooks(settings)
 
@@ -344,8 +344,8 @@ def test_bootstrap_does_not_wire_excluded_event(tmp_path, monkeypatch, excluded_
     settings = tmp_path / "settings.json"
     monkeypatch.setattr(claude_paths, "DEFAULT_CONFIG_HOME", Path(settings).parent)
     monkeypatch.setattr(claude_paths, "DEFAULT_GLOBAL_DIR", Path(tmp_path / ".claude.json").parent)
-    monkeypatch.setattr(claude_bootstrap.shutil, "which",
-                        lambda cmd: f"/usr/bin/{cmd}" if cmd in {"aipager-hook", "aipager-statusline"} else None)
+    monkeypatch.setattr("shutil.which",
+                        lambda cmd, path=None: f"/usr/bin/{cmd}" if cmd in {"aipager-hook", "aipager-statusline"} else None)
 
     claude_bootstrap.bootstrap_claude_settings("/workspace")
 
@@ -372,8 +372,8 @@ def test_bootstrap_hook_events_count_is_16(tmp_path, monkeypatch):
     settings = tmp_path / "settings.json"
     monkeypatch.setattr(claude_paths, "DEFAULT_CONFIG_HOME", Path(settings).parent)
     monkeypatch.setattr(claude_paths, "DEFAULT_GLOBAL_DIR", Path(tmp_path / ".claude.json").parent)
-    monkeypatch.setattr(claude_bootstrap.shutil, "which",
-                        lambda cmd: f"/usr/bin/{cmd}" if cmd in {"aipager-hook", "aipager-statusline"} else None)
+    monkeypatch.setattr("shutil.which",
+                        lambda cmd, path=None: f"/usr/bin/{cmd}" if cmd in {"aipager-hook", "aipager-statusline"} else None)
 
     claude_bootstrap.bootstrap_claude_settings("/workspace")
 
@@ -396,8 +396,8 @@ def test_bootstrap_hook_events_includes_all_four_new_events(tmp_path, monkeypatc
     settings = tmp_path / "settings.json"
     monkeypatch.setattr(claude_paths, "DEFAULT_CONFIG_HOME", Path(settings).parent)
     monkeypatch.setattr(claude_paths, "DEFAULT_GLOBAL_DIR", Path(tmp_path / ".claude.json").parent)
-    monkeypatch.setattr(claude_bootstrap.shutil, "which",
-                        lambda cmd: f"/usr/bin/{cmd}" if cmd in {"aipager-hook", "aipager-statusline"} else None)
+    monkeypatch.setattr("shutil.which",
+                        lambda cmd, path=None: f"/usr/bin/{cmd}" if cmd in {"aipager-hook", "aipager-statusline"} else None)
 
     claude_bootstrap.bootstrap_claude_settings("/workspace")
 
@@ -419,8 +419,8 @@ def test_bootstrap_preserves_unrelated_settings_key(tmp_path, monkeypatch):
     settings.write_text(json.dumps({"myCustomKey": "keep-me", "theme": "dark"}))
     monkeypatch.setattr(claude_paths, "DEFAULT_CONFIG_HOME", Path(settings).parent)
     monkeypatch.setattr(claude_paths, "DEFAULT_GLOBAL_DIR", Path(tmp_path / ".claude.json").parent)
-    monkeypatch.setattr(claude_bootstrap.shutil, "which",
-                        lambda cmd: f"/usr/bin/{cmd}" if cmd in {"aipager-hook", "aipager-statusline"} else None)
+    monkeypatch.setattr("shutil.which",
+                        lambda cmd, path=None: f"/usr/bin/{cmd}" if cmd in {"aipager-hook", "aipager-statusline"} else None)
 
     claude_bootstrap.bootstrap_claude_settings("/workspace")
 

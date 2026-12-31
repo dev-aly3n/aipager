@@ -77,7 +77,7 @@ def test_check_dtach_dtach_bin_works(monkeypatch):
 def test_check_dtach_not_found(monkeypatch):
     import sys as _sys
     monkeypatch.setitem(_sys.modules, "dtach_bin", None)
-    monkeypatch.setattr(doctor.shutil, "which", lambda n: None)
+    monkeypatch.setattr(doctor.shutil, "which", lambda n, path=None: None)
     r = doctor.check_dtach()
     assert r.status == doctor.FAIL
 
@@ -85,7 +85,7 @@ def test_check_dtach_not_found(monkeypatch):
 def test_check_dtach_binary_fails_to_exec(monkeypatch):
     import sys as _sys
     monkeypatch.setitem(_sys.modules, "dtach_bin", None)
-    monkeypatch.setattr(doctor.shutil, "which", lambda n: "/usr/bin/dtach")
+    monkeypatch.setattr(doctor.shutil, "which", lambda n, path=None: "/usr/bin/dtach")
     monkeypatch.setattr(doctor, "_probe_binary",
                         lambda p, *a, **k: (False, "binary not found"))
     r = doctor.check_dtach()
@@ -96,7 +96,7 @@ def test_check_dtach_v_fails_but_h_works(monkeypatch):
     """Some dtach binaries reject -V but accept -h."""
     import sys as _sys
     monkeypatch.setitem(_sys.modules, "dtach_bin", None)
-    monkeypatch.setattr(doctor.shutil, "which", lambda n: "/usr/bin/dtach")
+    monkeypatch.setattr(doctor.shutil, "which", lambda n, path=None: "/usr/bin/dtach")
     calls = []
     def _probe(p, *args, **k):
         calls.append(args)

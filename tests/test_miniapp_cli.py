@@ -114,7 +114,7 @@ def test_disable_sets_enabled_false(_isolate_home_paths):
 def test_status_reflects_disk_state(_isolate_home_paths, monkeypatch):
     import aipager.miniapp.tunnel as tunnel_mod
 
-    monkeypatch.setattr(tunnel_mod.shutil, "which", lambda name: None)
+    monkeypatch.setattr(tunnel_mod.shutil, "which", lambda name, path=None: None)
     _seed_config()
     _cmd_miniapp_enable(_ns(port=7777, url="https://tunnel.example/"))
     cfg = _current_miniapp_config()
@@ -137,6 +137,6 @@ def test_status_never_requires_daemon_running(_isolate_home_paths, monkeypatch):
     """status must work purely from files on disk — no daemon socket probe."""
     import aipager.miniapp.tunnel as tunnel_mod
 
-    monkeypatch.setattr(tunnel_mod.shutil, "which", lambda name: None)
+    monkeypatch.setattr(tunnel_mod.shutil, "which", lambda name, path=None: None)
     rc = _cmd_miniapp_status(_ns())
     assert rc == 0

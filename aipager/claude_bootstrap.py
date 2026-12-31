@@ -49,7 +49,6 @@ import json
 import logging
 import os
 import re
-import shutil
 import stat
 import sys
 import tempfile
@@ -57,7 +56,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from aipager import claude_paths, hook_command
+from aipager import claude_paths, hook_command, programs
 from aipager._test_guard import check_write
 
 log = logging.getLogger(__name__)
@@ -800,13 +799,15 @@ def _resolve(cmd: str) -> str | None:
     Tries PATH, then the bin dir next to the running Python interpreter
     (true for pip / uv tool / pipx / Docker installs). Returns None if
     we can't find it — Claude Code does NOT augment PATH when running
-    hook commands, so a bare name silently breaks the hook.
+    hook commands, so a bare name silently breaks the hook. Only through
+    the absolute PATH entries (roadmap 8.169): a ``.`` there would put a
+    relative command into Claude Code's settings, run in every project.
     """
-    found = shutil.which(cmd)
+    found = programs.find(cmd)
     if found:
         return found
     candidate = Path(sys.executable).parent / cmd
-    if candidate.exists() and os.access(candidate, os.X_OK):
+    if candidate.is_absolute() and candidate.exists() and os.access(candidate, os.X_OK):
         return str(candidate)
     return None
 
@@ -1030,7 +1031,7 @@ def _wire_hooks(settings: dict, hook_path: str, statusline_path: str | None) -> 
                     if isinstance(existing_sl, dict) else "")
     sl_good = bool(
         existing_cmd and (
-            shutil.which(existing_cmd)
+            programs.find(existing_cmd)
             or (os.path.isabs(existing_cmd)
                 and os.path.exists(existing_cmd)
                 and os.access(existing_cmd, os.X_OK))

@@ -23,12 +23,12 @@ def _reset_managed_tunnel_url():
 
 
 def test_binary_absent_returns_none(monkeypatch):
-    monkeypatch.setattr(tunnel.shutil, "which", lambda name: None)
+    monkeypatch.setattr(tunnel.shutil, "which", lambda name, path=None: None)
     assert tunnel.detect_public_url() is None
 
 
 def test_valid_response_returns_https_url(monkeypatch):
-    monkeypatch.setattr(tunnel.shutil, "which", lambda name: "/usr/bin/tailscale")
+    monkeypatch.setattr(tunnel.shutil, "which", lambda name, path=None: "/usr/bin/tailscale")
     result = MagicMock(
         returncode=0,
         stdout='{"Self": {"DNSName": "my-node.tailxyz.ts.net."}}',
@@ -38,35 +38,35 @@ def test_valid_response_returns_https_url(monkeypatch):
 
 
 def test_malformed_json_returns_none(monkeypatch):
-    monkeypatch.setattr(tunnel.shutil, "which", lambda name: "/usr/bin/tailscale")
+    monkeypatch.setattr(tunnel.shutil, "which", lambda name, path=None: "/usr/bin/tailscale")
     result = MagicMock(returncode=0, stdout="not json{{{")
     monkeypatch.setattr(tunnel.subprocess, "run", lambda *a, **k: result)
     assert tunnel.detect_public_url() is None
 
 
 def test_missing_dns_name_returns_none(monkeypatch):
-    monkeypatch.setattr(tunnel.shutil, "which", lambda name: "/usr/bin/tailscale")
+    monkeypatch.setattr(tunnel.shutil, "which", lambda name, path=None: "/usr/bin/tailscale")
     result = MagicMock(returncode=0, stdout='{"Self": {}}')
     monkeypatch.setattr(tunnel.subprocess, "run", lambda *a, **k: result)
     assert tunnel.detect_public_url() is None
 
 
 def test_missing_self_key_returns_none(monkeypatch):
-    monkeypatch.setattr(tunnel.shutil, "which", lambda name: "/usr/bin/tailscale")
+    monkeypatch.setattr(tunnel.shutil, "which", lambda name, path=None: "/usr/bin/tailscale")
     result = MagicMock(returncode=0, stdout="{}")
     monkeypatch.setattr(tunnel.subprocess, "run", lambda *a, **k: result)
     assert tunnel.detect_public_url() is None
 
 
 def test_nonzero_exit_returns_none(monkeypatch):
-    monkeypatch.setattr(tunnel.shutil, "which", lambda name: "/usr/bin/tailscale")
+    monkeypatch.setattr(tunnel.shutil, "which", lambda name, path=None: "/usr/bin/tailscale")
     result = MagicMock(returncode=1, stdout="")
     monkeypatch.setattr(tunnel.subprocess, "run", lambda *a, **k: result)
     assert tunnel.detect_public_url() is None
 
 
 def test_timeout_returns_none(monkeypatch):
-    monkeypatch.setattr(tunnel.shutil, "which", lambda name: "/usr/bin/tailscale")
+    monkeypatch.setattr(tunnel.shutil, "which", lambda name, path=None: "/usr/bin/tailscale")
 
     def _raise(*a, **k):
         raise subprocess.TimeoutExpired(cmd="tailscale", timeout=3)
@@ -76,7 +76,7 @@ def test_timeout_returns_none(monkeypatch):
 
 
 def test_oserror_returns_none(monkeypatch):
-    monkeypatch.setattr(tunnel.shutil, "which", lambda name: "/usr/bin/tailscale")
+    monkeypatch.setattr(tunnel.shutil, "which", lambda name, path=None: "/usr/bin/tailscale")
 
     def _raise(*a, **k):
         raise OSError("boom")

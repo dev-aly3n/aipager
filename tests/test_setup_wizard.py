@@ -147,8 +147,8 @@ def test_step_settings_jsonc_comment_hint(monkeypatch, tmp_path, capsys):
 def test_step_settings_skips_backup_if_unchanged(monkeypatch, tmp_path, capsys):
     settings_file = tmp_path / "settings.json"
     monkeypatch.setattr(settings_patch, "sessions_settings_path", lambda: settings_file)
-    monkeypatch.setattr(settings_patch.shutil, "which",
-                        lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr("shutil.which",
+                        lambda name, path=None: f"/usr/bin/{name}")
 
     # First call: writes initial.
     settings_patch._step_settings()
@@ -175,8 +175,8 @@ def _fake_resolved_claude():
 
 
 def test_step_deps_returns_true_when_all_present(monkeypatch, capsys):
-    monkeypatch.setattr(settings_patch.shutil, "which",
-                        lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr("shutil.which",
+                        lambda name, path=None: f"/usr/bin/{name}")
     from aipager import claude_resolve
     monkeypatch.setattr(claude_resolve, "try_resolve_claude_binary",
                         lambda **kw: _fake_resolved_claude())
@@ -192,8 +192,8 @@ def test_step_deps_returns_true_when_all_present(monkeypatch, capsys):
 
 
 def test_step_deps_returns_false_when_hook_missing(monkeypatch):
-    monkeypatch.setattr(settings_patch.shutil, "which",
-                        lambda name: None if "hook" in name or "status" in name else "/usr/bin/x")
+    monkeypatch.setattr("shutil.which",
+                        lambda name, path=None: None if "hook" in name or "status" in name else "/usr/bin/x")
     from aipager import claude_resolve
     monkeypatch.setattr(claude_resolve, "try_resolve_claude_binary",
                         lambda **kw: _fake_resolved_claude())
@@ -211,8 +211,8 @@ def test_step_deps_returns_false_when_claude_missing(monkeypatch):
     """No claude_resolve mock at all — the autouse no-candidates fixture
     means claude never resolves, so the deps table must report False
     even though every OTHER dep is present."""
-    monkeypatch.setattr(settings_patch.shutil, "which",
-                        lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr("shutil.which",
+                        lambda name, path=None: f"/usr/bin/{name}")
     import sys as _sys
 
     class _FakeDtachBin:
@@ -427,8 +427,8 @@ def test_merge_hooks_adds_new_events_to_existing_settings(monkeypatch):
     settings: dict = {"hooks": existing_hooks, "myOtherKey": "preserved"}
 
     # Monkeypatch shutil.which used inside settings_patch to resolve the hook cmd
-    monkeypatch.setattr(settings_patch.shutil, "which",
-                        lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr("shutil.which",
+                        lambda name, path=None: f"/usr/bin/{name}")
 
     settings_patch._merge_hooks(settings)
 
@@ -471,8 +471,8 @@ def test_merge_hooks_adds_message_display_to_an_existing_install(monkeypatch):
                                 "command": "/usr/bin/aipager-hook"}]}]
                 for e in HOOK_EVENTS if e != "MessageDisplay"}
     settings: dict = {"hooks": existing, "keepMe": "untouched"}
-    monkeypatch.setattr(settings_patch.shutil, "which",
-                        lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr("shutil.which",
+                        lambda name, path=None: f"/usr/bin/{name}")
 
     settings_patch._merge_hooks(settings)
 
@@ -504,8 +504,8 @@ def test_merge_hooks_repoints_a_stale_absolute_path(monkeypatch):
         e: [{"hooks": [{"type": "command", "command": stale}]}]
         for e in HOOK_EVENTS
     }}
-    monkeypatch.setattr(settings_patch.shutil, "which",
-                        lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr("shutil.which",
+                        lambda name, path=None: f"/usr/bin/{name}")
 
     settings_patch._merge_hooks(settings)
 
@@ -520,8 +520,8 @@ def test_merge_hooks_leaves_other_peoples_hooks_alone(monkeypatch):
         {"hooks": [{"type": "command", "command": "/usr/local/bin/someone-else"},
                    {"type": "command", "command": "/old/venv/bin/aipager-hook"}]},
     ]}}
-    monkeypatch.setattr(settings_patch.shutil, "which",
-                        lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr("shutil.which",
+                        lambda name, path=None: f"/usr/bin/{name}")
 
     settings_patch._merge_hooks(settings)
 
@@ -537,8 +537,8 @@ def test_merge_hooks_does_not_duplicate_when_repointing(monkeypatch):
         e: [{"hooks": [{"type": "command", "command": "/old/bin/aipager-hook"}]}]
         for e in HOOK_EVENTS
     }}
-    monkeypatch.setattr(settings_patch.shutil, "which",
-                        lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr("shutil.which",
+                        lambda name, path=None: f"/usr/bin/{name}")
     settings_patch._merge_hooks(settings)
     for event in HOOK_EVENTS:
         assert len(settings["hooks"][event]) == 1, f"{event} gained a duplicate"
@@ -552,7 +552,7 @@ def test_merge_hooks_never_replaces_an_absolute_path_with_a_bare_name(monkeypatc
     settings = {"hooks": {"PreToolUse": [
         {"hooks": [{"type": "command", "command": good}]},
     ]}}
-    monkeypatch.setattr(settings_patch.shutil, "which", lambda name: None)
+    monkeypatch.setattr("shutil.which", lambda name, path=None: None)
     monkeypatch.setattr(settings_patch.sys, "executable", "/nonexistent/bin/python")
 
     settings_patch._merge_hooks(settings)
@@ -564,16 +564,16 @@ def test_merge_hooks_never_replaces_an_absolute_path_with_a_bare_name(monkeypatc
 def test_merge_hooks_repoints_a_stale_statusline(monkeypatch):
     settings = {"statusLine": {"type": "command",
                                "command": "/old/venv/bin/aipager-statusline"}}
-    monkeypatch.setattr(settings_patch.shutil, "which",
-                        lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr("shutil.which",
+                        lambda name, path=None: f"/usr/bin/{name}")
     settings_patch._merge_hooks(settings)
     assert settings["statusLine"]["command"] == "/usr/bin/aipager-statusline"
 
 
 def test_merge_hooks_leaves_a_third_party_statusline_alone(monkeypatch):
     settings = {"statusLine": {"type": "command", "command": "/usr/bin/env"}}
-    monkeypatch.setattr(settings_patch.shutil, "which",
-                        lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr("shutil.which",
+                        lambda name, path=None: f"/usr/bin/{name}")
     settings_patch._merge_hooks(settings)
     assert settings["statusLine"]["command"] == "/usr/bin/env"
 
@@ -595,8 +595,8 @@ def test_repoint_is_reported_once_not_twice(monkeypatch, tmp_path):
 
     lines: list[str] = []
     monkeypatch.setattr(settings_patch, "sessions_settings_path", lambda: settings_file)
-    monkeypatch.setattr(settings_patch.shutil, "which",
-                        lambda n: f"/usr/bin/{n}")
+    monkeypatch.setattr("shutil.which",
+                        lambda n, path=None: f"/usr/bin/{n}")
     monkeypatch.setattr(settings_patch.console, "print",
                         lambda *a, **k: lines.append(str(a[0]) if a else ""))
     monkeypatch.setattr(settings_patch, "ok", lambda *a, **k: None)
@@ -621,8 +621,8 @@ def test_merge_hooks_survives_a_hand_edited_settings_file(monkeypatch):
         {"hooks": ["not-a-dict", {"type": "command", "command": 42},
                    {"type": "command", "command": "/old/bin/aipager-hook"}]},
     ]}}
-    monkeypatch.setattr(settings_patch.shutil, "which",
-                        lambda n: f"/usr/bin/{n}")
+    monkeypatch.setattr("shutil.which",
+                        lambda n, path=None: f"/usr/bin/{n}")
 
     settings_patch._merge_hooks(settings)   # must not raise
 
@@ -635,8 +635,8 @@ def test_merge_hooks_survives_a_hand_edited_settings_file(monkeypatch):
 def test_merge_hooks_survives_a_non_string_statusline_command(monkeypatch):
     """A hand-edited `"command": 42` used to crash in shutil.which before any
     of the staleness logic ran."""
-    monkeypatch.setattr(settings_patch.shutil, "which",
-                        lambda n: f"/usr/bin/{n}")
+    monkeypatch.setattr("shutil.which",
+                        lambda n, path=None: f"/usr/bin/{n}")
     settings = {"statusLine": {"type": "command", "command": 42}}
     settings_patch._merge_hooks(settings)   # must not raise
     assert settings["statusLine"]["command"] == "/usr/bin/aipager-statusline"

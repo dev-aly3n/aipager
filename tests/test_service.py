@@ -26,7 +26,7 @@ from aipager.service import (
 
 
 def test_linux_unit_renders_with_resolved_path(monkeypatch):
-    monkeypatch.setattr(service.shutil, "which", lambda name: "/fake/bin/aipager")
+    monkeypatch.setattr(service.shutil, "which", lambda name, path=None: "/fake/bin/aipager")
     monkeypatch.setenv("PATH", "/usr/bin:/bin")
     out = service._render_linux_unit()
     assert "[Unit]" in out
@@ -37,7 +37,7 @@ def test_linux_unit_renders_with_resolved_path(monkeypatch):
 # ----- criterion 12: the rendered unit's exact required/forbidden shape --
 
 def test_rendered_unit_matches_the_contract(monkeypatch):
-    monkeypatch.setattr(service.shutil, "which", lambda name: "/fake/bin/aipager")
+    monkeypatch.setattr(service.shutil, "which", lambda name, path=None: "/fake/bin/aipager")
     monkeypatch.setenv("PATH", "/usr/bin:/bin")
     out = service._render_linux_unit()
 
@@ -75,7 +75,7 @@ def test_resolved_path_value_prepends_local_bin_when_absent(monkeypatch):
 
 
 def test_macos_plist_renders_with_resolved_path(monkeypatch):
-    monkeypatch.setattr(service.shutil, "which", lambda name: "/fake/bin/aipager")
+    monkeypatch.setattr(service.shutil, "which", lambda name, path=None: "/fake/bin/aipager")
     out = service._render_macos_plist()
     assert "<?xml" in out
     assert "<key>Label</key>" in out
@@ -87,7 +87,7 @@ def test_macos_plist_renders_with_resolved_path(monkeypatch):
 
 
 def test_resolve_bin_raises_when_not_on_path(monkeypatch, tmp_path):
-    monkeypatch.setattr(service.shutil, "which", lambda name: None)
+    monkeypatch.setattr(service.shutil, "which", lambda name, path=None: None)
     monkeypatch.setattr(service.Path, "home", classmethod(lambda cls: tmp_path))
     monkeypatch.setattr(service.sys, "argv", ["python"])
     monkeypatch.setattr(service.sys, "executable", str(tmp_path / "py" / "python"))
@@ -144,14 +144,14 @@ def test_run_captures_stderr(monkeypatch):
 # ----- _systemd_user_available -----
 
 def test_systemd_user_unavailable_when_systemctl_missing(monkeypatch):
-    monkeypatch.setattr(service.shutil, "which", lambda name: None)
+    monkeypatch.setattr(service.shutil, "which", lambda name, path=None: None)
     ok, reason = service._systemd_user_available()
     assert ok is False
     assert "systemctl" in reason
 
 
 def test_systemd_user_unavailable_when_state_is_offline(monkeypatch):
-    monkeypatch.setattr(service.shutil, "which", lambda name: "/usr/bin/systemctl")
+    monkeypatch.setattr(service.shutil, "which", lambda name, path=None: "/usr/bin/systemctl")
     monkeypatch.setattr(service, "_run", lambda *a, **k: (1, "offline\n", ""))
     ok, reason = service._systemd_user_available()
     assert ok is False
@@ -159,7 +159,7 @@ def test_systemd_user_unavailable_when_state_is_offline(monkeypatch):
 
 
 def test_systemd_user_available_when_running(monkeypatch):
-    monkeypatch.setattr(service.shutil, "which", lambda name: "/usr/bin/systemctl")
+    monkeypatch.setattr(service.shutil, "which", lambda name, path=None: "/usr/bin/systemctl")
     monkeypatch.setattr(service, "_run", lambda *a, **k: (0, "running\n", ""))
     ok, reason = service._systemd_user_available()
     assert ok is True
@@ -225,7 +225,7 @@ def test_install_linux_backs_up_existing(monkeypatch, tmp_path):
 # ----- _check_linger -----
 
 def test_check_linger_warns_when_disabled(monkeypatch, capsys):
-    monkeypatch.setattr(service.shutil, "which", lambda name: "/usr/bin/loginctl")
+    monkeypatch.setattr(service.shutil, "which", lambda name, path=None: "/usr/bin/loginctl")
     monkeypatch.setenv("USER", "alice")
     monkeypatch.setattr(service, "_run", lambda *a, **k: (0, "Linger=no\n", ""))
     service._check_linger()
@@ -234,7 +234,7 @@ def test_check_linger_warns_when_disabled(monkeypatch, capsys):
 
 
 def test_check_linger_silent_when_enabled(monkeypatch, capsys):
-    monkeypatch.setattr(service.shutil, "which", lambda name: "/usr/bin/loginctl")
+    monkeypatch.setattr(service.shutil, "which", lambda name, path=None: "/usr/bin/loginctl")
     monkeypatch.setenv("USER", "alice")
     monkeypatch.setattr(service, "_run", lambda *a, **k: (0, "Linger=yes\n", ""))
     service._check_linger()

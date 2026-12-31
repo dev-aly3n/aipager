@@ -58,7 +58,7 @@ def env(tmp_path, monkeypatch, capsys, caplog):
             return None
         p = bin_dir / str(name)
         return str(p) if p.exists() else None
-    monkeypatch.setattr("aipager.wizard.settings_patch.shutil.which", _which)
+    monkeypatch.setattr("shutil.which", _which)
 
     def _no_dtach_bin():
         raise FileNotFoundError("dtach_bin not in this test")

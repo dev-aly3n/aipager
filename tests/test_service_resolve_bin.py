@@ -19,7 +19,7 @@ def _exe(path):
 
 @pytest.fixture
 def no_path(monkeypatch, tmp_path):
-    monkeypatch.setattr(service.shutil, "which", lambda name: None)
+    monkeypatch.setattr(service.shutil, "which", lambda name, path=None: None)
     monkeypatch.setattr(service.Path, "home", classmethod(lambda cls: tmp_path / "home"))
     monkeypatch.setattr(service.sys, "argv", ["python"])
     monkeypatch.setattr(service.sys, "executable", str(tmp_path / "venv" / "bin" / "python"))
@@ -28,7 +28,7 @@ def no_path(monkeypatch, tmp_path):
 
 def test_path_wins_when_it_has_aipager(monkeypatch, no_path):
     _exe(no_path / "home" / ".local" / "bin" / "aipager")
-    monkeypatch.setattr(service.shutil, "which", lambda name: "/usr/bin/aipager")
+    monkeypatch.setattr(service.shutil, "which", lambda name, path=None: "/usr/bin/aipager")
     assert service._resolve_aipager_bin() == "/usr/bin/aipager"
 
 

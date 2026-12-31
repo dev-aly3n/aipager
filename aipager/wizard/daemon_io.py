@@ -85,16 +85,19 @@ def _detect_daemon_running() -> int | None:
         s.close()
     except (FileNotFoundError, ConnectionRefusedError, OSError):
         return None
-    import shutil as _shutil
     import subprocess as _subprocess
+
+    from aipager import programs
     main_pid = _systemd_main_pid()
     if main_pid is not None:
         return main_pid
-    # Best-effort PID lookup via pgrep
-    if _shutil.which("pgrep"):
+    # Best-effort PID lookup via pgrep, found through a full PATH entry
+    # only (roadmap 8.169): the wizard runs in the person's folder.
+    pgrep = programs.find("pgrep")
+    if pgrep:
         try:
             r = _subprocess.run(
-                ["pgrep", "-f", "aipager start"],
+                [pgrep, "-f", "aipager start"],
                 capture_output=True, text=True, timeout=2,
             )
             if r.returncode == 0:
@@ -111,17 +114,19 @@ def _systemd_main_pid() -> int | None:
     MainPID``), when the service runs and that process is the daemon;
     ``None`` otherwise. The service's cgroup also holds every session it
     launched, so only its MAIN process may be signalled."""
-    import shutil as _shutil
     import subprocess as _subprocess
+
+    from aipager import programs
     if instance_dir() is not None:
         # An isolated instance never runs as the service: its MainPID is
         # the main install's daemon, which this instance must never signal.
         return None
-    if not _shutil.which("systemctl"):
+    systemctl = programs.find("systemctl")
+    if not systemctl:
         return None
     try:
         r = _subprocess.run(
-            ["systemctl", "--user", "show", "-p", "MainPID", "--value",
+            [systemctl, "--user", "show", "-p", "MainPID", "--value",
              "aipager.service"],
             capture_output=True, text=True, timeout=2,
         )

@@ -96,7 +96,7 @@ def test_verify_token_returns_the_bot(monkeypatch):
 
 @pytest.fixture
 def which(monkeypatch):
-    monkeypatch.setattr(settings_patch.shutil, "which", lambda n: f"/opt/bin/{n}")
+    monkeypatch.setattr("shutil.which", lambda n, path=None: f"/opt/bin/{n}")
 
 
 def _capture(monkeypatch):
@@ -178,8 +178,8 @@ def test_check_deps_and_step_deps(monkeypatch, capsys):
 
     from aipager import claude_resolve
     monkeypatch.setitem(sys.modules, "dtach_bin", None)  # ImportError -> which
-    monkeypatch.setattr(settings_patch.shutil, "which",
-                        lambda n: None if n == "aipager-hook" else f"/b/{n}")
+    monkeypatch.setattr("shutil.which",
+                        lambda n, path=None: None if n == "aipager-hook" else f"/b/{n}")
     monkeypatch.setattr(claude_resolve, "try_resolve_claude_binary", lambda: None)
     deps = settings_patch.check_deps()
     assert [(d.name, d.path) for d in deps] == [

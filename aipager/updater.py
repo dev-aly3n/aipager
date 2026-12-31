@@ -20,7 +20,6 @@ from __future__ import annotations
 
 import platform
 import shlex
-import shutil
 from dataclasses import replace
 from pathlib import Path
 
@@ -38,7 +37,9 @@ from aipager.ui import console, ok as ui_ok
 # ---------------------------------------------------------------------------
 
 def _has_binary(name: str) -> bool:
-    return shutil.which(name) is not None
+    """*name* is a program found through a full PATH entry (roadmap 8.169)."""
+    from aipager import programs
+    return programs.find(name) is not None
 
 
 def _detect_installer() -> str | None:
@@ -205,10 +206,13 @@ def _stop_daemon() -> None:
         cmd_service(argparse.Namespace(service_cmd="uninstall"))
     except Exception:
         pass
-    # Belt and braces: also kill any foreground daemon.
-    if _has_binary("pkill"):
+    # Belt and braces: also kill any foreground daemon. Only a pkill found
+    # through a full PATH entry (roadmap 8.169): uninstall runs in whatever
+    # folder the person stands in.
+    from aipager import programs
+    pkill = programs.find("pkill") if _has_binary("pkill") else None
+    if pkill:
         from aipager import self_update
-        pkill = shutil.which("pkill") or "pkill"
         self_update.run_command([pkill, "-f", "aipager start"], timeout=10)
 
 

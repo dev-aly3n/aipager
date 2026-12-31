@@ -27,7 +27,7 @@ def test_preserves_existing_settings_keys(tmp_path, monkeypatch):
     monkeypatch.setattr(claude_paths, "DEFAULT_CONFIG_HOME", Path(settings).parent)
     monkeypatch.setattr(claude_paths, "DEFAULT_GLOBAL_DIR", Path(tmp_path / ".claude.json").parent)
     # No aipager-hook available — keeps this test focused on the bypass flag
-    monkeypatch.setattr(claude_bootstrap.shutil, "which", lambda cmd: None)
+    monkeypatch.setattr("shutil.which", lambda cmd, path=None: None)
     monkeypatch.setattr(claude_bootstrap.sys, "executable", "/nonexistent/python")
 
     claude_bootstrap.bootstrap_claude_settings("/workspace")
@@ -54,7 +54,7 @@ def test_idempotent_on_already_set_flags(tmp_path, monkeypatch):
     settings = tmp_path / "settings.json"
     claude_json = tmp_path / ".claude.json"
     # No aipager-hook available — keep the idempotency test focused
-    monkeypatch.setattr(claude_bootstrap.shutil, "which", lambda cmd: None)
+    monkeypatch.setattr("shutil.which", lambda cmd, path=None: None)
     monkeypatch.setattr(claude_bootstrap.sys, "executable", "/nonexistent/python")
     settings.write_text(json.dumps({"skipDangerousModePermissionPrompt": True}))
     claude_json.write_text(json.dumps({
@@ -118,8 +118,8 @@ def test_wires_aipager_hook_when_helper_resolves(tmp_path, monkeypatch):
     sl_bin.chmod(0o755)
     monkeypatch.setattr(claude_paths, "DEFAULT_CONFIG_HOME", Path(settings).parent)
     monkeypatch.setattr(claude_paths, "DEFAULT_GLOBAL_DIR", Path(tmp_path / ".claude.json").parent)
-    monkeypatch.setattr(claude_bootstrap.shutil, "which",
-                        lambda cmd: str(tmp_path / cmd) if cmd in {"aipager-hook", "aipager-statusline"} else None)
+    monkeypatch.setattr("shutil.which",
+                        lambda cmd, path=None: str(tmp_path / cmd) if cmd in {"aipager-hook", "aipager-statusline"} else None)
 
     claude_bootstrap.bootstrap_claude_settings("/workspace")
 
@@ -146,8 +146,8 @@ def test_hooks_idempotent_no_duplicate(tmp_path, monkeypatch):
     settings = tmp_path / "settings.json"
     monkeypatch.setattr(claude_paths, "DEFAULT_CONFIG_HOME", Path(settings).parent)
     monkeypatch.setattr(claude_paths, "DEFAULT_GLOBAL_DIR", Path(tmp_path / ".claude.json").parent)
-    monkeypatch.setattr(claude_bootstrap.shutil, "which",
-                        lambda cmd: f"/usr/bin/{cmd}" if cmd in {"aipager-hook", "aipager-statusline"} else None)
+    monkeypatch.setattr("shutil.which",
+                        lambda cmd, path=None: f"/usr/bin/{cmd}" if cmd in {"aipager-hook", "aipager-statusline"} else None)
 
     claude_bootstrap.bootstrap_claude_settings("/workspace")
     claude_bootstrap.bootstrap_claude_settings("/workspace")
@@ -170,7 +170,7 @@ def test_skips_hook_wiring_when_helper_missing(tmp_path, monkeypatch):
     settings = tmp_path / "settings.json"
     monkeypatch.setattr(claude_paths, "DEFAULT_CONFIG_HOME", Path(settings).parent)
     monkeypatch.setattr(claude_paths, "DEFAULT_GLOBAL_DIR", Path(tmp_path / ".claude.json").parent)
-    monkeypatch.setattr(claude_bootstrap.shutil, "which", lambda cmd: None)
+    monkeypatch.setattr("shutil.which", lambda cmd, path=None: None)
     monkeypatch.setattr(claude_bootstrap.sys, "executable", "/nonexistent/python")
 
     claude_bootstrap.bootstrap_claude_settings("/workspace")
@@ -253,8 +253,8 @@ def test_new_events_wired_on_fresh_install(tmp_path, monkeypatch):
     settings = tmp_path / "settings.json"
     monkeypatch.setattr(claude_paths, "DEFAULT_CONFIG_HOME", Path(settings).parent)
     monkeypatch.setattr(claude_paths, "DEFAULT_GLOBAL_DIR", Path(tmp_path / ".claude.json").parent)
-    monkeypatch.setattr(claude_bootstrap.shutil, "which",
-                        lambda cmd: f"/usr/bin/{cmd}" if cmd in {"aipager-hook", "aipager-statusline"} else None)
+    monkeypatch.setattr("shutil.which",
+                        lambda cmd, path=None: f"/usr/bin/{cmd}" if cmd in {"aipager-hook", "aipager-statusline"} else None)
 
     claude_bootstrap.bootstrap_claude_settings("/workspace")
 
@@ -281,8 +281,8 @@ def test_new_events_patched_into_existing_settings(tmp_path, monkeypatch):
 
     monkeypatch.setattr(claude_paths, "DEFAULT_CONFIG_HOME", Path(settings).parent)
     monkeypatch.setattr(claude_paths, "DEFAULT_GLOBAL_DIR", Path(tmp_path / ".claude.json").parent)
-    monkeypatch.setattr(claude_bootstrap.shutil, "which",
-                        lambda cmd: f"/usr/bin/{cmd}" if cmd in {"aipager-hook", "aipager-statusline"} else None)
+    monkeypatch.setattr("shutil.which",
+                        lambda cmd, path=None: f"/usr/bin/{cmd}" if cmd in {"aipager-hook", "aipager-statusline"} else None)
 
     claude_bootstrap.bootstrap_claude_settings("/workspace")
 

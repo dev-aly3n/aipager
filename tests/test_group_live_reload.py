@@ -1156,7 +1156,7 @@ def _systemctl(monkeypatch, stdout, rc=0):
     import shutil as _shutil
     import subprocess as _subprocess
     from aipager.wizard import daemon_io  # noqa: F401
-    monkeypatch.setattr(_shutil, "which", lambda name: "/usr/bin/" + name)
+    monkeypatch.setattr(_shutil, "which", lambda name, path=None: "/usr/bin/" + name)
 
     class _R:
         returncode = rc

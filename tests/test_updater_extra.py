@@ -15,12 +15,12 @@ from aipager.install_source import InstallSource
 # ---- _has_binary --------------------------------------------------------
 
 def test_has_binary_present(monkeypatch):
-    monkeypatch.setattr(updater.shutil, "which", lambda n: "/usr/bin/" + n)
+    monkeypatch.setattr("shutil.which", lambda n, path=None: "/usr/bin/" + n)
     assert updater._has_binary("uv") is True
 
 
 def test_has_binary_absent(monkeypatch):
-    monkeypatch.setattr(updater.shutil, "which", lambda n: None)
+    monkeypatch.setattr("shutil.which", lambda n, path=None: None)
     assert updater._has_binary("uv") is False
 
 
