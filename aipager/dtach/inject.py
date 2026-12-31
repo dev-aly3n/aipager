@@ -228,20 +228,22 @@ SOCK_PREFIX = instance.dtach_sock_prefix()
 _EXIT_VAR = "p"
 
 
-def _resolve_dtach() -> str:
-    """Return an absolute path to the `dtach` binary.
+def _resolve_dtach() -> str | None:
+    """Return an absolute path to the `dtach` binary, or None.
 
     Prefer the bundled binary shipped by `dtach-bin` (correct in pipx /
     uv-tool / brew-venv layouts where the venv's bin/ isn't on PATH),
     fall back to a PATH lookup for users who installed dtach via brew
-    or apt.
+    or apt. Never the bare name (roadmap 8.169): run with the project as
+    its folder, a ``.`` in PATH would make it a ``dtach`` the project
+    holds. None: "dtach not installed", as the launcher says.
     """
     try:
         from dtach_bin import path
         return path()
     except (ImportError, FileNotFoundError):
         pass
-    return programs.find("dtach") or "dtach"
+    return programs.find("dtach")
 
 
 _DTACH = _resolve_dtach()
@@ -288,6 +290,9 @@ def _count_dtach_failure() -> None:
 async def _run(args: list[str], stdin: bytes = b"",
                timeout: float = 5) -> tuple[bool, str]:
     """Run subprocess, optionally piping stdin, return (success, stdout)."""
+    if not args or not args[0]:
+        log.error("dtach not found")    # no dtach through a full path (8.169)
+        return False, ""
     try:
         proc = await _create_subprocess_exec(
             *args,
@@ -2264,6 +2269,8 @@ async def launch_session(
             log.warning("[%s] could not look after Claude Code's start-up answers", name,
                         exc_info=True)
 
+    if not _DTACH:
+        return False, "dtach not installed"     # never the bare name (8.169)
     try:
         proc = await _create_subprocess_exec(
             _DTACH, "-n", sock, "-Ez", "bash", "-c", bash_cmd,

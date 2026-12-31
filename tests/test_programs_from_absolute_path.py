@@ -72,7 +72,7 @@ def test_dtach_is_never_taken_from_the_folder(project, monkeypatch):
     monkeypatch.setenv("PATH", os.pathsep.join(RELATIVE))
     monkeypatch.setitem(__import__("sys").modules, "dtach_bin", None)
     assert _unpatched(launcher, "_resolve_dtach")() is None
-    assert inject._resolve_dtach() == "dtach"
+    assert inject._resolve_dtach() is None
 
 
 def test_an_absolute_entry_is_found_as_before(tmp_path, monkeypatch):
@@ -83,3 +83,19 @@ def test_an_absolute_entry_is_found_as_before(tmp_path, monkeypatch):
     assert programs.find("dtach") == str(real)
     monkeypatch.delenv("PATH")
     assert programs.find("dtach") is None or os.path.isabs(programs.find("dtach"))
+
+
+def test_without_dtach_nothing_runs_by_its_bare_name(project, monkeypatch, run_async):
+    """No dtach through a full path: a launch says "dtach not installed" and
+    a key sent to a session fails, and nothing is started at all."""
+    started = []
+
+    async def exec_(*args, **kwargs):
+        started.append(args)
+        raise AssertionError("started")
+    monkeypatch.setattr(inject, "_create_subprocess_exec", exec_)
+    monkeypatch.setattr(inject, "_DTACH", None)
+    ok, err = run_async(inject.launch_session("web", mode="ask", cwd=str(project)))
+    assert (ok, err) == (False, "dtach not installed")
+    assert run_async(inject._run([inject._DTACH, "-p", "x.sock"], stdin=b"x")) == (False, "")
+    assert started == []

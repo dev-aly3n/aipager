@@ -36,11 +36,13 @@ def test_resolve_dtach_falls_back_to_path(monkeypatch):
     assert inject._resolve_dtach() == "/usr/bin/dtach"
 
 
-def test_resolve_dtach_returns_dtach_literal_when_no_install(monkeypatch):
+def test_resolve_dtach_returns_none_when_no_install(monkeypatch):
+    """Never the bare name, which a ``.`` in PATH would resolve in the
+    project folder (roadmap 8.169): changed on purpose from "dtach"."""
     import sys
     monkeypatch.setitem(sys.modules, "dtach_bin", None)
     monkeypatch.setattr(inject.programs, "find", lambda name: None)
-    assert inject._resolve_dtach() == "dtach"
+    assert inject._resolve_dtach() is None
 
 
 # ---- _sock_path ----------------------------------------------------------
