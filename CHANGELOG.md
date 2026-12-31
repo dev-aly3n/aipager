@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.10.13] - 2026-12-31
+
 ### Security
 - Where people have roles in your chats: when the path of your home folder held a `[` or `]` (or a `*` or `?`), some of the files a member's turn may never read were not protected, such as `~/.netrc`, `~/.git-credentials` and Claude's login, and the same went for an instance folder (`AIPAGER_INSTANCE_DIR`) or the control socket's folder with such a name. They are protected now, whatever the folder is called.
 - aipager now finds `git` (for the Mini App's diff) and `dtach` only in the folders of `PATH` that are full paths. A `.` or an empty entry in the daemon's `PATH` could have made it run a `git` or a `dtach` that lies in a session's project folder. Where no `dtach` is found that way (and the bundled one is missing), a session no longer starts: the chat says "dtach not installed". The same goes for the hook and status line commands aipager writes into Claude Code's settings, which are always full paths now (a `.` in `PATH` could have put a relative one there, run in every project), and for the `pgrep`, `systemctl` and `pkill` that `aipager config` and `aipager uninstall` start. Homebrew, pipx, snap and Nix installs keep exactly the commands they had.
