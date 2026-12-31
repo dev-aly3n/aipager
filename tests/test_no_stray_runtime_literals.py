@@ -46,6 +46,9 @@ ALLOWED = {
     # The test-only guard names a normal install's live control socket, to
     # refuse a test's datagram to it (problem reports, roadmap 8.112).
     ("_test_guard.py", "/tmp/aipager.sock"),
+    # The same for the guard of the whole runtime folder (roadmap 8.173): it
+    # must name the real place, whatever AIPAGER_INSTANCE_DIR a test set.
+    ("_test_guard_runtime.py", "/tmp/aipager.sock"),
 }
 
 
