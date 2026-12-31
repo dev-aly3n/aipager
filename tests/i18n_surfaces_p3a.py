@@ -402,10 +402,13 @@ def _safety_notice(env):
     with tempfile.TemporaryDirectory() as tmp:
         reasons = safety_reasons() + enforce_reasons(Path(tmp))[1:]
     from aipager.state import Status
-    for tool, reason in reasons:
+    for n, (tool, reason) in enumerate(reasons):
         sess = session(bot, chat=GROUP, status=Status.BUSY)
         sess.busy_msg_id = None
-        env.run(bot.notify(sess, "safety_blocked", {"tool": tool, "reason": reason}))
+        # Each a refusal in a turn of its own: a second block of one turn
+        # halts nothing (roadmap 8.158).
+        env.run(bot.notify(sess, "safety_blocked", {"tool": tool, "reason": reason,
+                                                     "turn_mark": f"turn-{n}"}))
     return tg.out
 
 
