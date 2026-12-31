@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- A tool call in a turn with the owner's rights skipped the full check only when the end of Claude Code's transcript showed no message from outside the session. A transcript that was there but could not be read counted as showing none; such a call now takes the full check.
+
 ### Fixed
 - A file of aipager's that a crash or another program left with damaged bytes (its record of the sessions, the chats' settings, the rate-limit state, the rules of a running turn) is now treated as a damaged file: aipager starts and works without it. A damaged record of the sessions is no longer written over at the next save either: it is kept as `aipager-sessions.json.damaged-<time>` beside the new one (the last three), and the log says so. Before, bytes that are no text ended the start of the daemon or `aipager status` with an error.
 

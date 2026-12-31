@@ -658,7 +658,10 @@ def _foreign_input_near_end(path: str | None) -> bool:
     from outside this session (:func:`_outside_input_bytes`). Raw bytes,
     no parse: the owner short-circuit stays cheap, and a hit only sends the
     call down the full path, which decides it exactly (an old, accounted
-    message costs time, never a wrong answer)."""
+    message costs time, never a wrong answer). A transcript that is there
+    but cannot be read (no right to it, a folder in its place) says nothing
+    about the turn: it takes the full path too (roadmap 8.167). One that is
+    not there yet is a new session's, as before."""
     if not path:
         return False
     try:
@@ -667,8 +670,10 @@ def _foreign_input_near_end(path: str | None) -> bool:
             start_at = max(0, size - OWNER_TAIL_BYTES)
             fh.seek(start_at)
             tail = fh.read()
-    except (OSError, ValueError):
+    except FileNotFoundError:
         return False
+    except (OSError, ValueError):
+        return True
     return _outside_input_bytes(tail, cut=start_at > 0)
 
 

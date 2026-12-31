@@ -142,6 +142,12 @@ def test_bypass_snapshot_reads_only_a_bounded_tail(tmp_path, monkeypatch,
                         lambda s: {"bypass_safety": bypass})
     stats = _open_spy(monkeypatch, [tx])
     enforce.decide(kit.pretool(tx, "Read", {"file_path": "~/.claude/x"}))
+    if kind == "directory":
+        # There and not readable: it proves nothing, so the call takes the
+        # full path (roadmap 8.167), which reads nothing more of it either;
+        # test_bypass_snapshot_allows keeps its answer.
+        assert stats["bytes"] == 0
+        return
     assert stats["opens"] <= 1 and stats["bytes"] <= enforce.OWNER_TAIL_BYTES
 
 
@@ -508,3 +514,86 @@ def _note(bypass="__absent__"):
         "owner+one", "zero", "list"])
 def test_merge_snapshots_bypass_is_bool(notes):
     assert type(ps.merge_snapshots(notes)["bypass_safety"]) is bool
+
+
+# ===========================================================================
+# A transcript that is there and cannot be read proves nothing (roadmap 8.167)
+# ===========================================================================
+
+def _no_read_right(tmp_path):
+    import os
+    if os.name != "posix" or os.geteuid() == 0:
+        pytest.skip("a mode that keeps this user out")
+    p = kit.write_lines(tmp_path / "locked.jsonl", [TG, TR])
+    os.chmod(p, 0)
+    return str(p)
+
+
+@pytest.mark.parametrize("path", ["locked", "nul", "folder"])
+def test_an_unreadable_transcript_takes_the_full_path(tmp_path, path):
+    """No read right (PermissionError), a name no system can open (a NUL:
+    ValueError) or a folder in its place: never "no input from outside",
+    the short cut's condition."""
+    if path == "locked":
+        tx = _no_read_right(tmp_path)
+    elif path == "nul":
+        tx = str(tmp_path / "a\0b.jsonl")
+    else:
+        (tmp_path / "t.jsonl").mkdir()
+        tx = str(tmp_path / "t.jsonl")
+    assert enforce._foreign_input_near_end(tx) is True
+
+
+def test_a_missing_or_quiet_transcript_keeps_the_short_cut(tmp_path):
+    """A transcript not written yet is a new session's; a readable one
+    with nothing from outside near its end is the owner's own."""
+    assert enforce._foreign_input_near_end(str(tmp_path / "none.jsonl")) is False
+    quiet = kit.write_lines(tmp_path / "quiet.jsonl", [TR])
+    assert enforce._foreign_input_near_end(str(quiet)) is False
+
+
+@pytest.mark.parametrize("role", ["role_owner", "role_user"])
+def test_a_transcript_without_read_right_gives_nobody_more(tmp_path, monkeypatch, snap_file,
+                                                           role):
+    """The owner is still allowed (by the full path now, not the short
+    cut); a member's call gets no more than with the transcript readable."""
+    _install(snap_file, role)
+    readable = str(kit.write_lines(tmp_path / "open.jsonl", [TG, TR]))
+    locked = _no_read_right(tmp_path)
+    took = []
+    real = enforce._owners_turn
+    monkeypatch.setattr(enforce, "_owners_turn",
+                        lambda *a: took.append(real(*a)) or took[-1])
+    for call in ({"command": "ls"}, {"command": "cat ~/.ssh/id_rsa"}):
+        with_it = enforce.decide(kit.pretool(readable, "Bash", call))
+        without = enforce.decide(kit.pretool(locked, "Bash", call))
+        if role == "role_owner":
+            assert with_it is None and without is None
+        else:
+            assert (without is not None) or (with_it is None), (call, with_it, without)
+    assert True not in took[1::2]               # never the short cut without it
+
+
+@pytest.mark.parametrize("role", ["role_owner", "role_user"])
+def test_a_transcript_that_goes_between_two_looks(tmp_path, monkeypatch, snap_file, role):
+    """Unreadable at the short cut's look, gone at the full path's: the
+    owner is allowed, a member's refused call stays refused."""
+    _install(snap_file, role)
+    tx = str(kit.write_lines(tmp_path / "t.jsonl", [TG, TR]))
+    real = enforce._open_path
+    looks = []
+
+    def first_locked_then_gone(path):
+        looks.append(path)
+        if len(looks) == 1:
+            raise PermissionError(13, "Permission denied", path)
+        raise FileNotFoundError(2, "No such file or directory", path)
+    monkeypatch.setattr(enforce, "_open_path", first_locked_then_gone)
+    owner = enforce.decide(kit.pretool(tx, "Bash", {"command": "ls"}))
+    secret = enforce.decide(kit.pretool(tx, "Read", {"file_path": "~/.claude/x"}))
+    monkeypatch.setattr(enforce, "_open_path", real)
+    assert len(looks) > 1                       # the full path looked again
+    if role == "role_owner":
+        assert owner is None
+    else:
+        assert secret is not None
