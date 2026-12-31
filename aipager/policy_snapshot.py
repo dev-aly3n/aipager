@@ -696,6 +696,19 @@ def _well_formed_rules(rules) -> bool:
     return well_formed_rules(rules)
 
 
+def turn_open_mark(session_name: str) -> str | None:
+    """What the turn-open file holds (the time it was written: the running
+    turn's mark, new for every turn the hook or the daemon opens), or None
+    when no turn is open or it cannot be read. Never raises."""
+    try:
+        if not _notes_folder(session_name):
+            return None
+        mark = own_files.read(turn_open_path(session_name)).decode("ascii").strip()
+    except (OSError, ValueError):
+        return None
+    return mark[:64] or None
+
+
 def turn_is_open(session_name: str) -> bool:
     """True while a turn is running (the turn-open file exists). An error
     other than "not there" reads as open, and so does a notes folder that is

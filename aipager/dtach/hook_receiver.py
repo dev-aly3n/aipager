@@ -3114,10 +3114,16 @@ class HookReceiver:
             # Surface it in the session's chat + audit it.
             sess = self.registry.get(session_name)
             if sess is not None:
+                mark = msg.get("turn_mark")
                 await self.notify_fn(sess, "safety_blocked", {
                     "tool": msg.get("tool", "?"),
                     "reason": msg.get("reason", ""),
                     "schedule_lost": msg.get("schedule_lost") is True,
+                    # Which turn the refused call was in: the hook's mark,
+                    # and the turn the daemon knew when the refusal came
+                    # (read here, before any await; roadmap 8.158).
+                    "turn_mark": mark[:64] if isinstance(mark, str) and mark else None,
+                    "turn_entries": sess.turn_entries,
                 })
 
         elif event == "peer_resolved":

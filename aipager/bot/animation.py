@@ -3658,7 +3658,11 @@ class AnimationMixin:
         async with _card_edit_lock(sess):
             msg_id = sess.busy_msg_id
             sess.busy_msg_id = None  # also a -1 claim, as the close paths do
-        return msg_id if msg_id and msg_id > 0 else None
+        if msg_id and msg_id > 0:
+            # A second tap of its Stop is stale (tap_is_for_this_turn).
+            sess.stopped_card_max = max(sess.stopped_card_max, msg_id)
+            return msg_id
+        return None
 
     async def _write_taken_card(self, sess: TrackedSession, msg_id: int | None,
                                 text: str) -> bool:

@@ -2935,6 +2935,12 @@ class SessionOpsMixin:
             if ended is not None:
                 return ended
 
+        if sess.stopped_entries == sess.turn_entries:
+            # A Stop or a safety halt of this very turn ran or runs: a second
+            # Stop (a double tap, a tap during the first one's card edit)
+            # never reaches the turn that starts next (roadmap 8.158).
+            return StopOutcome(ok=False, label=sess.label, reason="stale", by=by)
+        sess.stopped_entries = sess.turn_entries
         # The prompt messages this Stop closes (their buttons go below,
         # live round 2, H4), read before any await: the hooks the Escapes
         # fire can move the status off INTERACTIVE, and the open prompts
@@ -3529,8 +3535,25 @@ class SessionOpsMixin:
                        reason=Safe(safety_notice.reason_text(tr, reason)))
         await send_text(self._app.bot, to_chat, text, parse_mode="HTML")
 
+    @staticmethod
+    def _halt_is_stale(sess: TrackedSession, mark: str | None,
+                       entries: int | None) -> bool:
+        """A safety block that must not halt what runs now (roadmap 8.158,
+        review rev-iter1-001): another turn began after the refusal came in
+        (*entries*, the daemon's count then), or the hook's turn *mark* is
+        one a halt already ended. A block with no mark counts for the turn
+        running now: stale only when a Stop or a halt already ended that
+        one. Otherwise it halts what runs (fail closed)."""
+        if entries is not None and entries != sess.turn_entries:
+            return True
+        if mark:
+            return mark in sess.halted_marks
+        return sess.stopped_entries == sess.turn_entries
+
     async def _halt_for_safety(self, sess: TrackedSession, reason: str, *,
-                               schedule_lost: bool = False) -> None:
+                               schedule_lost: bool = False,
+                               turn_mark: str | None = None,
+                               turn_entries: int | None = None) -> bool:
         """Cleanly halt a session after a safety block.
 
         Same teardown as :meth:`_stop_session` — interrupt Claude
@@ -3538,8 +3561,25 @@ class SessionOpsMixin:
         "thinking" forever), surface the block in place of the busy
         message, and return to IDLE so the session stays responsive.
         Best-effort throughout; never raises into the notify path.
+
+        Once per turn: *turn_mark* (the hook's mark of the refused call's
+        turn) and *turn_entries* (the turn the daemon knew when the refusal
+        came) say which turn it is for. A block of a turn already halted, or
+        of one that is over, does nothing here (the caller audits it):
+        False. True when it halted.
         """
         from aipager.bot.transport import resolve_chat_id
+        from aipager.policy_snapshot import turn_open_mark
+        if self._halt_is_stale(sess, turn_mark, turn_entries):
+            log.info("[%s] safety block of a turn already halted or over: "
+                     "not halted again", sess.label)
+            return False
+        # From here this turn is halted: a second block of it, and a Stop
+        # pressed meanwhile, do nothing. No await before this.
+        sess.stopped_entries = sess.turn_entries
+        marks = [m for m in (turn_mark, turn_open_mark(sess.name)) if m]
+        sess.halted_marks = (sess.halted_marks
+                             + [m for m in dict.fromkeys(marks) if m not in sess.halted_marks])[-8:]
         # 1. Interrupt Claude's turn. A session parked on a Claude Code
         # background job runs the turn in the job, and nothing may be typed
         # into the parked client: the job is stopped and the session
@@ -3661,6 +3701,7 @@ class SessionOpsMixin:
         await self._mark_not_delivered(sess, queued + held)
         log.info("[%s] halted by safety policy (dropped %d)", sess.label,
                  len(queued) + len(held))
+        return True
 
     async def _halt_bring_back(self, sess: TrackedSession) -> RestartOutcome:
         """A safety halt's forced bring-back of a parked session. While

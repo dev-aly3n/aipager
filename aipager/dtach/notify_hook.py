@@ -521,6 +521,22 @@ def _match_and_promote(
     return picked_up, expired
 
 
+def _turn_mark(session: str) -> dict:
+    """``{"turn_mark": ...}``: the running turn's mark (the turn-open file),
+    so the daemon halts a turn once, and never the next one for a refusal
+    of this one (roadmap 8.158); ``{}`` when it cannot be told. Never
+    raises but MemoryError."""
+    try:
+        from aipager.policy_snapshot import turn_open_mark
+        mark = turn_open_mark(session) if session else None
+    except MemoryError:
+        raise
+    except Exception as e:
+        _debug(f"turn mark error: {e}")
+        return {}
+    return {"turn_mark": mark} if mark else {}
+
+
 def _note_turn_running(session: str, data: dict) -> None:
     """A tool call of the session's main thread (no ``agent_id``): a turn
     is running, whether or not a UserPromptSubmit started it. Claude Code
@@ -898,7 +914,8 @@ def _check_guesses(session: str, data: dict, udp) -> None:
     sent = False
     try:
         sent = udp({"hook_event_name": "safety_blocked", "session": session,
-                    "tool": found["tool"], "reason": found["reason"]})
+                    "tool": found["tool"], "reason": found["reason"],
+                    **_turn_mark(session)})
     except MemoryError:
         raise
     except Exception as e:
@@ -2028,6 +2045,7 @@ def _run(session: str, cap_slot: list, worker: dict | None = None) -> None:
                         "session": data.get("session", ""),
                         "tool": block["tool"],
                         "reason": block["reason"],
+                        **_turn_mark(data.get("session", "")),
                         **({"schedule_lost": True} if info.get("schedule_lost") else {}),
                     })
                 except Exception as e:

@@ -76,7 +76,9 @@ def _stop_fails(stack, monkeypatch, how):
 def _notice(stack) -> str:
     """The one notice this halt sent (the new message naming the reason)."""
     before = len(qa.sent_texts(stack))
-    stack.run(stack.bot._halt_for_safety(stack.sess, REASON))
+    # Each a refusal of a turn of its own (its own mark): a second block of
+    # one turn halts nothing (roadmap 8.158).
+    stack.run(stack.bot._halt_for_safety(stack.sess, REASON, turn_mark=f"turn-{before}"))
     notices = [t for t in qa.sent_texts(stack)[before:] if REASON in t]
     assert len(notices) == 1, notices
     return notices[0]

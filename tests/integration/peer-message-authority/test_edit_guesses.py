@@ -181,8 +181,11 @@ def test_a_guess_at_a_file_the_member_may_not_read_stops_the_turn(batch, answer)
     out, sent, held = batch("user", (SECRET, answer))
     assert out["continue"] is False
     assert out["stopReason"] == "aipager safety policy: Edit on protected path ~/.ssh/**"
-    assert sent == [{"hook_event_name": "safety_blocked", "session": R, "tool": "Edit",
-                     "reason": "Edit on protected path ~/.ssh/**"}]
+    assert [{k: v for k, v in d.items() if k != "turn_mark"} for d in sent] == [
+        {"hook_event_name": "safety_blocked", "session": R, "tool": "Edit",
+         "reason": "Edit on protected path ~/.ssh/**"}]
+    # Which turn it is, for the daemon's halt-once (roadmap 8.158).
+    assert sent[0]["turn_mark"] == ps.turn_open_mark(R)
     # Told first, then held: the daemon's Escapes meet a turn that still runs.
     assert held == [1]
 

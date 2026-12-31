@@ -3210,8 +3210,11 @@ class NotifyMixin:
             from aipager.bot import safety_notice
             sticky = safety_notice.is_sticky(reason)
             if not sticky:
+                entries = context.get("turn_entries")
                 await self._halt_for_safety(
-                    sess, reason, schedule_lost=context.get("schedule_lost") is True)
+                    sess, reason, schedule_lost=context.get("schedule_lost") is True,
+                    turn_mark=context.get("turn_mark"),
+                    turn_entries=entries if type(entries) is int else None)
             try:
                 from aipager import audit as audit_mod
                 driver = self._driver_user(sess)

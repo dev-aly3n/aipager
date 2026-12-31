@@ -1549,6 +1549,18 @@ class TrackedSession:
     # then `/new` of the same name, or a restart, would hand an old button
     # the number of the new session's first turn. Transient.
     turn_key: int = field(default_factory=lambda: next(_TURN_KEYS))
+    # Every entry into a turn (``transition`` to BUSY from anything but
+    # INTERACTIVE), a background job's continuation included, unlike
+    # `turn_seq`. `stopped_entries` is its value when a Stop or a safety
+    # halt last ended the turn, `halted_marks` the hook's turn marks of the
+    # turns a halt ended (newest last): a second Stop or halt of the same
+    # turn finds them and does nothing (roadmap 8.158, review rev-iter1-001).
+    # `stopped_card_max`: the newest busy card a Stop or a halt took; a tap
+    # on it or an older message is from a turn that is over. All transient.
+    turn_entries: int = 0
+    stopped_entries: int | None = None
+    halted_marks: list = field(default_factory=list)
+    stopped_card_max: int = 0
     card_turn_seq: int | None = None
     closed_turn_seq: int | None = None
     finishing_turn: int | None = None
@@ -4047,6 +4059,11 @@ class TrackedSession:
         """
         if turn is not None:
             return turn == self.turn_key
+        if type(tapped_msg_id) is int and 0 < tapped_msg_id <= self.stopped_card_max:
+            # The card a Stop or a halt already took, or an older message:
+            # a second tap of the same Stop never reaches the next turn,
+            # also while that turn has no card yet (roadmap 8.158).
+            return False
         current = self.busy_msg_id
         if not current or current < 0 or not tapped_msg_id:
             return True
@@ -4925,6 +4942,7 @@ class SessionRegistry:
                 # Stamped on EVERY turn entry, preserved re-entries
                 # included — see the field's comment for its one consumer.
                 sess.turn_entered_wall = time.time()
+                sess.turn_entries += 1
             if sess.status != Status.INTERACTIVE and not preserve_job_state:
                 sess.busy_started_wall = time.time()
                 # A genuinely new turn also supersedes any previous job's
