@@ -581,6 +581,7 @@
 {"k": "notice.memcap_nudge_owner", "src": "446f75d0", "v": "<i>이런 일이 계속되면 소유자가 “이 문제 신고”를 눌러 aipager 개발자에게 보고서를 보낼 수 있어요.</i>"}
 {"k": "notice.memcap_statusline", "src": "e223e66d", "v": "<code>{hook}</code> hook이 메모리 한도 {limit}GB를 넘어서 상태 표시줄 업데이트를 한 번 건너뛰었어요. 세션은 계속 실행돼요."}
 {"k": "notice.not_taken", "src": "26215b09", "v": "⚠️ <b>{session}</b> · Claude Code가 메시지를 받지 않았어요\n\n보낸 뒤 {grace}초 안에 hook이 하나도 오지 않았어요. “/”로 시작하는 메시지는 명령으로 처리돼요. 터미널을 확인해 주세요."}
+{"k": "notice.not_taken_socket", "src": "0c28cda7", "v": "⚠️ <b>{session}</b> · Claude Code에서 소식이 없어요\n\naipager가 한동안 세션과 연결이 끊겨서 Claude Code가 이 메시지를 받았는지 알 수 없어요. 터미널을 확인하거나 다시 보내 주세요."}
 {"k": "notice.peer.halt_from", "src": "61e473d1", "v": "이 작업은 <b>{session}</b> 세션에서 왔어요."}
 {"k": "notice.peer.halt_narrowed", "src": "be630ab5", "v": "다른 세션의 메시지가 이 작업에 합류해 권한을 줄였어요."}
 {"k": "notice.peer.halt_unverified", "src": "e3cb70d4", "v": "이 작업은 aipager가 확인하지 못한 다른 세션에서 왔어요."}
@@ -598,6 +599,8 @@
 {"k": "notice.session_end.signal", "src": "277af33d", "v": "🔴 <b>{session}</b> · 시그널 {signal}(으)로 세션 종료됨"}
 {"k": "notice.session_end.start_failed", "src": "6d755572", "v": "🔴 <b>{session}</b> · Claude Code가 시작하자마자 종료됨 (종료 코드 {code})"}
 {"k": "notice.session_end.start_failed_bg", "src": "4aa81617", "v": "🔴 <b>{session}</b> · 대화가 Claude Code 백그라운드에서 실행 중이라 Claude Code가 시작하자마자 종료됨"}
+{"k": "notice.socket_taken", "src": "50bb6643", "v": "⚠️ aipager가 세션 소식을 듣지 못해요: 제어 소켓 {path}이(가) 삭제됐고, 지금은 다른 프로그램이 그 자리에서 응답하고 있어요(두 번째 aipager?). 그 프로그램이 멈출 때까지 이 채팅에는 답이 오지 않아요. aipager는 계속 시도해요."}
+{"k": "notice.socket_unbound", "src": "e1ce7f29", "v": "⚠️ aipager가 세션 소식을 듣지 못해요: 제어 소켓 {path}이(가) 삭제됐고 다시 만들 수 없어요(이유는 로그에 있어요). 그때까지 이 채팅에는 답이 오지 않아요. aipager는 계속 시도해요."}
 {"k": "notice.waiting", "src": "f784d26b", "v": "⬆️ <b>{session}</b> · 위에서 아직 답변을 기다리고 있어요"}
 {"k": "notice.waiting_permission", "src": "e39388ee", "v": "권한: {summary}"}
 {"k": "notice.waiting_question", "src": "2348fa66", "v": "질문: {summary}"}

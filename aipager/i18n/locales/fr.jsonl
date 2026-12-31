@@ -581,6 +581,7 @@
 {"k": "notice.memcap_nudge_owner", "src": "446f75d0", "v": "<i>Si cela se reproduit, le propriétaire peut toucher « Signaler ceci » pour envoyer un rapport au créateur d'aipager.</i>"}
 {"k": "notice.memcap_statusline", "src": "e223e66d", "v": "<code>{hook}</code> a dépassé sa limite de mémoire de {limit} Go, donc une mise à jour de la ligne d'état a été sautée. La session continue."}
 {"k": "notice.not_taken", "src": "26215b09", "v": "⚠️ <b>{session}</b> · Claude Code n'a pas reçu le message\n\nAucun hook n'est arrivé dans les {grace} s après l'envoi. Un message qui commence par « / » est lu comme une commande : vérifiez le terminal."}
+{"k": "notice.not_taken_socket", "src": "0c28cda7", "v": "⚠️ <b>{session}</b> · Aucune nouvelle de Claude Code\n\naipager a perdu la connexion avec la session pendant un moment : il ne sait donc pas si Claude Code a reçu ce message. Regardez dans le terminal, ou renvoyez-le."}
 {"k": "notice.peer.halt_from", "src": "61e473d1", "v": "Cette tâche venait de <b>{session}</b>."}
 {"k": "notice.peer.halt_narrowed", "src": "be630ab5", "v": "Un message d'une autre session s'est ajouté à cette tâche et a réduit ses droits."}
 {"k": "notice.peer.halt_unverified", "src": "e3cb70d4", "v": "Cette tâche venait d'une autre session qu'aipager n'a pas pu vérifier."}
@@ -598,6 +599,8 @@
 {"k": "notice.session_end.signal", "src": "277af33d", "v": "🔴 <b>{session}</b> · La session a été arrêtée par le signal {signal}"}
 {"k": "notice.session_end.start_failed", "src": "6d755572", "v": "🔴 <b>{session}</b> · Claude Code s'est arrêté juste après son démarrage (code de sortie {code})"}
 {"k": "notice.session_end.start_failed_bg", "src": "4aa81617", "v": "🔴 <b>{session}</b> · Claude Code s'est arrêté juste après son démarrage, car sa conversation tourne à l'arrière-plan de Claude Code"}
+{"k": "notice.socket_taken", "src": "50bb6643", "v": "⚠️ aipager n'entend plus ses sessions : son socket de contrôle {path} a été supprimé, et un autre programme y répond maintenant (un second aipager ?). Aucune réponse n'arrivera dans cette discussion tant qu'il n'est pas arrêté ; aipager continue d'essayer."}
+{"k": "notice.socket_unbound", "src": "e1ce7f29", "v": "⚠️ aipager n'entend plus ses sessions : son socket de contrôle {path} a été supprimé et ne peut pas être recréé (le journal dit pourquoi). D'ici là, aucune réponse n'arrivera dans cette discussion ; aipager continue d'essayer."}
 {"k": "notice.waiting", "src": "f784d26b", "v": "⬆️ <b>{session}</b> · attend toujours votre réponse plus haut"}
 {"k": "notice.waiting_permission", "src": "e39388ee", "v": "Autorisation : {summary}"}
 {"k": "notice.waiting_question", "src": "2348fa66", "v": "Question : {summary}"}

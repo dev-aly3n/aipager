@@ -26,7 +26,8 @@ from aipager import (
     agent_tree, bg_shells, bidi_guard, perm_modes, prompt_stack, rm_countdown, safety,
     send_check, statusline_file, usage_store,
 )
-from aipager.dtach import hook_spill
+from aipager.dtach import hook_spill, socket_watch
+from aipager.dtach.socket_watch import SocketTakenError
 from aipager.config import (
     HOOK_DEDUP_WINDOW_SECONDS,
     RICH_SUMMARIES,
@@ -146,6 +147,10 @@ _RCVBUF_BYTES = 4 * 1024 * 1024
 async def _dropped() -> None:
     """What a refused spill pointer is handled as: nothing."""
     return None
+
+
+#: The watch's pause (a seam: never ``asyncio.sleep`` through a module path).
+_watch_sleep = asyncio.sleep
 
 
 def _spill_base() -> str:
@@ -1049,6 +1054,50 @@ class HookReceiver:
         # have seen the park before the monitor's next tick. Wired by
         # cli/daemon.py; None leaves such datagrams unlinked.
         self.parked_check = None
+        # The control socket (roadmap 8.173): the file bound, as
+        # ``(device, inode)``, transports a rebind replaced that are still
+        # read until they are closed, and the watch's state. Told when the
+        # socket is lost and cannot be bound again (``on_socket_trouble``,
+        # once per loss, with a reason code) and when it is bound again
+        # (``on_socket_back``, with the monotonic time it was lost since).
+        self._ident: tuple[int, int] | None = None
+        self._retired: list = []
+        self._watch_task = None
+        self._last_ok = time.monotonic()
+        self._lost_since: float | None = None
+        self._failures = 0
+        self.on_socket_trouble = None
+        self.on_socket_back = None
+
+    async def _bind(self):
+        """Bind the control socket at SOCKET_PATH (its folder made as at the
+        start, 0700, when it is gone); ``(transport, ident)``."""
+        folder = os.path.dirname(SOCKET_PATH)
+        if folder and not os.path.isdir(folder):
+            os.makedirs(folder, 0o700, exist_ok=True)
+        loop = asyncio.get_running_loop()
+        transport, _ = await loop.create_datagram_endpoint(
+            lambda: _Protocol(self._on_datagram_counted),
+            local_addr=SOCKET_PATH,
+            family=socket.AF_UNIX,
+        )
+        _raise_rcvbuf(transport)
+        os.chmod(SOCKET_PATH, 0o666)
+        return transport, socket_watch.ident(SOCKET_PATH)
+
+    @staticmethod
+    def _clear_the_path() -> None:
+        """Remove what lies at SOCKET_PATH so it can be bound: a socket
+        nobody answers on, or a file left there. Never one somebody answers
+        on (another daemon): :class:`SocketTakenError`."""
+        if not os.path.lexists(SOCKET_PATH):
+            return
+        if socket_watch.ident(SOCKET_PATH) is not None and socket_watch.answers(SOCKET_PATH):
+            raise SocketTakenError(SOCKET_PATH)
+        try:
+            os.unlink(SOCKET_PATH)
+        except FileNotFoundError:
+            pass
 
     async def start(self) -> None:
         # Hook events too big for one datagram come through files in this
@@ -1063,21 +1112,139 @@ class HookReceiver:
             swept = hook_spill.sweep(base)
             if swept:
                 log.info("removed %d stale hook spill file(s)", swept)
-        try:
-            os.unlink(SOCKET_PATH)
-        except FileNotFoundError:
-            pass
-
-        loop = asyncio.get_running_loop()
-        transport, _ = await loop.create_datagram_endpoint(
-            lambda: _Protocol(self._on_datagram_counted),
-            local_addr=SOCKET_PATH,
-            family=socket.AF_UNIX,
-        )
-        _raise_rcvbuf(transport)
-        os.chmod(SOCKET_PATH, 0o666)
-        self._transport = transport
+        # Never a socket another daemon answers on (roadmap 8.173): the
+        # command line's check comes first, but a race or a direct call
+        # must not get past it.
+        self._clear_the_path()
+        self._transport, self._ident = await self._bind()
+        self._last_ok = time.monotonic()
         log.info("Hook receiver listening on %s", SOCKET_PATH)
+        self._watch_task = asyncio.ensure_future(self._watch())
+
+    async def _watch(self) -> None:
+        """Look at the socket every WATCH_SECONDS, longer while binding it
+        again fails (:meth:`check_socket`). Never raises."""
+        pause = socket_watch.WATCH_SECONDS
+        while True:
+            await _watch_sleep(pause)
+            try:
+                pause = await self.check_socket()
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                log.warning("the control socket check failed", exc_info=True)
+                pause = socket_watch.WATCH_SECONDS
+
+    async def check_socket(self) -> float:
+        """Is SOCKET_PATH still the socket this receiver bound? Gone, or
+        another file there: bind a new one at once, keep reading the old
+        until then (nothing sent meanwhile to it is lost), log one WARNING
+        and count it. When that fails (no right, another daemon answers
+        there, the folder cannot be made), say so once in the log and once
+        in the chat, and try again after growing pauses. Also makes the
+        hook spill folder again when the runtime folder was emptied.
+        Returns the seconds until the next look."""
+        self._ensure_spill_dir()
+        now = time.monotonic()
+        for old, until in list(self._retired):
+            if now >= until:
+                old.close()
+                self._retired.remove((old, until))
+        if self._ident is not None and socket_watch.ident(SOCKET_PATH) == self._ident:
+            self._last_ok = now
+            return socket_watch.WATCH_SECONDS
+        if self._lost_since is None:
+            self._lost_since = self._last_ok
+            socket_watch.note_lost(self._last_ok)
+            report_store.record_counter("control_socket_lost")
+        try:
+            self._clear_the_path()
+            transport, ident = await self._bind()
+        except (OSError, SocketTakenError) as e:
+            self._failures += 1
+            if self._failures == 1:
+                code = ("taken" if isinstance(e, SocketTakenError)
+                        else "no_right" if isinstance(e, PermissionError) else "error")
+                log.warning("the control socket %s is gone and could not be bound again "
+                            "(%s): no hook reaches this daemon; trying again", SOCKET_PATH, e)
+                if self.on_socket_trouble is not None:
+                    try:
+                        await self.on_socket_trouble(code)
+                    except Exception:
+                        log.debug("control socket notice failed", exc_info=True)
+            return min(socket_watch.WATCH_SECONDS * 2 ** self._failures,
+                       socket_watch.RETRY_MAX_SECONDS)
+        old, self._transport, self._ident = getattr(self, "_transport", None), transport, ident
+        if old is not None:
+            # Read on until the next look: what was already in it is handled.
+            self._retired.append((old, now + socket_watch.WATCH_SECONDS))
+        since, self._lost_since, self._failures = self._lost_since, None, 0
+        self._last_ok = time.monotonic()
+        socket_watch.note_back(self._last_ok)
+        report_store.record_counter("control_socket_rebound")
+        log.warning("the control socket %s was gone (seen whole %.0f s ago): bound "
+                    "again; hook events sent meanwhile are lost, the sessions are "
+                    "looked at again", SOCKET_PATH, self._last_ok - since)
+        try:
+            await self._look_again(since)
+        except Exception:
+            log.warning("looking at the sessions after the rebind failed", exc_info=True)
+        if self.on_socket_back is not None:
+            try:
+                await self.on_socket_back(since)
+            except Exception:
+                log.debug("control socket back notice failed", exc_info=True)
+        return socket_watch.WATCH_SECONDS
+
+    async def _look_again(self, since: float) -> None:
+        """After a rebind: every live session whose transcript was written
+        while the socket was gone is looked at once, from its transcript.
+        A turn that ended gets Claude Code's own idle notification, handled
+        as the real one is (a session still BUSY finishes with its answer;
+        an IDLE one gets an answer that never arrived through the late path,
+        once: delivered digests and ``answer_delivered_wall``). A turn that
+        still runs keeps (or gets) its card: a BUSY session counts as taken
+        (its prompt's hook was lost), an IDLE one is moved to BUSY as for a
+        prompt typed at the terminal."""
+        from aipager.transcript import turn_appears_complete
+        since_wall = time.time() - (time.monotonic() - since) - 1.0
+        for name, sess in list(self.registry.all_sessions().items()):
+            tp = sess.transcript_path
+            if not tp or sess.status in (Status.GONE, Status.INTERACTIVE) or sess.parked_job:
+                continue
+            try:
+                if os.path.getmtime(tp) < since_wall:
+                    continue
+            except OSError:
+                continue
+            if turn_appears_complete(tp):
+                log.info("[%s] its turn ended while the control socket was gone: "
+                         "finishing it from the transcript", sess.label)
+                await self._on_datagram(json.dumps({
+                    "hook_event_name": "Notification", "notification_type": "idle_prompt",
+                    "session": name, "session_id": sess.claude_session_id or "",
+                    "transcript_path": tp}).encode())
+            elif sess.status == Status.BUSY:
+                sess.turn_hook_at = time.monotonic()      # taken: its hook was lost
+            elif sess.status == Status.IDLE:
+                log.info("[%s] a turn started while the control socket was gone: "
+                         "following it", sess.label)
+                moved = self.registry.transition(name, Status.BUSY)
+                if moved is not None:
+                    moved.turn_hook_at = time.monotonic()
+                    await self.notify_fn(moved, "user_prompt_submit", {})
+
+    def _ensure_spill_dir(self) -> None:
+        """The hook spill folder, made again when the runtime folder was
+        emptied under the daemon (only the daemon makes it)."""
+        base = _spill_base()
+        if os.path.isdir(hook_spill.spill_dir(base)) or not os.path.isdir(base):
+            return
+        why = hook_spill.ensure_dir(base)
+        if why:
+            log.debug("hook spill folder not made again: %s", why)
+        else:
+            log.info("hook spill folder %s made again", hook_spill.spill_dir(base))
 
     async def _hold_for_turn_state(self, sess, event: str, msg: dict) -> None:
         """Wait while the running turn's card state still belongs to an
@@ -3652,12 +3819,22 @@ class HookReceiver:
             self.registry.get_or_create(session_name)
 
     def stop(self) -> None:
+        if self._watch_task is not None:
+            self._watch_task.cancel()
+            self._watch_task = None
         if hasattr(self, "_transport"):
             self._transport.close()
-        try:
-            os.unlink(SOCKET_PATH)
-        except FileNotFoundError:
-            pass
+        for old, _until in self._retired:
+            old.close()
+        self._retired.clear()
+        # Only its own socket (roadmap 8.173): the file may be another
+        # daemon's by now, or not a socket at all.
+        if self._ident is not None and socket_watch.ident(SOCKET_PATH) == self._ident:
+            try:
+                os.unlink(SOCKET_PATH)
+            except FileNotFoundError:
+                pass
+        self._ident = None
 
 
 class _Protocol(asyncio.DatagramProtocol):

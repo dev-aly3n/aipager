@@ -581,6 +581,7 @@
 {"k": "notice.memcap_nudge_owner", "src": "446f75d0", "v": "<i>Если это повторяется, владелец может нажать «Сообщить об этом», чтобы отправить отчёт разработчику aipager.</i>"}
 {"k": "notice.memcap_statusline", "src": "e223e66d", "v": "<code>{hook}</code> превысил свой лимит памяти в {limit} ГБ, поэтому одно обновление строки состояния пропущено. Сессия продолжает работать."}
 {"k": "notice.not_taken", "src": "26215b09", "v": "⚠️ <b>{session}</b> · Claude Code не принял сообщение\n\nЗа {grace} с после отправки не пришёл ни один hook. Сообщение, которое начинается с «/», считается командой - проверь терминал."}
+{"k": "notice.not_taken_socket", "src": "0c28cda7", "v": "⚠️ <b>{session}</b> · Нет ответа от Claude Code\n\naipager на время потерял связь с сессией, поэтому не знает, принял ли Claude Code это сообщение. Посмотри в терминал или отправь его ещё раз."}
 {"k": "notice.peer.halt_from", "src": "61e473d1", "v": "Эта задача пришла от <b>{session}</b>."}
 {"k": "notice.peer.halt_narrowed", "src": "be630ab5", "v": "Сообщение от другой сессии попало в эту задачу и урезало её права."}
 {"k": "notice.peer.halt_unverified", "src": "e3cb70d4", "v": "Эта задача пришла от другой сессии, которую aipager не смог проверить."}
@@ -598,6 +599,8 @@
 {"k": "notice.session_end.signal", "src": "277af33d", "v": "🔴 <b>{session}</b> · Сессию завершил сигнал {signal}"}
 {"k": "notice.session_end.start_failed", "src": "6d755572", "v": "🔴 <b>{session}</b> · Claude Code закрылся сразу после запуска (код выхода {code})"}
 {"k": "notice.session_end.start_failed_bg", "src": "4aa81617", "v": "🔴 <b>{session}</b> · Claude Code закрылся сразу после запуска, потому что его разговор идёт в фоновом режиме Claude Code"}
+{"k": "notice.socket_taken", "src": "50bb6643", "v": "⚠️ aipager не слышит свои сессии: его управляющий сокет {path} удалили, и теперь там отвечает другая программа (второй aipager?). Пока её не остановят, в этот чат не придёт ни один ответ; aipager продолжает пробовать."}
+{"k": "notice.socket_unbound", "src": "e1ce7f29", "v": "⚠️ aipager не слышит свои сессии: его управляющий сокет {path} удалили, и создать его заново не получается (причина в логе). До тех пор в этот чат не придёт ни один ответ; aipager продолжает пробовать."}
 {"k": "notice.waiting", "src": "f784d26b", "v": "⬆️ <b>{session}</b> · всё ещё ждёт твоего ответа выше"}
 {"k": "notice.waiting_permission", "src": "e39388ee", "v": "Разрешение: {summary}"}
 {"k": "notice.waiting_question", "src": "2348fa66", "v": "Вопрос: {summary}"}

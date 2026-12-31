@@ -57,7 +57,7 @@ from aipager import bg_shells as _bg_shells
 from aipager import bidi_guard
 from aipager import i18n, preferences, rm_countdown
 from aipager import transcript as transcript_mod
-from aipager.i18n import Msg, Plural, Safe, Span
+from aipager.i18n import Command, Msg, Plural, Safe, Span
 from aipager.clockfmt import elapsed as clock
 from aipager.config import (
     COMPACT_CARD_TIMEOUT_SECONDS,
@@ -429,6 +429,28 @@ _JOB_STILL_OPEN = object()
 
 class NotifyMixin:
     """Mixin for TelegramBot — see :mod:`aipager.bot` overview."""
+
+    async def control_socket_trouble(self, code: str) -> None:
+        """The control socket was lost and cannot be bound again (roadmap
+        8.173, ``HookReceiver.check_socket``, once per loss): said in the
+        home chat. *code*: ``"taken"`` (another program answers there),
+        else any other failure. Never raises."""
+        from aipager import config
+        from aipager.bot.transport import home_chat, send_text
+        if not self._app:
+            return
+        home = home_chat()
+        chat = home[0] if home else config.CHAT_ID
+        if not chat:
+            return
+        tr = i18n.for_chat(chat)
+        path = Command(config.SOCKET_PATH)
+        text = (tr.html(SOCKET_TAKEN, path=path) if code == "taken"
+                else tr.html(SOCKET_UNBOUND, path=path))
+        try:
+            await send_text(self._app.bot, chat, text, parse_mode="HTML")
+        except Exception:
+            log.warning("the control socket notice was not sent", exc_info=True)
 
     def _pending_prompt_keyboard(self, sess: TrackedSession):
         """The answer keyboard for *sess*'s inline prompt, from
@@ -3566,7 +3588,11 @@ class NotifyMixin:
             sess.close_turn()  # no card for this turn from here (8.57)
             self._stop_animation(sess)
             tr = i18n.for_sess(sess)
-            warn_text = tr.html(NOT_TAKEN, session=label, grace=tr.num(f"{grace:.0f}"))
+            # The control socket was gone meanwhile (roadmap 8.173): the
+            # message is not to blame, the lost connection is said instead.
+            warn_text = (tr.html(NOT_TAKEN_SOCKET, session=label)
+                         if context.get("socket_lost") else
+                         tr.html(NOT_TAKEN, session=label, grace=tr.num(f"{grace:.0f}")))
             # Written and retired under the card-edit lock
             # (`_settle_card_text`): a merely late hook's card edit must
             # not land after the warning and put "Working" back.
@@ -3601,11 +3627,13 @@ class NotifyMixin:
                 # cannot name it. A slash command is different: a
                 # built-in that opens a dialog or runs locally fires no
                 # hook either, so silence is not a refusal — 👌, never 🤷.
-                await reactions.mark_all(
-                    self, [{"msg_id": msg_id, "chat_id": msg_chat}],
-                    reactions.ACK if reactions.is_slash_command(text)
-                    else reactions.NOT_DELIVERED,
-                    resolve_chat_id(sess))
+                if not context.get("socket_lost"):
+                    # (With the socket lost its fate is unknown: no 🤷.)
+                    await reactions.mark_all(
+                        self, [{"msg_id": msg_id, "chat_id": msg_chat}],
+                        reactions.ACK if reactions.is_slash_command(text)
+                        else reactions.NOT_DELIVERED,
+                        resolve_chat_id(sess))
             sess.busy_msg_id = None
             sess.status = Status.IDLE
             sess.trigger_msg_id = None
@@ -5408,6 +5436,27 @@ NOT_TAKEN = Msg("notice.not_taken",
                 "command - check the terminal.",
                 note="A message sent to Claude Code that it never took; {grace} is seconds",
                 eg={"session": "x1", "grace": "45"})
+SOCKET_TAKEN = Msg(
+    "notice.socket_taken",
+    "⚠️ aipager cannot hear its sessions: its control socket {path} was removed, and another "
+    "program answers there now (a second aipager?). No answer reaches this chat until it is "
+    "stopped; aipager keeps trying.",
+    note="aipager's control socket file was deleted and someone else took its place",
+    eg={"path": "/run/user/1000/aipager.sock"})
+SOCKET_UNBOUND = Msg(
+    "notice.socket_unbound",
+    "⚠️ aipager cannot hear its sessions: its control socket {path} was removed and cannot "
+    "be made again (the log says why). No answer reaches this chat until then; aipager "
+    "keeps trying.",
+    note="aipager's control socket file was deleted and could not be created again",
+    eg={"path": "/run/user/1000/aipager.sock"})
+NOT_TAKEN_SOCKET = Msg(
+    "notice.not_taken_socket",
+    "⚠️ <b>{session}</b> · No word from Claude Code\n\naipager lost its connection to the "
+    "session for a while, so it cannot tell whether Claude Code took this message. Look in "
+    "the terminal, or send it again.",
+    note="A message sent while aipager's control socket was gone: no hook could reach it",
+    eg={"session": "x1"})
 CONTEXT_WARNING = Msg("notice.context",
                       "⚠️ <b>{session}</b> · Context at {percent} - auto-compact soon",
                       note="The session's context is nearly full", eg={"session": "x1",

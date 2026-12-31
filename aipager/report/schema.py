@@ -240,6 +240,9 @@ COUNTER_KEYS = ("watchdog_restart", "watchdog_refresh", "interactive_demoted",
                 # A Claude Code background worker's datagram for a job no
                 # session is parked on (dropped).
                 "bg_job_unlinked",
+                # The control socket file was gone or another file, and was
+                # bound again (roadmap 8.173).
+                "control_socket_lost", "control_socket_rebound",
                 # Stop pressed Claude Code's kill-agents chord and no turn
                 # said the background agents were stopped (roadmap 8.121).
                 "kill_agents_unconfirmed",

@@ -581,6 +581,7 @@
 {"k": "notice.memcap_nudge_owner", "src": "446f75d0", "v": "<i>إذا تكرر هذا، يمكن للمالك الضغط على «الإبلاغ عن هذا» لإرسال تقرير إلى مطوّر aipager.</i>"}
 {"k": "notice.memcap_statusline", "src": "e223e66d", "v": "تجاوز <code>{hook}</code> حد الذاكرة البالغ {limit} غيغابايت، ففات تحديث واحد لسطر الحالة. الجلسة مستمرة في العمل."}
 {"k": "notice.not_taken", "src": "26215b09", "v": "⚠️ <b>{session}</b> · لم يستلم Claude Code الرسالة\n\nلم يصل أي هوك خلال {grace} ثانية من الإرسال. الرسالة التي تبدأ بـ «/» تُقرأ كأمر - يمكنك التحقق من الطرفية."}
+{"k": "notice.not_taken_socket", "src": "0c28cda7", "v": "⚠️ <b>{session}</b> · لا خبر من Claude Code\n\nفقد aipager اتصاله بالجلسة لبعض الوقت، لذلك لا يعرف إن كان Claude Code قد استلم هذه الرسالة. انظر في الطرفية أو أرسلها مرة أخرى."}
 {"k": "notice.peer.halt_from", "src": "61e473d1", "v": "جاءت هذه المهمة من <b>{session}</b>."}
 {"k": "notice.peer.halt_narrowed", "src": "be630ab5", "v": "انضمت إلى هذه المهمة رسالة من جلسة أخرى فضيّقت صلاحياتها."}
 {"k": "notice.peer.halt_unverified", "src": "e3cb70d4", "v": "جاءت هذه المهمة من جلسة أخرى لم يستطع aipager التحقق منها."}
@@ -598,6 +599,8 @@
 {"k": "notice.session_end.signal", "src": "277af33d", "v": "🔴 <b>{session}</b> · أُنهيت الجلسة بالإشارة {signal}"}
 {"k": "notice.session_end.start_failed", "src": "6d755572", "v": "🔴 <b>{session}</b> · توقف Claude Code بعد بدئه مباشرةً (رمز الخروج {code})"}
 {"k": "notice.session_end.start_failed_bg", "src": "4aa81617", "v": "🔴 <b>{session}</b> · توقف Claude Code بعد بدئه مباشرةً لأن محادثته تعمل في خلفية Claude Code"}
+{"k": "notice.socket_taken", "src": "50bb6643", "v": "⚠️ لا يسمع aipager جلساته: حُذف مقبس التحكم {path}، وصار برنامج آخر يجيب هناك الآن (نسخة ثانية من aipager؟). لن يصل أي رد إلى هذه الدردشة حتى يتوقف؛ ويواصل aipager المحاولة."}
+{"k": "notice.socket_unbound", "src": "e1ce7f29", "v": "⚠️ لا يسمع aipager جلساته: حُذف مقبس التحكم {path} ولا يمكن إنشاؤه من جديد (السبب في السجل). حتى ذلك الحين لن يصل أي رد إلى هذه الدردشة؛ ويواصل aipager المحاولة."}
 {"k": "notice.waiting", "src": "f784d26b", "v": "⬆️ <b>{session}</b> · لا تزال بانتظار إجابتك في الأعلى"}
 {"k": "notice.waiting_permission", "src": "e39388ee", "v": "إذن: {summary}"}
 {"k": "notice.waiting_question", "src": "2348fa66", "v": "سؤال: {summary}"}

@@ -155,7 +155,11 @@ datagram on a Unix socket. The socket is, in this order:
 `$AIPAGER_INSTANCE_DIR/aipager.sock` for an isolated test instance,
 `$AIPAGER_SOCKET_PATH`, `$XDG_RUNTIME_DIR/aipager.sock`, or
 `/tmp/aipager.sock`. If no daemon is listening the event is dropped, and
-the session monitor catches up from the session's files. The send waits
+the session monitor catches up from the session's files. The hook then
+goes on alone: its own checks still refuse what they refuse, and a
+permission question is asked in the terminal. When the socket file was
+removed while the daemon runs, the daemon binds it again within about
+2 s and then reads each session's transcript once for what it missed. The send waits
 only when the daemon has a long queue of unread events (on Linux).
 
 An event too big for one datagram (over 240 KiB, or over the system's

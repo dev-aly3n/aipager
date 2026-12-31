@@ -581,6 +581,7 @@
 {"k": "notice.memcap_nudge_owner", "src": "446f75d0", "v": "<i>Kalau ini terus terjadi, pemilik bisa mengetuk “Laporkan ini” untuk mengirim laporan ke pembuat aipager.</i>"}
 {"k": "notice.memcap_statusline", "src": "e223e66d", "v": "<code>{hook}</code> melewati batas memori {limit} GB, jadi satu pembaruan baris status dilewati. Sesi tetap berjalan."}
 {"k": "notice.not_taken", "src": "26215b09", "v": "⚠️ <b>{session}</b> · Claude Code tidak menerima pesan\n\nTidak ada hook yang datang dalam {grace} dtk setelah dikirim. Pesan yang diawali “/” dianggap perintah - periksa terminal."}
+{"k": "notice.not_taken_socket", "src": "0c28cda7", "v": "⚠️ <b>{session}</b> · Tidak ada kabar dari Claude Code\n\naipager sempat kehilangan koneksi ke sesi, jadi tidak tahu apakah Claude Code menerima pesan ini. Lihat di terminal, atau kirim lagi."}
 {"k": "notice.peer.halt_from", "src": "61e473d1", "v": "Tugas ini datang dari <b>{session}</b>."}
 {"k": "notice.peer.halt_narrowed", "src": "be630ab5", "v": "Pesan dari sesi lain masuk ke tugas ini dan mempersempit haknya."}
 {"k": "notice.peer.halt_unverified", "src": "e3cb70d4", "v": "Tugas ini datang dari sesi lain yang tidak bisa diverifikasi aipager."}
@@ -598,6 +599,8 @@
 {"k": "notice.session_end.signal", "src": "277af33d", "v": "🔴 <b>{session}</b> · Sesi dihentikan oleh sinyal {signal}"}
 {"k": "notice.session_end.start_failed", "src": "6d755572", "v": "🔴 <b>{session}</b> · Claude Code berhenti tepat setelah dimulai (kode keluar {code})"}
 {"k": "notice.session_end.start_failed_bg", "src": "4aa81617", "v": "🔴 <b>{session}</b> · Claude Code berhenti tepat setelah dimulai karena percakapannya sedang berjalan di latar belakang Claude Code"}
+{"k": "notice.socket_taken", "src": "50bb6643", "v": "⚠️ aipager tidak bisa mendengar sesinya: soket kontrolnya {path} terhapus, dan sekarang program lain menjawab di sana (aipager kedua?). Tidak ada jawaban yang sampai ke chat ini sampai program itu dihentikan; aipager terus mencoba."}
+{"k": "notice.socket_unbound", "src": "e1ce7f29", "v": "⚠️ aipager tidak bisa mendengar sesinya: soket kontrolnya {path} terhapus dan tidak bisa dibuat lagi (alasannya ada di log). Sampai saat itu tidak ada jawaban yang sampai ke chat ini; aipager terus mencoba."}
 {"k": "notice.waiting", "src": "f784d26b", "v": "⬆️ <b>{session}</b> · masih menunggu jawabanmu di atas"}
 {"k": "notice.waiting_permission", "src": "e39388ee", "v": "Izin: {summary}"}
 {"k": "notice.waiting_question", "src": "2348fa66", "v": "Pertanyaan: {summary}"}

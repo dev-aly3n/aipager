@@ -581,6 +581,7 @@
 {"k": "notice.memcap_nudge_owner", "src": "446f75d0", "v": "<i>Nếu chuyện này cứ lặp lại, chủ sở hữu có thể chạm “Báo cáo sự cố này” để gửi báo cáo cho nhà phát triển aipager.</i>"}
 {"k": "notice.memcap_statusline", "src": "e223e66d", "v": "<code>{hook}</code> đã vượt giới hạn bộ nhớ {limit} GB, nên một lần cập nhật dòng trạng thái bị bỏ qua. Phiên vẫn tiếp tục chạy."}
 {"k": "notice.not_taken", "src": "26215b09", "v": "⚠️ <b>{session}</b> · Claude Code chưa nhận tin nhắn\n\nKhông có hook nào đến trong {grace} giây sau khi gửi. Tin nhắn bắt đầu bằng “/” được hiểu là lệnh - hãy kiểm tra terminal."}
+{"k": "notice.not_taken_socket", "src": "0c28cda7", "v": "⚠️ <b>{session}</b> · Không có phản hồi từ Claude Code\n\naipager đã mất kết nối với phiên một lúc, nên không biết Claude Code có nhận tin nhắn này không. Hãy xem trong terminal, hoặc gửi lại."}
 {"k": "notice.peer.halt_from", "src": "61e473d1", "v": "Việc này đến từ <b>{session}</b>."}
 {"k": "notice.peer.halt_narrowed", "src": "be630ab5", "v": "Một tin nhắn từ phiên khác đã nhập vào việc này và thu hẹp quyền của nó."}
 {"k": "notice.peer.halt_unverified", "src": "e3cb70d4", "v": "Việc này đến từ một phiên khác mà aipager không xác minh được."}
@@ -598,6 +599,8 @@
 {"k": "notice.session_end.signal", "src": "277af33d", "v": "🔴 <b>{session}</b> · Phiên bị tắt bởi tín hiệu {signal}"}
 {"k": "notice.session_end.start_failed", "src": "6d755572", "v": "🔴 <b>{session}</b> · Claude Code đã dừng ngay sau khi khởi động (mã thoát {code})"}
 {"k": "notice.session_end.start_failed_bg", "src": "4aa81617", "v": "🔴 <b>{session}</b> · Claude Code đã dừng ngay sau khi khởi động vì cuộc trò chuyện của nó đang chạy ở chế độ chạy nền của Claude Code"}
+{"k": "notice.socket_taken", "src": "50bb6643", "v": "⚠️ aipager không nghe được các phiên của mình: socket điều khiển {path} đã bị xóa, và giờ có chương trình khác trả lời ở đó (một aipager thứ hai?). Sẽ không có câu trả lời nào đến chat này cho tới khi nó dừng; aipager vẫn tiếp tục thử."}
+{"k": "notice.socket_unbound", "src": "e1ce7f29", "v": "⚠️ aipager không nghe được các phiên của mình: socket điều khiển {path} đã bị xóa và không tạo lại được (log có ghi lý do). Cho tới lúc đó sẽ không có câu trả lời nào đến chat này; aipager vẫn tiếp tục thử."}
 {"k": "notice.waiting", "src": "f784d26b", "v": "⬆️ <b>{session}</b> · vẫn đang chờ bạn trả lời ở trên"}
 {"k": "notice.waiting_permission", "src": "e39388ee", "v": "Quyền: {summary}"}
 {"k": "notice.waiting_question", "src": "2348fa66", "v": "Câu hỏi: {summary}"}

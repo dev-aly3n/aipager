@@ -581,6 +581,7 @@
 {"k": "notice.memcap_nudge_owner", "src": "446f75d0", "v": "<i>Se isso se repetir, o dono pode tocar em “Relatar isto” para enviar um relatório ao criador do aipager.</i>"}
 {"k": "notice.memcap_statusline", "src": "e223e66d", "v": "<code>{hook}</code> passou do limite de memória de {limit} GB, então uma atualização da linha de status ficou de fora. A sessão continua rodando."}
 {"k": "notice.not_taken", "src": "26215b09", "v": "⚠️ <b>{session}</b> · O Claude Code não recebeu a mensagem\n\nNenhum hook chegou em até {grace} s depois do envio. Uma mensagem que começa com “/” é lida como comando: confira o terminal."}
+{"k": "notice.not_taken_socket", "src": "0c28cda7", "v": "⚠️ <b>{session}</b> · Nenhuma resposta do Claude Code\n\nO aipager perdeu a conexão com a sessão por um tempo, então não sabe se o Claude Code recebeu esta mensagem. Olhe no terminal ou envie de novo."}
 {"k": "notice.peer.halt_from", "src": "61e473d1", "v": "Esta tarefa veio de <b>{session}</b>."}
 {"k": "notice.peer.halt_narrowed", "src": "be630ab5", "v": "Uma mensagem de outra sessão entrou nesta tarefa e reduziu as permissões dela."}
 {"k": "notice.peer.halt_unverified", "src": "e3cb70d4", "v": "Esta tarefa veio de outra sessão que o aipager não conseguiu verificar."}
@@ -598,6 +599,8 @@
 {"k": "notice.session_end.signal", "src": "277af33d", "v": "🔴 <b>{session}</b> · Sessão encerrada pelo sinal {signal}"}
 {"k": "notice.session_end.start_failed", "src": "6d755572", "v": "🔴 <b>{session}</b> · O Claude Code parou logo depois de iniciar (código de saída {code})"}
 {"k": "notice.session_end.start_failed_bg", "src": "4aa81617", "v": "🔴 <b>{session}</b> · O Claude Code parou logo depois de iniciar porque a conversa está rodando no segundo plano do Claude Code"}
+{"k": "notice.socket_taken", "src": "50bb6643", "v": "⚠️ O aipager não ouve as suas sessões: o socket de controle {path} foi apagado, e outro programa responde nele agora (um segundo aipager?). Nenhuma resposta chega a este chat até ele ser parado; o aipager continua tentando."}
+{"k": "notice.socket_unbound", "src": "e1ce7f29", "v": "⚠️ O aipager não ouve as suas sessões: o socket de controle {path} foi apagado e não pode ser criado de novo (o log diz por quê). Até lá, nenhuma resposta chega a este chat; o aipager continua tentando."}
 {"k": "notice.waiting", "src": "f784d26b", "v": "⬆️ <b>{session}</b> · ainda esperando sua resposta lá em cima"}
 {"k": "notice.waiting_permission", "src": "e39388ee", "v": "Permissão: {summary}"}
 {"k": "notice.waiting_question", "src": "2348fa66", "v": "Pergunta: {summary}"}

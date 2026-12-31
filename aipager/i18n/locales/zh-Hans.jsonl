@@ -581,6 +581,7 @@
 {"k": "notice.memcap_nudge_owner", "src": "446f75d0", "v": "<i>如果这种情况反复出现，所有者可以点“报告这个问题”，把报告发给 aipager 开发者。</i>"}
 {"k": "notice.memcap_statusline", "src": "e223e66d", "v": "<code>{hook}</code> 超出了 {limit} GB 的内存上限，因此跳过了一次状态行更新。会话会继续运行。"}
 {"k": "notice.not_taken", "src": "26215b09", "v": "⚠️ <b>{session}</b> · Claude Code 没有收到消息\n\n发送后 {grace} 秒内没有收到任何 hook。以“/”开头的消息会被当成命令，请看一下终端。"}
+{"k": "notice.not_taken_socket", "src": "0c28cda7", "v": "⚠️ <b>{session}</b> · 没有收到 Claude Code 的消息\n\naipager 和会话断开了一段时间，所以不知道 Claude Code 有没有收到这条消息。请看一下终端，或者再发一次。"}
 {"k": "notice.peer.halt_from", "src": "61e473d1", "v": "这项任务来自 <b>{session}</b>。"}
 {"k": "notice.peer.halt_narrowed", "src": "be630ab5", "v": "另一个会话的消息加入了这次任务，并缩小了它的权限。"}
 {"k": "notice.peer.halt_unverified", "src": "e3cb70d4", "v": "这项任务来自另一个会话，aipager 无法验证它。"}
@@ -598,6 +599,8 @@
 {"k": "notice.session_end.signal", "src": "277af33d", "v": "🔴 <b>{session}</b> · 会话被信号 {signal} 结束"}
 {"k": "notice.session_end.start_failed", "src": "6d755572", "v": "🔴 <b>{session}</b> · Claude Code 刚启动就退出了（退出码 {code}）"}
 {"k": "notice.session_end.start_failed_bg", "src": "4aa81617", "v": "🔴 <b>{session}</b> · Claude Code 刚启动就退出了，因为它的对话正在 Claude Code 后台运行"}
+{"k": "notice.socket_taken", "src": "50bb6643", "v": "⚠️ aipager 收不到会话的消息：它的控制套接字 {path} 被删除了，现在另一个程序在那里应答（第二个 aipager？）。在它停止之前，这个聊天收不到任何回复；aipager 会继续尝试。"}
+{"k": "notice.socket_unbound", "src": "e1ce7f29", "v": "⚠️ aipager 收不到会话的消息：它的控制套接字 {path} 被删除了，而且无法重新创建（原因见日志）。在那之前，这个聊天收不到任何回复；aipager 会继续尝试。"}
 {"k": "notice.waiting", "src": "f784d26b", "v": "⬆️ <b>{session}</b> · 仍在等你回复上面的内容"}
 {"k": "notice.waiting_permission", "src": "e39388ee", "v": "权限：{summary}"}
 {"k": "notice.waiting_question", "src": "2348fa66", "v": "问题：{summary}"}

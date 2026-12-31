@@ -581,6 +581,7 @@
 {"k": "notice.memcap_nudge_owner", "src": "446f75d0", "v": "<i>Se succede ancora, il proprietario può toccare «Segnala questo» per inviare una segnalazione a chi sviluppa aipager.</i>"}
 {"k": "notice.memcap_statusline", "src": "e223e66d", "v": "<code>{hook}</code> ha superato il suo limite di memoria di {limit} GB, quindi è stato saltato un aggiornamento della riga di stato. La sessione continua."}
 {"k": "notice.not_taken", "src": "26215b09", "v": "⚠️ <b>{session}</b> · Claude Code non ha ricevuto il messaggio\n\nNessun hook è arrivato entro {grace} s dall'invio. Un messaggio che inizia con «/» viene letto come comando: controlla il terminale."}
+{"k": "notice.not_taken_socket", "src": "0c28cda7", "v": "⚠️ <b>{session}</b> · Nessuna notizia da Claude Code\n\naipager ha perso per un po' il collegamento con la sessione, quindi non sa se Claude Code ha ricevuto questo messaggio. Guarda nel terminale o invialo di nuovo."}
 {"k": "notice.peer.halt_from", "src": "61e473d1", "v": "Questo compito veniva da <b>{session}</b>."}
 {"k": "notice.peer.halt_narrowed", "src": "be630ab5", "v": "Un messaggio da un'altra sessione si è aggiunto a questa attività e ne ha ridotto i permessi."}
 {"k": "notice.peer.halt_unverified", "src": "e3cb70d4", "v": "Questo compito veniva da un'altra sessione che aipager non ha potuto verificare."}
@@ -598,6 +599,8 @@
 {"k": "notice.session_end.signal", "src": "277af33d", "v": "🔴 <b>{session}</b> · Sessione terminata dal segnale {signal}"}
 {"k": "notice.session_end.start_failed", "src": "6d755572", "v": "🔴 <b>{session}</b> · Claude Code si è chiuso subito dopo l'avvio (codice di uscita {code})"}
 {"k": "notice.session_end.start_failed_bg", "src": "4aa81617", "v": "🔴 <b>{session}</b> · Claude Code si è chiuso subito dopo l'avvio perché la sua conversazione è in esecuzione nel background di Claude Code"}
+{"k": "notice.socket_taken", "src": "50bb6643", "v": "⚠️ aipager non sente le sue sessioni: il suo socket di controllo {path} è stato cancellato e ora lì risponde un altro programma (un secondo aipager?). Nessuna risposta arriverà in questa chat finché non viene fermato; aipager continua a provare."}
+{"k": "notice.socket_unbound", "src": "e1ce7f29", "v": "⚠️ aipager non sente le sue sessioni: il suo socket di controllo {path} è stato cancellato e non si riesce a ricrearlo (il log dice perché). Fino ad allora nessuna risposta arriverà in questa chat; aipager continua a provare."}
 {"k": "notice.waiting", "src": "f784d26b", "v": "⬆️ <b>{session}</b> · aspetta ancora la tua risposta più in alto"}
 {"k": "notice.waiting_permission", "src": "e39388ee", "v": "Permesso: {summary}"}
 {"k": "notice.waiting_question", "src": "2348fa66", "v": "Domanda: {summary}"}

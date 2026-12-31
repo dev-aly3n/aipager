@@ -974,7 +974,12 @@ Inbound:
 - Unix datagram socket at `$XDG_RUNTIME_DIR/aipager.sock` (falling back to
   `/tmp/aipager.sock` when `$XDG_RUNTIME_DIR` is unset). Bound and
   chmod'd by the daemon at startup
-  (`aipager/dtach/hook_receiver.py`). Mode `0o666` so any local
+  (`aipager/dtach/hook_receiver.py`), never over a socket another
+  process answers on, and removed at the end only while it is still the
+  daemon's own. Every 2 s the daemon checks that the file is still its
+  socket; when it is gone (a clean-up of the folder) or another file, it
+  binds it again at once, or says so in the log and the chat and keeps
+  trying when it cannot. Mode `0o666` so any local
   process can send hook events to it - same trust as
   `~/.claude/settings.json`, which already controls what runs
   hooks.

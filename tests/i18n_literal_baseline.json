@@ -50,6 +50,7 @@
  "aipager/dtach/model_switch_marker.py": 1,
  "aipager/dtach/notify_hook.py": 4,
  "aipager/dtach/redraw.py": 3,
+ "aipager/dtach/socket_watch.py": 2,
  "aipager/dtach/statusline_notify.py": 2,
  "aipager/errors.py": 15,
  "aipager/hook_guard.py": 4,

@@ -50,6 +50,10 @@ _new_stop_event = asyncio.Event
 _daemon_lock_fd: int | None = None
 
 
+#: The command line's words (English) when another daemon has the socket.
+_ALREADY_OWNED = "Another aipager daemon already owns the socket."
+
+
 def _check_existing_daemon() -> None:
     """If the control socket exists, decide whether to abort or clean up.
 
@@ -81,7 +85,7 @@ def _check_existing_daemon() -> None:
     finally:
         s.close()
     friendly_error(
-        "Another aipager daemon already owns the socket.",
+        _ALREADY_OWNED,
         "",
         f"  Found a responsive listener at {SOCKET_PATH}.",
         "  Stop it before starting a new one:",
@@ -480,7 +484,15 @@ async def _run_daemon(bot_username: str) -> None:
         # re-sends on team-reload, Mini App reconnect, or any session
         # event.
         asyncio.create_task(_finish_auth_check(bot, provenance))
-    await hook_receiver.start()
+    # Lost and not bound again (roadmap 8.173): said once in the chat.
+    hook_receiver.on_socket_trouble = bot.control_socket_trouble
+    from aipager.dtach.socket_watch import SocketTakenError
+    try:
+        await hook_receiver.start()
+    except SocketTakenError as e:
+        from aipager.errors import friendly_error
+        friendly_error(_ALREADY_OWNED, "", f"  {e}", "")
+        sys.exit(1)
     await bot.recover_sessions()
     session_monitor.on_sessions_changed = bot._update_bot_commands
     session_monitor.on_mute_catchup = bot.flush_owed_keyboards

@@ -581,6 +581,7 @@
 {"k": "notice.memcap_nudge_owner", "src": "446f75d0", "v": "<i>Wenn das öfter passiert, kann der Besitzer auf „Das melden“ tippen, um dem Entwickler von aipager einen Bericht zu senden.</i>"}
 {"k": "notice.memcap_statusline", "src": "e223e66d", "v": "<code>{hook}</code> hat sein Speicherlimit von {limit} GB überschritten, daher wurde ein Update der Statuszeile übersprungen. Die Sitzung läuft weiter."}
 {"k": "notice.not_taken", "src": "26215b09", "v": "⚠️ <b>{session}</b> · Claude Code hat die Nachricht nicht angenommen\n\nInnerhalb von {grace} s nach dem Senden kam kein Hook. Eine Nachricht, die mit „/“ beginnt, gilt als Befehl - schau ins Terminal."}
+{"k": "notice.not_taken_socket", "src": "0c28cda7", "v": "⚠️ <b>{session}</b> · Keine Antwort von Claude Code\n\naipager hatte eine Weile keine Verbindung zur Sitzung und weiß daher nicht, ob Claude Code diese Nachricht angenommen hat. Schau ins Terminal oder schick sie noch einmal."}
 {"k": "notice.peer.halt_from", "src": "61e473d1", "v": "Diese Aufgabe kam von <b>{session}</b>."}
 {"k": "notice.peer.halt_narrowed", "src": "be630ab5", "v": "Eine Nachricht aus einer anderen Sitzung kam zu dieser Aufgabe dazu und hat ihre Rechte eingeschränkt."}
 {"k": "notice.peer.halt_unverified", "src": "e3cb70d4", "v": "Diese Aufgabe kam von einer anderen Sitzung, die aipager nicht prüfen konnte."}
@@ -598,6 +599,8 @@
 {"k": "notice.session_end.signal", "src": "277af33d", "v": "🔴 <b>{session}</b> · Sitzung durch Signal {signal} beendet"}
 {"k": "notice.session_end.start_failed", "src": "6d755572", "v": "🔴 <b>{session}</b> · Claude Code wurde direkt nach dem Start beendet (Exit-Code {code})"}
 {"k": "notice.session_end.start_failed_bg", "src": "4aa81617", "v": "🔴 <b>{session}</b> · Claude Code wurde direkt nach dem Start beendet, weil das Gespräch im Hintergrund von Claude Code läuft"}
+{"k": "notice.socket_taken", "src": "50bb6643", "v": "⚠️ aipager hört seine Sitzungen nicht: Sein Steuer-Socket {path} wurde gelöscht, und dort antwortet jetzt ein anderes Programm (ein zweites aipager?). Bis es beendet ist, kommt keine Antwort in diesen Chat; aipager versucht es weiter."}
+{"k": "notice.socket_unbound", "src": "e1ce7f29", "v": "⚠️ aipager hört seine Sitzungen nicht: Sein Steuer-Socket {path} wurde gelöscht und lässt sich nicht neu anlegen (der Grund steht im Log). Bis dahin kommt keine Antwort in diesen Chat; aipager versucht es weiter."}
 {"k": "notice.waiting", "src": "f784d26b", "v": "⬆️ <b>{session}</b> · wartet noch auf deine Antwort oben"}
 {"k": "notice.waiting_permission", "src": "e39388ee", "v": "Berechtigung: {summary}"}
 {"k": "notice.waiting_question", "src": "2348fa66", "v": "Frage: {summary}"}

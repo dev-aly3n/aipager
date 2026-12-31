@@ -28,6 +28,7 @@ from aipager.config import (
     STATUSLINE_ALIVE_SECONDS,
     TOOL_INFLIGHT_MAX_SECONDS,
 )
+from aipager.dtach import socket_watch
 from aipager.state import (
     TURN_STATE_HOLD_SECONDS,
     WAITING_PARENT_RESUME_SECONDS,
@@ -422,6 +423,14 @@ def prompt_not_taken(sess: TrackedSession, now: float) -> bool:
     if sess.prompt_sent_at <= 0.0 or sess.turn_hook_at >= sess.prompt_sent_at:
         return False
     return (now - sess.prompt_sent_at) > PROMPT_HOOK_GRACE_SECONDS
+
+
+def _taken_by_transcript(sess: TrackedSession) -> bool:
+    """The transcript has an entry written since the send that started
+    *sess*'s turn: Claude Code took the prompt (its hook may be lost)."""
+    from aipager.transcript import last_exchange_at
+    at = last_exchange_at(sess.transcript_path) if sess.transcript_path else None
+    return at is not None and bool(sess.busy_started_wall) and at >= sess.busy_started_wall - 1.0
 
 
 def _quiet_since(sess: TrackedSession) -> float | None:
@@ -1781,12 +1790,23 @@ class SessionMonitor:
             # handler does; the card watchdog is skipped for this scan
             # because the handler is about to settle the card itself.
             if prompt_not_taken(sess, now):
+                lost = socket_watch.lost_between(sess.prompt_sent_at - 1.0, now)
+                if lost and not socket_watch.lost_now() and _taken_by_transcript(sess):
+                    # Its hook had nowhere to go (roadmap 8.173): the
+                    # transcript says Claude Code took it. Never "not taken".
+                    log.info("[%s] the prompt's hook was lost with the control socket; "
+                             "the transcript shows it taken", sess.label)
+                    sess.turn_hook_at = now
+                    sess.prompt_sent_at = 0.0
+                    continue
                 report_store.record_counter("prompt_not_taken")
                 sess.prompt_sent_at = 0.0
                 try:
                     await self.notify_fn(sess, "prompt_not_taken", {
                         "grace": PROMPT_HOOK_GRACE_SECONDS,
                         "msg": sess.prompt_sent_msg,
+                        # Not the message's fault: say what was lost.
+                        **({"socket_lost": True} if lost else {}),
                     })
                 except Exception:
                     log.warning(
