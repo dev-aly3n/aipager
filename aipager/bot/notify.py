@@ -75,7 +75,7 @@ from aipager.state import (
 from aipager.policy_snapshot import clear_turn_open, mark_turn_open, note_driver_id
 from aipager.bot.animation import (
     COMPACTING, FINAL_VERB, _CARD_CHAR_BUDGET, _RICH_LIMIT, _card_edit_lock, _exact_anchors_available,
-    _expire_tool_batch, exact_anchor_for_text,
+    _expire_tool_batch,
     _md_escape, _read_stream_text, _sync_anchors_from_transcript,
     build_full_log, prefetch_transcript,
     build_stream_card_ex, final_card_has_timeline,
@@ -3732,10 +3732,6 @@ class NotifyMixin:
                 sess.stream_msg_id = msg_id
                 exact = sess.stream_exact_anchor.get(msg_id) if msg_id else None
                 if exact is None:
-                    # Claude Code 2.1.358: the hook's message_id matches
-                    # nothing in the transcript; the words do.
-                    exact = exact_anchor_for_text(sess, delta)
-                if exact is None:
                     # Unflushed round: the rows since the last block are
                     # this message's — the sentence goes above them, and
                     # everything known is now attributed, so the floor
@@ -4754,7 +4750,6 @@ class NotifyMixin:
                 sess.stream_batch_since = None
                 sess.stream_block_index = {}
                 sess.stream_exact_anchor = {}
-                sess.stream_text_anchor = {}
                 sess.stream_dirty = False
                 sess.stream_last_rendered = ""
                 sess.stream_offset = 0

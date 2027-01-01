@@ -355,11 +355,9 @@ def test_new_turn_seed_clears_the_per_turn_maps(mk_bot, run_async, tmp_path):
     sess = _sess(tmp_path)
     sess.stream_block_index = {"M": 0}
     sess.stream_exact_anchor = {"M": 0}
-    sess.stream_text_anchor = {"Said before.": 0}
     run_async(bot._send_busy_and_animate(sess))
     assert sess.stream_block_index == {}
     assert sess.stream_exact_anchor == {}
-    assert sess.stream_text_anchor == {}
 
 
 @pytest.fixture
@@ -400,7 +398,6 @@ def test_finished_card_is_exact_even_without_a_last_tick(
     assert rows[0] == "> Two quick checks."
     assert sess.stream_block_index == {}
     assert sess.stream_exact_anchor == {}
-    assert sess.stream_text_anchor == {}
 
 
 def test_a_text_only_message_never_borrows_the_next_rows(tmp_path):
@@ -458,50 +455,3 @@ def test_a_queue_line_inside_a_round_does_not_break_its_anchor(tmp_path):
             fh.write((json.dumps(line) + "\n").encode("utf-8"))
     _sync_anchors_from_transcript(s)
     assert s.stream_exact_anchor.get("m1") == 0
-
-
-# ── Claude Code 2.1.358: the hook's message_id matches nothing in the transcript ──
-
-def test_hook_sentence_with_its_own_id_is_corrected_by_its_words(mk_bot, run_async, tmp_path):
-    """MessageDisplay's message_id is a UUID of Claude Code's own, the rows
-    carry the API's message.id: the flushed round still moves the sentence
-    above its first row, found by its words."""
-    bot = mk_bot()
-    sess = _sess(tmp_path)
-    _tool(bot, run_async, sess, "Bash: one")
-    _tool(bot, run_async, sess, "Bash: two")
-    _age_batch(sess)
-    sess.stream_anchor_floor = 2        # the hook came late: provisional anchor below both
-    _text(bot, run_async, sess, "Checking  both\nthings.", "2f0c9a1e-uuid")
-    assert sess.stream_commentary == [(2, "Checking  both\nthings.")]
-    _append_round(sess, "msg_api_1", "Checking both things.", ["Bash", "Bash"])
-    anim.transcript_mod._PREFETCHED.clear()
-    assert _sync_anchors_from_transcript(sess) is True
-    assert sess.stream_commentary == [(0, "Checking  both\nthings.")]
-
-
-def test_round_flushed_before_the_hook_sentence_places_it_by_its_words(
-    mk_bot, run_async, tmp_path,
-):
-    """The round is read first (the hook's datagram came later): the
-    sentence, under a message_id the transcript never names, takes the
-    anchor found for its words, not the floor past its rows."""
-    bot = mk_bot()
-    sess = _sess(tmp_path)
-    _tool(bot, run_async, sess, "Bash: one")
-    _append_round(sess, "msg_api_1", "One check first.", ["Bash"])
-    anim.transcript_mod._PREFETCHED.clear()
-    _sync_anchors_from_transcript(sess)
-    assert sess.stream_text_anchor == {"One check first.": 0}
-    assert sess.stream_anchor_floor == 1
-    _tool(bot, run_async, sess, "Bash: next")
-    _text(bot, run_async, sess, "One check", "7d1e-uuid")
-    assert sess.stream_commentary == [(0, "One check")]
-
-
-def test_cap_trim_shifts_text_anchors():
-    s = TrackedSession(name="claude-x", label="x")
-    s.stream_text_anchor = {"a sentence": TOOL_HISTORY_CAP}
-    for i in range(TOOL_HISTORY_CAP + 3):
-        s.record_tool(f"Bash: {i}", True)
-    assert s.stream_text_anchor == {"a sentence": TOOL_HISTORY_CAP - 3}

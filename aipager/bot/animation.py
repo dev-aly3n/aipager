@@ -810,7 +810,6 @@ def _sync_anchors_from_transcript(sess: TrackedSession) -> bool:
     changed = False
     cursor = sess.stream_tool_cursor
     pending: str | None = None
-    pending_text = ""
     # Roadmap 8.177: comments filed as thinking "updates" never reach the
     # MessageDisplay hook, so the transcript is their only source and they
     # are read here as TEXT (the one exception to "structure only": the
@@ -850,7 +849,6 @@ def _sync_anchors_from_transcript(sess: TrackedSession) -> bool:
         if kind == "text":
             texts_seen.add(mid)
             pending = mid if mid and mid not in sess.stream_exact_anchor else None
-            pending_text = value
             continue
         if pending is not None and mid != pending:
             # A text-only message (the answer, or one whose tool lines all
@@ -863,10 +861,7 @@ def _sync_anchors_from_transcript(sess: TrackedSession) -> bool:
             place_summaries(row, only=mid)
         if pending is not None:
             sess.stream_exact_anchor[pending] = row
-            sess.stream_text_anchor[_flat(pending_text)] = row
             idx = sess.stream_block_index.get(pending)
-            if idx is None:
-                idx = _hook_block_by_text(sess, pending_text)
             if idx is not None and 0 <= idx < len(sess.stream_commentary):
                 anchor, text = sess.stream_commentary[idx]
                 if anchor != row:
@@ -882,38 +877,6 @@ def _sync_anchors_from_transcript(sess: TrackedSession) -> bool:
     if cursor >= len(sess.tool_history):
         sess.stream_batch_since = None
     return changed
-
-
-def _flat(text: str) -> str:
-    return " ".join(text.split()) if isinstance(text, str) else ""
-
-
-def _hook_block_by_text(sess: TrackedSession, text: str) -> int | None:
-    """The index of the hook-made block holding exactly *text* (spacing
-    aside), or None."""
-    want = _flat(text)
-    if not want:
-        return None
-    for idx in sess.stream_block_index.values():
-        if 0 <= idx < len(sess.stream_commentary) and \
-                _flat(sess.stream_commentary[idx][1]) == want:
-            return idx
-    return None
-
-
-def exact_anchor_for_text(sess: TrackedSession, delta: str) -> int | None:
-    """An exact anchor the transcript scan already found for the sentence
-    that starts with *delta* (the hook's first chunk of a message), or
-    None. Claude Code 2.1.358's MessageDisplay ``message_id`` is a UUID of
-    its own that matches nothing in the transcript (neither ``message.id``
-    nor the row's ``uuid``), so the words tie the two together."""
-    start = _flat(delta)
-    if not start:
-        return None
-    for text, row in sess.stream_text_anchor.items():
-        if text.startswith(start):
-            return row
-    return None
 
 
 def _add_summary_comment(sess: TrackedSession, mid: str, anchor: int,
@@ -4542,7 +4505,6 @@ class AnimationMixin:
             sess.stream_batch_since = None
             sess.stream_block_index = {}
             sess.stream_exact_anchor = {}
-            sess.stream_text_anchor = {}
             sess.stream_dirty = False
             sess.stream_last_rendered = ""
             sess.stream_offset = 0
