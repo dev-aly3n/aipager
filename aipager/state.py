@@ -1296,6 +1296,10 @@ class TrackedSession:
     stream_batch_since: float | None = field(default=None, repr=False)
     stream_block_index: dict[str, int] = field(default_factory=dict, repr=False)
     stream_exact_anchor: dict[str, int] = field(default_factory=dict, repr=False)
+    # stream_text_anchor: the same anchors keyed by the sentence's words
+    # (spacing flattened): Claude Code 2.1.358's MessageDisplay message_id
+    # matches nothing in the transcript. Per-turn, never persisted.
+    stream_text_anchor: dict[str, int] = field(default_factory=dict, repr=False)
     stream_hook_live: bool = False
     stream_dirty: bool = False
     stream_last_rendered: str = ""
@@ -4162,6 +4166,10 @@ class TrackedSession:
             self.stream_exact_anchor = {
                 mid: max(0, anchor - drop)
                 for mid, anchor in self.stream_exact_anchor.items()
+            }
+            self.stream_text_anchor = {
+                text: max(0, anchor - drop)
+                for text, anchor in self.stream_text_anchor.items()
             }
         return new_idx
 
