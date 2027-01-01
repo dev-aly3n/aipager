@@ -448,6 +448,16 @@ closed does nothing and says `This question is no longer open.` aipager
 never offers "Don't ask me again": that changes Claude Code's own settings
 for every session.
 
+## The daemon was killed for memory
+
+Up to 1.10.13 aipager read a whole Claude Code transcript at a permission question, and from its start after a restart. A session that took many screenshots has a transcript of a gigabyte or more (every screenshot is one line of several MB), so the daemon grew to several times that, the system killed it, and taps sent while it grew were lost. Now every transcript is read in pieces of at most a few MB, the picture data of screenshots is skipped, and the daemon stays at some 100 MB whatever the transcript's size. After a restart in the middle of a turn, its busy card shows what is written from then on, plus the last few MB of the transcript.
+
+If the system kills the daemon anyway (the journal says `oom-kill`):
+
+- Under the systemd service (Linux) the sessions keep running, and the daemon starts again after 5 seconds (`Restart=always`). An open permission question can still be answered from its card.
+- Under the macOS LaunchAgent the daemon starts again at once (`KeepAlive`), the sessions keep running.
+- In Docker the daemon is the container's main process: when it is killed the container stops and its sessions with it. With `--restart=unless-stopped` the container starts again; the sessions' conversations are kept: bring them back with `/resume`.
+
 ## A permission prompt with no news for 5 minutes
 
 If a session waits on a permission prompt or a question and Claude Code
