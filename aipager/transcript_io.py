@@ -50,7 +50,9 @@ LINE_MAX_BYTES: int = 8 * 1024 * 1024
 #: The shortest base64 string value that is dropped from a long line.
 BASE64_RUN_MIN: int = 1024
 _B64_CHARS = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/="
-_RUN = re.compile(rb"[A-Za-z0-9+/=]{%d,}" % BASE64_RUN_MIN)
+#: Led by its quote: that is what the search runs to, so plain text costs
+#: next to nothing (a run with no quote before it is never dropped).
+_RUN = re.compile(rb'"([A-Za-z0-9+/=]{%d,})' % BASE64_RUN_MIN)
 #: A whole string value: its opening quote follows ``:``, ``[``, ``,``, ``{``
 #: or a blank (inside a string a quote follows ``\``), its closing quote
 #: follows a base64 character (so it is no ``\"``).
@@ -207,7 +209,7 @@ def _thin_span(fh: BinaryIO, start: int, end: int) -> bytes:
             m = _RUN.search(data, i)
             if m is None:
                 break
-            s, e = m.span()
+            s, e = m.span(1)
             prev = (before + data[:s])[-2:] if s < 2 else data[s - 2:s]
             out.add(data[i:s])
             if e == len(data) and not final:
@@ -229,7 +231,9 @@ def _thin_span(fh: BinaryIO, start: int, end: int) -> bytes:
         if final:
             out.add(rest)
             return b"".join(out.parts)
-        keep = len(rest.rstrip(_B64_CHARS))     # a run still open: carried
+        keep = len(rest.rstrip(_B64_CHARS))     # a run still open
+        # carried with its quote; with none before it, it is only text
+        keep = keep - 1 if rest[keep - 1:keep] == b'"' else len(rest)
         out.add(rest[:keep])
         cut = i + keep
         before = (before + data[:cut])[-2:]
@@ -347,22 +351,28 @@ def _collect(fh, size, offset, budget, window=None):
 
 
 def iter_reversed(fh: BinaryIO, end: int | None = None,
-                  chunk_bytes: int = 65536) -> Iterator[bytes]:
+                  chunk_bytes: int = 65536,
+                  thin_from: int | None = None) -> Iterator[bytes]:
     """The lines of *fh* last first (of its first *end* bytes with *end*),
     ``data.split(b"\\n")`` reversed: the piece after the last newline is
     yielded first (``b""`` when the file ends with one). A long line as the
     module docstring says. An empty file yields nothing."""
-    for _at, line in iter_reversed_at(fh, end, chunk_bytes):
+    for _at, line in iter_reversed_at(fh, end, chunk_bytes, thin_from=thin_from):
         yield line
 
 
 def iter_reversed_at(fh: BinaryIO, end: int | None = None,
                      chunk_bytes: int = 65536, max_bytes: int | None = None,
+                     thin_from: int | None = None,
                      ) -> Iterator[tuple[int, bytes]]:
     """:func:`iter_reversed` with the offset each line starts at in the
     file (true offsets: a thinned line is shorter than the bytes it
     took). With *max_bytes*, nothing before the last *max_bytes* is read:
-    the lines end with the last one that starts inside them."""
+    the lines end with the last one that starts inside them. *thin_from*:
+    thin only lines longer than this (:data:`THIN_FROM_BYTES`): a reader
+    that holds one line at a time and only looks at its bytes takes them as
+    they are, which is many times faster."""
+    thin_from = THIN_FROM_BYTES if thin_from is None else thin_from
     fh.seek(0, os.SEEK_END)
     pos = fh.tell() if end is None else min(end, fh.tell())
     floor = 0 if max_bytes is None else max(0, pos - max_bytes)
@@ -380,7 +390,7 @@ def iter_reversed_at(fh: BinaryIO, end: int | None = None,
         while nl != -1:
             at = pos + nl + 1
             size += stop - nl - 1
-            if size <= THIN_FROM_BYTES:
+            if size <= thin_from:
                 piece = buf[nl + 1:stop]
                 line = b"".join([piece, *reversed(pieces)]) if pieces else piece
             else:
@@ -391,12 +401,12 @@ def iter_reversed_at(fh: BinaryIO, end: int | None = None,
             stop = nl
             nl = buf.rfind(b"\n", 0, stop)
         size += stop
-        if size <= THIN_FROM_BYTES:
+        if size <= thin_from:
             pieces.append(buf[:stop])
         else:
             pieces = []
     if any_bytes and floor == 0:
-        if size <= THIN_FROM_BYTES:
+        if size <= thin_from:
             yield 0, b"".join(reversed(pieces))
         else:
             yield 0, _long_line(fh, 0, line_end)

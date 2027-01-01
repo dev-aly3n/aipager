@@ -422,7 +422,7 @@ READERS = {
     "enforce_foreign_input_near_end": "E._foreign_input_near_end(P)",
     "enforce_typed_by_a_person": "E._typed_by_a_person(P)",
     "enforce_turn_region": "E._turn_region(P, 0)",
-    "enforce_turn_rows": "list(E._turn_rows(P, 0, os.path.getsize(P)))",
+    "enforce_turn_rows": "[0 for _ in E._turn_rows(P, 0, os.path.getsize(P))]",    # one at a time, as its users
     "outbox_tail": "list(O._tail_lines(open(P, 'rb')))",
     "idle_notice_queued_at": "I._queued_at(P, 'x')",
     "claude_jobs_last_line": "J._last_complete_line(P)",

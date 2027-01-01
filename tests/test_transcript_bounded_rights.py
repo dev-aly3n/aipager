@@ -93,11 +93,12 @@ def test_an_unreadable_line_in_a_terminal_turn_gets_it_checked(tmp_path, small_b
     assert _scans(p)["telegram_in_turn"] is True
 
 
-def test_a_line_the_reader_broke_gives_the_strictest_answers(tmp_path, monkeypatch):
+def test_a_line_the_reader_broke_gives_the_strictest_answers(
+        tmp_path, monkeypatch, small_bound):
     """Dropping an image leaves valid JSON; should it ever not, the line is
     not passed over."""
     p = tmp_path / "t.jsonl"
-    _write(p, [OWN, ANSWER, _peer([_image(200_000), {"type": "text", "text": "hi"}]), ANSWER])
+    _write(p, [OWN, ANSWER, _peer([_image(400_000), {"type": "text", "text": "hi"}]), ANSWER])
     assert _scans(p)["origin"] == "peer"
     real = transcript_io._thin_span
     monkeypatch.setattr(transcript_io, "_thin_span", lambda *a: real(*a)[:-5])
@@ -248,3 +249,50 @@ def test_the_rows_say_which_line_could_not_be_read(tmp_path, small_bound):
     size = p.stat().st_size
     whats = [what for _a, _e, what, _en, _r in enforce._turn_rows(str(p), 0, size)]
     assert whats == ["assistant", "unreadable", "user"]     # the broken one is passed over
+
+
+def test_the_scans_before_a_tool_call_look_through_no_ordinary_line(tmp_path, monkeypatch):
+    """They run before every tool call: a line under the bound is taken as
+    it is (thinning it made a turn of long outputs ten times slower), a
+    longer one is thinned."""
+    p = tmp_path / "t.jsonl"
+    calls = []
+    real = transcript_io._long_line
+    monkeypatch.setattr(transcript_io, "_long_line",
+                        lambda *a: calls.append(a) or real(*a))
+    _write(p, [OWN, _call(), _result("word " * 200_000), _call(), _result([_image(3 * MB)]), ANSWER])
+    assert _scans(p)["origin"] == "telegram"
+    list(enforce._turn_rows(str(p), 0, p.stat().st_size))
+    assert calls == []
+    _write(p, [OWN, _call(), _result([_image(9 * MB)]), ANSWER])
+    assert _scans(p)["origin"] == "telegram" and calls
+
+
+@pytest.mark.parametrize("text, kept", [
+    ('x"' + "A" * 5000, True),                  # no value opens there
+    ("A" * 3 * transcript_io.CHUNK_BYTES, True),        # a run with no quote, over chunks
+    ('{"k":"' + "A" * 3 * transcript_io.CHUNK_BYTES + '"}', False),
+    (" " * (transcript_io.CHUNK_BYTES - 6) + '{"k":"' + "A" * 5000 + '"}', False),  # quote ends a chunk
+    (" " * (transcript_io.CHUNK_BYTES - 5) + '{"k":"' + "A" * 5000 + '"}', False),
+    (" " * (transcript_io.CHUNK_BYTES - 500) + '{"k":"' + "A" * 1100 + '"}', False),
+    (" " * (transcript_io.CHUNK_BYTES - 500) + '{"k":"' + "A" * 1000 + '"}', True)])
+def test_a_line_is_thinned_the_same_in_pieces_as_whole(tmp_path, text, kept):
+    p = tmp_path / "t.jsonl"
+    data = text.encode()
+    p.write_bytes(data)
+    with open(p, "rb") as fh:
+        got = transcript_io._thin_span(fh, 0, len(data))
+    assert got == transcript_io.thin(data)
+    assert (got == data) is kept
+
+
+def test_a_long_word_is_not_held_while_its_line_is_read(tmp_path):
+    """A base64 run with no quote before it is text: handed on piece by
+    piece, so a line of it is given up at the bound, not at its end."""
+    p = tmp_path / "t.jsonl"
+    with open(p, "wb") as f:
+        f.write(b"x " + b"A" * (30 * MB))
+    with open(p, "rb") as fh:
+        with pytest.raises(transcript_io._TooLong):
+            transcript_io._thin_span(fh, 0, p.stat().st_size)
+        assert fh.tell() <= transcript_io.LINE_MAX_BYTES + 2 * transcript_io.CHUNK_BYTES
