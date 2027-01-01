@@ -3692,9 +3692,14 @@ class NotifyMixin:
             # message introduced, because a short preamble only reaches the
             # hook once the message — tool calls included — is complete.
             # Everything known is then attributed, so the floor moves up.
-            if msg_id and msg_id == sess.stream_msg_id and sess.stream_commentary:
-                anchor, text = sess.stream_commentary[-1]
-                sess.stream_commentary[-1] = (anchor, text + delta)
+            grow = (sess.stream_block_index.get(msg_id, len(sess.stream_commentary) - 1)
+                    if msg_id and msg_id == sess.stream_msg_id else -1)
+            if 0 <= grow < len(sess.stream_commentary):
+                # The block this message started, found by its index: a
+                # comment read from the transcript (roadmap 8.177) may have
+                # been added after it meanwhile.
+                anchor, text = sess.stream_commentary[grow]
+                sess.stream_commentary[grow] = (anchor, text + delta)
             else:
                 # Settle every round the transcript has flushed BEFORE
                 # placing this sentence ("transcript-exact-sentence-

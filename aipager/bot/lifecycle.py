@@ -928,9 +928,31 @@ class LifecycleMixin:
         # adoption and not from before the restart.
         sess.last_hook_at = now_mono
         clock = self._restore_card_clock(sess, now_mono)
+        self._seed_adopted_stream(sess)
         log.info("[%s] busy card %d adopted — the turn looks still running; "
                  "working again, %s", sess.label, sess.busy_msg_id, clock)
         self._resume_animation_if_dead(sess, reason="card adopted at startup")
+
+    @staticmethod
+    def _seed_adopted_stream(sess: TrackedSession) -> None:
+        """Read the adopted turn's transcript from here on, as a turn
+        started under this run is read (roadmap 8.177): comments Claude
+        Code files as thinking "updates" reach the card only from there,
+        the MessageDisplay hook never carrying them. From the file's
+        current end, for the card reads and the queue scan alike: what
+        came before the restart belongs to the old run's card, and an old
+        queue line must not be acted on again. Unset (nothing read) when
+        the file cannot be measured."""
+        tp = sess.transcript_path
+        if not tp or sess.stream_transcript_path:
+            return
+        try:
+            size = os.path.getsize(tp)
+        except (OSError, ValueError, TypeError):
+            return
+        sess.stream_transcript_path = tp
+        sess.stream_offset = size
+        sess.queue_scan_offset = size
 
     def _restore_job_agents(self, sess: TrackedSession,
                             now_mono: float) -> None:
