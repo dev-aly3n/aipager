@@ -978,6 +978,49 @@ def test_beside_a_turn_with_the_owners_rights_nothing_is_said(s):
     assert "aipager:" not in s.queue(s.note("good idea"))
 
 
+@pytest.mark.parametrize("bypass,told", [
+    (True, False), (1, True), ("true", True), (None, True), (False, True)])
+def test_only_the_owners_own_rights_silence_the_notice_beside_a_peer_turn(
+        s, monkeypatch, bypass, told):
+    """Beside another session's turn only ``bypass_safety`` that is exactly
+    True says nothing: a hand-edited or old-shape value is not the owner's."""
+    s.peer_turn()
+    real = ps.read_snapshot
+
+    def read(session):
+        snap = real(session)
+        if snap and snap.get("peer_notice"):
+            snap = {**snap, "bypass_safety": bypass}
+            if bypass is None:
+                snap.pop("bypass_safety")
+        return snap
+    monkeypatch.setattr(ps, "read_snapshot", read)
+    said = s.queue(s.note("good idea"))
+    assert (peer_auth.NOTICE_BESIDE_PEER_TURN in said) is told
+    assert ("aipager:" in said) is told
+
+
+def test_beside_a_turn_of_this_sessions_own_nothing_is_said(s):
+    """No message from another session started the turn: no notice, for a
+    member's turn (restricted rights) as for the owner's."""
+    first = s.note("start", "user", 2)
+    s.submit(first)
+    s.own_row(first, dequeue=False)
+    s.says()
+    assert not _snap().get("peer_notice") and _snap()["bypass_safety"] is False
+    assert "aipager:" not in s.queue(s.note("and more", "user", 2))
+
+
+@pytest.mark.parametrize("prompt", [
+    kit.envelope_text("more"), "<agent-message from=\"a\">\nhi\n</agent-message>"])
+def test_a_text_that_is_not_this_sessions_own_is_not_told_it_has_its_own_rights(
+        s, prompt):
+    """The notice beside a peer turn is only for text sent to this session."""
+    kit.put_receipt(kit.OWNER_RULES)
+    s.peer_turn()
+    assert peer_auth.NOTICE_BESIDE_PEER_TURN not in s.queue(prompt)
+
+
 def test_after_its_own_turn_began_no_notice_is_left(s):
     _owners_turn_after_a_peer(s)
     assert "aipager:" not in s.queue(s.note("more"))
