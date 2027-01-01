@@ -1296,6 +1296,10 @@ class TrackedSession:
     stream_batch_since: float | None = field(default=None, repr=False)
     stream_block_index: dict[str, int] = field(default_factory=dict, repr=False)
     stream_exact_anchor: dict[str, int] = field(default_factory=dict, repr=False)
+    # stream_summary_texts: the card's blocks that are comments Claude Code
+    # filed as thinking updates (roadmap 8.177), never part of the answer.
+    # Per-turn, never persisted.
+    stream_summary_texts: set[str] = field(default_factory=set, repr=False)
     stream_hook_live: bool = False
     stream_dirty: bool = False
     stream_last_rendered: str = ""

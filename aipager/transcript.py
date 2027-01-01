@@ -87,6 +87,8 @@ def summary_comment_text(entry: dict, block) -> str:
     ``text`` blocks alone."""
     if not isinstance(block, dict) or block.get("type") != "thinking":
         return ""
+    if entry.get("isSidechain") is True:    # an agent's row, not the parent's
+        return ""
     if entry.get("thinkingDisplay") != UPDATES_DISPLAY:
         return ""
     if entry.get("staysIfReplyIsCut") is not True:

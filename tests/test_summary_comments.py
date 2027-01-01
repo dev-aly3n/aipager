@@ -424,3 +424,132 @@ def test_an_adopted_card_keeps_a_path_already_pinned(mk_bot, tmp_path):
     bot._adopt_running_card(sess.name, sess)
     assert sess.stream_transcript_path == "/pinned/elsewhere.jsonl"
     assert sess.stream_offset == 7
+
+
+# -- review 1 -------------------------------------------------------------------------
+
+UUID_A = "3b9d6c3e-0d55-4f1e-9a57-6f0f3c1d2a11"     # a hook id the transcript never names
+
+
+def test_summary_goes_above_its_sentence_when_the_hook_id_matches_nothing(
+    mk_bot, run_async, tmp_path,
+):
+    """Claude Code 2.1.358: the hook names the message with a UUID of its
+    own. [summary, text, tool], hook first: the summary still goes in front
+    of its message's sentence, found as the newest hook block at its row
+    with its words."""
+    bot = mk_bot()
+    sess = _sess(tmp_path)
+    _tool(bot, run_async, sess, "Bash: one")
+    _hook_text(bot, run_async, sess, "First  part.", UUID_A)
+    _write(sess.stream_transcript_path, _think("msg_1", C2), _textrow("msg_1", "First part."),
+           _toolrow("msg_1", "Bash"))
+    _sync_anchors_from_transcript(sess)
+    assert sess.stream_commentary == [(0, C2), (0, "First  part.")]
+    assert sess.stream_block_index == {UUID_A: 1}
+
+
+@pytest.mark.parametrize("hook_words,hook_row", [
+    ("Other words.", 1),      # the newest hook block is another sentence
+    ("First part.", 0),       # same words, but at another row than this message's
+], ids=["other-words", "other-row"])
+def test_summary_is_appended_when_its_sentence_is_not_surely_found(
+    tmp_path, hook_words, hook_row,
+):
+    sess = _sess(tmp_path)
+    sess.record_tool("Bash: one", True)
+    sess.record_tool("Bash: two", False)
+    sess.stream_commentary = [(hook_row, hook_words)]
+    sess.stream_block_index = {UUID_A: 0}
+    _write(sess.stream_transcript_path, _toolrow("msg_0", "Bash"),
+           _think("msg_1", C2), _textrow("msg_1", "First part."), _toolrow("msg_1", "Bash"))
+    _sync_anchors_from_transcript(sess)
+    assert sess.stream_commentary[-1] == (1, C2)
+
+
+def test_only_the_newest_hook_block_counts(tmp_path):
+    """An older hook block with the same words at the same row is not this
+    message's sentence when a newer hook block exists."""
+    sess = _sess(tmp_path)
+    sess.record_tool("Bash: one", False)
+    sess.stream_commentary = [(0, "Done."), (0, "Something newer.")]
+    sess.stream_block_index = {"u1": 0, "u2": 1}
+    _write(sess.stream_transcript_path, _think("msg_1", C2), _textrow("msg_1", "Done."),
+           _toolrow("msg_1", "Bash"))
+    _sync_anchors_from_transcript(sess)
+    assert sess.stream_commentary == [(0, "Done."), (0, "Something newer."), (0, C2)]
+
+
+def test_a_summary_in_the_answer_message_is_on_the_card(mk_bot, run_async, tmp_path):
+    """[summary, answer text] with no tool: the summary is a comment, shown
+    after the last row on the live and the finished card; the answer text
+    is not."""
+    bot = mk_bot()
+    sess = _sess(tmp_path)
+    _tool(bot, run_async, sess, "Bash: one")
+    _write(sess.stream_transcript_path, _toolrow("msg_0", "Bash"))
+    _sync_anchors_from_transcript(sess)
+    _hook_text(bot, run_async, sess, ANSWER, UUID_A)
+    _write(sess.stream_transcript_path, _think("msg_1", C3), _textrow("msg_1", ANSWER))
+    _sync_anchors_from_transcript(sess)
+    for final in (False, True):
+        rows = _rows(build_stream_card_ex(sess, "Working", final=final)[0])
+        assert rows[-1] == f"> {C3}", rows
+        assert not any(ANSWER in r for r in rows), rows
+
+
+def test_the_answer_trim_walks_past_a_summary(tmp_path):
+    from aipager.bot.notify import _drop_answer_tail
+    sess = _sess(tmp_path)
+    sess.stream_commentary = [(0, C1), (1, ANSWER), (1, C3)]
+    sess.stream_summary_texts = {C3}
+    sess.stream_block_index = {"u1": 0, "u2": 1, "u3": 2}
+    _drop_answer_tail(sess, ANSWER)
+    assert sess.stream_commentary == [(0, C1), (1, C3)]
+    assert sess.stream_block_index == {"u1": 0, "u3": 1}
+
+
+def test_the_fallback_marks_summaries_as_comments(tmp_path):
+    sess = _sess(tmp_path, hook_live=False)
+    _write(sess.stream_transcript_path, _think("m1", f"{C2}\n\n{C3}"))
+    _read_stream_text(sess)
+    assert sess.stream_summary_texts == {C2, C3}
+
+
+def test_an_agents_row_is_never_the_parents_comment():
+    entry = {"thinkingDisplay": "updates", "staysIfReplyIsCut": True, "isSidechain": True}
+    assert tmod.summary_comment_text(entry, {"type": "thinking", "thinking": C2}) == ""
+
+
+def test_the_turn_resets_clear_the_summary_marks(mk_bot, run_async, tmp_path):
+    bot = mk_bot()
+    bot.send_busy = AsyncMock(return_value=0)
+    bot._animate_busy = AsyncMock()
+    bot._app.bot.send_chat_action = AsyncMock()
+    sess = _sess(tmp_path)
+    sess.stream_summary_texts = {C2}
+    run_async(bot._send_busy_and_animate(sess))
+    assert sess.stream_summary_texts == set()
+
+
+def test_the_finish_clears_the_summary_marks(mk_bot, run_async, tmp_path, monkeypatch):
+    from unittest.mock import MagicMock
+
+    from aipager import preferences as prefs
+
+    async def _fake_post(method, payload, **_kw):
+        return {"ok": True, "result": {"message_id": 999}}
+
+    monkeypatch.setattr("aipager.bot.rich_message._post", _fake_post)
+    bot = mk_bot()
+    bot._app.bot.send_message = AsyncMock(return_value=MagicMock(message_id=1))
+    bot._app.bot.delete_message = AsyncMock()
+    bot._maybe_update_bot_name = AsyncMock()
+    sess = _sess(tmp_path, busy_msg_id=42)
+    sess.status = Status.IDLE
+    prefs.set_preference(sess.scope_chat_id, "layout", "card")
+    sess.record_tool("Bash: one", True)
+    sess.stream_commentary = [(0, C2)]
+    sess.stream_summary_texts = {C2}
+    run_async(bot.notify(sess, "idle_prompt", {"summary": "the answer"}))
+    assert sess.stream_summary_texts == set()

@@ -289,13 +289,27 @@ def _drop_answer_tail(sess: TrackedSession, answer: str) -> None:
     if not answer:
         return
     hay = " ".join(answer.split())
-    while sess.stream_commentary:
-        block = " ".join(sess.stream_commentary[-1][1].split())
+    i = len(sess.stream_commentary) - 1
+    while i >= 0:
+        text = sess.stream_commentary[i][1]
+        if text in sess.stream_summary_texts:
+            # A comment filed as a thinking update (roadmap 8.177) is never
+            # the answer: kept, and the walk goes on past it.
+            i -= 1
+            continue
+        block = " ".join(text.split())
         # A whitespace-only block must not halt the walk, or a real duplicate
         # sitting below one would survive.
         if block and block not in hay:
             return
-        sess.stream_commentary.pop()
+        del sess.stream_commentary[i]
+        # The hook's block indexes follow (a comment may sit below).
+        for key, at in list(sess.stream_block_index.items()):
+            if at == i:
+                del sess.stream_block_index[key]
+            elif at > i:
+                sess.stream_block_index[key] = at - 1
+        i -= 1
 
 
 def _plain_text_chunks(body_content: str) -> list[str]:
@@ -4762,6 +4776,7 @@ class NotifyMixin:
                 sess.stream_batch_since = None
                 sess.stream_block_index = {}
                 sess.stream_exact_anchor = {}
+                sess.stream_summary_texts = set()
                 sess.stream_dirty = False
                 sess.stream_last_rendered = ""
                 sess.stream_offset = 0
