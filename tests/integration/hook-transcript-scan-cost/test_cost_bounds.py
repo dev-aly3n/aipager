@@ -109,10 +109,9 @@ def test_owner_decide_on_a_long_turn_takes_milliseconds(realistic_turn,
                                                         monkeypatch):
     monkeypatch.setattr(enforce, "read_snapshot",
                         lambda s: {"bypass_safety": True})
-    t = time.perf_counter()
-    for _ in range(20):
-        enforce.decide(kit.pretool(realistic_turn, "Bash", {"command": "ls"}))
-    assert (time.perf_counter() - t) / 20 < 0.01
+    call = kit.pretool(realistic_turn, "Bash", {"command": "ls"})
+    # the best of 20, in computing time: other test workers do not count
+    assert _cpu(enforce.decide, call, repeat=20) < 0.01
 
 
 @pytest.fixture(scope="module")
