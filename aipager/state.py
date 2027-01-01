@@ -1410,6 +1410,11 @@ class TrackedSession:
     # Drained (and reset to []) by whichever caller reads it next
     # tick/event/finish-sync. Never persisted.
     stream_consumed_notes: list[dict] = field(default_factory=list, repr=False)
+    # The last consumption that moved the reply target: (turn_seq, msg_id).
+    # A finish reads its turn's target when it starts; a live card's own
+    # drain can take an absorption while that finish reads the transcript
+    # (roadmap 8.175), and this is how the finish sees it. Never persisted.
+    consumed_target: tuple[int, int] | None = None
     # Roadmap 8.47: how far animation._scan_queue_operations has read the
     # turn's pinned transcript for `queue-operation` lines. Its OWN offset,
     # never `stream_offset`: the prose fallback shares that one and drops
