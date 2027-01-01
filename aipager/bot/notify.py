@@ -1496,10 +1496,23 @@ class NotifyMixin:
         # target is that newer turn's (or that message's) by now.
         if last_msg_id is not None and move_target:
             sess.trigger_msg_id = last_msg_id
+            sess.consumed_target = (sess.turn_seq, last_msg_id)
             sess.last_prompt = last.get("raw_text", "") or ""
             sess.turn_prompt = sess.last_prompt
             sess.last_prompt_driver_user_id = note_driver_id(last)
             self.registry.mark_dirty()
+
+    @staticmethod
+    def _followed_target(sess: TrackedSession, turn: int, seen, target):
+        """The reply target of *turn*'s finish after an await: *target*, or
+        the message this turn took meanwhile (drained by the live card's own
+        scan). *seen*: ``sess.consumed_target`` when *target* was read. Never
+        ``sess.trigger_msg_id``: a prompt that starts the next turn sets it
+        too, before that turn counts."""
+        now = sess.consumed_target
+        if now is not None and now is not seen and now[0] == turn:
+            return now[1]
+        return target
 
     def _track_consumed(
         self, sess: TrackedSession, notes: list[dict],
@@ -4258,6 +4271,7 @@ class NotifyMixin:
             # `sess.trigger_msg_id`; this turn's answer and card still
             # belong under this turn's message.
             finish_trigger = sess.trigger_msg_id
+            target_seen = sess.consumed_target
             # A previous turn's finish may still be out (a flood-delayed
             # answer) when this turn has already ended too. The two must
             # not dispose of the same card: this one waits for that one
@@ -4288,6 +4302,9 @@ class NotifyMixin:
                 # whatever turn is current by the time it ticks.
                 finish_consumed = sess.stream_consumed_notes
                 sess.stream_consumed_notes = []
+                # One the live card took while this read went on.
+                finish_trigger = self._followed_target(
+                    sess, finishing_turn, target_seen, finish_trigger)
                 # An API error ends the run with nothing processed: the queue
                 # is left for the next finish, as before.
                 taken = (None if _turn_api_error(context, sess=sess)
@@ -4397,6 +4414,8 @@ class NotifyMixin:
                 # An absorption first visible here (flushed while this finish
                 # waited) takes its "⏳ Queued" line with it.
                 self._sync_queued_lines(sess)
+                finish_trigger = self._followed_target(
+                    sess, finishing_turn, target_seen, finish_trigger)
                 consumed = finish_consumed + sess.stream_consumed_notes
                 sess.stream_consumed_notes = []
                 if consumed:

@@ -18,6 +18,8 @@ from __future__ import annotations
 
 import asyncio
 
+import pytest
+
 from aipager import preferences as prefs
 from aipager.state import Status
 
@@ -61,3 +63,88 @@ def test_absorption_immediately_followed_by_finish_settles_on_one_final_answer(
         assert "Working" not in last_markdown, (
             f"the card must never settle showing a non-final state: "
             f"{last_markdown!r}")
+
+
+@pytest.mark.parametrize("read", [1, 2])
+def test_a_message_taken_while_the_finish_reads_gets_the_answer(
+    wire_transport, rich_calls, mid_turn, run_async, monkeypatch, read,
+):
+    """The live card's own scan takes the absorbed message while the finish
+    waits for its first or its second transcript read."""
+    from aipager.bot import notify as notify_mod
+
+    bot, _injected = wire_transport
+    sess, _tp, _c1 = mid_turn(bot, "hello?", M1, ("second", M2))
+    sess.tool_history = [("Read: /a.py", True)]
+    reads = []
+
+    async def prefetch(s):
+        reads.append(1)
+        if len(reads) == read:
+            await bot._apply_consumption(s, [{"msg_id": M2, "raw_text": "second"}])
+    monkeypatch.setattr(notify_mod, "prefetch_transcript", prefetch)
+    sess.queued_targets.clear()     # taken: nothing is left for the finish to pop
+    sess.status = Status.IDLE
+    run_async(bot.notify(sess, "idle_prompt", {"summary": "it was a test"}))
+    answers = [p for m, p in rich_calls if m == "sendRichMessage"
+               and "it was a test" in str(p)]
+    assert len(reads) >= read and len(answers) == 1
+    assert answers[0].get("reply_to_message_id") == M2
+
+
+def test_a_prompt_of_the_next_turn_never_takes_the_answer(
+    wire_transport, rich_calls, mid_turn, run_async, monkeypatch,
+):
+    """A new prompt sets the reply target before its turn counts: the
+    finishing turn's answer stays under its own message."""
+    from aipager.bot import notify as notify_mod
+
+    bot, _injected = wire_transport
+    sess, _tp, _c1 = mid_turn(bot, "hello?", M1)
+    sess.tool_history = [("Read: /a.py", True)]
+
+    async def prefetch(s):
+        s.trigger_msg_id = M2
+    monkeypatch.setattr(notify_mod, "prefetch_transcript", prefetch)
+    sess.status = Status.IDLE
+    run_async(bot.notify(sess, "idle_prompt", {"summary": "it was a test"}))
+    answers = [p for m, p in rich_calls if m == "sendRichMessage"
+               and "it was a test" in str(p)]
+    assert [a.get("reply_to_message_id") for a in answers] == [M1]
+
+
+def test_only_a_message_taken_by_this_turn_since_then_counts():
+    from types import SimpleNamespace
+
+    from aipager.bot.notify import NotifyMixin
+
+    follow = NotifyMixin._followed_target
+    old = (7, M1)
+    assert follow(SimpleNamespace(consumed_target=(7, M2)), 7, old, M1) == M2
+    assert follow(SimpleNamespace(consumed_target=(8, M2)), 7, old, M1) == M1
+    assert follow(SimpleNamespace(consumed_target=old), 7, old, 5) == 5
+
+
+def test_an_interim_answer_follows_a_message_taken_while_it_reads(
+    wire_transport, mid_turn, run_async, monkeypatch,
+):
+    """The same with background agents still running: the job's interim
+    answer goes under the message the live card just took."""
+    from aipager.bot import notify as notify_mod
+
+    bot, _injected = wire_transport
+    sess, _tp, _c1 = mid_turn(bot, "hello?", M1, ("second", M2))
+    sess.queued_targets.clear()
+    under = []
+
+    async def prefetch(s):
+        await bot._apply_consumption(s, [{"msg_id": M2, "raw_text": "second"}])
+
+    async def interim(s, context, wall, *, gate, reply_to):
+        under.append(reply_to)
+    monkeypatch.setattr(notify_mod, "prefetch_transcript", prefetch)
+    monkeypatch.setattr(type(sess), "job_background_open", lambda self: True)
+    monkeypatch.setattr(bot, "_handle_job_interim", interim)
+    sess.status = Status.IDLE
+    run_async(bot.notify(sess, "idle_prompt", {"summary": "it was a test"}))
+    assert under == [M2]
