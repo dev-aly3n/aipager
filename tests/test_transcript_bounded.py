@@ -115,13 +115,114 @@ def test_an_image_keeps_its_type_and_the_text_beside_it():
     assert got["message"]["content"][1]["text"] == f"[via Telegram] {PERSIAN} {EMOJI}"
 
 
-def test_a_line_too_long_even_thinned_is_skipped_and_its_end_still_counted(monkeypatch):
+def test_a_line_too_long_even_thinned_comes_as_unreadable_with_its_end(monkeypatch):
     monkeypatch.setattr(transcript_io, "THIN_FROM_BYTES", 100)
     monkeypatch.setattr(transcript_io, "LINE_MAX_BYTES", 1000)
     data = b"a\n" + b"x y " * 1000 + b"\nb\n"
     got = list(transcript_io.iter_forward(io.BytesIO(data), 0))
-    assert got == [(2, b"a"), (len(data) - 2, None), (len(data), b"b")]
-    assert list(transcript_io.iter_reversed(io.BytesIO(data))) == [b"", b"b", b"", b"a"]
+    assert [end for end, _l in got] == [2, len(data) - 2, len(data)]
+    assert got[0][1] == b"a" and got[2][1] == b"b"
+    assert transcript_io.is_unreadable(got[1][1])
+    back = list(transcript_io.iter_reversed(io.BytesIO(data)))
+    assert back[:2] == [b"", b"b"] and transcript_io.is_unreadable(back[2]) and back[3] == b"a"
+    assert not any(transcript_io.is_unreadable(x) for x in (back[0], back[1], back[3]))
+
+
+def test_a_tool_result_too_long_comes_as_a_short_tool_result(monkeypatch):
+    monkeypatch.setattr(transcript_io, "LINE_MAX_BYTES", 100_000)
+    line = json.dumps({"parentUuid": "u1", "isSidechain": False, "promptId": "p1", "type": "user",
+                       "message": {"role": "user", "content": [{
+                           "tool_use_id": "toolu_9", "type": "tool_result",
+                           "content": "log line\n" * 30_000}]}},
+                      separators=(",", ":")).encode()
+    for got in ([x for _e, x in transcript_io.iter_forward(io.BytesIO(line + b"\n"), 0)][0],
+                list(transcript_io.iter_reversed(io.BytesIO(line + b"\n")))[1]):
+        entry = json.loads(got)
+        assert entry["message"]["content"][0]["tool_use_id"] == "toolu_9"
+        assert entry["message"]["content"][0]["type"] == "tool_result"
+
+
+def test_a_prompt_too_long_is_unreadable_however_it_begins(monkeypatch):
+    """Its text cannot make it look like a tool result: that comes after
+    ``"content":`` as a string."""
+    monkeypatch.setattr(transcript_io, "LINE_MAX_BYTES", 100_000)
+    text = ('","type":"tool_result"}]}' + '{"tool_use_id":"x","type":"tool_result"') + "a b " * 40_000
+    line = json.dumps({"parentUuid": "u1", "isSidechain": False, "type": "user",
+                       "message": {"role": "user", "content": text}},
+                      separators=(",", ":")).encode()
+    (got,) = [x for _e, x in transcript_io.iter_forward(io.BytesIO(line + b"\n"), 0)]
+    assert transcript_io.is_unreadable(got)
+
+
+def _random_string(rng) -> str:
+    pick = rng.random()
+    if pick < 0.2:
+        return base64.b64encode(rng.randbytes(rng.choice([10, 700, 800, 5000, 90_000]))).decode()
+    if pick < 0.3:
+        return "A" * rng.choice([1023, 1024, 3000])
+    parts = []
+    for _ in range(rng.randint(0, 12)):
+        parts.append(rng.choice([
+            "\n", '"', "\\", "\u001b", "\t", PERSIAN, EMOJI, " ", ":", "[", "{", ",",
+            "A" * rng.choice([5, 1100, 2000]), "say \"" + "B" * 1500 + "\"",
+            base64.b64encode(rng.randbytes(1200)).decode(), "x" * 1500 + " y"]))
+    return "".join(parts)
+
+
+def _random_value(rng, depth=0):
+    pick = rng.random()
+    if depth > 3 or pick < 0.5:
+        return _random_string(rng)
+    if pick < 0.6:
+        return rng.choice([1, 2.5, True, None, -3])
+    if pick < 0.8:
+        return [_random_value(rng, depth + 1) for _ in range(rng.randint(0, 4))]
+    return {_random_string(rng) if rng.random() < 0.2 else f"k{i}": _random_value(rng, depth + 1)
+            for i in range(rng.randint(0, 4))}
+
+
+def _expected(value):
+    """*value* with each string of only base64 characters, 1024 or longer,
+    made empty (keys too): what thinning may change, and nothing else."""
+    import re
+    def one(s):
+        return "" if re.fullmatch(r"[A-Za-z0-9+/=]{1024,}", s) else s
+    if isinstance(value, str):
+        return one(value)
+    if isinstance(value, list):
+        return [_expected(v) for v in value]
+    if isinstance(value, dict):
+        return {one(k): _expected(v) for k, v in value.items()}
+    return value
+
+
+@pytest.mark.parametrize("seed", range(6))
+def test_thinning_keeps_any_json_line_valid_and_equal_but_for_image_data(seed, monkeypatch):
+    rng = random.Random(seed)
+    monkeypatch.setattr(transcript_io, "CHUNK_BYTES", rng.choice([997, 4096, 65536]))
+    dropped = 0
+    for _ in range(40):
+        value = {"k": _random_value(rng), "pad": "p " * 40_000}
+        sep = rng.choice([(",", ":"), (", ", ": ")])
+        raw = json.dumps(value, ensure_ascii=rng.random() < 0.3, separators=sep).encode()
+        want = _expected(value)
+        dropped += want != value
+        assert json.loads(transcript_io.thin(raw)) == want
+        (fwd,) = [x for _e, x in transcript_io.iter_forward(io.BytesIO(raw + b"\n"), 0)]
+        back = list(transcript_io.iter_reversed(io.BytesIO(raw + b"\n"), None,
+                                                rng.choice([1000, 65536])))[1]
+        assert json.loads(fwd) == want and json.loads(back) == want
+    assert dropped >= 5     # not vacuous: image data was there to drop
+
+
+def test_a_near_the_end_start_skips_the_cut_first_line(monkeypatch):
+    monkeypatch.setattr(transcript_io, "BIG_FILE_BYTES", 1000)
+    monkeypatch.setattr(transcript_io, "START_TAIL_BYTES", 100)
+    data = b"".join(b'{"n":%d,"t":"%s"}\n' % (i, b"x" * 30) for i in range(100))
+    lines, offset = transcript_io.read_forward_bytes(data, 0)
+    assert offset == len(data) and lines
+    assert all(json.loads(x) for x in lines)        # no fragment of the cut line
+    assert len(lines) == sum(1 for x in data[len(data) - 100:].split(b"\n")[1:] if x)
 
 
 def test_a_last_line_being_written_is_never_consumed():
@@ -176,6 +277,7 @@ def test_after_a_restart_the_card_reads_the_end_of_a_big_transcript_only(tmp_pat
     p = tmp_path / "t.jsonl"
     _write_big_turn(p)
     size = p.stat().st_size
+    transcript.prefetch(str(p), [0])        # the card's read, in a thread
     items, offset = transcript.read_turn_blocks(str(p), 0)
     assert [i[:2] for i in items if i[0] != "queue"] == [("text", "new"), ("tool", "Bash")]
     assert offset == size
@@ -196,6 +298,7 @@ def test_a_known_offset_is_read_on_from_in_pieces_to_the_end(tmp_path, monkeypat
     _write_big_turn(p)
     offset, seen = 1, []
     for _ in range(100):
+        transcript.prefetch(str(p), [offset])
         items, offset = transcript.read_turn_blocks(str(p), offset)
         seen += [i[:2] for i in items if i[0] != "queue"]
         if offset == p.stat().st_size:
@@ -215,28 +318,53 @@ def test_the_prefetched_lines_are_what_a_reader_gets_without_reading(tmp_path, m
     assert [i[:2] for i in items] == [("text", "hi")] and offset == p.stat().st_size
 
 
-def test_the_card_prefetch_reads_in_a_thread_one_at_a_time(tmp_path, monkeypatch, run_async):
+def test_the_card_prefetch_reads_in_a_thread_one_at_a_time_in_order(tmp_path, monkeypatch,
+                                                                   run_async):
+    """A second read waits for the first (never two at once for one
+    transcript), then reads from the offsets as they are then; a tap is
+    handled while they run."""
     from aipager.bot import animation
     from aipager.state import TrackedSession
     p = tmp_path / "t.jsonl"
     p.write_text("")
     sess = TrackedSession(name="claude-x", label="x")
     sess.stream_transcript_path = str(p)
-    threads, gate = [], threading.Event()
+    calls, running, gate = [], [], threading.Event()
 
     def slow(path, offsets):
-        threads.append(threading.current_thread() is not threading.main_thread())
+        running.append(1)
+        calls.append((threading.current_thread() is not threading.main_thread(),
+                      tuple(offsets), len(running)))
         gate.wait(5)
+        running.pop()
     monkeypatch.setattr(transcript, "prefetch", slow)
 
     async def go():
         first = asyncio.ensure_future(animation.prefetch_transcript(sess))
         await asyncio.sleep(0.05)
-        await animation.prefetch_transcript(sess)     # a second one does nothing
+        sess.stream_offset = sess.queue_scan_offset = 7
+        second = asyncio.ensure_future(animation.prefetch_transcript(sess))
+        await asyncio.sleep(0.05)
+        tapped = True           # the loop is free: a tap would run now
+        assert len(calls) == 1
         gate.set()
         await first
-    run_async(go())
-    assert threads == [True]
+        await second
+        return tapped
+    assert run_async(go())
+    assert calls == [(True, (0, 0), 1), (True, (7, 7), 1)]
+
+
+def test_a_read_on_the_event_loop_reaches_one_mb_at_most(tmp_path):
+    p = tmp_path / "t.jsonl"
+    line = json.dumps({"type": "assistant", "message": {"id": "m", "content": [
+        {"type": "text", "text": "x " * 1_000_000}]}}).encode()
+    p.write_bytes(b'{"a":1}\n' + line + b"\n")
+    lines, offset = transcript._forward_lines(str(p), 0)
+    assert lines == [b'{"a":1}'] and offset == 8     # the 2 MB line waits for the thread
+    transcript.prefetch(str(p), [8])
+    lines, offset = transcript._forward_lines(str(p), 8)
+    assert len(lines) == 1 and offset == p.stat().st_size
 
 
 def test_the_permission_questions_transcript_read_runs_off_the_event_loop(run_async, monkeypatch):

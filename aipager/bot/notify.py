@@ -77,7 +77,7 @@ from aipager.bot.animation import (
     COMPACTING, FINAL_VERB, _CARD_CHAR_BUDGET, _RICH_LIMIT, _card_edit_lock, _exact_anchors_available,
     _expire_tool_batch,
     _md_escape, _read_stream_text, _sync_anchors_from_transcript,
-    build_full_log,
+    build_full_log, prefetch_transcript,
     build_stream_card_ex, final_card_has_timeline,
 )
 
@@ -1676,6 +1676,7 @@ class NotifyMixin:
             return []
         if not _exact_anchors_available(sess) or sess.job_background_open():
             return []
+        await prefetch_transcript(sess)    # the reading, in a thread (8.175)
         _sync_anchors_from_transcript(sess)
         if reanchor:
             await self._consume_and_reanchor(sess)
@@ -2624,6 +2625,7 @@ class NotifyMixin:
         # it onto the card, and the job's finished card would quote it.
         # The trim compares text, so where anchors place the prose does
         # not matter to it.
+        await prefetch_transcript(sess)    # the reading, in a thread (8.175)
         _read_stream_text(sess)
         _drop_answer_tail(sess, content)
         if sess.busy_msg_id and sess.busy_msg_id > 0:
@@ -3699,6 +3701,7 @@ class NotifyMixin:
                 # here (its last tool was quick, and the NEXT message's
                 # first row may already have landed) has its exact anchor
                 # waiting.
+                await prefetch_transcript(sess)    # the reading, in a thread (8.175)
                 _sync_anchors_from_transcript(sess)
                 # design.md "turn anchor follows consumption" R3/R4: this
                 # scan may have just staged an absorption/pick-up match —
@@ -4268,6 +4271,7 @@ class NotifyMixin:
             try:
                 # An absorption flushed with the run's last round is first
                 # visible here; read it before deciding what is still queued.
+                await prefetch_transcript(sess)    # the reading, in a thread (8.175)
                 _sync_anchors_from_transcript(sess)
                 # Those absorptions are THIS turn's, taken now: left staged,
                 # the old card's still-running animation would apply them to
@@ -4371,6 +4375,7 @@ class NotifyMixin:
                 # run in between. Place its sentence exactly before anything
                 # below snapshots or renders the timeline
                 # ("transcript-exact-sentence-anchors").
+                await prefetch_transcript(sess)    # the reading, in a thread (8.175)
                 _sync_anchors_from_transcript(sess)
                 # R2 (design.md "turn anchor follows consumption", B6): the
                 # absorption line can be first visible only right here — no

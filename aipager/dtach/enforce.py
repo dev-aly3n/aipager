@@ -475,6 +475,8 @@ def _notice_over(path, mark: dict) -> bool:
     try:
         size = os.stat(path).st_size
         for _at, _end, what, entry, raw in _turn_rows(path, start, size):
+            if what == "unreadable":
+                return False    # cannot be told: the notice's rules hold
             if what == "turn_end":
                 ended = ended or _is_interrupt(entry)
                 end_row = end_row or stopped
@@ -1048,12 +1050,18 @@ def _turn_rows(path, start: int, size: int,
     interrupt), ``user`` (any other user row), ``queue`` (a queue operation
     or an attachment). ``assistant`` rows are told by their bytes and not
     parsed (*entry* None: a turn can hold thousands); :func:`_is_main_reply`
-    parses the one that decides."""
+    parses the one that decides. ``unreadable``: a line that could not be
+    read (:data:`aipager.transcript_io.UNREADABLE`, or no JSON though it is
+    not the last one, which may still be being written); every user of
+    these rows takes it for the strictest answer (roadmap 8.175)."""
     nxt = size + 1      # where the line after the current one starts
     for at, raw in _iter_raw_rows_reversed(path, end=size):
-        end, nxt = nxt - 1, at
+        end, nxt, last = nxt - 1, at, nxt == size + 1
         if at < start:
             return
+        if transcript_io.is_unreadable(raw):
+            yield at, end, "unreadable", None, raw
+            continue
         if not raw.strip():
             continue
         parse = _needs_parse(raw, sticky=False)
@@ -1069,7 +1077,9 @@ def _turn_rows(path, start: int, size: int,
         try:
             entry = json.loads(raw)
         except (ValueError, RecursionError):
-            continue  # a line still being written
+            if not last:    # the last one may still be being written
+                yield at, end, "unreadable", None, raw
+            continue
         if not isinstance(entry, dict) or entry.get("isSidechain") is True:
             continue
         etype = entry.get("type")
@@ -1166,6 +1176,8 @@ def _queued_turn(path, snap: dict, tool_use_id) -> tuple[dict | None, bool]:
         if size < start:
             return None, True
         for at, end, what, entry, raw in _turn_rows(path, start, size):
+            if what == "unreadable":
+                return None, True   # cannot be told: nothing is proven
             if call is not None and what in ("assistant", "tool_result") and call in raw:
                 if first is not None:
                     return None, True  # a call of a turn before
@@ -1300,6 +1312,11 @@ def _later_continuations(path, snap: dict) -> list[str]:
     try:
         for _at, _end, what, entry, _raw in _turn_rows(path, start, os.stat(path).st_size):
             text = ""
+            if what == "unreadable":
+                # It may have been one: a notification that names no task
+                # holds the session to every earlier turn's rights.
+                out.append(_TASK_NOTIFICATION_PREFIX)
+                continue
             if what == "user":
                 text = _user_text(entry)
             elif what == "queue" and entry.get("type") == "attachment":
@@ -1487,6 +1504,14 @@ def _classify_turn_uncached(path: str | None, note_bodies=()) -> dict:
     return out
 
 
+def _unreadable_origin(out: dict) -> dict:
+    """A line before the turn's prompt could not be read (roadmap 8.175):
+    it may have been input from outside the session, so the turn is held to
+    what such input gets."""
+    out["origin"], out["untrusted"] = "foreign", True
+    return out
+
+
 def _classify_back(path: str | None, note_bodies, ops: list) -> dict:
     """:func:`_classify_turn_uncached`'s backward pass. Collects into *ops*
     (newest first) what the turn's queue did after its governing prompt:
@@ -1497,8 +1522,12 @@ def _classify_back(path: str | None, note_bodies, ops: list) -> dict:
     if not path:
         return out
     ended = False  # the turn before the current one was reached
+    last = True    # the last line, which may still be being written
     try:
         for raw in _iter_raw_lines_reversed(path):
+            first, last = last, False
+            if transcript_io.is_unreadable(raw):
+                return _unreadable_origin(out)
             ended = ended or _is_turn_end(raw)
             if not _needs_parse(raw, sticky=False):
                 continue
@@ -1508,7 +1537,9 @@ def _classify_back(path: str | None, note_bodies, ops: list) -> dict:
             try:
                 entry = json.loads(line)
             except json.JSONDecodeError:
-                continue
+                if first:
+                    continue
+                return _unreadable_origin(out)
             etype = entry.get("type")
             if etype in ("queue-operation", "attachment"):
                 ops.append(entry)
@@ -1769,8 +1800,12 @@ def _turn_already_blocked(path: str | None, own_peer_sha: str | None = None, *,
         return False
     current = True      # still reading the current turn's own rows
     seen = False        # a block since the last wake-up row passed
+    last = True         # the last line, which may still be being written
     try:
         for raw in _iter_raw_lines_reversed(path):
+            first, last = last, False
+            if transcript_io.is_unreadable(raw):
+                return True     # it may have been a block: the stricter answer
             if not _needs_parse(raw, sticky=True):
                 continue
             line = raw.decode("utf-8", "replace").strip()
@@ -1779,7 +1814,9 @@ def _turn_already_blocked(path: str | None, own_peer_sha: str | None = None, *,
             try:
                 entry = json.loads(line)
             except json.JSONDecodeError:
-                continue
+                if first:
+                    continue
+                return True
             if _is_block(entry):
                 if current or not held:
                     return True
@@ -1841,8 +1878,12 @@ def telegram_in_turn(path: str | None) -> bool:
     guess."""
     if not isinstance(path, str) or not path:
         return True
+    last = True         # the last line, which may still be being written
     try:
         for raw in _iter_raw_lines_reversed(path):
+            first, last = last, False
+            if transcript_io.is_unreadable(raw):
+                return True     # cannot be told: checked
             if not (_needs_parse(raw, sticky=False) or _TELEGRAM_MARKER_BYTES in raw):
                 continue
             line = raw.decode("utf-8", "replace").strip()
@@ -1851,7 +1892,9 @@ def telegram_in_turn(path: str | None) -> bool:
             try:
                 entry = json.loads(line)
             except json.JSONDecodeError:
-                continue
+                if first:
+                    continue
+                return True
             if not isinstance(entry, dict):
                 continue
             etype = entry.get("type")
@@ -3520,15 +3563,20 @@ def _typed_by_a_person(path, end: int | None = None) -> bool:
         seen_prompt = False
         top = None
         for at, raw in _iter_raw_rows_reversed(path, end=end):
+            first = top is None     # the last line, which may still be being written
             top = at if top is None else top
             if top - at > TYPED_TAIL_BYTES:
                 return False
+            if transcript_io.is_unreadable(raw):
+                return False    # cannot be told: the stricter answer
             if not raw.strip():
                 continue
             if seen_prompt and b'"agents_killed"' in raw:
                 try:
                     e = json.loads(raw)
                 except (ValueError, RecursionError):
+                    if not first:
+                        return False
                     e = None
                 if (isinstance(e, dict) and e.get("type") == "system"
                         and e.get("subtype") == "agents_killed"):
@@ -3539,7 +3587,9 @@ def _typed_by_a_person(path, end: int | None = None) -> bool:
             try:
                 entry = json.loads(raw)
             except (ValueError, RecursionError):
-                continue
+                if first:
+                    continue
+                return False
             if not isinstance(entry, dict):
                 continue
             if seen_prompt:

@@ -627,6 +627,29 @@ def test_the_shape_guard_rejects_every_documented_class():
 # 7.1 Differential property test
 # ===========================================================================
 
+def _has_broken_line(data: bytes) -> bool:
+    """A line that is no JSON and not the last one (which may still be
+    being written)."""
+    for line in data.split(b"\n")[:-1]:
+        text = line.decode("utf-8", "replace").strip()
+        if not text:
+            continue
+        try:
+            json.loads(text)
+        except (ValueError, RecursionError):
+            return True
+    return False
+
+
+def _stricter(old, new) -> bool:
+    """Since roadmap 8.175 a line that cannot be read before the turn's
+    prompt gives the strictest answer: an outside origin, "already
+    blocked". Only ever that way."""
+    (old_origin, old_blocked), (new_origin, new_blocked) = old, new
+    return (new_origin in (old_origin, "foreign")
+            and new_blocked in (old_blocked, True))
+
+
 def test_the_new_scans_match_the_frozen_oracle_on_a_seeded_corpus(
         tmp_path, monkeypatch):
     rng = random.Random(20260930)
@@ -644,7 +667,7 @@ def test_the_new_scans_match_the_frozen_oracle_on_a_seeded_corpus(
             old, new = _old_and_new(monkeypatch, str(p), n)
             compared += 1
             seen.update(old)
-            if old != new:
+            if old != new and not (_has_broken_line(data) and _stricter(old, new)):
                 mismatches.append(("scans", trial, n, old, new, data[:300]))
             # A line over 64 KB loses its base64 runs (roadmap 8.175); every
             # other line is exactly the old oracle's.

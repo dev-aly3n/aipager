@@ -24,7 +24,7 @@ from telegram import (
     Update,
 )
 
-from aipager import i18n, invisible, perm_modes
+from aipager import i18n, invisible, perm_modes, transcript_io
 from aipager.config import RESUME_GUARD_SECONDS
 from aipager.i18n import Command, Msg, Safe, Span
 from aipager.dtach import inject
@@ -1626,8 +1626,9 @@ def queued_chars(sess: TrackedSession, held: list[dict]) -> int:
     *held*'s own texts. The queue wipe presses Ctrl+U at least this many
     times (each press deletes at least one character,
     :func:`aipager.dtach.inject.discard_presses`)."""
-    queued = read_still_queued(
-        sess.stream_transcript_path or sess.transcript_path or "")
+    queued = read_still_queued(     # on the event loop: 2 MB at most
+        sess.stream_transcript_path or sess.transcript_path or "",
+        window=transcript_io.LOOP_READ_BYTES)
     return max(sum(len(text) + 1 for text in queued),
                sum(len(_candidate_text(c)) + 1 for c in held))
 
@@ -1667,8 +1668,9 @@ def held_by_claude(sess: TrackedSession, candidates: list[dict]) -> list[dict]:
     """
     if not candidates:
         return []
-    queued = read_still_queued(
-        sess.stream_transcript_path or sess.transcript_path or "")
+    queued = read_still_queued(     # on the event loop: 2 MB at most
+        sess.stream_transcript_path or sess.transcript_path or "",
+        window=transcript_io.LOOP_READ_BYTES)
     if not queued:
         return []
 

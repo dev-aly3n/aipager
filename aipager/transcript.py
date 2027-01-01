@@ -35,7 +35,8 @@ def _last_lines(path, count: int) -> list[str]:
     read from the end in bounded pieces (:mod:`aipager.transcript_io`).
     Raises OSError like ``open``."""
     return [raw.decode("utf-8", errors="replace")
-            for raw in transcript_io.last_lines(path, count)]
+            for raw in transcript_io.last_lines(path, count,
+                                                max_bytes=transcript_io.LOOP_READ_BYTES)]
 
 
 def _open_path(path, mode: str = "rb", **kwargs):
@@ -1087,8 +1088,12 @@ def _forward_lines(path: str, offset: int) -> tuple[list[bytes], int]:
     them lately, else read now (bounded). Raises OSError like ``open``."""
     hit = _PREFETCHED.get((path, offset))
     if hit is not None and time.monotonic() - hit[0] <= _PREFETCH_TTL_SECONDS:
+        # Not taken out: the other reader at the same offset gets the same
+        # lines (both parse the same bytes).
         return list(hit[1]), hit[2]
-    return transcript_io.read_forward(path, offset)
+    # Read here (the event loop): at most LOOP_READ_BYTES; a line that ends
+    # further waits for the thread's read.
+    return transcript_io.read_forward(path, offset, window=transcript_io.LOOP_READ_BYTES)
 
 
 def read_queue_events(
@@ -1243,7 +1248,7 @@ def is_synthetic_entry(entry: dict) -> bool:
 # transcript with no real reply in its last few MiB gets the empty state
 # rather than a full-file scan.
 _TAIL_CHUNK_BYTES = 64 * 1024
-_TAIL_MAX_BYTES = 4 * 1024 * 1024
+_TAIL_MAX_BYTES = transcript_io.LOOP_READ_BYTES     # read on the event loop
 
 
 def _entry_text(entry: dict) -> str:

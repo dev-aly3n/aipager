@@ -619,29 +619,32 @@ def _queue_line_mono(stamp: object, now_mono: float) -> float | None:
     return now_mono - (time.time() - wall)
 
 
-#: The transcripts a prefetch is reading now: one read per transcript at a
-#: time (roadmap 8.175).
-_PREFETCHING: set[str] = set()
+#: One lock per transcript: its reads run one at a time, in the order they
+#: were asked for (roadmap 8.175).
+_PREFETCH_LOCKS: dict[str, asyncio.Lock] = {}
 
 
 async def prefetch_transcript(sess: TrackedSession) -> None:
     """Read the turn's pinned transcript from both its offsets in a thread,
     so the next :func:`_sync_anchors_from_transcript` / :func:`_read_stream_text`
     takes the lines without touching the file on the event loop (roadmap
-    8.175: a transcript can be gigabytes of screenshots). One such read per
-    transcript at a time: while one runs, another call does nothing (the
-    readers then read what is new themselves, bounded). Never raises."""
+    8.175: a transcript can be gigabytes of screenshots; a read there takes
+    ``transcript_io.LOOP_READ_BYTES`` at most). One such read per
+    transcript at a time, in the order asked: a second call waits for the
+    first, then reads from the offsets as they are then. Taps are handled
+    meanwhile. Never raises."""
     path = sess.stream_transcript_path
-    if not path or path in _PREFETCHING:
+    if not path:
         return
-    _PREFETCHING.add(path)
-    try:
-        await asyncio.to_thread(transcript_mod.prefetch, path,
-                                (sess.stream_offset, sess.queue_scan_offset))
-    except Exception:  # noqa: BLE001 - the readers read for themselves then
-        log.debug("[%s] transcript prefetch failed", sess.label, exc_info=True)
-    finally:
-        _PREFETCHING.discard(path)
+    lock = _PREFETCH_LOCKS.get(path)
+    if lock is None:
+        lock = _PREFETCH_LOCKS[path] = asyncio.Lock()
+    async with lock:
+        try:
+            await asyncio.to_thread(transcript_mod.prefetch, path,
+                                    (sess.stream_offset, sess.queue_scan_offset))
+        except Exception:  # noqa: BLE001 - the readers read for themselves then
+            log.debug("[%s] transcript prefetch failed", sess.label, exc_info=True)
 
 
 def _scan_queue_operations(sess: TrackedSession) -> None:

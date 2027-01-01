@@ -450,7 +450,7 @@ for every session.
 
 ## The daemon was killed for memory
 
-Up to 1.10.13 aipager read a whole Claude Code transcript at a permission question, and from its start after a restart. A session that took many screenshots has a transcript of a gigabyte or more (every screenshot is one line of several MB), so the daemon grew to several times that, the system killed it, and taps sent while it grew were lost. Now every transcript is read in pieces of at most a few MB, the picture data of screenshots is skipped, and the daemon stays at some 100 MB whatever the transcript's size. After a restart in the middle of a turn, its busy card shows what is written from then on, plus the last few MB of the transcript.
+Up to 1.10.13 aipager read a whole Claude Code transcript at every permission question that Claude Code also announced with its notification, and a turn's busy card read it from its start when aipager could not read the file's size as the turn began. A session that took many screenshots has a transcript of a gigabyte or more (every screenshot is one line of several MB), so the daemon grew to several times that, the system killed it, and taps sent while it grew were lost. Now a transcript is read in pieces, at most 32 MB at a time beside the bot's work and at most 1 MB where a tap would wait; the picture data of screenshots is left out; the daemon stays near 100 MB whatever the transcript's size. When a turn's card starts without knowing where the turn began in a transcript of 32 MB or more, it shows what is written from its last 4 MB on.
 
 If the system kills the daemon anyway (the journal says `oom-kill`):
 
