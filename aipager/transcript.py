@@ -57,6 +57,48 @@ SYNTHETIC_MODEL = "<synthetic>"
 NO_RESPONSE_TEXT = "No response requested."
 
 
+#: The ``thinkingDisplay`` Claude Code records on a row whose request asked
+#: the API for thinking "updates" (Claude Code 2.1.355+, Opus 5.6: request
+#: ``thinking.display = "updates"`` with the beta
+#: ``thinking-display-updates-2026-08-18``). Such a thinking block with text
+#: is a short comment written for the person; the terminal shows it as
+#: "· summary" among the tool calls (roadmap 8.177). The value only says
+#: what was ASKED for: a gateway or another provider can answer with real
+#: thinking under it. So a comment also needs ``staysIfReplyIsCut: true``
+#: on its row, which Claude Code writes for these comments and never for
+#: ordinary thinking (990 real blocks: all 90 with text carry it, none of
+#: the 900 others). A person who turned thinking text on
+#: (``showThinkingSummaries``) gets ``"summarized"``; older models and other
+#: setups no display or another one: their thinking never leaves the machine.
+UPDATES_DISPLAY = "updates"
+
+
+def summary_comment_text(entry: dict, block) -> str:
+    """The comment a thinking block of *entry* carries, or ``""``.
+
+    Only a ``thinking`` block with text, on a row whose ``thinkingDisplay``
+    is exactly :data:`UPDATES_DISPLAY` AND whose ``staysIfReplyIsCut`` is
+    ``True``. Every other thinking block (empty, ``"summarized"``, no
+    display recorded, a display this reader does not know, the field
+    missing or not ``True``) gives ``""``: when it cannot be told apart
+    from real thinking, it is not shown. The block's signature is never
+    read. For the busy card's comments only; the answer, the
+    previews and every check that asks whether a turn said something read
+    ``text`` blocks alone."""
+    if not isinstance(block, dict) or block.get("type") != "thinking":
+        return ""
+    if entry.get("isSidechain") is True:    # an agent's row, not the parent's
+        return ""
+    if entry.get("thinkingDisplay") != UPDATES_DISPLAY:
+        return ""
+    if entry.get("staysIfReplyIsCut") is not True:
+        return ""
+    text = block.get("thinking")
+    if not isinstance(text, str) or not text.strip():
+        return ""
+    return _strip_leaked_tool_xml(text)
+
+
 def is_no_response_entry(entry: dict) -> bool:
     """True if *entry* is Claude Code's "this turn produced no text" marker.
 
@@ -939,7 +981,10 @@ def read_turn_stream(
 
     The same walk as :func:`read_turn_blocks` with the message id dropped —
     kept as its own name so the transcript-fallback path's contract (and
-    its tests) are untouched. ``"queue"`` items (see :func:`read_turn_blocks`)
+    its tests) are untouched. ``"summary"`` items (a comment filed as a
+    thinking update) pass through as ``("summary", text)``: the fallback
+    shows them as prose, :func:`read_turn_text` keeps ``"text"`` only.
+    ``"queue"`` items (see :func:`read_turn_blocks`)
     are dropped here rather than passed through: this function's callers
     (``_read_stream_text`` via ``read_turn_text``) treat anything that
     isn't ``"tool"`` as prose text to append to the draft, and a 4-tuple
@@ -966,7 +1011,12 @@ def read_turn_blocks(
 
     Claude Code writes one line per content block, every line of one
     message carrying the same id, and flushes a message's lines together
-    once its tool-result round ends. The id is what ties a sentence the
+    once its tool-result round ends.
+
+    A thinking block that carries a comment for the person (Claude Code's
+    thinking "updates", :func:`summary_comment_text`) yields
+    ``("summary", text, message_id)`` (roadmap 8.177); other thinking
+    blocks yield nothing. The id is what ties a sentence the
     MessageDisplay hook already delivered (it carries the same
     ``message_id``) to the tool_use blocks of ITS message — the exact
     "which rows did this sentence introduce" the busy card anchors on
@@ -1044,6 +1094,13 @@ def read_turn_blocks(
                 elif kind == "tool_use":
                     name = block.get("name", "")
                     items.append(("tool", name if isinstance(name, str) else "", mid))
+                elif kind == "thinking":
+                    # Roadmap 8.177: a comment Claude Code filed as a
+                    # thinking "update" (never real thinking, see
+                    # summary_comment_text).
+                    t = summary_comment_text(entry, block)
+                    if t:
+                        items.append(("summary", t, mid))
             elif isinstance(block, str) and block:
                 t = _strip_leaked_tool_xml(block)
                 if t:

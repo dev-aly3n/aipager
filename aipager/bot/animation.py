@@ -790,9 +790,11 @@ def _sync_anchors_from_transcript(sess: TrackedSession) -> bool:
     attributed (left open otherwise — the rows past the cursor are the
     next message's, mid-hold).
 
-    Returns True when an existing block moved (the card needs a redraw).
-    Never reads text into the card: while the hook is live the transcript
-    is read only for STRUCTURE. Inert when the hook is not live (the
+    Returns True when an existing block moved or a comment was added (the
+    card needs a redraw). Never reads a text block into the card: while
+    the hook is live the transcript is read only for STRUCTURE, except
+    for comments filed as thinking "updates" (roadmap 8.177), which the
+    hook never delivers and which are placed like a hook sentence. Inert when the hook is not live (the
     fallback owns the cursor and offset then) or no transcript is pinned —
     except for the queue scan (:func:`_scan_queue_operations`), which runs
     first, always, from its own offset.
@@ -808,6 +810,26 @@ def _sync_anchors_from_transcript(sess: TrackedSession) -> bool:
     changed = False
     cursor = sess.stream_tool_cursor
     pending: str | None = None
+    # Roadmap 8.177: comments filed as thinking "updates" never reach the
+    # MessageDisplay hook, so the transcript is their only source and they
+    # are read here as TEXT (the one exception to "structure only": the
+    # hook cannot deliver them, so nothing is shown twice). Each waits for
+    # its message's first matched tool row, like a hook sentence's exact
+    # anchor; (message id, text, whether it came before that message's
+    # text block in this read). They wait for the next matched tool row
+    # (their own message's, or the next one's when theirs has none: where
+    # its rows would have been), else the walk's end.
+    summaries: list[tuple[str, str, bool]] = []
+    texts_of: dict[str, str] = {}
+
+    def place_summaries(row: int) -> None:
+        nonlocal changed
+        for smid, text, before_text in summaries:
+            _add_summary_comment(sess, smid, row, text,
+                                 texts_of.get(smid, "") if before_text else "")
+            changed = True
+        summaries.clear()
+
     for kind, value, mid in items:
         if kind == "queue":
             # Queue lines are handled by `_scan_queue_operations` from its
@@ -816,7 +838,11 @@ def _sync_anchors_from_transcript(sess: TrackedSession) -> bool:
             # 4-tuple `value` into a bogus tool-name match) and never
             # disturbs `pending`/`cursor` state.
             continue
+        if kind == "summary":
+            summaries.append((mid, value, mid not in texts_of))
+            continue
         if kind == "text":
+            texts_of.setdefault(mid, value)
             pending = mid if mid and mid not in sess.stream_exact_anchor else None
             continue
         if pending is not None and mid != pending:
@@ -826,6 +852,8 @@ def _sync_anchors_from_transcript(sess: TrackedSession) -> bool:
         row = _find_tool_row(sess, value, cursor)
         if row is None:
             continue
+        if summaries:
+            place_summaries(row)
         if pending is not None:
             sess.stream_exact_anchor[pending] = row
             idx = sess.stream_block_index.get(pending)
@@ -836,12 +864,77 @@ def _sync_anchors_from_transcript(sess: TrackedSession) -> bool:
                     changed = True
             pending = None
         cursor = _advance_tool_cursor(sess, value, cursor)
+    if summaries:
+        place_summaries(cursor)
     sess.stream_tool_cursor = cursor
     if cursor > sess.stream_anchor_floor:
         sess.stream_anchor_floor = cursor
     if cursor >= len(sess.tool_history):
         sess.stream_batch_since = None
     return changed
+
+
+class SummaryText(str):
+    """The text of a card block that is a comment Claude Code filed as a
+    thinking update (roadmap 8.177): the mark travels with the block, not
+    with its words, so an answer that happens to say the same words is
+    never taken for one. Never part of the answer."""
+
+    __slots__ = ()
+
+
+def _own_hook_block(sess: TrackedSession, mid: str, anchor: int,
+                    sentence: str) -> int | None:
+    """The hook-made block holding *mid*'s own sentence, or None.
+
+    By id when the hook's message_id is the transcript's ``message.id``
+    (older Claude Code). Claude Code 2.1.358's hook names messages with a
+    UUID of its own that the transcript never carries, so then only the
+    NEWEST hook block counts, and only when it sits at this message's row
+    (*anchor*) and holds exactly its sentence (*sentence*, spacing aside):
+    the hook fires at message end, before the round is written, so a
+    message whose round is being read has no newer hook block. Anything
+    less sure gives None (the comment is then appended: at worst just
+    below the sentence, never in another message's place)."""
+    idx = sess.stream_block_index.get(mid) if mid else None
+    if idx is not None:
+        return idx if 0 <= idx < len(sess.stream_commentary) else None
+    if not sentence.strip() or not sess.stream_block_index:
+        return None
+    idx = max(sess.stream_block_index.values())
+    if not 0 <= idx < len(sess.stream_commentary):
+        return None
+    at, words = sess.stream_commentary[idx]
+    if at != anchor or " ".join(words.split()) != " ".join(sentence.split()):
+        return None
+    return idx
+
+
+def _add_summary_comment(sess: TrackedSession, mid: str, anchor: int,
+                         text: str, sentence: str) -> None:
+    """Add a comment Claude Code filed as a thinking "update" (roadmap
+    8.177) to the card's commentary at *anchor*, one row per paragraph.
+
+    Normally appended. When the comment came before its message's own
+    sentence (*sentence*: that text, "" when the comment came after it or
+    the message has none) and the hook has already delivered that
+    sentence (:func:`_own_hook_block`), it goes in front of it, and the
+    block indexes the hook handler keeps (``stream_block_index``) shift
+    with it. Every block's text is a :class:`SummaryText`: it is a comment
+    even where it sits past the last tool row (the answer's own message),
+    see :func:`_build_sections` and ``_drop_answer_tail``."""
+    blocks = [b.strip() for b in text.split("\n\n") if b.strip()]
+    if not blocks:
+        return
+    blocks = [SummaryText(b) for b in blocks]
+    idx = _own_hook_block(sess, mid, anchor, sentence) if sentence else None
+    if idx is None:
+        sess.stream_commentary.extend((anchor, b) for b in blocks)
+        return
+    sess.stream_commentary[idx:idx] = [(anchor, b) for b in blocks]
+    for key, at in list(sess.stream_block_index.items()):
+        if at >= idx:
+            sess.stream_block_index[key] = at + len(blocks)
 
 
 def _read_stream_text(sess: TrackedSession) -> bool:
@@ -857,9 +950,11 @@ def _read_stream_text(sess: TrackedSession) -> bool:
 
     Returns True when new text arrived, False otherwise.
 
-    # Thinking blocks stay out of the card: read_turn_stream collects only
-    # type="text" content, and thinking is verbose internal reasoning that
-    # was never written for a reader. Only prose commentary streams.
+    # Thinking stays out of the card: it is reasoning never written for a
+    # reader. The one exception is a comment Claude Code files as a
+    # thinking "update" (roadmap 8.177): read_turn_stream yields it as a
+    # "summary" item only when the row proves it (transcript.
+    # summary_comment_text), and it is shown like any other comment.
     """
     if sess.stream_hook_live:
         # The MessageDisplay hook is wired for this session and is already
@@ -885,6 +980,8 @@ def _read_stream_text(sess: TrackedSession) -> bool:
         # its own row rather than one run-on paragraph.
         for block in value.split("\n\n"):
             block = block.strip()
+            if block and kind == "summary":
+                block = SummaryText(block)
             if block:
                 sess.stream_commentary.append((sess.stream_tool_cursor, block))
                 added = True
@@ -945,7 +1042,13 @@ def _build_sections(
 
     commentary = sess.stream_commentary
     if sess.stream_hook_live:
-        commentary = [(a, t) for a, t in commentary if a < len(history)]
+        # A block with no tool row at or after it is the answer (it goes
+        # out as its own message), except a comment filed as a thinking
+        # update in the answer's own message (roadmap 8.177): the answer
+        # never holds it, so the card shows it, after the last row.
+        commentary = [(a, t) for a, t in commentary
+                      if a < len(history)
+                      or (a >= len(sess.tool_history) and isinstance(t, SummaryText))]
 
     by_anchor: dict[int, list[str]] = {}
     for anchor, text in commentary:

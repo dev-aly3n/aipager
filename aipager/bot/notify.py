@@ -75,7 +75,7 @@ from aipager.state import (
 from aipager.policy_snapshot import clear_turn_open, mark_turn_open, note_driver_id
 from aipager.bot.animation import (
     COMPACTING, FINAL_VERB, _CARD_CHAR_BUDGET, _RICH_LIMIT, _card_edit_lock, _exact_anchors_available,
-    _expire_tool_batch,
+    SummaryText, _expire_tool_batch,
     _md_escape, _read_stream_text, _sync_anchors_from_transcript,
     build_full_log, prefetch_transcript,
     build_stream_card_ex, final_card_has_timeline,
@@ -289,13 +289,27 @@ def _drop_answer_tail(sess: TrackedSession, answer: str) -> None:
     if not answer:
         return
     hay = " ".join(answer.split())
-    while sess.stream_commentary:
-        block = " ".join(sess.stream_commentary[-1][1].split())
+    i = len(sess.stream_commentary) - 1
+    while i >= 0:
+        text = sess.stream_commentary[i][1]
+        if isinstance(text, SummaryText):
+            # A comment filed as a thinking update (roadmap 8.177) is never
+            # the answer: kept, and the walk goes on past it.
+            i -= 1
+            continue
+        block = " ".join(text.split())
         # A whitespace-only block must not halt the walk, or a real duplicate
         # sitting below one would survive.
         if block and block not in hay:
             return
-        sess.stream_commentary.pop()
+        del sess.stream_commentary[i]
+        # The hook's block indexes follow (a comment may sit below).
+        for key, at in list(sess.stream_block_index.items()):
+            if at == i:
+                del sess.stream_block_index[key]
+            elif at > i:
+                sess.stream_block_index[key] = at - 1
+        i -= 1
 
 
 def _plain_text_chunks(body_content: str) -> list[str]:
@@ -3717,9 +3731,14 @@ class NotifyMixin:
             # read below waits for a thread (8.175), and the next chunk of
             # this message must find the block this one opens.
             async with sess.prose_lock():
-                if msg_id and msg_id == sess.stream_msg_id and sess.stream_commentary:
-                    anchor, text = sess.stream_commentary[-1]
-                    sess.stream_commentary[-1] = (anchor, text + delta)
+                grow = (sess.stream_block_index.get(msg_id, len(sess.stream_commentary) - 1)
+                        if msg_id and msg_id == sess.stream_msg_id else -1)
+                if 0 <= grow < len(sess.stream_commentary):
+                    # The block this message started, found by its index: a
+                    # comment read from the transcript (roadmap 8.177) may
+                    # have been added after it meanwhile.
+                    anchor, text = sess.stream_commentary[grow]
+                    sess.stream_commentary[grow] = (anchor, text + delta)
                 else:
                     # Settle every round the transcript has flushed BEFORE
                     # placing this sentence ("transcript-exact-sentence-
