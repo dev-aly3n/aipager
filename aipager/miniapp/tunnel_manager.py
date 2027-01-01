@@ -61,6 +61,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Awaitable, Callable, TypeVar
 
+from aipager.daemon_secrets import tool_env
 from aipager.miniapp import tunnel_state
 from aipager.miniapp.tunnel import set_managed_tunnel_url
 
@@ -218,7 +219,7 @@ def _boot_id() -> str:
         pass
     try:
         out = subprocess.run(["sysctl", "-n", "kern.boottime"], capture_output=True,
-                             text=True, timeout=2, check=False)
+                             text=True, timeout=2, check=False, env=tool_env())
         return out.stdout.strip()
     except (OSError, subprocess.SubprocessError):
         return ""
@@ -266,7 +267,7 @@ def _cmdline(pid: int) -> list[str] | None:
         pass
     try:
         out = subprocess.run(["ps", "-ww", "-o", "command=", "-p", str(pid)], capture_output=True,
-                             text=True, timeout=2, check=False)
+                             text=True, timeout=2, check=False, env=tool_env())
     except (OSError, subprocess.SubprocessError):
         return None
     line = out.stdout.strip()
@@ -566,7 +567,7 @@ async def spawn_and_discover_url(binary: str, port: int) -> tuple[Tunnel, str]:
         popen = self_restart._popen(
             argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
             stderr=err_fd if err_fd is not None else subprocess.DEVNULL,
-            start_new_session=True, close_fds=True)
+            start_new_session=True, close_fds=True, env=tool_env())
     except OSError as exc:
         raise TunnelLaunchError(f"could not start cloudflared: {exc}",
                                 reason=tunnel_state.OTHER) from exc
@@ -800,7 +801,7 @@ def _start_guard(tunnel: Tunnel, token: str) -> bool:
     try:
         outer = self_restart._popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                     stderr=subprocess.DEVNULL, start_new_session=True,
-                                    close_fds=True)
+                                    close_fds=True, env=tool_env())
         # The script backgrounds its body and exits at once: reap it now,
         # so no zombie outlives this process image (the in-place restart).
         outer.wait(timeout=5)

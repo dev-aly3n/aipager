@@ -196,9 +196,11 @@ def _verify_candidate(path: str) -> tuple[ClaudeInstall | None, str]:
     if not p.exists():
         return None, "not found"
     try:
+        from aipager.daemon_secrets import without_own_settings
         r = subprocess.run(
             [path, "--version"],
             capture_output=True, text=True, timeout=3.0,
+            env=without_own_settings(),
         )
     except FileNotFoundError:
         return None, "not found"

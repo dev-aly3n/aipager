@@ -58,6 +58,18 @@ logs` output as private. Neither is committed: the config lives in the
 user's `~/.config`, not the repo. The Trusted Publisher
 PyPI release flow never touches secrets either; OIDC handles auth.
 
+The token is also kept out of every program aipager starts. Where it
+sits in the daemon's own environment (an `EnvironmentFile=` line, an
+older install's `config.env`, a LaunchAgent's variables, `docker run
+-e`), aipager leaves every `CLAUDE_TG_*` name out of the environment a
+Claude Code session gets, and out of git, dtach, `ps`, `systemctl`,
+cloudflared and the installers; those also get no Claude or Anthropic
+credential. A session still gets the Claude credential it needs (see
+below). This does not make the config file unreadable to a session's
+shell: it runs as your user, so a member you give a shell to can still
+read `~/.config/aipager/` (see "What actually contains a restricted
+user" below).
+
 If you suspect the token is compromised, revoke it from
 [@BotFather](https://t.me/BotFather) (`/revoke`), generate a new
 one, and re-run `aipager config`.

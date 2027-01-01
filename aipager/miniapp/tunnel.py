@@ -19,6 +19,8 @@ import logging
 import shutil
 import subprocess
 
+from aipager.daemon_secrets import tool_env
+
 log = logging.getLogger(__name__)
 
 # Kept short — this runs synchronously inside a Telegram command handler
@@ -68,6 +70,7 @@ def detect_public_url() -> str | None:
         result = subprocess.run(
             [binary, "status", "--json"],
             capture_output=True, text=True, timeout=_TAILSCALE_TIMEOUT_SECONDS,
+            env=tool_env(),
         )
     except (OSError, subprocess.TimeoutExpired):
         return None

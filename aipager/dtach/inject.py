@@ -301,6 +301,7 @@ async def _run(args: list[str], stdin: bytes = b"",
             stdin=asyncio.subprocess.PIPE if stdin else asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
+            env=daemon_secrets.tool_env(),
         )
         stdout, stderr = await asyncio.wait_for(
             proc.communicate(stdin or None), timeout=timeout,
@@ -1448,6 +1449,7 @@ async def _fuser_socket_pids(sock: str) -> list[int]:
             "fuser", sock,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
+            env=daemon_secrets.tool_env(),
         )
         stdout, _ = await asyncio.wait_for(proc.communicate(), timeout=5)
     except Exception:
@@ -1640,7 +1642,7 @@ def _answered_lately(sock_file: Path) -> bool:
 def _ps() -> str:
     """Every process and its whole command line (a seam). ``ps`` cuts lines
     to ``COLUMNS`` or to the terminal it reads from: neither is given."""
-    env = {k: v for k, v in os.environ.items() if k != "COLUMNS"}
+    env = {k: v for k, v in daemon_secrets.tool_env().items() if k != "COLUMNS"}
     return subprocess.run(["ps", "-axww", "-o", "pid=,args="], stdin=subprocess.DEVNULL,
                           capture_output=True, timeout=5, check=True,
                           env=env).stdout.decode("utf-8", "replace")

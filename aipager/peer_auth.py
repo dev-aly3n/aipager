@@ -288,9 +288,12 @@ def _ps_chain(pid: int) -> list[dict]:
         seen.add(pid)
         out.append({"pid": pid, "start": None})
         try:
+            # Imported here: the hook loads this module, and its module-level
+            # closure is kept to what it reads (tests/test_hook_env_reads.py).
+            from aipager.daemon_secrets import tool_env
             res = subprocess.run([ps_command(), "-o", "ppid=", "-p", str(pid)],
                                  capture_output=True, text=True, timeout=2,
-                                 check=False)
+                                 check=False, env=tool_env())
             pid = int(res.stdout.strip() or 0)
         except (OSError, ValueError, subprocess.SubprocessError):
             break

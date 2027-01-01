@@ -46,6 +46,41 @@ SESSION_MARKERS = (
 )
 
 
+#: aipager's own settings (``CLAUDE_TG_BOT_TOKEN``, ``CLAUDE_TG_CHAT_ID``
+#: and any later ``CLAUDE_TG_*``): the daemon reads them, nothing it starts
+#: does. They reach its environment from a legacy ``config.env`` (which
+#: :mod:`aipager.config` loads into ``os.environ``), a service's
+#: ``EnvironmentFile=``, a LaunchAgent's variables, ``docker run -e`` or a
+#: shell that exports them, and from there they would reach every program
+#: it starts: in a session, anyone with a shell could read the bot token
+#: (roadmap 8.174).
+OWN_SETTINGS_PREFIX = "CLAUDE_TG_"
+
+
+def is_own_setting(name: str) -> bool:
+    """*name* is one of aipager's own settings (:data:`OWN_SETTINGS_PREFIX`)."""
+    return name.startswith(OWN_SETTINGS_PREFIX)
+
+
+def without_own_settings(base_env=None) -> dict[str, str]:
+    """``(base_env or os.environ)`` without aipager's own settings, all else
+    as it is: for a Claude Code that is not a session (``claude --version``)
+    and for a login shell asked what it exports."""
+    env = base_env if base_env is not None else os.environ
+    return {k: v for k, v in env.items() if not is_own_setting(k)}
+
+
+def tool_env(base_env=None) -> dict[str, str]:
+    """``(base_env or os.environ)`` without any secret name
+    :mod:`aipager.install_source` lists (aipager's own settings, the Claude
+    and Anthropic credentials), all else as it is: for every program aipager
+    starts that is not Claude Code (dtach's client, git, ``ps``,
+    ``systemctl``, cloudflared, an installer)."""
+    from aipager.install_source import _is_secret_key
+    env = base_env if base_env is not None else os.environ
+    return {k: v for k, v in env.items() if not _is_secret_key(k)}
+
+
 def _parse_env_file(text: str) -> dict[str, str]:
     """Parse a strict ``KEY=VALUE`` env file. See module docstring for
     the grammar and why it never strips quotes."""
@@ -138,7 +173,9 @@ def build_session_env(base_env: dict[str, str] | None = None) -> dict[str, str]:
 
     :data:`SESSION_MARKERS` are left out: aipager itself may run inside a
     session (``aipager doctor`` typed there), and a Claude it starts must
-    not report as that one.
+    not report as that one. aipager's own settings (:func:`is_own_setting`)
+    are left out too, whichever source carried them: no session needs the
+    bot token, and anyone with a shell in one could read it.
     """
     env = dict(base_env if base_env is not None else os.environ)
     for name in SESSION_MARKERS:
@@ -149,11 +186,15 @@ def build_session_env(base_env: dict[str, str] | None = None) -> dict[str, str]:
         pass
     if _recovered:
         env.update(_recovered)
+    for name in [k for k in env if is_own_setting(k)]:
+        del env[name]
     return env
 
 
 __all__ = [
-    "DAEMON_ENV_PATH", "build_session_env", "read_daemon_credential",
+    "DAEMON_ENV_PATH", "OWN_SETTINGS_PREFIX", "build_session_env", "is_own_setting",
+    "read_daemon_credential",
     "read_daemon_credential_from",
-    "recovered_credential", "set_recovered_credential",
+    "recovered_credential", "set_recovered_credential", "tool_env",
+    "without_own_settings",
 ]

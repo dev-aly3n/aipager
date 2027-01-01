@@ -56,7 +56,8 @@ def _dtach_works(dtach_path: str) -> tuple[bool, str]:
     (right arch, libc available) — we don't care about its return code.
     """
     try:
-        r = subprocess.run([dtach_path], capture_output=True, text=True, timeout=2)
+        r = subprocess.run([dtach_path], capture_output=True, text=True, timeout=2,
+                           env=daemon_secrets.tool_env())
     except FileNotFoundError:
         return False, "binary missing"
     except OSError as e:
@@ -231,7 +232,8 @@ def _attach_following(dtach: str, sock: str, name: str,
                                  daemon=True).start()
             ident = _sock_identity(sock)
             started = _clock()
-            subprocess.run([dtach, "-a", sock, "-r", "winch", "-E"], check=False)
+            subprocess.run([dtach, "-a", sock, "-r", "winch", "-E"], check=False,
+                           env=daemon_secrets.tool_env())
             elapsed = _clock() - started
             if _master_survived(sock, ident):
                 return elapsed

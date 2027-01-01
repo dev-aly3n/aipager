@@ -106,7 +106,9 @@ def _arguments(pid: int) -> list[str]:
 def _run(argv, **kwargs):
     """Module seam: the one program started here (``ps``, off Linux)."""
     import subprocess
-    return subprocess.run(argv, **kwargs)
+
+    from aipager.daemon_secrets import tool_env
+    return subprocess.run(argv, env=tool_env(), **kwargs)
 
 
 def _prints(pid: int, session: str) -> bool:

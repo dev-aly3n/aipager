@@ -7,6 +7,7 @@ import sys
 
 
 from aipager._test_guard import check_write
+from aipager.daemon_secrets import tool_env
 from aipager.instance import INSTANCE_ENV, instance_dir
 from aipager.ui import console
 from aipager.wizard._constants import (
@@ -98,7 +99,7 @@ def _detect_daemon_running() -> int | None:
         try:
             r = _subprocess.run(
                 [pgrep, "-f", "aipager start"],
-                capture_output=True, text=True, timeout=2,
+                capture_output=True, text=True, timeout=2, env=tool_env(),
             )
             if r.returncode == 0:
                 pid = _pick_daemon_pid(r.stdout)
@@ -128,7 +129,7 @@ def _systemd_main_pid() -> int | None:
         r = _subprocess.run(
             [systemctl, "--user", "show", "-p", "MainPID", "--value",
              "aipager.service"],
-            capture_output=True, text=True, timeout=2,
+            capture_output=True, text=True, timeout=2, env=tool_env(),
         )
     except (OSError, _subprocess.TimeoutExpired):
         return None

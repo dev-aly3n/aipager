@@ -213,7 +213,8 @@ def _stop_daemon() -> None:
     pkill = programs.find("pkill") if _has_binary("pkill") else None
     if pkill:
         from aipager import self_update
-        self_update.run_command([pkill, "-f", "aipager start"], timeout=10)
+        from aipager.daemon_secrets import tool_env
+        self_update.run_command([pkill, "-f", "aipager start"], timeout=10, env=tool_env())
 
 
 def _remove_path(path: Path) -> bool:

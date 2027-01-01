@@ -188,9 +188,10 @@ def check_chat_reachable() -> CheckResult:
 def _probe_binary(path: str, *args: str, timeout: float = 3.0) -> tuple[bool, str]:
     """Run ``path *args`` and return (success, first_line_of_output)."""
     try:
+        from aipager.daemon_secrets import tool_env
         r = subprocess.run(
             [path, *args],
-            capture_output=True, text=True, timeout=timeout,
+            capture_output=True, text=True, timeout=timeout, env=tool_env(),
         )
     except FileNotFoundError:
         return False, "binary not found"

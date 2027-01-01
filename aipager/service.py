@@ -24,7 +24,7 @@ import time
 from pathlib import Path
 
 from aipager._test_guard import check_write
-from aipager.daemon_secrets import DAEMON_ENV_PATH
+from aipager.daemon_secrets import DAEMON_ENV_PATH, tool_env, without_own_settings
 from aipager.errors import friendly_error, friendly_warn
 from aipager.ui import console, ok, step
 
@@ -193,9 +193,10 @@ def _run(cmd: list[str], *, capture: bool = True,
     """
     try:
         if capture:
-            r = subprocess.run(cmd, capture_output=True, text=True, check=check)
+            r = subprocess.run(cmd, capture_output=True, text=True, check=check,
+                               env=tool_env())
             return r.returncode, r.stdout, r.stderr
-        r = subprocess.run(cmd, check=check)
+        r = subprocess.run(cmd, check=check, env=tool_env())
         return r.returncode, "", ""
     except FileNotFoundError:
         return 127, "", f"{cmd[0]}: not found"
@@ -275,7 +276,7 @@ def _discover_token_via_login_shell() -> str | None:
     try:
         r = subprocess.run(
             [shell, "-l", "-i", "-c", "printenv CLAUDE_CODE_OAUTH_TOKEN"],
-            capture_output=True, text=True, timeout=10,
+            capture_output=True, text=True, timeout=10, env=without_own_settings(),
         )
     except (OSError, subprocess.TimeoutExpired):
         return None

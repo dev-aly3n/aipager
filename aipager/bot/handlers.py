@@ -1263,10 +1263,12 @@ class CommandHandlersMixin:
         # Launch the install. Capture stdout/stderr so a failure message
         # can show the user what went wrong.
         try:
+            from aipager.daemon_secrets import tool_env
             proc = await _create_subprocess_exec(
                 *cmd,
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.STDOUT,
+                env=tool_env(),
             )
         except (OSError, subprocess.SubprocessError) as e:
             # Escaped as ever, though the edit is plain text.

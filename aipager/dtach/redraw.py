@@ -19,13 +19,15 @@ import sys
 import termios
 import time
 
+from aipager.daemon_secrets import tool_env
+
 
 def find_pty(session_name: str) -> str | None:
     """Find the PTY slave device for a claude-dtach session's child process."""
     try:
         result = subprocess.run(
             ["pgrep", "-f", f"dtach -n.*/claude-dtach-{session_name}\\.sock"],
-            capture_output=True, text=True, timeout=5,
+            capture_output=True, text=True, timeout=5, env=tool_env(),
         )
         dtach_pid = result.stdout.strip().split("\n")[0]
         if not dtach_pid:
@@ -36,7 +38,7 @@ def find_pty(session_name: str) -> str | None:
     try:
         result = subprocess.run(
             ["pgrep", "-P", dtach_pid],
-            capture_output=True, text=True, timeout=5,
+            capture_output=True, text=True, timeout=5, env=tool_env(),
         )
         child_pid = result.stdout.strip().split("\n")[0]
         if not child_pid:

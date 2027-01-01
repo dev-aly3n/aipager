@@ -27,6 +27,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from aipager import programs
+from aipager.daemon_secrets import tool_env
 
 log = logging.getLogger(__name__)
 
@@ -93,6 +94,7 @@ async def _run_git(
             git, *args, cwd=cwd,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
+            env=tool_env(),
         )
     except FileNotFoundError:
         return _GitResult(None, b"", True, False, False)
