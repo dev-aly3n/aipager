@@ -54,7 +54,7 @@ from telegram import (
 from telegram.error import BadRequest, Forbidden
 
 from aipager import audit as audit_mod
-from aipager import bidi_guard, media_kind, safety, send_check, uploads
+from aipager import bidi_guard, media_kind, safety, send_check, transcript_io, uploads
 from aipager.bot.flood import FloodMuted
 from aipager.bot.transport import utf16_len
 from aipager.i18n import Msg
@@ -1069,6 +1069,17 @@ def _block_matches(block, tool_use_id: str, files: list[str]) -> bool:
     return listed is not None and list(listed) == list(files)
 
 
+def _tail_lines(fh):
+    """The complete lines of the last TRANSCRIPT_TAIL_BYTES of *fh* (a cut
+    first line left out), in bounded pieces: image data dropped, a line
+    too long skipped (:mod:`aipager.transcript_io`, roadmap 8.175)."""
+    size = os.fstat(fh.fileno()).st_size
+    start = max(0, size - TRANSCRIPT_TAIL_BYTES)
+    for _end, line in transcript_io.iter_forward(fh, start, budget=None, cut=start > 0):
+        if line is not None:
+            yield line
+
+
 def call_in_transcript(path: str, tool_use_id: str, files: list[str],
                        cwd: str | None, since: float) -> bool:
     """True when the transcript at *path* holds a SendUserFile ``tool_use``
@@ -1081,11 +1092,7 @@ def call_in_transcript(path: str, tool_use_id: str, files: list[str],
     needle = json_needle(tool_use_id)
     try:
         with open(real, "rb", opener=_open_no_follow) as fh:
-            size = os.fstat(fh.fileno()).st_size
-            if size > TRANSCRIPT_TAIL_BYTES:
-                fh.seek(size - TRANSCRIPT_TAIL_BYTES)
-                fh.readline()       # a partial first line
-            for line in fh:
+            for line in _tail_lines(fh):
                 if needle not in line:
                     continue
                 try:
@@ -1125,11 +1132,7 @@ def _tail_entries(path: str, needles: tuple[bytes, ...]):
         return
     try:
         with open(real, "rb", opener=_open_no_follow) as fh:
-            size = os.fstat(fh.fileno()).st_size
-            if size > TRANSCRIPT_TAIL_BYTES:
-                fh.seek(size - TRANSCRIPT_TAIL_BYTES)
-                fh.readline()       # a partial first line
-            for line in fh:
+            for line in _tail_lines(fh):
                 if not any(n in line for n in needles):
                     continue
                 try:

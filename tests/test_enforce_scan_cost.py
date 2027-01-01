@@ -26,6 +26,8 @@ import random
 import sys
 import time
 from pathlib import Path
+
+from aipager import transcript_io
 from typing import Iterator
 
 import pytest
@@ -644,9 +646,16 @@ def test_the_new_scans_match_the_frozen_oracle_on_a_seeded_corpus(
             seen.update(old)
             if old != new:
                 mismatches.append(("scans", trial, n, old, new, data[:300]))
-            if list(enforce._iter_lines_reversed(p, n)) != list(_ORACLE_ITER(p, n)):
+            # A line over 64 KB loses its base64 runs (roadmap 8.175); every
+            # other line is exactly the old oracle's.
+            expect = [transcript_io.thin(x) if len(x) > transcript_io.THIN_FROM_BYTES else x
+                      for x in data.split(b"\n")[::-1]] if data else []
+            if any(len(x) > transcript_io.THIN_FROM_BYTES for x in data.split(b"\n")):
+                oracle = [x.decode("utf-8", "replace") for x in expect]
+            else:
+                oracle = list(_ORACLE_ITER(p, n))
+            if list(enforce._iter_lines_reversed(p, n)) != oracle:
                 mismatches.append(("str iterator", trial, n, data[:300]))
-            expect = data.split(b"\n")[::-1] if data else []
             if list(enforce._iter_raw_lines_reversed(p, n)) != expect:
                 mismatches.append(("raw iterator", trial, n, data[:300]))
     assert not mismatches, (len(mismatches), mismatches[:5])
@@ -1040,7 +1049,8 @@ def test_merged_snapshots_always_carry_a_bool_bypass(notes):
 # ===========================================================================
 
 def test_a_4mb_line_is_read_in_linear_time(tmp_path):
-    line = b"x" * (4 * 1024 * 1024)
+    # Not one base64 run (a long line loses those, roadmap 8.175): words.
+    line = b"xy " * (4 * 1024 * 1024 // 3)
     p = tmp_path / "long.jsonl"
     p.write_bytes(b"head\n" + line + b"\ntail\n")
     t0 = time.perf_counter()

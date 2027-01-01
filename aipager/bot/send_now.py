@@ -45,7 +45,7 @@ from aipager import i18n
 from aipager.bot import reactions
 from aipager.bot.language_menu import INVALID_CALLBACK
 from aipager.i18n import Msg
-from aipager.bot.animation import _scan_queue_operations
+from aipager.bot.animation import _scan_queue_operations, prefetch_transcript
 from aipager.bot.flood import MUTE, FloodMuted
 from aipager.bot.flood_budget import (
     PRIORITY_INSTANT,
@@ -521,6 +521,7 @@ class SendNowMixin:
                     # must not keep it reading four times a second; review
                     # rev-iter1-006). The next armed line restarts it.
                     return
+                await prefetch_transcript(sess)      # read in a thread (8.175)
                 staged = len(sess.stream_consumed_notes)
                 _scan_queue_operations(sess)
                 taken = list(sess.stream_consumed_notes[staged:])

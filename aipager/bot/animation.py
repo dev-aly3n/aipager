@@ -62,6 +62,7 @@ from aipager.bot.rich_message import (
     send_rich_message,
 )
 from aipager import policy_snapshot
+from aipager import transcript as transcript_mod
 from aipager.transcript import read_queue_events, read_turn_blocks, read_turn_stream
 from aipager.state import Status, TrackedSession
 
@@ -616,6 +617,31 @@ def _queue_line_mono(stamp: object, now_mono: float) -> float | None:
     except (ValueError, OverflowError, OSError):
         return None
     return now_mono - (time.time() - wall)
+
+
+#: The transcripts a prefetch is reading now: one read per transcript at a
+#: time (roadmap 8.175).
+_PREFETCHING: set[str] = set()
+
+
+async def prefetch_transcript(sess: TrackedSession) -> None:
+    """Read the turn's pinned transcript from both its offsets in a thread,
+    so the next :func:`_sync_anchors_from_transcript` / :func:`_read_stream_text`
+    takes the lines without touching the file on the event loop (roadmap
+    8.175: a transcript can be gigabytes of screenshots). One such read per
+    transcript at a time: while one runs, another call does nothing (the
+    readers then read what is new themselves, bounded). Never raises."""
+    path = sess.stream_transcript_path
+    if not path or path in _PREFETCHING:
+        return
+    _PREFETCHING.add(path)
+    try:
+        await asyncio.to_thread(transcript_mod.prefetch, path,
+                                (sess.stream_offset, sess.queue_scan_offset))
+    except Exception:  # noqa: BLE001 - the readers read for themselves then
+        log.debug("[%s] transcript prefetch failed", sess.label, exc_info=True)
+    finally:
+        _PREFETCHING.discard(path)
 
 
 def _scan_queue_operations(sess: TrackedSession) -> None:
@@ -3333,6 +3359,7 @@ class AnimationMixin:
             # Claude took, and the operator must see it at once (2026-09-
             # 29). The queue is read and the card moved (INSTANT; the copy
             # carries the paused line) even here; no timeline is rendered.
+            await prefetch_transcript(sess)
             _sync_anchors_from_transcript(sess)
             self._sync_queued_lines(sess)
             await self._consume_and_reanchor(sess)
@@ -3345,6 +3372,8 @@ class AnimationMixin:
             # the chat's new, much slower cadence, and resumes animating
             # by itself the moment the rate recovers.
             return False
+        # The file is read in a thread, the lines taken below (8.175).
+        await prefetch_transcript(sess)
         if not waiting:
             # A batch whose message said nothing settles here, so the
             # card stops holding it and the next prose lands below it.

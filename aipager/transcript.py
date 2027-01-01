@@ -22,9 +22,20 @@ import os
 from datetime import datetime, timezone
 import logging
 import re
-from collections import deque
+import time
+
+from aipager import transcript_io
 
 log = logging.getLogger(__name__)
+
+
+def _last_lines(path, count: int) -> list[str]:
+    """The last *count* complete lines of *path*, decoded (undecodable bytes
+    replaced: the line then fails to parse and is skipped like a torn one),
+    read from the end in bounded pieces (:mod:`aipager.transcript_io`).
+    Raises OSError like ``open``."""
+    return [raw.decode("utf-8", errors="replace")
+            for raw in transcript_io.last_lines(path, count)]
 
 
 def _open_path(path, mode: str = "rb", **kwargs):
@@ -234,8 +245,7 @@ def _last_response(
     transcript_path: str, since: float | None,
 ) -> tuple[str | None, float | None, bool]:
     try:
-        with _open_path(transcript_path, "r") as f:
-            tail = deque(f, maxlen=20)
+        tail = _last_lines(transcript_path, 20)
     except (FileNotFoundError, PermissionError, OSError) as e:
         log.debug("Cannot read transcript %s: %s", transcript_path, e)
         return None, None, False
@@ -320,11 +330,7 @@ def turn_appears_complete(transcript_path: str) -> bool:
     if not transcript_path:
         return False
     try:
-        # Undecodable bytes are replaced, never raised: the line then
-        # fails to parse and is skipped like a torn one.
-        with _open_path(transcript_path, "r", encoding="utf-8",
-                        errors="replace") as f:
-            tail = deque(f, maxlen=40)
+        tail = _last_lines(transcript_path, 40)
     except (FileNotFoundError, PermissionError, OSError):
         return False
 
@@ -395,7 +401,7 @@ def _tail_bytes(path: str, max_bytes: int = TAIL_READ_BYTES) -> tuple[bytes, int
         size = f.tell()
         start = max(0, size - max_bytes)
         f.seek(start)
-        return f.read(), start
+        return f.read(max_bytes), start
 
 
 def _split_tail(data: bytes, start: int) -> list[str]:
@@ -968,33 +974,20 @@ def read_turn_blocks(
     """
     if not transcript_path:
         return ([], offset)
+    # Bounded (roadmap 8.175): complete lines only, at most
+    # transcript_io.READ_BUDGET_BYTES a call, base64 runs dropped, an
+    # unknown offset in a big file starting near its end. A trailing line
+    # with no newline yet is never consumed: counting it advanced the
+    # offset past a half-written line, whose rest then failed to parse and
+    # was silently skipped (that stalled the streaming draft once).
     try:
-        with _open_path(transcript_path, "rb") as fh:
-            fh.seek(offset)
-            raw = fh.read()
+        lines, new_offset = _forward_lines(transcript_path, offset)
     except (FileNotFoundError, PermissionError, OSError) as exc:
         log.debug("read_turn_stream: cannot open %s: %s", transcript_path, exc)
         return ([], offset)
 
-    if not raw:
-        return ([], offset)
-
-    # Split on newlines, keeping the delimiter, so we can detect a partial
-    # trailing line (one that doesn't end in \n yet).
-    lines = raw.split(b"\n")
-    # The final element is never a complete record: it is b"" when the read
-    # ended on a newline, and a half-written line otherwise. Dropping it
-    # unconditionally is what keeps the offset exact. Counting the empty one
-    # advanced the offset a byte past the newline, so the next append lost
-    # its leading "{", failed to parse, and was silently skipped — which
-    # stalled the streaming draft after its first chunk.
-    lines = lines[:-1]
-
     items: list[tuple[str, str, str]] = []
-    consumed_bytes = 0
     for line_bytes in lines:
-        # Each "line" here excludes the trailing \n; add 1 for the separator.
-        consumed_bytes += len(line_bytes) + 1
         line = line_bytes.decode("utf-8", errors="replace").strip()
         if not line:
             continue
@@ -1055,10 +1048,47 @@ def read_turn_blocks(
                 if t:
                     items.append(("text", t, mid))
 
-    return (items, offset + consumed_bytes)
+    return (items, new_offset)
 
 
 _QUEUE_OP_MARK = b'"queue-operation"'
+
+#: Lines :func:`prefetch` read in a thread for ``(path, offset)``:
+#: ``(when, lines, new offset)``. :func:`read_turn_blocks` and
+#: :func:`read_queue_events` take them from here when they are asked for
+#: that offset, so the busy card's tick never reads the file on the event
+#: loop (roadmap 8.175). Append-only files: what lies past an offset never
+#: changes, so an entry stays right; it is only dropped as old.
+_PREFETCHED: dict[tuple[str, int], tuple[float, list[bytes], int]] = {}
+_PREFETCH_TTL_SECONDS = 10.0
+_PREFETCH_MAX = 16
+
+
+def prefetch(path: str, offsets) -> None:
+    """Read *path* from each of *offsets* (bounded, as the readers would)
+    and keep the lines for the next :func:`read_turn_blocks` /
+    :func:`read_queue_events` call at that offset. Blocking: run it in a
+    thread. Never raises."""
+    now = time.monotonic()
+    for key in [k for k, v in _PREFETCHED.items() if now - v[0] > _PREFETCH_TTL_SECONDS]:
+        _PREFETCHED.pop(key, None)
+    for offset in dict.fromkeys(offsets):
+        try:
+            lines, new_offset = transcript_io.read_forward(path, offset)
+        except (OSError, ValueError):
+            continue
+        while len(_PREFETCHED) >= _PREFETCH_MAX:
+            _PREFETCHED.pop(next(iter(_PREFETCHED)), None)
+        _PREFETCHED[(path, offset)] = (time.monotonic(), lines, new_offset)
+
+
+def _forward_lines(path: str, offset: int) -> tuple[list[bytes], int]:
+    """The lines from *offset*: prefetched ones when :func:`prefetch` read
+    them lately, else read now (bounded). Raises OSError like ``open``."""
+    hit = _PREFETCHED.get((path, offset))
+    if hit is not None and time.monotonic() - hit[0] <= _PREFETCH_TTL_SECONDS:
+        return list(hit[1]), hit[2]
+    return transcript_io.read_forward(path, offset)
 
 
 def read_queue_events(
@@ -1081,19 +1111,12 @@ def read_queue_events(
     if not transcript_path:
         return ([], offset)
     try:
-        with _open_path(transcript_path, "rb") as fh:
-            fh.seek(offset)
-            raw = fh.read()
+        lines, new_offset = _forward_lines(transcript_path, offset)
     except (FileNotFoundError, PermissionError, OSError) as exc:
         log.debug("read_queue_events: cannot open %s: %s", transcript_path, exc)
         return ([], offset)
-    if not raw:
-        return ([], offset)
-    lines = raw.split(b"\n")[:-1]  # the last element is never a whole line
     events: list[tuple[str, str | None, str, object]] = []
-    consumed_bytes = 0
     for line_bytes in lines:
-        consumed_bytes += len(line_bytes) + 1
         if _QUEUE_OP_MARK not in line_bytes:
             continue
         try:
@@ -1108,7 +1131,7 @@ def read_queue_events(
             content if isinstance(content, str) else "",
             entry.get("timestamp"),
         ))
-    return (events, offset + consumed_bytes)
+    return (events, new_offset)
 
 
 #: How far back :func:`read_still_queued` looks. Claude Code runs its whole
@@ -1152,7 +1175,7 @@ def read_still_queued(
             size = fh.seek(0, os.SEEK_END)
             start = max(0, size - window)
             fh.seek(start)
-            raw = fh.read()
+            raw = fh.read(window)
     except (OSError, ValueError) as exc:
         log.debug("read_still_queued: cannot read %s: %s", transcript_path, exc)
         return []

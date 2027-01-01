@@ -21,7 +21,7 @@ import re
 from pathlib import Path
 from typing import Iterator
 
-from aipager import invisible, peer_auth, safety, send_check
+from aipager import invisible, peer_auth, safety, send_check, transcript_io
 from aipager.dtach import timed_check
 from aipager.idle_notice import (
     holds,
@@ -143,42 +143,24 @@ def _iter_raw_lines_reversed(
     trailing newline still yields its final line. An empty file yields
     nothing (not ``[b""]``), as the scans have always expected.
 
-    Linear in the bytes read. The file is read from EOF backwards in
-    ``chunk_bytes`` chunks through the builtin ``open`` (so a caller that
-    stops early reads only the tail), and newlines are found with
-    ``rfind`` inside each chunk. A line longer than a chunk is kept as a
-    list of pieces and joined once, when its start is found; the old
-    reader re-copied and re-split a growing fragment on every chunk,
-    which was quadratic in the line's length and took seconds on one
-    40 MB line. Peak memory is about twice the longest line plus a chunk.
+    Read from EOF backwards in ``chunk_bytes`` chunks (so a caller that
+    stops early reads only the tail) by :func:`aipager.transcript_io.iter_reversed`:
+    a line longer than a chunk is kept as pieces and joined once, its
+    base64 runs dropped as it is read (an image's data), and one still
+    longer than ``transcript_io.LINE_MAX_BYTES`` comes as ``b""``. Peak
+    memory is about a chunk plus that bound, whatever the file's size
+    (roadmap 8.175).
     """
     with _open_path(path) as f:
-        f.seek(0, os.SEEK_END)
-        pos = f.tell() if end is None else min(end, f.tell())
-        pending: list[bytes] = []  # pieces of the open line, newest first
-        while pos > 0:
-            read_size = min(chunk_bytes, pos)
-            pos -= read_size
-            f.seek(pos)
-            buf = f.read(read_size)
-            end = len(buf)
-            nl = buf.rfind(b"\n", 0, end)
-            while nl != -1:
-                if pending:
-                    pending.append(buf[nl + 1:end])
-                    line = b"".join(reversed(pending))
-                    pending = []  # drop the pieces before the consumer runs
-                    yield line
-                    del line
-                else:
-                    yield buf[nl + 1:end]
-                end = nl
-                nl = buf.rfind(b"\n", 0, end)
-            pending.append(buf[:end])
-        if pending:
-            line = b"".join(reversed(pending))
-            pending = []
-            yield line
+        yield from transcript_io.iter_reversed(f, end, chunk_bytes)
+
+
+def _iter_raw_rows_reversed(path, end: int | None = None) -> Iterator[tuple[int, bytes]]:
+    """:func:`_iter_raw_lines_reversed` with the offset each line starts
+    at in the file: the thinned line is shorter than the bytes it took, so
+    an offset is never worked out from its length."""
+    with _open_path(path) as f:
+        yield from transcript_io.iter_reversed_at(f, end)
 
 
 def _iter_lines_reversed(
@@ -492,7 +474,7 @@ def _notice_over(path, mark: dict) -> bool:
     ended = end_row = False
     try:
         size = os.stat(path).st_size
-        for _at, what, entry, raw in _turn_rows(path, start, size):
+        for _at, _end, what, entry, raw in _turn_rows(path, start, size):
             if what == "turn_end":
                 ended = ended or _is_interrupt(entry)
                 end_row = end_row or stopped
@@ -669,7 +651,7 @@ def _foreign_input_near_end(path: str | None) -> bool:
             size = fh.seek(0, os.SEEK_END)
             start_at = max(0, size - OWNER_TAIL_BYTES)
             fh.seek(start_at)
-            tail = fh.read()
+            tail = fh.read(OWNER_TAIL_BYTES)
     except FileNotFoundError:
         return False
     except (OSError, ValueError):
@@ -712,7 +694,7 @@ def _turn_region(path: str | None, start, note_bodies=(), wake_sha=None,
                 return None  # rewritten or cut: nothing to go by
             fh.seek(start)
             if size - start <= TURN_READ_MAX:
-                data = fh.read()
+                data = fh.read(TURN_READ_MAX)
             else:
                 # A long turn: its start (the fire, the first prompt) and
                 # its newest part. What lies between was the newest part
@@ -721,7 +703,7 @@ def _turn_region(path: str | None, start, note_bodies=(), wake_sha=None,
                 half = TURN_READ_MAX // 2
                 head = fh.read(half)
                 fh.seek(size - half)
-                tail = fh.read()
+                tail = fh.read(half)
                 head = head[:head.rfind(b"\n") + 1]
                 tail = tail[tail.find(b"\n") + 1:]
                 data = head + tail
@@ -1056,18 +1038,20 @@ _SYSTEM_TYPE = re.compile(rb'"type"\s*:\s*"system"')
 QUEUED_ROW_WAIT_SECONDS = 1.0
 
 
-def _turn_rows(path, start: int, size: int) -> Iterator[tuple[int, str, dict | None, bytes]]:
+def _turn_rows(path, start: int, size: int,
+               ) -> Iterator[tuple[int, int, str, dict | None, bytes]]:
     """The rows of *path* between *start* and *size* that say how its turns
-    went, last first: ``(offset, what, entry, raw)``, *what* one of
+    went, last first: ``(offset, end, what, entry, raw)`` (*end*: the offset
+    of the newline that ends it; *raw* is thinned, see
+    :mod:`aipager.transcript_io`, so never counted in offsets), *what* one of
     ``tool_result``, ``assistant``, ``turn_end`` (its system row or an
     interrupt), ``user`` (any other user row), ``queue`` (a queue operation
     or an attachment). ``assistant`` rows are told by their bytes and not
     parsed (*entry* None: a turn can hold thousands); :func:`_is_main_reply`
     parses the one that decides."""
-    after = size
-    for raw in _iter_raw_lines_reversed(path, end=size):
-        at = after - len(raw)
-        after = at - 1
+    nxt = size + 1      # where the line after the current one starts
+    for at, raw in _iter_raw_rows_reversed(path, end=size):
+        end, nxt = nxt - 1, at
         if at < start:
             return
         if not raw.strip():
@@ -1075,10 +1059,10 @@ def _turn_rows(path, start: int, size: int) -> Iterator[tuple[int, str, dict | N
         parse = _needs_parse(raw, sticky=False)
         if not parse:
             if b'"user"' in raw and _USER_TYPE.search(raw):
-                yield at, "tool_result", None, raw
+                yield at, end, "tool_result", None, raw
                 continue
             if b'"assistant"' in raw and _ASSISTANT_TYPE.search(raw):
-                yield at, "assistant", None, raw
+                yield at, end, "assistant", None, raw
                 continue
             if not (b'"system"' in raw and _SYSTEM_TYPE.search(raw)):
                 continue
@@ -1090,18 +1074,18 @@ def _turn_rows(path, start: int, size: int) -> Iterator[tuple[int, str, dict | N
             continue
         etype = entry.get("type")
         if etype == "assistant":
-            yield at, "assistant", None, raw
+            yield at, end, "assistant", None, raw
         elif etype == "system" and entry.get("subtype") == _TURN_END_SUBTYPE:
-            yield at, "turn_end", entry, raw
+            yield at, end, "turn_end", entry, raw
         elif etype in ("queue-operation", "attachment"):
-            yield at, "queue", entry, raw
+            yield at, end, "queue", entry, raw
         elif etype == "user":
             if _is_tool_result(entry):
-                yield at, "tool_result", entry, raw
+                yield at, end, "tool_result", entry, raw
             elif _is_interrupt(entry):
-                yield at, "turn_end", entry, raw
+                yield at, end, "turn_end", entry, raw
             else:
-                yield at, "user", entry, raw
+                yield at, end, "user", entry, raw
 
 
 def _is_main_reply(raw: bytes) -> bool:
@@ -1181,7 +1165,7 @@ def _queued_turn(path, snap: dict, tool_use_id) -> tuple[dict | None, bool]:
         size = os.stat(path).st_size
         if size < start:
             return None, True
-        for at, what, entry, raw in _turn_rows(path, start, size):
+        for at, end, what, entry, raw in _turn_rows(path, start, size):
             if call is not None and what in ("assistant", "tool_result") and call in raw:
                 if first is not None:
                     return None, True  # a call of a turn before
@@ -1199,7 +1183,7 @@ def _queued_turn(path, snap: dict, tool_use_id) -> tuple[dict | None, bool]:
                         sha, person = _own_prompt_sha(entry)
                         if sha is not None:
                             before.append(sha)
-                            typed_first = at + len(raw) if person else 0
+                            typed_first = end if person else 0
                         elif (kind != "task-notification"
                                 or _foreign_notification(origin)):
                             outside = True
@@ -1207,7 +1191,7 @@ def _queued_turn(path, snap: dict, tool_use_id) -> tuple[dict | None, bool]:
             if what == "turn_end":
                 if first is None:
                     return None, written  # its prompt is not written yet
-                ended, after_end = True, at + len(raw) + 1
+                ended, after_end = True, end + 1
             elif what == "tool_result" or what == "assistant":
                 if first is not None and (what == "tool_result" or _is_main_reply(raw)):
                     return None, written  # may be taken into a running turn
@@ -1314,7 +1298,7 @@ def _later_continuations(path, snap: dict) -> list[str]:
         return []
     out = []
     try:
-        for _at, what, entry, _raw in _turn_rows(path, start, os.stat(path).st_size):
+        for _at, _end, what, entry, _raw in _turn_rows(path, start, os.stat(path).st_size):
             text = ""
             if what == "user":
                 text = _user_text(entry)
@@ -3534,10 +3518,10 @@ def _typed_by_a_person(path, end: int | None = None) -> bool:
         return False
     try:
         seen_prompt = False
-        read = 0
-        for raw in _iter_raw_lines_reversed(path, end=end):
-            read += len(raw) + 1
-            if read > TYPED_TAIL_BYTES:
+        top = None
+        for at, raw in _iter_raw_rows_reversed(path, end=end):
+            top = at if top is None else top
+            if top - at > TYPED_TAIL_BYTES:
                 return False
             if not raw.strip():
                 continue

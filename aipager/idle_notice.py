@@ -584,7 +584,7 @@ def _queued_at(path, text: str) -> float | None:
         with open(path, "rb") as fh:
             size = fh.seek(0, os.SEEK_END)
             fh.seek(max(0, size - _QUEUE_TAIL_BYTES))
-            lines = fh.read().split(b"\n")
+            lines = fh.read(_QUEUE_TAIL_BYTES).split(b"\n")
     except OSError:
         return None
     for raw in reversed(lines):

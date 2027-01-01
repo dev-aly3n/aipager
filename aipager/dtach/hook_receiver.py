@@ -24,7 +24,7 @@ from urllib.parse import urlsplit
 
 from aipager import (
     agent_tree, bg_shells, bidi_guard, perm_modes, prompt_stack, rm_countdown, safety,
-    send_check, statusline_file, usage_store,
+    send_check, statusline_file, transcript_io, usage_store,
 )
 from aipager.dtach import hook_spill, socket_watch
 from aipager.dtach.socket_watch import SocketTakenError
@@ -250,6 +250,15 @@ def _read_statusline(session_name: str) -> dict | None:
     }
 
 
+def _last_lines(transcript_path: str, count: int) -> list[str]:
+    """The transcript's last *count* complete lines, read from its end in
+    bounded pieces (roadmap 8.175: reading it whole to keep 20 lines grew
+    the daemon to four times a 1.35 GB file, and the kernel killed it).
+    Raises OSError like ``open``."""
+    return [raw.decode("utf-8", errors="replace")
+            for raw in transcript_io.last_lines(transcript_path, count)]
+
+
 def _extract_token_usage(transcript_path: str) -> dict | None:
     """Fallback: read context usage from transcript JSONL.
 
@@ -257,11 +266,11 @@ def _extract_token_usage(transcript_path: str) -> dict | None:
     the transcript are unreliable (placeholder values in many versions).
     """
     try:
-        lines = Path(transcript_path).read_text(errors="replace").strip().splitlines()
+        lines = _last_lines(transcript_path, 20)
     except OSError:
         return None
 
-    for line in reversed(lines[-20:]):
+    for line in reversed(lines):
         try:
             entry = json.loads(line)
         except (ValueError, RecursionError):  # not JSON, or too deep to read
@@ -505,12 +514,12 @@ def _extract_pending_tool(transcript_path: str) -> dict | None:
     always written after it, so one whose result is in a later line of
     the same window has finished and is no prompt's."""
     try:
-        lines = Path(transcript_path).read_text(errors="replace").strip().splitlines()
+        lines = _last_lines(transcript_path, 10)
     except OSError:
         return None
 
     finished: set[str] = set()
-    for line in reversed(lines[-10:]):
+    for line in reversed(lines):
         try:
             entry = json.loads(line)
         except (ValueError, RecursionError):  # not JSON, or too deep to read
@@ -534,11 +543,11 @@ def _extract_pending_tool(transcript_path: str) -> dict | None:
 def _extract_specific_tool(transcript_path: str, target_name: str) -> dict | None:
     """Search transcript for a specific tool_use by name (handles parallel tools)."""
     try:
-        lines = Path(transcript_path).read_text(errors="replace").strip().splitlines()
+        lines = _last_lines(transcript_path, 20)
     except OSError:
         return None
 
-    for line in reversed(lines[-20:]):
+    for line in reversed(lines):
         try:
             entry = json.loads(line)
         except (ValueError, RecursionError):  # not JSON, or too deep to read
@@ -2389,7 +2398,10 @@ class HookReceiver:
         elif event == "permission_prompt":
             # Fallback: Notification hook — only fires if PermissionRequest
             # didn't already transition to INTERACTIVE (state machine dedup)
-            tool_info = _extract_pending_tool(transcript_path) if transcript_path else None
+            # In a thread: a transcript can be gigabytes, and taps are
+            # handled on this loop meanwhile (roadmap 8.175).
+            tool_info = (await asyncio.to_thread(_extract_pending_tool, transcript_path)
+                         if transcript_path else None)
             hook_message = msg.get("message", "")
 
             hook_tool_name = ""
@@ -2401,8 +2413,9 @@ class HookReceiver:
                 log.info("[%s] Fallback tool mismatch: transcript=%s, hook=%s",
                          session_name, tool_info["name"] if tool_info else "None",
                          hook_tool_name)
-                targeted = (_extract_specific_tool(transcript_path, hook_tool_name)
-                            if transcript_path else None)
+                targeted = (await asyncio.to_thread(
+                    _extract_specific_tool, transcript_path, hook_tool_name)
+                    if transcript_path else None)
                 if targeted:
                     tool_info = targeted
                 else:
