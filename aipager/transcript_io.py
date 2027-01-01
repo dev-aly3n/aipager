@@ -24,6 +24,7 @@ module too.
 from __future__ import annotations
 
 import errno
+import io
 import os
 import re
 from typing import BinaryIO, Iterator
@@ -231,6 +232,20 @@ def read_forward(path, offset: int, *, budget: int | None = READ_BUDGET_BYTES,
         return lines, new_offset
 
 
+def read_forward_bytes(data: bytes, offset: int, *,
+                       budget: int | None = READ_BUDGET_BYTES) -> tuple[list[bytes], int]:
+    """:func:`read_forward` on *data* in memory (for tests and small
+    buffers)."""
+    lines: list[bytes] = []
+    new_offset = offset
+    begin = start_offset(len(data), offset)
+    for end, line in iter_forward(io.BytesIO(data), begin, budget=budget, cut=begin != offset):
+        new_offset = end
+        if line is not None:
+            lines.append(line)
+    return lines, new_offset
+
+
 def iter_reversed(fh: BinaryIO, end: int | None = None,
                   chunk_bytes: int = 65536) -> Iterator[bytes]:
     """The lines of *fh* last first (of its first *end* bytes with *end*),
@@ -291,5 +306,6 @@ __all__ = [
     "BASE64_RUN_MIN", "BIG_FILE_BYTES", "CHUNK_BYTES", "LINE_MAX_BYTES",
     "READ_BUDGET_BYTES", "START_TAIL_BYTES", "THIN_FROM_BYTES", "iter_forward",
     "iter_reversed", "iter_reversed_at", "last_lines", "open_transcript", "read_forward",
+    "read_forward_bytes",
     "start_offset", "thin",
 ]
