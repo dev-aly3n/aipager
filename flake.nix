@@ -15,7 +15,7 @@
         aipager = python.pkgs.buildPythonApplication {
           pname  = "aipager";
           # Keep in sync with pyproject.toml [project].version.
-          version = "1.10.14";
+          version = "1.10.15";
           format = "pyproject";
 
           src = ./.;

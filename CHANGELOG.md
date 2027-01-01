@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.10.15] - 2027-01-01
+
 ### Fixed
 - With Opus 5.6 (Claude Code 2.1.355 and later), Claude Code files some of Claude's comments between tool calls as short "updates" of its thinking; the terminal shows them with "· summary" behind. The busy card showed only Claude's other comments and left these out. They are now on the card too, once each, above the tool calls they lead to, also in the Mini App's view of the turn, in a turn that waits for background agents, and after a restart of aipager during a turn. Claude's real thinking is still never shown: only a comment that Claude Code both asked for as an update and marked as one is shown, so with thinking text turned on (`showThinkingSummaries`), with an older model, or behind a gateway or another provider that sends real thinking back, nothing of the thinking reaches Telegram. The answer message is unchanged.
 
