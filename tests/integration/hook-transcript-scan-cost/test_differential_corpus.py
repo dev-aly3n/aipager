@@ -22,7 +22,6 @@ import pytest
 
 from aipager.dtach import enforce
 from aipager import policy, policy_snapshot as ps
-from tests.test_enforce_scan_cost import as_the_reader_gives
 
 import importlib.util
 import sys
@@ -70,10 +69,10 @@ def _run_case(monkeypatch, old, path, data, chunk, mismatches):
             if a != b:
                 mismatches.append((name, chunk, a, b, data[:400]))
         raw = list(_RAW(path, chunk))
-        if raw != as_the_reader_gives(data.split(b"\n")[::-1] if data else []):
+        if raw != (data.split(b"\n")[::-1] if data else []):
             mismatches.append(("raw_iter", chunk, None, None, data[:400]))
         s_new = list(enforce._iter_lines_reversed(path, chunk))
-        s_old = as_the_reader_gives(old_iter(path, chunk))
+        s_old = list(old_iter(path, chunk))
         if s_new != s_old:
             mismatches.append(("str_iter", chunk, None, None, data[:400]))
     finally:

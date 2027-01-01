@@ -145,14 +145,16 @@ def _iter_raw_lines_reversed(
 
     Read from EOF backwards in ``chunk_bytes`` chunks (so a caller that
     stops early reads only the tail) by :func:`aipager.transcript_io.iter_reversed`:
-    a line longer than a chunk is kept as pieces and joined once, its
-    base64 runs dropped as it is read (an image's data), and one still
-    longer than ``transcript_io.LINE_MAX_BYTES`` comes as ``b""``. Peak
-    memory is about a chunk plus that bound, whatever the file's size
-    (roadmap 8.175).
+    a line longer than a chunk is kept as pieces and joined once. One
+    longer than ``transcript_io.LINE_MAX_BYTES`` comes without its images'
+    data, and as ``b""`` when it is still longer (``UNREADABLE``). Peak
+    memory is about twice that bound, whatever the file's size (roadmap
+    8.175); this runs before every tool call, so a shorter line is not
+    looked through.
     """
     with _open_path(path) as f:
-        yield from transcript_io.iter_reversed(f, end, chunk_bytes)
+        yield from transcript_io.iter_reversed(
+            f, end, chunk_bytes, thin_from=transcript_io.LINE_MAX_BYTES)
 
 
 def _iter_raw_rows_reversed(path, end: int | None = None) -> Iterator[tuple[int, bytes]]:
@@ -160,7 +162,8 @@ def _iter_raw_rows_reversed(path, end: int | None = None) -> Iterator[tuple[int,
     at in the file: the thinned line is shorter than the bytes it took, so
     an offset is never worked out from its length."""
     with _open_path(path) as f:
-        yield from transcript_io.iter_reversed_at(f, end)
+        yield from transcript_io.iter_reversed_at(
+            f, end, thin_from=transcript_io.LINE_MAX_BYTES)
 
 
 def _iter_lines_reversed(

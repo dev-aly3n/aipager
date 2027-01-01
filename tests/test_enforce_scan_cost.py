@@ -625,20 +625,6 @@ def test_the_shape_guard_rejects_every_documented_class():
 # 7.1 Differential property test
 # ===========================================================================
 
-def as_the_reader_gives(lines):
-    """*lines* (bytes or str) as the bounded reader gives them (roadmap
-    8.175): the same, but for the base64 values of a line over 64 KB."""
-    from aipager import transcript_io
-
-    def one(line):
-        raw = line.encode("utf-8", "surrogatepass") if isinstance(line, str) else line
-        if len(raw) <= transcript_io.THIN_FROM_BYTES:
-            return line
-        got = transcript_io.thin(raw)
-        return got.decode("utf-8", "surrogatepass") if isinstance(line, str) else got
-    return [one(line) for line in lines]
-
-
 def test_the_new_scans_match_the_frozen_oracle_on_a_seeded_corpus(
         tmp_path, monkeypatch):
     rng = random.Random(20260930)
@@ -658,11 +644,10 @@ def test_the_new_scans_match_the_frozen_oracle_on_a_seeded_corpus(
             seen.update(old)
             if old != new:
                 mismatches.append(("scans", trial, n, old, new, data[:300]))
-            if (list(enforce._iter_lines_reversed(p, n))
-                    != as_the_reader_gives(_ORACLE_ITER(p, n))):
+            if list(enforce._iter_lines_reversed(p, n)) != list(_ORACLE_ITER(p, n)):
                 mismatches.append(("str iterator", trial, n, data[:300]))
             expect = data.split(b"\n")[::-1] if data else []
-            if list(enforce._iter_raw_lines_reversed(p, n)) != as_the_reader_gives(expect):
+            if list(enforce._iter_raw_lines_reversed(p, n)) != expect:
                 mismatches.append(("raw iterator", trial, n, data[:300]))
     assert not mismatches, (len(mismatches), mismatches[:5])
     assert compared >= 8000, compared
