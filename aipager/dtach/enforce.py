@@ -1051,12 +1051,14 @@ def _turn_rows(path, start: int, size: int,
     or an attachment). ``assistant`` rows are told by their bytes and not
     parsed (*entry* None: a turn can hold thousands); :func:`_is_main_reply`
     parses the one that decides. ``unreadable``: a line that could not be
-    read (:data:`aipager.transcript_io.UNREADABLE`, or no JSON though it is
-    not the last one, which may still be being written); every user of
-    these rows takes it for the strictest answer (roadmap 8.175)."""
+    read (:data:`aipager.transcript_io.UNREADABLE`, or no JSON after the
+    reader dropped an image from it); every user of these rows takes it for
+    the strictest answer (roadmap 8.175). A line broken in the file itself
+    (half written, a crash) is passed over, as always: Claude Code writes
+    each line as JSON, so no input can make its own line so."""
     nxt = size + 1      # where the line after the current one starts
     for at, raw in _iter_raw_rows_reversed(path, end=size):
-        end, nxt, last = nxt - 1, at, nxt == size + 1
+        end, nxt = nxt - 1, at
         if at < start:
             return
         if transcript_io.is_unreadable(raw):
@@ -1077,7 +1079,7 @@ def _turn_rows(path, start: int, size: int,
         try:
             entry = json.loads(raw)
         except (ValueError, RecursionError):
-            if not last:    # the last one may still be being written
+            if transcript_io.is_thinned(raw):
                 yield at, end, "unreadable", None, raw
             continue
         if not isinstance(entry, dict) or entry.get("isSidechain") is True:
@@ -1522,10 +1524,8 @@ def _classify_back(path: str | None, note_bodies, ops: list) -> dict:
     if not path:
         return out
     ended = False  # the turn before the current one was reached
-    last = True    # the last line, which may still be being written
     try:
         for raw in _iter_raw_lines_reversed(path):
-            first, last = last, False
             if transcript_io.is_unreadable(raw):
                 return _unreadable_origin(out)
             ended = ended or _is_turn_end(raw)
@@ -1537,9 +1537,9 @@ def _classify_back(path: str | None, note_bodies, ops: list) -> dict:
             try:
                 entry = json.loads(line)
             except json.JSONDecodeError:
-                if first:
-                    continue
-                return _unreadable_origin(out)
+                if transcript_io.is_thinned(raw):
+                    return _unreadable_origin(out)
+                continue
             etype = entry.get("type")
             if etype in ("queue-operation", "attachment"):
                 ops.append(entry)
@@ -1800,10 +1800,8 @@ def _turn_already_blocked(path: str | None, own_peer_sha: str | None = None, *,
         return False
     current = True      # still reading the current turn's own rows
     seen = False        # a block since the last wake-up row passed
-    last = True         # the last line, which may still be being written
     try:
         for raw in _iter_raw_lines_reversed(path):
-            first, last = last, False
             if transcript_io.is_unreadable(raw):
                 return True     # it may have been a block: the stricter answer
             if not _needs_parse(raw, sticky=True):
@@ -1814,9 +1812,9 @@ def _turn_already_blocked(path: str | None, own_peer_sha: str | None = None, *,
             try:
                 entry = json.loads(line)
             except json.JSONDecodeError:
-                if first:
-                    continue
-                return True
+                if transcript_io.is_thinned(raw):
+                    return True
+                continue
             if _is_block(entry):
                 if current or not held:
                     return True
@@ -1878,10 +1876,8 @@ def telegram_in_turn(path: str | None) -> bool:
     guess."""
     if not isinstance(path, str) or not path:
         return True
-    last = True         # the last line, which may still be being written
     try:
         for raw in _iter_raw_lines_reversed(path):
-            first, last = last, False
             if transcript_io.is_unreadable(raw):
                 return True     # cannot be told: checked
             if not (_needs_parse(raw, sticky=False) or _TELEGRAM_MARKER_BYTES in raw):
@@ -1892,9 +1888,9 @@ def telegram_in_turn(path: str | None) -> bool:
             try:
                 entry = json.loads(line)
             except json.JSONDecodeError:
-                if first:
-                    continue
-                return True
+                if transcript_io.is_thinned(raw):
+                    return True
+                continue
             if not isinstance(entry, dict):
                 continue
             etype = entry.get("type")
@@ -3563,7 +3559,6 @@ def _typed_by_a_person(path, end: int | None = None) -> bool:
         seen_prompt = False
         top = None
         for at, raw in _iter_raw_rows_reversed(path, end=end):
-            first = top is None     # the last line, which may still be being written
             top = at if top is None else top
             if top - at > TYPED_TAIL_BYTES:
                 return False
@@ -3575,8 +3570,6 @@ def _typed_by_a_person(path, end: int | None = None) -> bool:
                 try:
                     e = json.loads(raw)
                 except (ValueError, RecursionError):
-                    if not first:
-                        return False
                     e = None
                 if (isinstance(e, dict) and e.get("type") == "system"
                         and e.get("subtype") == "agents_killed"):
@@ -3587,9 +3580,9 @@ def _typed_by_a_person(path, end: int | None = None) -> bool:
             try:
                 entry = json.loads(raw)
             except (ValueError, RecursionError):
-                if first:
-                    continue
-                return False
+                if transcript_io.is_thinned(raw):
+                    return False
+                continue
             if not isinstance(entry, dict):
                 continue
             if seen_prompt:

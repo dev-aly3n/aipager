@@ -26,8 +26,6 @@ import random
 import sys
 import time
 from pathlib import Path
-
-from aipager import transcript_io
 from typing import Iterator
 
 import pytest
@@ -627,27 +625,18 @@ def test_the_shape_guard_rejects_every_documented_class():
 # 7.1 Differential property test
 # ===========================================================================
 
-def _has_broken_line(data: bytes) -> bool:
-    """A line that is no JSON and not the last one (which may still be
-    being written)."""
-    for line in data.split(b"\n")[:-1]:
-        text = line.decode("utf-8", "replace").strip()
-        if not text:
-            continue
-        try:
-            json.loads(text)
-        except (ValueError, RecursionError):
-            return True
-    return False
+def as_the_reader_gives(lines):
+    """*lines* (bytes or str) as the bounded reader gives them (roadmap
+    8.175): the same, but for the base64 values of a line over 64 KB."""
+    from aipager import transcript_io
 
-
-def _stricter(old, new) -> bool:
-    """Since roadmap 8.175 a line that cannot be read before the turn's
-    prompt gives the strictest answer: an outside origin, "already
-    blocked". Only ever that way."""
-    (old_origin, old_blocked), (new_origin, new_blocked) = old, new
-    return (new_origin in (old_origin, "foreign")
-            and new_blocked in (old_blocked, True))
+    def one(line):
+        raw = line.encode("utf-8", "surrogatepass") if isinstance(line, str) else line
+        if len(raw) <= transcript_io.THIN_FROM_BYTES:
+            return line
+        got = transcript_io.thin(raw)
+        return got.decode("utf-8", "surrogatepass") if isinstance(line, str) else got
+    return [one(line) for line in lines]
 
 
 def test_the_new_scans_match_the_frozen_oracle_on_a_seeded_corpus(
@@ -667,19 +656,13 @@ def test_the_new_scans_match_the_frozen_oracle_on_a_seeded_corpus(
             old, new = _old_and_new(monkeypatch, str(p), n)
             compared += 1
             seen.update(old)
-            if old != new and not (_has_broken_line(data) and _stricter(old, new)):
+            if old != new:
                 mismatches.append(("scans", trial, n, old, new, data[:300]))
-            # A line over 64 KB loses its base64 runs (roadmap 8.175); every
-            # other line is exactly the old oracle's.
-            expect = [transcript_io.thin(x) if len(x) > transcript_io.THIN_FROM_BYTES else x
-                      for x in data.split(b"\n")[::-1]] if data else []
-            if any(len(x) > transcript_io.THIN_FROM_BYTES for x in data.split(b"\n")):
-                oracle = [x.decode("utf-8", "replace") for x in expect]
-            else:
-                oracle = list(_ORACLE_ITER(p, n))
-            if list(enforce._iter_lines_reversed(p, n)) != oracle:
+            if (list(enforce._iter_lines_reversed(p, n))
+                    != as_the_reader_gives(_ORACLE_ITER(p, n))):
                 mismatches.append(("str iterator", trial, n, data[:300]))
-            if list(enforce._iter_raw_lines_reversed(p, n)) != expect:
+            expect = data.split(b"\n")[::-1] if data else []
+            if list(enforce._iter_raw_lines_reversed(p, n)) != as_the_reader_gives(expect):
                 mismatches.append(("raw iterator", trial, n, data[:300]))
     assert not mismatches, (len(mismatches), mismatches[:5])
     assert compared >= 8000, compared
@@ -1072,8 +1055,7 @@ def test_merged_snapshots_always_carry_a_bool_bypass(notes):
 # ===========================================================================
 
 def test_a_4mb_line_is_read_in_linear_time(tmp_path):
-    # Not one base64 run (a long line loses those, roadmap 8.175): words.
-    line = b"xy " * (4 * 1024 * 1024 // 3)
+    line = b"x" * (4 * 1024 * 1024)
     p = tmp_path / "long.jsonl"
     p.write_bytes(b"head\n" + line + b"\ntail\n")
     t0 = time.perf_counter()

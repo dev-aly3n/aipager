@@ -90,6 +90,12 @@ def vloop(monkeypatch):
     for module in (animation, notify, flood, flood_budget, state,
                    hr, session_monitor, lifecycle):
         monkeypatch.setattr(module, "time", fake, raising=False)
+    # A read in a thread must not take virtual seconds (see card-lifecycle).
+    from aipager import claude_jobs
+
+    async def inline(fn, *args, **kwargs):
+        return fn(*args, **kwargs)
+    monkeypatch.setattr(claude_jobs, "_to_thread", inline)
     yield loop
     try:
         pending = [t for t in asyncio.all_tasks(loop) if not t.done()]

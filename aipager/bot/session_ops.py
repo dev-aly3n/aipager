@@ -2961,7 +2961,7 @@ class SessionOpsMixin:
         # makes Claude Code pull it into the input box and write
         # `popAll`, and a later read would see that line, forget the
         # message and skip wiping the input box (see 1b).
-        await self._settle_queued_targets(sess, reanchor=False)
+        await self._settle_queued_targets(sess, reanchor=False, in_thread=False)
         from aipager.policy_snapshot import clear_notes_dir, list_outstanding_notes
         # Only what the transcript shows Claude holding counts (roadmap
         # 8.37): a note left by a command that already ran is not queued,

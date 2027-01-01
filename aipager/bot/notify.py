@@ -1668,6 +1668,7 @@ class NotifyMixin:
 
     async def _settle_queued_targets(
         self, sess: TrackedSession, *, reanchor: bool = True,
+        in_thread: bool = True,
     ) -> list[dict]:
         """The messages Claude Code really still holds in its queue, for a
         teardown (``/stop``, ``/clearqueue``, ``/kill``, a session ending)
@@ -1686,12 +1687,19 @@ class NotifyMixin:
         teardown still does not guess while agents run). An
         untrusted target gets no 🤷 here. Whether a teardown types its
         queue wipe is decided by the transcript's evidence instead
-        (``session_ops.held_by_claude``, roadmap 8.37)."""
+        (``session_ops.held_by_claude``, roadmap 8.37).
+
+        ``in_thread=False`` reads at once, on the event loop and bounded
+        there (roadmap 8.175): for ``/stop``, whose keys are decided from
+        this. The turn's own Stop handled during a read in a thread would
+        leave the Stop tap with nothing to press, while Claude Code goes on
+        with the queued message."""
         if not sess.queued_targets:
             return []
         if not _exact_anchors_available(sess) or sess.job_background_open():
             return []
-        await prefetch_transcript(sess)    # the reading, in a thread (8.175)
+        if in_thread:
+            await prefetch_transcript(sess)    # the reading, in a thread (8.175)
         _sync_anchors_from_transcript(sess)
         if reanchor:
             await self._consume_and_reanchor(sess)
@@ -3705,44 +3713,48 @@ class NotifyMixin:
             # message introduced, because a short preamble only reaches the
             # hook once the message — tool calls included — is complete.
             # Everything known is then attributed, so the floor moves up.
-            if msg_id and msg_id == sess.stream_msg_id and sess.stream_commentary:
-                anchor, text = sess.stream_commentary[-1]
-                sess.stream_commentary[-1] = (anchor, text + delta)
-            else:
-                # Settle every round the transcript has flushed BEFORE
-                # placing this sentence ("transcript-exact-sentence-
-                # anchors"): a silent message's rows then sit below the
-                # floor, and a message whose own round beat its hook text
-                # here (its last tool was quick, and the NEXT message's
-                # first row may already have landed) has its exact anchor
-                # waiting.
-                await prefetch_transcript(sess)    # the reading, in a thread (8.175)
-                _sync_anchors_from_transcript(sess)
-                # design.md "turn anchor follows consumption" R3/R4: this
-                # scan may have just staged an absorption/pick-up match —
-                # drain it and re-anchor the live card before placing
-                # THIS sentence, so a mid-turn re-anchor never straddles
-                # the block this delta is about to append.
-                await self._consume_and_reanchor(sess)
-                sess.stream_msg_id = msg_id
-                exact = sess.stream_exact_anchor.get(msg_id) if msg_id else None
-                if exact is None:
-                    # Unflushed round: the rows since the last block are
-                    # this message's — the sentence goes above them, and
-                    # everything known is now attributed, so the floor
-                    # moves up. The batch has its sentence; the card can
-                    # draw both.
-                    anchor = sess.stream_anchor_floor
-                    sess.stream_anchor_floor = len(sess.tool_history)
-                    sess.stream_batch_since = None
+            # One chunk at a time, in the order they came: the transcript
+            # read below waits for a thread (8.175), and the next chunk of
+            # this message must find the block this one opens.
+            async with sess.prose_lock():
+                if msg_id and msg_id == sess.stream_msg_id and sess.stream_commentary:
+                    anchor, text = sess.stream_commentary[-1]
+                    sess.stream_commentary[-1] = (anchor, text + delta)
                 else:
-                    # Flushed round: the scan above already put the floor
-                    # past this message's rows and left any rows beyond it
-                    # to the next message (batch untouched).
-                    anchor = exact
-                sess.stream_commentary.append((anchor, delta))
-                if msg_id:
-                    sess.stream_block_index[msg_id] = len(sess.stream_commentary) - 1
+                    # Settle every round the transcript has flushed BEFORE
+                    # placing this sentence ("transcript-exact-sentence-
+                    # anchors"): a silent message's rows then sit below the
+                    # floor, and a message whose own round beat its hook text
+                    # here (its last tool was quick, and the NEXT message's
+                    # first row may already have landed) has its exact anchor
+                    # waiting.
+                    await prefetch_transcript(sess)    # the reading, in a thread (8.175)
+                    _sync_anchors_from_transcript(sess)
+                    # design.md "turn anchor follows consumption" R3/R4: this
+                    # scan may have just staged an absorption/pick-up match —
+                    # drain it and re-anchor the live card before placing
+                    # THIS sentence, so a mid-turn re-anchor never straddles
+                    # the block this delta is about to append.
+                    await self._consume_and_reanchor(sess)
+                    sess.stream_msg_id = msg_id
+                    exact = sess.stream_exact_anchor.get(msg_id) if msg_id else None
+                    if exact is None:
+                        # Unflushed round: the rows since the last block are
+                        # this message's — the sentence goes above them, and
+                        # everything known is now attributed, so the floor
+                        # moves up. The batch has its sentence; the card can
+                        # draw both.
+                        anchor = sess.stream_anchor_floor
+                        sess.stream_anchor_floor = len(sess.tool_history)
+                        sess.stream_batch_since = None
+                    else:
+                        # Flushed round: the scan above already put the floor
+                        # past this message's rows and left any rows beyond it
+                        # to the next message (batch untouched).
+                        anchor = exact
+                    sess.stream_commentary.append((anchor, delta))
+                    if msg_id:
+                        sess.stream_block_index[msg_id] = len(sess.stream_commentary) - 1
             if not sess.busy_msg_id or sess.busy_msg_id < 0:
                 return
             sess.stream_dirty = True

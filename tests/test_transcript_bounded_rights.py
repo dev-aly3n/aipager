@@ -1,11 +1,12 @@
 """The scans that decide a turn's rights, on lines the bounded reader cannot
 give whole (roadmap 8.175, review 1 of huge-transcripts).
 
-A line that could not be read (too long even thinned and no tool result, or
-no JSON though it is not the last line) may have been input from outside
-the session: before the thing a scan looks for is found, it gives the
-strictest answer, never "go on". An ordinary screenshot line of the owner's
-own turn is thinned, read, and changes nothing.
+A line the reader could not give whole (too long even thinned and no tool
+result, or no JSON after an image was dropped from it) may have been input
+from outside the session: before the thing a scan looks for is found, it
+gives the strictest answer, never "go on". An ordinary screenshot line of
+the owner's own turn is thinned, read, and changes nothing; nor does a line
+that is broken in the file itself, as before.
 """
 
 from __future__ import annotations
@@ -92,11 +93,29 @@ def test_an_unreadable_line_in_a_terminal_turn_gets_it_checked(tmp_path, small_b
     assert _scans(p)["telegram_in_turn"] is True
 
 
-def test_a_broken_line_before_the_prompt_gives_the_strictest_answers(tmp_path):
+def test_a_line_the_reader_broke_gives_the_strictest_answers(tmp_path, monkeypatch):
+    """Dropping an image leaves valid JSON; should it ever not, the line is
+    not passed over."""
     p = tmp_path / "t.jsonl"
-    broken = json.dumps(_peer("hi"), separators=(",", ":")).encode()[:-5]
-    _write(p, [OWN, ANSWER, broken, ANSWER])
+    _write(p, [OWN, ANSWER, _peer([_image(200_000), {"type": "text", "text": "hi"}]), ANSWER])
+    assert _scans(p)["origin"] == "peer"
+    real = transcript_io._thin_span
+    monkeypatch.setattr(transcript_io, "_thin_span", lambda *a: real(*a)[:-5])
     assert _scans(p) == STRICT
+    rows = enforce._turn_rows(str(p), 0, p.stat().st_size)
+    assert [what for _at, _end, what, _e, _r in rows][1] == "unreadable"
+
+
+def test_a_line_broken_in_the_file_never_stops_the_owners_turn(tmp_path):
+    """A half-written line (a crash) was always passed over: it is no input,
+    and the owner's turn goes on."""
+    p = tmp_path / "t.jsonl"
+    broken = json.dumps(_result("x"), separators=(",", ":")).encode()[:-5]
+    _write(p, [OWN, ANSWER, broken, ANSWER])
+    got = _scans(p)
+    assert (got["origin"], got["telegram_in_turn"], got["blocked"]) == ("telegram", True, False)
+    rows = enforce._turn_rows(str(p), 0, p.stat().st_size)
+    assert "unreadable" not in [what for _at, _end, what, _e, _r in rows]
 
 
 def test_the_last_line_still_being_written_changes_nothing(tmp_path):
@@ -228,4 +247,4 @@ def test_the_rows_say_which_line_could_not_be_read(tmp_path, small_bound):
            tail=b'{"type":"user","message":{"role":"user","content":"[via')
     size = p.stat().st_size
     whats = [what for _a, _e, what, _en, _r in enforce._turn_rows(str(p), 0, size)]
-    assert whats == ["assistant", "unreadable", "unreadable", "user"]
+    assert whats == ["assistant", "unreadable", "user"]     # the broken one is passed over
