@@ -302,21 +302,30 @@ READERS = {
 }
 
 _CHILD = """
-import os, resource, sys
+import os, sys
 sys.path.insert(0, {repo!r})
 import aipager.transcript as T
 from aipager.dtach import hook_receiver as H, enforce as E
 from aipager.bot import outbox as O
 from aipager import idle_notice as I, claude_jobs as J, peer_hold as PH
 P = {path!r}
-base = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+
+def status(key):
+    for line in open("/proc/self/status"):
+        if line.startswith(key + ":"):
+            return int(line.split()[1])
+
+# Peak RSS from here on: the imports' own peak must not hide the reader's.
+with open("/proc/self/clear_refs", "w") as f:
+    f.write("5")
+base = status("VmRSS")
 {expr}
-print((resource.getrusage(resource.RUSAGE_SELF).ru_maxrss - base) // 1024)
+print((status("VmHWM") - base) // 1024)
 """
 
 #: How much a reader may add to its process's peak, in MB. Before 8.175 the
 #: worst took twice the file's size (some 400 MB here), as text four times.
-PEAK_LIMIT_MB = 64
+PEAK_LIMIT_MB = 40
 
 
 def _generate(path: Path, size: int) -> None:
@@ -334,7 +343,8 @@ def _generate(path: Path, size: int) -> None:
                                               {"type": "tool_use", "id": f"s{i}",
                                                "name": "Screenshot", "input": {}}]}},
                 ensure_ascii=False) + "\n")
-            n = 50 * MB if not big and f.tell() > size // 2 else rng.randint(1, 10) * MB
+            # The 50 MB line near the end, inside every tail window.
+            n = 50 * MB if not big and f.tell() > size - 40 * MB else rng.randint(1, 10) * MB
             big += n == 50 * MB
             data = (img * (n // len(img) + 1))[:n]
             f.write(json.dumps({"type": "user", "message": {"content": [{
@@ -432,6 +442,8 @@ UNBOUNDED_READS = {
 #: Modules that read transcripts: not even a listed kind of read there,
 #: but through :mod:`aipager.transcript_io` (or a read with a size).
 _OPENERS = {"open", "_open_path", "open_transcript", "fdopen"}
+#: What a file handed in is called here.
+_HANDLE_NAMES = {"f", "fh", "fp", "handle", "stream_file"}
 
 
 def _unbounded_reads() -> tuple[set[str], set[str]]:
@@ -456,7 +468,8 @@ def _unbounded_reads() -> tuple[set[str], set[str]]:
                             or attr in ("read_text", "read_bytes")):
                         reads.add(f"{rel}:{fn.name}:{attr}")
                 if isinstance(node, (ast.For, ast.comprehension)) and \
-                        isinstance(node.iter, ast.Name) and node.iter.id in handles:
+                        isinstance(node.iter, ast.Name) and (node.iter.id in handles
+                                                             or node.iter.id in _HANDLE_NAMES):
                     iterations.add(f"{rel}:{fn.name}:for")
                 if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
                         and node.func.id in ("deque", "list", "tuple", "sorted")
