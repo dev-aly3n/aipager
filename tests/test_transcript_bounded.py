@@ -640,3 +640,37 @@ def test_the_turn_rows_offsets_are_the_files_not_the_thinned_lines(tmp_path):
     rows = list(enforce._turn_rows(str(p), 0, len(data)))
     assert [(at, end, what) for at, end, what, _e, _r in rows] == [
         (len(prompt) + 1, len(data) - 1, "assistant"), (0, len(prompt), "user")]
+
+
+def test_every_card_read_at_a_hook_event_or_a_turns_end_reads_in_a_thread_first():
+    """The readers on the event loop reach 1 MB; the rest comes from the
+    thread's read, which each place that reads asks for just before."""
+    for rel in ("aipager/bot/notify.py", "aipager/bot/animation.py", "aipager/bot/send_now.py"):
+        lines = (REPO / rel).read_text(encoding="utf-8").splitlines()
+        for i, line in enumerate(lines):
+            code = line.split("#")[0]
+            if ("_sync_anchors_from_transcript(sess)" in code or "_read_stream_text(sess)" in code
+                    or "_scan_queue_operations(sess)" in code) and "def " not in code:
+                before = "\n".join(lines[max(0, i - 25):i])
+                inside = rel.endswith("animation.py") and i > 0 and any(
+                    "def _sync_anchors_from_transcript" in x for x in lines[max(0, i - 40):i])
+                assert "await prefetch_transcript(sess)" in before or inside, f"{rel}:{i + 1}"
+
+
+def test_the_last_lines_on_the_event_loop_reach_one_mb(tmp_path):
+    p = tmp_path / "t.jsonl"
+    p.write_bytes(b'{"old":1}\n' + b'{"t":"' + b"x " * 700_000 + b'"}\n' + b'{"new":1}\n')
+    assert [json.loads(x) for x in transcript._last_lines(str(p), 20)] == [{"new": 1}]
+
+
+def test_the_queue_evidence_read_on_the_event_loop_reaches_one_mb(monkeypatch):
+    from aipager.bot import session_ops
+    from aipager.state import TrackedSession
+    seen = {}
+
+    def fake(path, **kw):
+        seen.update(kw)
+        return []
+    monkeypatch.setattr(session_ops, "read_still_queued", fake)
+    session_ops.queued_chars(TrackedSession(name="claude-x", label="x"), [])
+    assert seen == {"window": transcript_io.LOOP_READ_BYTES}

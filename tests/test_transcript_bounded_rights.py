@@ -79,6 +79,19 @@ def test_a_message_too_long_to_read_gives_the_strictest_answers(tmp_path, small_
     assert _scans(p) == STRICT
 
 
+TERMINAL = {**OWN, "message": {"role": "user", "content": "typed in the terminal"}}
+
+
+def test_an_unreadable_line_in_a_terminal_turn_gets_it_checked(tmp_path, small_bound):
+    """telegram_in_turn: False for a turn typed in the terminal, True (checked)
+    once a line before its prompt could not be read."""
+    p = tmp_path / "t.jsonl"
+    _write(p, [TERMINAL, ANSWER])
+    assert _scans(p)["telegram_in_turn"] is False
+    _write(p, [TERMINAL, ANSWER, _peer("word " * 60_000)])
+    assert _scans(p)["telegram_in_turn"] is True
+
+
 def test_a_broken_line_before_the_prompt_gives_the_strictest_answers(tmp_path):
     p = tmp_path / "t.jsonl"
     broken = json.dumps(_peer("hi"), separators=(",", ":")).encode()[:-5]
@@ -88,7 +101,7 @@ def test_a_broken_line_before_the_prompt_gives_the_strictest_answers(tmp_path):
 
 def test_the_last_line_still_being_written_changes_nothing(tmp_path):
     p = tmp_path / "t.jsonl"
-    _write(p, [OWN, ANSWER], tail=b'{"parentUuid":"u3","isSidechain":false,"type":"us')
+    _write(p, [OWN, ANSWER], tail=b'{"type":"user","message":{"role":"user","content":"[via')
     assert _scans(p)["origin"] == "telegram"
     assert _scans(p)["blocked"] is False
 
@@ -178,10 +191,19 @@ UNREADABLE_ROW = (10, 20, "unreadable", None, transcript_io.UNREADABLE)
 
 
 def test_an_unreadable_row_leaves_a_notices_rules_standing(monkeypatch, tmp_path):
+    from aipager.idle_notice import text_sha
     p = tmp_path / "t.jsonl"
     p.write_text("{}\n")
-    _rows(monkeypatch, [UNREADABLE_ROW])
-    assert enforce._notice_over(str(p), {"shas": ["x"], "start": 0, "next": True}) is False
+    stop = {"type": "user", "message": {"role": "user",
+                                        "content": "[Request interrupted by user]"}}
+    notice = {"type": "user", "message": {"role": "user", "content": "the notice"}}
+    mark = {"shas": [text_sha("the notice")], "start": 0, "next": True}
+    monkeypatch.setattr(enforce, "_own_row_before", lambda *a: 0)
+    rows = [(30, 40, "turn_end", stop, b""), (20, 29, "user", notice, b"")]
+    _rows(monkeypatch, rows)
+    assert enforce._notice_over(str(p), mark) is True      # what it says when all is read
+    _rows(monkeypatch, [rows[0], UNREADABLE_ROW, rows[1]])
+    assert enforce._notice_over(str(p), mark) is False
 
 
 def test_an_unreadable_row_proves_no_own_turn(monkeypatch, tmp_path):
@@ -203,7 +225,7 @@ def test_an_unreadable_row_counts_as_a_continuation_that_narrows(monkeypatch, tm
 def test_the_rows_say_which_line_could_not_be_read(tmp_path, small_bound):
     p = tmp_path / "t.jsonl"
     _write(p, [OWN, _peer("word " * 60_000), b'{"type":"user","message":{"role":"us', ANSWER],
-           tail=b'{"still being')
+           tail=b'{"type":"user","message":{"role":"user","content":"[via')
     size = p.stat().st_size
     whats = [what for _a, _e, what, _en, _r in enforce._turn_rows(str(p), 0, size)]
     assert whats == ["assistant", "unreadable", "unreadable", "user"]
