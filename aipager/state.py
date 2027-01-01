@@ -1415,6 +1415,7 @@ class TrackedSession:
     # drain can take an absorption while that finish reads the transcript
     # (roadmap 8.175), and this is how the finish sees it. Never persisted.
     consumed_target: tuple[int, int] | None = None
+    _prose_lock: asyncio.Lock | None = field(default=None, repr=False, compare=False)
     # Roadmap 8.47: how far animation._scan_queue_operations has read the
     # turn's pinned transcript for `queue-operation` lines. Its OWN offset,
     # never `stream_offset`: the prose fallback shares that one and drops
@@ -2241,6 +2242,13 @@ class TrackedSession:
             if agents > 0:
                 return ShownState(SHOWN_TASKS, agents)
         return ShownState(state, 0)
+
+    def prose_lock(self) -> asyncio.Lock:
+        """Held while one chunk of Claude's prose finds or opens its block
+        on the card, so the chunks land in the order they came."""
+        if self._prose_lock is None:
+            self._prose_lock = asyncio.Lock()
+        return self._prose_lock
 
     def job_background_open(self) -> bool:
         """True while a background agent launched by this job is still

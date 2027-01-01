@@ -101,6 +101,17 @@ class Unreadable(bytes):
 UNREADABLE = Unreadable(b"")
 
 
+class Thinned(bytes):
+    """A line this module changed (an image's data dropped). Valid JSON when
+    the line in the file is; a scan that decides rights takes one that is
+    not for the strictest answer (:func:`is_thinned`), while a line that is
+    broken in the file itself (a crash) is passed over, as always."""
+
+
+def is_thinned(line) -> bool:
+    return isinstance(line, Thinned)
+
+
 def is_unreadable(line) -> bool:
     return isinstance(line, Unreadable)
 
@@ -233,7 +244,8 @@ def _long_line(fh: BinaryIO, start: int, end: int) -> bytes:
     back = fh.tell()
     try:
         try:
-            return _thin_span(fh, start, end)
+            line = _thin_span(fh, start, end)
+            return line if len(line) == end - start else Thinned(line)
         except _TooLong:
             fh.seek(start)
             m = _TOOL_RESULT_HEAD.match(fh.read(min(_HEAD_BYTES, end - start)))
@@ -410,7 +422,7 @@ def last_lines(path, count: int, *, max_bytes: int | None = None) -> list[bytes]
 __all__ = [
     "BASE64_RUN_MIN", "BIG_FILE_BYTES", "CHUNK_BYTES", "LINE_MAX_BYTES",
     "LOOP_READ_BYTES", "READ_BUDGET_BYTES", "START_TAIL_BYTES", "THIN_FROM_BYTES", "UNREADABLE",
-    "Unreadable", "is_unreadable", "iter_forward", "iter_reversed", "iter_reversed_at",
+    "Thinned", "Unreadable", "is_thinned", "is_unreadable", "iter_forward", "iter_reversed", "iter_reversed_at",
     "last_lines", "open_transcript", "read_forward", "read_forward_bytes",
     "start_offset", "thin",
 ]
