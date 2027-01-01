@@ -41,6 +41,14 @@ If the socket check misses it, `aipager start` still refuses with
 4. Bot was never `/start`ed: open the bot in Telegram and tap Start
    once.
 
+**The daemon was killed for memory.** Up to 1.10.13 aipager read a whole Claude Code transcript at every permission question (when Claude Code's notification about it came), and a turn's busy card read it from its start when aipager could not read the file's size as the turn began. A session that took many screenshots has a transcript of a gigabyte or more (every screenshot is one line of several MB), so the daemon grew to several times that, the system killed it, and taps sent while it grew were lost. Now a transcript is read in pieces, at most 32 MB at a time beside the bot's work and at most 1 MB where a tap would wait; the picture data of screenshots is left out; the daemon stays near 100 MB whatever the transcript's size. When a turn's card starts without knowing where the turn began in a transcript of 32 MB or more, it shows what is written from its last 4 MB on.
+
+If the system kills the daemon anyway (the journal says `oom-kill`):
+
+- Under the systemd service (Linux) the sessions keep running, and the daemon starts again after 5 seconds (`Restart=always`). An open permission question can still be answered from its card.
+- Under the macOS LaunchAgent the daemon starts again at once (`KeepAlive`), the sessions keep running.
+- In Docker the daemon is the container's main process: when it is killed the container stops and its sessions with it. With `--restart=unless-stopped` the container starts again; the sessions' conversations are kept: bring them back with `/resume`.
+
 ## Busy cards got slower
 
 Telegram allows roughly one message a second into any one chat (and 20 a
@@ -447,16 +455,6 @@ question was answered in the terminal.` A button tapped after the question
 closed does nothing and says `This question is no longer open.` aipager
 never offers "Don't ask me again": that changes Claude Code's own settings
 for every session.
-
-## The daemon was killed for memory
-
-Up to 1.10.13 aipager read a whole Claude Code transcript at every permission question (when Claude Code's notification about it came), and a turn's busy card read it from its start when aipager could not read the file's size as the turn began. A session that took many screenshots has a transcript of a gigabyte or more (every screenshot is one line of several MB), so the daemon grew to several times that, the system killed it, and taps sent while it grew were lost. Now a transcript is read in pieces, at most 32 MB at a time beside the bot's work and at most 1 MB where a tap would wait; the picture data of screenshots is left out; the daemon stays near 100 MB whatever the transcript's size. When a turn's card starts without knowing where the turn began in a transcript of 32 MB or more, it shows what is written from its last 4 MB on.
-
-If the system kills the daemon anyway (the journal says `oom-kill`):
-
-- Under the systemd service (Linux) the sessions keep running, and the daemon starts again after 5 seconds (`Restart=always`). An open permission question can still be answered from its card.
-- Under the macOS LaunchAgent the daemon starts again at once (`KeepAlive`), the sessions keep running.
-- In Docker the daemon is the container's main process: when it is killed the container stops and its sessions with it. With `--restart=unless-stopped` the container starts again; the sessions' conversations are kept: bring them back with `/resume`.
 
 ## A permission prompt with no news for 5 minutes
 
