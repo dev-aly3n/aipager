@@ -3,7 +3,9 @@
 Claude Code 2.1.355+ with Opus 5.6 asks the API for
 ``thinking.display = "updates"`` (beta ``thinking-display-updates-2026-08-18``)
 and writes some of Claude's comments between tool calls as a ``thinking``
-block WITH text on a row that records ``"thinkingDisplay": "updates"``; the
+block WITH text on a row that records ``"thinkingDisplay": "updates"`` and
+``"staysIfReplyIsCut": true`` (both required: the first only says what was
+asked for, a gateway can send real thinking under it); the
 terminal shows them as "· summary". The MessageDisplay hook never fires for
 them (measured in the release harness, test_114), so the busy card showed
 only the ``text`` comments. They now come from the transcript and sit on
@@ -53,11 +55,13 @@ def _sess(tmp_path, *, hook_live=True, busy_msg_id=0):
     return s
 
 
-def _think(mid, text, display="updates", **extra):
+def _think(mid, text, display="updates", stays=True, **extra):
     row = {"type": "assistant", "message": {"id": mid, "content": [
         {"type": "thinking", "thinking": text, "signature": "c2ln"}]}, **extra}
     if display is not None:
         row["thinkingDisplay"] = display
+    if stays is not None:
+        row["staysIfReplyIsCut"] = stays
     return row
 
 
@@ -114,29 +118,36 @@ def _hook_text(bot, run_async, sess, delta, mid, final=True):
 
 # -- which thinking blocks are comments -----------------------------------------
 
-@pytest.mark.parametrize("display,text,want", [
-    ("updates", C2, C2),
-    ("summarized", SECRET, ""),          # a person turned thinking text on
-    (None, SECRET, ""),                  # nothing recorded: older Claude Code, other setups
-    ("omitted", SECRET, ""),
-    ("highlights", SECRET, ""),
-    ("Updates", SECRET, ""),             # exact value only
-    ("updates", "", ""),                 # ordinary thinking: empty text
-    ("updates", "   \n", ""),
-    ("updates", None, ""),
-    ("updates", ["x"], ""),
+@pytest.mark.parametrize("display,stays,text,want", [
+    ("updates", True, C2, C2),
+    ("summarized", True, SECRET, ""),        # a person turned thinking text on
+    (None, True, SECRET, ""),                # nothing recorded: older Claude Code, other setups
+    ("omitted", True, SECRET, ""),
+    ("highlights", True, SECRET, ""),
+    ("Updates", True, SECRET, ""),           # exact value only
+    ("updates", None, SECRET, ""),           # asked for updates, a gateway sent real thinking
+    ("updates", False, SECRET, ""),
+    ("updates", "true", SECRET, ""),         # True itself only
+    ("updates", 1, SECRET, ""),
+    ("updates", True, "", ""),               # ordinary thinking: empty text
+    ("updates", True, "   \n", ""),
+    ("updates", True, None, ""),
+    ("updates", True, ["x"], ""),
 ], ids=["updates", "summarized", "no-display", "omitted", "highlights",
-        "other-case", "empty", "blank", "none", "not-a-string"])
-def test_summary_comment_text_only_for_updates_with_text(display, text, want):
+        "other-case", "no-stays", "stays-false", "stays-string", "stays-one",
+        "empty", "blank", "none", "not-a-string"])
+def test_summary_comment_text_only_for_updates_with_text(display, stays, text, want):
     entry = {"type": "assistant"}
     if display is not None:
         entry["thinkingDisplay"] = display
+    if stays is not None:
+        entry["staysIfReplyIsCut"] = stays
     block = {"type": "thinking", "thinking": text}
     assert tmod.summary_comment_text(entry, block) == want
 
 
 def test_summary_comment_text_ignores_other_block_types():
-    entry = {"thinkingDisplay": "updates"}
+    entry = {"thinkingDisplay": "updates", "staysIfReplyIsCut": True}
     assert tmod.summary_comment_text(entry, {"type": "text", "text": C2, "thinking": C2}) == ""
     assert tmod.summary_comment_text(entry, {"type": "redacted_thinking", "thinking": C2}) == ""
     assert tmod.summary_comment_text(entry, "just a string") == ""
@@ -208,11 +219,14 @@ def test_real_thinking_text_never_reaches_the_card(mk_bot, run_async, tmp_path):
     _tool(bot, run_async, sess, "Bash: two")
     _write(sess.stream_transcript_path,
            _think("m2", SECRET, display=None), _toolrow("m2", "Bash"))
+    _tool(bot, run_async, sess, "Bash: three")
+    _write(sess.stream_transcript_path,      # updates asked for, real thinking sent back
+           _think("m3", SECRET, stays=None), _toolrow("m3", "Bash"))
     _sync_anchors_from_transcript(sess)
     assert sess.stream_commentary == []
     card = build_stream_card_ex(sess, "Working", final=True)[0]
     assert "weigh whether" not in card
-    assert sess.stream_tool_cursor == 2
+    assert sess.stream_tool_cursor == 3
 
 
 def test_summary_before_the_hook_sentence_of_its_message_goes_above_it(

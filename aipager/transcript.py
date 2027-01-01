@@ -60,12 +60,16 @@ NO_RESPONSE_TEXT = "No response requested."
 #: The ``thinkingDisplay`` Claude Code records on a row whose request asked
 #: the API for thinking "updates" (Claude Code 2.1.355+, Opus 5.6: request
 #: ``thinking.display = "updates"`` with the beta
-#: ``thinking-display-updates-2026-08-18``). The text of such a thinking
-#: block is a short comment written for the person; the terminal shows it
-#: as "· summary" among the tool calls (roadmap 8.177). A person who turned
-#: thinking text on (``showThinkingSummaries``) gets ``"summarized"``
-#: instead, older models and other setups no display or another one: their
-#: thinking text is reasoning and never leaves the machine.
+#: ``thinking-display-updates-2026-08-18``). Such a thinking block with text
+#: is a short comment written for the person; the terminal shows it as
+#: "· summary" among the tool calls (roadmap 8.177). The value only says
+#: what was ASKED for: a gateway or another provider can answer with real
+#: thinking under it. So a comment also needs ``staysIfReplyIsCut: true``
+#: on its row, which Claude Code writes for these comments and never for
+#: ordinary thinking (990 real blocks: all 90 with text carry it, none of
+#: the 900 others). A person who turned thinking text on
+#: (``showThinkingSummaries``) gets ``"summarized"``; older models and other
+#: setups no display or another one: their thinking never leaves the machine.
 UPDATES_DISPLAY = "updates"
 
 
@@ -73,15 +77,19 @@ def summary_comment_text(entry: dict, block) -> str:
     """The comment a thinking block of *entry* carries, or ``""``.
 
     Only a ``thinking`` block with text, on a row whose ``thinkingDisplay``
-    is exactly :data:`UPDATES_DISPLAY`. Every other thinking block (empty,
-    ``"summarized"``, no display recorded, a display this reader does not
-    know) gives ``""``: when it cannot be told apart from real thinking,
-    it is not shown. For the busy card's comments only; the answer, the
+    is exactly :data:`UPDATES_DISPLAY` AND whose ``staysIfReplyIsCut`` is
+    ``True``. Every other thinking block (empty, ``"summarized"``, no
+    display recorded, a display this reader does not know, the field
+    missing or not ``True``) gives ``""``: when it cannot be told apart
+    from real thinking, it is not shown. The block's signature is never
+    read. For the busy card's comments only; the answer, the
     previews and every check that asks whether a turn said something read
     ``text`` blocks alone."""
     if not isinstance(block, dict) or block.get("type") != "thinking":
         return ""
     if entry.get("thinkingDisplay") != UPDATES_DISPLAY:
+        return ""
+    if entry.get("staysIfReplyIsCut") is not True:
         return ""
     text = block.get("thinking")
     if not isinstance(text, str) or not text.strip():
