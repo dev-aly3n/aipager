@@ -1564,8 +1564,10 @@ class NotifyMixin:
         included — and fires NO hook for the prompt it submits
         ("anchor-on-transcript-consumption", R8).
 
-        Synchronous, and called the moment the Stop is handled (roadmap
-        8.57): the pop moves the reply target and enters BUSY right away,
+        Synchronous, and called as the Stop is handled, one bounded
+        transcript read (in a thread, milliseconds; roadmap 8.175) after
+        the session went IDLE (roadmap 8.57): the pop moves the reply
+        target and enters BUSY right away,
         so the popped turn's own hooks — its first PreToolUse, its Stop —
         land on a session that already knows it is running, instead of
         this happening seconds later behind a flood-delayed answer, when
@@ -4271,7 +4273,10 @@ class NotifyMixin:
             try:
                 # An absorption flushed with the run's last round is first
                 # visible here; read it before deciding what is still queued.
-                await prefetch_transcript(sess)    # the reading, in a thread (8.175)
+                # In a thread (8.175), so the pop below comes one bounded
+                # read after the IDLE transition, no longer in its step: the
+                # popped turn's first hook needs an API round, far longer.
+                await prefetch_transcript(sess)
                 _sync_anchors_from_transcript(sess)
                 # Those absorptions are THIS turn's, taken now: left staged,
                 # the old card's still-running animation would apply them to

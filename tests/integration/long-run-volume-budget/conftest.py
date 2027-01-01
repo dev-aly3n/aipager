@@ -293,6 +293,12 @@ def vloop(monkeypatch):
     from aipager.bot import animation, notify
 
     loop = _VirtualLoop()
+    # A read in a thread must not take virtual seconds (see card-lifecycle).
+    from aipager import claude_jobs as _cj
+
+    async def _inline(fn, *args, **kwargs):
+        return fn(*args, **kwargs)
+    monkeypatch.setattr(_cj, "_to_thread", _inline)
     fake = types.SimpleNamespace(monotonic=loop.time, time=loop.wall,
                                  sleep=time.sleep)
     for module in (animation, notify, flood, flood_budget):

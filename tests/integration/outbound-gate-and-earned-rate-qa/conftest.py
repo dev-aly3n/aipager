@@ -363,6 +363,12 @@ def vloop(monkeypatch):
     unfalsifiable.
     """
     loop = _VirtualLoop()
+    # A read in a thread must not take virtual seconds (see card-lifecycle).
+    from aipager import claude_jobs as _cj
+
+    async def _inline(fn, *args, **kwargs):
+        return fn(*args, **kwargs)
+    monkeypatch.setattr(_cj, "_to_thread", _inline)
     base_wall = 1_789_000_000.0
     origin = loop.time()
     fake = types.SimpleNamespace(

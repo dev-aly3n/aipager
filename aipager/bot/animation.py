@@ -633,6 +633,7 @@ async def prefetch_transcript(sess: TrackedSession) -> None:
     transcript at a time, in the order asked: a second call waits for the
     first, then reads from the offsets as they are then. Taps are handled
     meanwhile. Never raises."""
+    from aipager import claude_jobs
     path = sess.stream_transcript_path
     if not path:
         return
@@ -641,8 +642,8 @@ async def prefetch_transcript(sess: TrackedSession) -> None:
         lock = _PREFETCH_LOCKS[path] = asyncio.Lock()
     async with lock:
         try:
-            await asyncio.to_thread(transcript_mod.prefetch, path,
-                                    (sess.stream_offset, sess.queue_scan_offset))
+            await claude_jobs.off_loop(transcript_mod.prefetch, path,
+                                       (sess.stream_offset, sess.queue_scan_offset))
         except Exception:  # noqa: BLE001 - the readers read for themselves then
             log.debug("[%s] transcript prefetch failed", sess.label, exc_info=True)
 

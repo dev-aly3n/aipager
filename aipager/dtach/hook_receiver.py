@@ -1052,6 +1052,9 @@ class HookReceiver:
         self._recent_fingerprints: dict[str, float] = {}
         #: Sessions whose unknown list of finished calls was logged.
         self._batch_unreadable: set[str] = set()
+        # How many prompts each session's own hooks opened: the Notification
+        # fallback reads the transcript in between and looks here again.
+        self._prompts_raised: dict[str, int] = {}
         # Told the ``aipager_version`` a hook or the status line stamped on
         # its datagram (``UpdateManager.note_hook_version``): hooks newer
         # than this daemon mean an update is installed but not running.
@@ -1337,6 +1340,9 @@ class HookReceiver:
         Claude Code's risky-rm ask, which opens on top (roadmap 8.128,
         ``prompt_stack.countdown_candidate``)."""
         from aipager import term_dialog  # daemon side
+        if source != "notification":
+            self._prompts_raised[session_name] = (
+                self._prompts_raised.get(session_name, 0) + 1)
         sess = self.registry.get_or_create(session_name)
         # The permission dialog on record (if aipager saw it before this
         # hook) is this prompt's: never a covered held message back.
@@ -2399,9 +2405,16 @@ class HookReceiver:
             # Fallback: Notification hook — only fires if PermissionRequest
             # didn't already transition to INTERACTIVE (state machine dedup)
             # In a thread: a transcript can be gigabytes, and taps are
-            # handled on this loop meanwhile (roadmap 8.175).
-            tool_info = (await asyncio.to_thread(_extract_pending_tool, transcript_path)
-                         if transcript_path else None)
+            # handled on this loop meanwhile (roadmap 8.175). Never with a
+            # prompt open: `_raise_prompt` drops this Notification then, and
+            # a tap during the read would have let it open a second card for
+            # the question just answered.
+            from aipager import claude_jobs  # daemon side
+            already_open = (sess_ref.status == Status.INTERACTIVE
+                            or bool(sess_ref.prompt_wait_carry))
+            raised_before = self._prompts_raised.get(session_name, 0)
+            tool_info = (await claude_jobs.off_loop(_extract_pending_tool, transcript_path)
+                         if transcript_path and not already_open else None)
             hook_message = msg.get("message", "")
 
             hook_tool_name = ""
@@ -2409,11 +2422,12 @@ class HookReceiver:
             if _prefix in hook_message:
                 hook_tool_name = hook_message.split(_prefix, 1)[1].strip()
 
-            if hook_tool_name and (not tool_info or tool_info["name"] != hook_tool_name):
+            if (hook_tool_name and not already_open
+                    and (not tool_info or tool_info["name"] != hook_tool_name)):
                 log.info("[%s] Fallback tool mismatch: transcript=%s, hook=%s",
                          session_name, tool_info["name"] if tool_info else "None",
                          hook_tool_name)
-                targeted = (await asyncio.to_thread(
+                targeted = (await claude_jobs.off_loop(
                     _extract_specific_tool, transcript_path, hook_tool_name)
                     if transcript_path else None)
                 if targeted:
@@ -2443,12 +2457,15 @@ class HookReceiver:
             # Read from the transcript, not the PermissionRequest: a mode
             # the payload does not carry is not known (roadmap 8.128).
             notified_mode = msg.get("permission_mode")
-            await self._raise_prompt(session_name, tool_info, context,
-                                     source="notification",
-                                     permission_mode=(
-                                         notified_mode
-                                         if isinstance(notified_mode, str) and notified_mode
-                                         else prompt_stack.MODE_UNKNOWN))
+            # A prompt its own hook opened while this one read is the same
+            # dialog, also when it is answered by now.
+            if self._prompts_raised.get(session_name, 0) == raised_before:
+                await self._raise_prompt(session_name, tool_info, context,
+                                         source="notification",
+                                         permission_mode=(
+                                             notified_mode
+                                             if isinstance(notified_mode, str) and notified_mode
+                                             else prompt_stack.MODE_UNKNOWN))
 
         elif event == "UserPromptSubmit":
             prompt = msg.get("prompt", "")
