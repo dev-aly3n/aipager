@@ -75,7 +75,7 @@ from aipager.state import (
 from aipager.policy_snapshot import clear_turn_open, mark_turn_open, note_driver_id
 from aipager.bot.animation import (
     COMPACTING, FINAL_VERB, _CARD_CHAR_BUDGET, _RICH_LIMIT, _card_edit_lock, _exact_anchors_available,
-    _expire_tool_batch,
+    SummaryText, _expire_tool_batch,
     _md_escape, _read_stream_text, _sync_anchors_from_transcript,
     build_full_log, prefetch_transcript,
     build_stream_card_ex, final_card_has_timeline,
@@ -292,7 +292,7 @@ def _drop_answer_tail(sess: TrackedSession, answer: str) -> None:
     i = len(sess.stream_commentary) - 1
     while i >= 0:
         text = sess.stream_commentary[i][1]
-        if text in sess.stream_summary_texts:
+        if isinstance(text, SummaryText):
             # A comment filed as a thinking update (roadmap 8.177) is never
             # the answer: kept, and the walk goes on past it.
             i -= 1
@@ -4776,7 +4776,6 @@ class NotifyMixin:
                 sess.stream_batch_since = None
                 sess.stream_block_index = {}
                 sess.stream_exact_anchor = {}
-                sess.stream_summary_texts = set()
                 sess.stream_dirty = False
                 sess.stream_last_rendered = ""
                 sess.stream_offset = 0

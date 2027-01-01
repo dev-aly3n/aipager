@@ -501,55 +501,45 @@ def test_a_summary_in_the_answer_message_is_on_the_card(mk_bot, run_async, tmp_p
 def test_the_answer_trim_walks_past_a_summary(tmp_path):
     from aipager.bot.notify import _drop_answer_tail
     sess = _sess(tmp_path)
-    sess.stream_commentary = [(0, C1), (1, ANSWER), (1, C3)]
-    sess.stream_summary_texts = {C3}
+    sess.stream_commentary = [(0, C1), (1, ANSWER), (1, anim.SummaryText(C3))]
     sess.stream_block_index = {"u1": 0, "u2": 1, "u3": 2}
     _drop_answer_tail(sess, ANSWER)
     assert sess.stream_commentary == [(0, C1), (1, C3)]
     assert sess.stream_block_index == {"u1": 0, "u3": 1}
 
 
+def test_an_answer_with_a_summarys_words_is_not_a_summary(mk_bot, run_async, tmp_path):
+    """The mark is on the block, not on its words: an answer block saying
+    what an earlier summary said is still the answer, trimmed and kept off
+    the finished card."""
+    from aipager.bot.notify import _drop_answer_tail
+    sess = _sess(tmp_path)
+    sess.record_tool("Bash: one", True)
+    sess.stream_commentary = [(0, anim.SummaryText("Done.")), (1, "Done.")]
+    rows = _rows(build_stream_card_ex(sess, "Done", final=True)[0])
+    assert [r for r in rows if r.startswith(">")] == ["> Done."]
+    _drop_answer_tail(sess, "Done.")
+    assert sess.stream_commentary == [(0, "Done.")]
+    assert isinstance(sess.stream_commentary[0][1], anim.SummaryText)
+
+
 def test_the_fallback_marks_summaries_as_comments(tmp_path):
     sess = _sess(tmp_path, hook_live=False)
-    _write(sess.stream_transcript_path, _think("m1", f"{C2}\n\n{C3}"))
+    _write(sess.stream_transcript_path, _think("m1", f"{C2}\n\n{C3}"), _textrow("m1", C1))
     _read_stream_text(sess)
-    assert sess.stream_summary_texts == {C2, C3}
+    assert [isinstance(t, anim.SummaryText) for _a, t in sess.stream_commentary] == [
+        True, True, False]
+
+
+def test_a_cap_trim_keeps_the_mark(tmp_path):
+    from aipager.state import TOOL_HISTORY_CAP
+    sess = _sess(tmp_path)
+    sess.stream_commentary = [(5, anim.SummaryText(C2))]
+    for i in range(TOOL_HISTORY_CAP + 2):
+        sess.record_tool(f"Bash: {i}", True)
+    assert isinstance(sess.stream_commentary[0][1], anim.SummaryText)
 
 
 def test_an_agents_row_is_never_the_parents_comment():
     entry = {"thinkingDisplay": "updates", "staysIfReplyIsCut": True, "isSidechain": True}
     assert tmod.summary_comment_text(entry, {"type": "thinking", "thinking": C2}) == ""
-
-
-def test_the_turn_resets_clear_the_summary_marks(mk_bot, run_async, tmp_path):
-    bot = mk_bot()
-    bot.send_busy = AsyncMock(return_value=0)
-    bot._animate_busy = AsyncMock()
-    bot._app.bot.send_chat_action = AsyncMock()
-    sess = _sess(tmp_path)
-    sess.stream_summary_texts = {C2}
-    run_async(bot._send_busy_and_animate(sess))
-    assert sess.stream_summary_texts == set()
-
-
-def test_the_finish_clears_the_summary_marks(mk_bot, run_async, tmp_path, monkeypatch):
-    from unittest.mock import MagicMock
-
-    from aipager import preferences as prefs
-
-    async def _fake_post(method, payload, **_kw):
-        return {"ok": True, "result": {"message_id": 999}}
-
-    monkeypatch.setattr("aipager.bot.rich_message._post", _fake_post)
-    bot = mk_bot()
-    bot._app.bot.send_message = AsyncMock(return_value=MagicMock(message_id=1))
-    bot._app.bot.delete_message = AsyncMock()
-    bot._maybe_update_bot_name = AsyncMock()
-    sess = _sess(tmp_path, busy_msg_id=42)
-    sess.status = Status.IDLE
-    prefs.set_preference(sess.scope_chat_id, "layout", "card")
-    sess.record_tool("Bash: one", True)
-    sess.stream_commentary = [(0, C2)]
-    sess.stream_summary_texts = {C2}
-    run_async(bot.notify(sess, "idle_prompt", {"summary": "the answer"}))
-    assert sess.stream_summary_texts == set()

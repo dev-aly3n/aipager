@@ -874,6 +874,15 @@ def _sync_anchors_from_transcript(sess: TrackedSession) -> bool:
     return changed
 
 
+class SummaryText(str):
+    """The text of a card block that is a comment Claude Code filed as a
+    thinking update (roadmap 8.177): the mark travels with the block, not
+    with its words, so an answer that happens to say the same words is
+    never taken for one. Never part of the answer."""
+
+    __slots__ = ()
+
+
 def _own_hook_block(sess: TrackedSession, mid: str, anchor: int,
                     sentence: str) -> int | None:
     """The hook-made block holding *mid*'s own sentence, or None.
@@ -911,13 +920,13 @@ def _add_summary_comment(sess: TrackedSession, mid: str, anchor: int,
     the message has none) and the hook has already delivered that
     sentence (:func:`_own_hook_block`), it goes in front of it, and the
     block indexes the hook handler keeps (``stream_block_index``) shift
-    with it. Every block is remembered in ``stream_summary_texts``: it is
-    a comment even where it sits past the last tool row (the answer's own
-    message), see :func:`_build_sections` and ``_drop_answer_tail``."""
+    with it. Every block's text is a :class:`SummaryText`: it is a comment
+    even where it sits past the last tool row (the answer's own message),
+    see :func:`_build_sections` and ``_drop_answer_tail``."""
     blocks = [b.strip() for b in text.split("\n\n") if b.strip()]
     if not blocks:
         return
-    sess.stream_summary_texts.update(blocks)
+    blocks = [SummaryText(b) for b in blocks]
     idx = _own_hook_block(sess, mid, anchor, sentence) if sentence else None
     if idx is None:
         sess.stream_commentary.extend((anchor, b) for b in blocks)
@@ -967,13 +976,12 @@ def _read_stream_text(sess: TrackedSession) -> bool:
                 sess, value, sess.stream_tool_cursor,
             )
             continue
-        if kind == "summary":
-            sess.stream_summary_texts.update(
-                b.strip() for b in value.split("\n\n") if b.strip())
         # A text block can hold several paragraphs; split them so each becomes
         # its own row rather than one run-on paragraph.
         for block in value.split("\n\n"):
             block = block.strip()
+            if block and kind == "summary":
+                block = SummaryText(block)
             if block:
                 sess.stream_commentary.append((sess.stream_tool_cursor, block))
                 added = True
@@ -1040,7 +1048,7 @@ def _build_sections(
         # never holds it, so the card shows it, after the last row.
         commentary = [(a, t) for a, t in commentary
                       if a < len(history)
-                      or (a >= len(sess.tool_history) and t in sess.stream_summary_texts)]
+                      or (a >= len(sess.tool_history) and isinstance(t, SummaryText))]
 
     by_anchor: dict[int, list[str]] = {}
     for anchor, text in commentary:
@@ -4540,7 +4548,6 @@ class AnimationMixin:
             sess.stream_batch_since = None
             sess.stream_block_index = {}
             sess.stream_exact_anchor = {}
-            sess.stream_summary_texts = set()
             sess.stream_dirty = False
             sess.stream_last_rendered = ""
             sess.stream_offset = 0
