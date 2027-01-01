@@ -65,9 +65,11 @@ older install's `config.env`, a LaunchAgent's variables, `docker run
 Claude Code session gets, and out of git, dtach, `ps`, `systemctl`,
 cloudflared and the installers; those also get no Claude or Anthropic
 credential. A session still gets the Claude credential it needs (see
-below). This does not make the config file unreadable to a session's
-shell: it runs as your user, so a member you give a shell to can still
-read `~/.config/aipager/` (see "What actually contains a restricted
+below). This keeps the token from being handed out, not from being
+looked for: a session's shell runs as your user, so a member you give a
+shell to can still read `~/.config/aipager/` and, on those installs, the
+daemon's own environment (`/proc/<pid>/environ`). Only a separate system
+user keeps them away from it (see "What actually contains a restricted
 user" below).
 
 If you suspect the token is compromised, revoke it from
